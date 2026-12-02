@@ -1,0 +1,32 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Icon } from '@core/ui/icons/Icon';
+import { focusRing } from '@core/ui/tokens';
+import { unsafeReportChannel } from '@modules/sst/data/reports.data';
+import { safetyConcepts } from '@modules/sst/data/concepts.data';
+import { sstManifest } from '@modules/sst/manifest';
+import UnsafeReportPanel from '@modules/sst/components/UnsafeReportPanel.astro';
+import { navItems } from '@app/modules.config';
+---
+
+<BaseLayout
+  title={unsafeReportChannel.title}
+  description={unsafeReportChannel.description}
+  navItems={navItems}
+  module={sstManifest}
+>
+  <!-- Móvil: espacio para la barra fija de "Reportar ahora" al final de la página. -->
+  <Container class="pt-4 pb-28 md:pt-6 lg:pb-16">
+    <a
+      href={unsafeReportChannel.backHref}
+      class:list={['-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-zinc-600 hover:text-zinc-900', focusRing]}
+    >
+      <Icon name="arrow-left" />
+      {unsafeReportChannel.backLabel}
+    </a>
+    <div class="mt-4">
+      <UnsafeReportPanel channel={unsafeReportChannel} concepts={safetyConcepts} />
+    </div>
+  </Container>
+</BaseLayout>

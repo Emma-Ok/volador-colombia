@@ -1,0 +1,125 @@
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
+import { Icon, type IconName } from '@core/ui/icons/Icon';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import type { TrainingLibrary, TrainingResource, TrainingResourceKind } from '@modules/sst/domain/types';
+
+export interface TrainingCardProps {
+  readonly resource: TrainingResource;
+  readonly library: TrainingLibrary;
+  readonly onView: (resource: TrainingResource) => void;
+}
+
+const kindIcon: Record<TrainingResourceKind, IconName> = {
+  video: 'film',
+  presentation: 'presentation',
+  link: 'link',
+};
+
+/**
+ * Recurso de la biblioteca. Un solo DOM:
+ * - Móvil: fila compacta (IconBadge, título, meta); toda la fila abre el visor y el icono de la derecha abre
+ *   en pestaña nueva.
+ * - Desde 768px: tarjeta `rounded-xl` con badges, descripción, etiquetas y acciones alineadas abajo.
+ */
+export function TrainingCard({ resource, library, onView }: TrainingCardProps) {
+  const { labels } = library;
+  const titleId = `recurso-${resource.id}`;
+  const canEmbed = resource.embedUrl !== undefined && !resource.isPlaceholder;
+  const viewLabel = resource.kind === 'video' ? labels.watch : labels.open;
+  const kind = library.kindLabels[resource.kind];
+  const provider = library.providerLabels[resource.provider];
+
+  return (
+    <li
+      aria-labelledby={titleId}
+      className={cn(cardSurface, 'relative flex items-center gap-3 p-3 md:flex-col md:items-stretch md:gap-4 md:p-5')}
+    >
+      <div className="flex shrink-0 items-start justify-between gap-2">
+        <IconBadge icon={kindIcon[resource.kind]} />
+        <div className="hidden flex-wrap justify-end gap-1.5 md:flex">
+          {resource.isPlaceholder ? (
+            <Badge variant="warning">{labels.comingSoon}</Badge>
+          ) : (
+            <Badge>{provider}</Badge>
+          )}
+          {resource.durationLabel && <Badge variant="mono">{resource.durationLabel}</Badge>}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h3 id={titleId} className={cn('line-clamp-2 text-sm font-medium text-zinc-900 md:text-base md:line-clamp-none', resource.isPlaceholder && 'text-zinc-500')}>
+          {resource.title}
+        </h3>
+        {/* Meta (móvil) y resumen accesible del tipo. */}
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-zinc-500 md:sr-only">
+          <span>{kind}</span>
+          <span aria-hidden="true">·</span>
+          <span>{provider}</span>
+          {resource.durationLabel && <span className="font-mono">{resource.durationLabel}</span>}
+          {resource.isPlaceholder && <span>· {labels.comingSoon}</span>}
+        </p>
+        <p className="hidden text-sm text-zinc-600 md:block">{resource.description}</p>
+        {resource.tags.length > 0 && (
+          <ul className="mt-1 hidden flex-wrap gap-1.5 md:flex">
+            {resource.tags.map((tag) => (
+              <li key={tag}>
+                <Badge>{tag}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="mt-auto hidden items-center gap-2 md:flex">
+        {resource.isPlaceholder ? (
+          <Button variant="outline" disabled>
+            {labels.comingSoon}
+          </Button>
+        ) : canEmbed ? (
+          <>
+            <Button icon={resource.kind === 'video' ? 'play' : 'presentation'} aria-haspopup="dialog" onClick={() => onView(resource)}>
+              {viewLabel}
+            </Button>
+            <Button href={resource.externalUrl} external variant="outline" icon="external" className="px-0 desk:w-9" title={labels.openExternal}>
+              <span className="sr-only">{labels.openExternal}</span>
+            </Button>
+          </>
+        ) : (
+          <Button href={resource.externalUrl} external icon="external" iconPosition="end">
+            {labels.openExternal}
+          </Button>
+        )}
+      </div>
+
+      {/* Móvil: toda la fila abre el visor; el icono de la derecha abre en pestaña nueva. */}
+      {resource.isPlaceholder ? (
+        <button type="button" disabled aria-label={labels.comingSoon} className="absolute inset-0 cursor-not-allowed md:hidden" />
+      ) : (
+        <>
+          <button
+            type="button"
+            aria-label={canEmbed ? viewLabel : labels.openExternal}
+            aria-describedby={titleId}
+            aria-haspopup={canEmbed ? 'dialog' : undefined}
+            onClick={() => (canEmbed ? onView(resource) : window.open(resource.externalUrl, '_blank', 'noopener,noreferrer'))}
+            className={cn('absolute inset-0 cursor-pointer rounded-xl md:hidden', focusRing)}
+          />
+          {canEmbed && (
+            <a
+              href={resource.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={labels.openExternal}
+              className={cn('relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 md:hidden', focusRing)}
+            >
+              <Icon name="external" label={labels.openExternal} />
+            </a>
+          )}
+        </>
+      )}
+    </li>
+  );
+}

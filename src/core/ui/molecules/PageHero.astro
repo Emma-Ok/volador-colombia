@@ -1,0 +1,25 @@
+---
+import type { IconName } from '@core/ui/icons/iconNames';
+import Container from '@core/ui/layout/Container.astro';
+import { SectionHeader } from '@core/ui/molecules/SectionHeader';
+import type { IconBadgeTone } from '@core/ui/atoms/IconBadge';
+
+interface Props {
+  readonly title: string;
+  readonly intro?: string;
+  readonly icon?: IconName;
+  readonly iconTone?: IconBadgeTone;
+}
+
+/** Cabecera de página interna: IconBadge, título y descripción sobre la cuadrícula de detalle. */
+const { title, intro, icon, iconTone } = Astro.props;
+---
+
+<section class="bg-grid-pattern border-b border-zinc-200 bg-white">
+  <Container class="py-8 md:py-12">
+    <div data-align="hero">
+      <SectionHeader as="h1" size="page" title={title} description={intro} icon={icon} iconTone={iconTone} />
+      <slot />
+    </div>
+  </Container>
+</section>

@@ -1,0 +1,60 @@
+---
+import { site } from '@core/config/site';
+import { cn } from '@core/lib/cn';
+import { StepStrip } from '@core/ui/molecules/StepStrip';
+import { cardSurface } from '@core/ui/tokens';
+import type { SafetyConceptsSection, UnsafeReportChannel } from '@modules/sst/domain/types';
+import { ReportCard } from '@modules/sst/components/ReportCard';
+import SafetyConcepts from '@modules/sst/components/SafetyConcepts.astro';
+
+interface Props {
+  readonly channel: UnsafeReportChannel;
+  readonly concepts: SafetyConceptsSection;
+}
+
+const { channel, concepts } = Astro.props;
+---
+
+<!--
+  Escritorio (lg): grid de 12 columnas. Izquierda (7): título, descripción, "¿Cómo funciona?", ejemplos y conceptos.
+  Derecha (5): la tarjeta de reporte (QR + "Reportar ahora"), fija al hacer scroll y alineada arriba con el título.
+  Móvil: el orden del DOM; la tarjeta va justo después del título, con "Reportar ahora" visible sin scroll.
+-->
+<div class="grid gap-6 lg:grid-cols-12 lg:gap-x-10 lg:gap-y-8">
+  <section aria-labelledby="unsafe-report-title" data-align="hero" class="min-w-0 lg:col-span-7 lg:row-start-1">
+    <h1 id="unsafe-report-title" class="text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">
+      {channel.title}
+    </h1>
+    <p class="mt-2 max-w-prose text-zinc-600">{channel.description}</p>
+  </section>
+
+  <!-- El header no es fijo: la tarjeta se pega a 24px del borde superior de la ventana. -->
+  <div class="min-w-0 lg:sticky lg:top-6 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:self-start">
+    <ReportCard client:load channel={channel} organization={site.name} />
+  </div>
+
+  <div class="min-w-0 lg:col-span-7 lg:row-start-2">
+    <section aria-labelledby="report-how-it-works" data-align="card" class={cn(cardSurface, 'p-4 md:p-5')}>
+      <h2 id="report-how-it-works" class="text-sm font-medium text-zinc-900">{channel.howItWorksTitle}</h2>
+      <StepStrip items={channel.howItWorks} labelledBy="report-how-it-works" className="mt-3 sm:mt-4" />
+    </section>
+
+    <section aria-labelledby="report-examples" class={cn(cardSurface, 'mt-4 p-4 md:p-5')}>
+      <h2 id="report-examples" class="text-sm font-medium text-zinc-900">{channel.examplesTitle}</h2>
+      <ul class="mt-3 grid gap-x-6 gap-y-2 text-sm text-zinc-700 lg:grid-cols-2">
+        {
+          channel.examples.map((example) => (
+            <li class="flex items-start gap-2.5">
+              <span aria-hidden="true" class="mt-2 size-1.5 shrink-0 rounded-[1px] bg-red-500" />
+              <span>{example}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <div class="mt-8">
+      <SafetyConcepts section={concepts} />
+    </div>
+  </div>
+</div>

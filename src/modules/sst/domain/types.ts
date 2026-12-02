@@ -1,0 +1,382 @@
+import type { IconName } from '@core/ui/icons/iconNames';
+
+/* ------------------------------------------------------------------ */
+/* Medios compartidos (inducción + biblioteca de capacitaciones)       */
+/* ------------------------------------------------------------------ */
+
+/** Contenido incrustable en el visor (`MediaPreviewModal`). */
+export interface MediaItem {
+  readonly id: string;
+  readonly title: string;
+  readonly embedUrl: string;
+  /** Respaldo si el embed no carga: se abre en pestaña nueva. */
+  readonly externalUrl: string;
+}
+
+export type PresentationProvider = 'canva' | 'drive' | 'other';
+
+/* ------------------------------------------------------------------ */
+/* Inducción                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Cómo se cumple una actividad (ficha técnica del panel de detalle). */
+export type ActivityModality = 'download-sign-email' | 'watch-required' | 'fill-online' | 'read';
+
+/**
+ * Ficha técnica de una actividad. Todo es opcional: `resolveActivityMeta` completa lo que falte con los valores
+ * por defecto de su tipo. Solo se escribe en datos lo que difiere del defecto.
+ */
+export interface ActivityMeta {
+  /** Duración estimada en minutos. */
+  readonly estimatedMinutes?: number;
+  readonly modality?: ActivityModality;
+  /** Área responsable. */
+  readonly owner?: string;
+}
+
+interface BaseActivity {
+  /** Id estable en kebab-case. Es la clave de progreso: no cambiarlo una vez publicado. */
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  /** Si es `false`, la actividad se muestra pero no suma al progreso. Por defecto `true`. */
+  readonly countsTowardProgress?: boolean;
+  readonly meta?: ActivityMeta;
+}
+
+export interface DocumentActivity extends BaseActivity {
+  readonly kind: 'document';
+  readonly code: string;
+  readonly downloadUrl: string;
+  readonly requiresSignature: boolean;
+  /** `true` mientras el PDF no esté publicado en `public/docs/`: la vista previa muestra "Formato en preparación". */
+  readonly isPlaceholder?: boolean;
+}
+
+export interface VideoActivity extends BaseActivity {
+  readonly kind: 'video';
+  readonly embedUrl: string;
+  readonly externalUrl: string;
+  readonly isPlaceholder: boolean;
+  /** Duración real del video (desde `media.data.ts`); tiene prioridad sobre `meta.estimatedMinutes`. */
+  readonly durationMinutes?: number;
+}
+
+export interface PresentationActivity extends BaseActivity {
+  readonly kind: 'presentation';
+  readonly embedUrl: string;
+  readonly externalUrl: string;
+  readonly provider: PresentationProvider;
+}
+
+export interface FormActivity extends BaseActivity {
+  readonly kind: 'form';
+  readonly formUrl: string;
+}
+
+export type Activity = DocumentActivity | VideoActivity | PresentationActivity | FormActivity;
+export type ActivityKind = Activity['kind'];
+/** Actividades que se ven en el visor de medios. */
+export type MediaActivity = VideoActivity | PresentationActivity;
+
+export interface InductionStep {
+  readonly id: string;
+  readonly order: number;
+  readonly title: string;
+  /** Nombre corto para el selector de pasos (`StepRail`). */
+  readonly shortTitle: string;
+  /** Fragmento de URL del paso (`#formatos`). Estable: se comparte y se recarga. */
+  readonly anchor: string;
+  /** Icono de la sección en el rail contraído del panel lateral. */
+  readonly icon: IconName;
+  /** Instrucción de una línea. */
+  readonly description: string;
+  readonly activities: readonly Activity[];
+}
+
+/** Textos de la ficha técnica (`MetaList`) del panel de detalle. */
+export interface ActivityMetaLabels {
+  readonly duration: string;
+  readonly modality: string;
+  readonly owner: string;
+  /** Admite `{minutes}`. */
+  readonly durationTemplate: string;
+  /** Duración sin dato (ni del video ni estimada). */
+  readonly durationUnknown: string;
+  readonly modalities: Readonly<Record<ActivityModality, string>>;
+}
+
+/** Valores por defecto de la ficha técnica (datos de negocio, no van en la lógica). */
+export interface ActivityMetaDefaults {
+  readonly documentMinutes: number;
+  readonly owner: string;
+}
+
+/** Textos de la vista previa de formatos. */
+export interface DocumentPreviewLabels {
+  readonly show: string;
+  readonly hide: string;
+  /** Admite `{title}`. Título accesible del iframe. */
+  readonly frameTitle: string;
+  /** Fallback: móvil sin visor de PDF embebido o el PDF no cargó. */
+  readonly unavailableTitle: string;
+  readonly unavailableDescription: string;
+  /** Fallback: el PDF aún es un marcador. */
+  readonly placeholderTitle: string;
+  readonly placeholderDescription: string;
+  readonly loading: string;
+}
+
+/** Barra Anterior / Siguiente del detalle. */
+export interface ActivityNavLabels {
+  readonly regionLabel: string;
+  readonly previous: string;
+  readonly next: string;
+  /** Sustituye a "Siguiente" en la última actividad cuando la inducción está completa (abre el resumen). */
+  readonly finish: string;
+  /** Admite `{index}` y `{total}`. */
+  readonly positionTemplate: string;
+  /** Anuncio `aria-live` al navegar. Admite `{index}`, `{total}` y `{title}`. */
+  readonly announceTemplate: string;
+  /** Atajos de teclado (escritorio), para `aria-keyshortcuts` y la ayuda. */
+  readonly shortcutsHint: string;
+}
+
+/** Panel lateral contraíble (escritorio). */
+export interface SidebarLabels {
+  readonly collapse: string;
+  readonly expand: string;
+  /** Admite `{title}`, `{pending}`, `{completed}` y `{total}`. */
+  readonly sectionTooltipTemplate: string;
+  /** Admite `{count}`: pendientes de una sección (badge del rail). */
+  readonly pendingBadgeTemplate: string;
+}
+
+export interface InductionLabels {
+  readonly signatureNotice: string;
+  /** Acción principal por tipo: "Descargar formato", "Ver video", "Abrir formulario"… */
+  readonly primaryAction: Readonly<Record<ActivityKind, string>>;
+  /** Texto explicativo de la hoja de un formulario. */
+  readonly formExplanation: string;
+  /** Aviso al volver al portal tras abrir un formulario. */
+  readonly formReturnPrompt: string;
+  /** Confirmaciones (casilla nativa) por tipo de actividad. */
+  readonly confirm: Readonly<Record<ActivityKind, string>>;
+  readonly undo: string;
+  readonly reset: string;
+  readonly resetConfirm: string;
+  /** Admite `{completed}`, `{total}` y `{percent}`. */
+  readonly progressTemplate: string;
+  /** Admite `{completed}` y `{total}`. */
+  readonly stepProgressTemplate: string;
+  readonly percentTemplate: string;
+  readonly progressAriaLabel: string;
+  readonly loading: string;
+  readonly stepLabel: string;
+  readonly stepsNavLabel: string;
+  readonly headerLinksLabel: string;
+  readonly detailRegionLabel: string;
+  /** Estado de cada fila (texto para lectores de pantalla). */
+  readonly status: Readonly<Record<'done' | 'pending' | 'unavailable', string>>;
+  readonly completedBadge: string;
+  readonly unavailable: string;
+  readonly selectTaskHint: string;
+  readonly openExternal: string;
+  readonly embedFallbackHint: string;
+  readonly close: string;
+  /** Barra de acción inferior. `{title}` y `{order}` según el caso. */
+  readonly dock: {
+    readonly continue: string;
+    readonly nextStep: string;
+    readonly summary: string;
+    readonly backToSteps: string;
+  };
+  /** Microcelebración al completar un paso. */
+  readonly toast: {
+    readonly activityDone: string;
+    readonly stepDone: string;
+    readonly reset: string;
+  };
+  readonly kinds: Readonly<Record<ActivityKind, string>>;
+  readonly meta: ActivityMetaLabels;
+  readonly preview: DocumentPreviewLabels;
+  readonly navigation: ActivityNavLabels;
+  readonly sidebar: SidebarLabels;
+}
+
+export interface CompletionChecklistItem {
+  readonly id: string;
+  /** Código de formato (se muestra en `font-mono`). */
+  readonly code?: string;
+  readonly label: string;
+}
+
+export interface InductionProgram {
+  readonly id: string;
+  readonly projectName: string;
+  readonly title: string;
+  /** Título corto para el encabezado compacto. */
+  readonly shortTitle: string;
+  readonly intro: string;
+  readonly steps: readonly InductionStep[];
+  readonly metaDefaults: ActivityMetaDefaults;
+  readonly completion: {
+    /** Fragmento de URL del resumen final (`#resumen`). */
+    readonly anchor: string;
+    readonly title: string;
+    readonly message: string;
+    /** Texto del sello de cierre. */
+    readonly sealLabel: string;
+    readonly checklistTitle: string;
+    readonly checklist: readonly CompletionChecklistItem[];
+    /** Correo del área de SST. Si existe, el resumen ofrece copiarlo. */
+    readonly contactEmail?: string;
+    readonly copyEmail: string;
+    readonly emailCopied: string;
+  };
+  readonly labels: InductionLabels;
+}
+
+/* ------------------------------------------------------------------ */
+/* Accesos rápidos del módulo                                          */
+/* ------------------------------------------------------------------ */
+
+/** Acceso destacado del panel lateral (tarjeta de acción; botón de icono en el rail contraído). */
+export interface QuickLink {
+  readonly id: string;
+  readonly title: string;
+  /** Subtítulo de una línea bajo el título. */
+  readonly description: string;
+  readonly href: string;
+  readonly icon: IconName;
+  /** `danger`: acceso prioritario (reportar riesgos). */
+  readonly tone: 'danger' | 'neutral';
+}
+
+/* ------------------------------------------------------------------ */
+/* Canal de reportes                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface ReportStep {
+  /** Id estable en kebab-case. */
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+}
+
+export interface UnsafeReportChannel {
+  readonly title: string;
+  readonly description: string;
+  readonly examples: readonly string[];
+  readonly examplesTitle: string;
+  /** QR oficial (ruta pública), servido tal cual en "Descargar QR". */
+  readonly qrImageSrc: string;
+  /** Copia liviana del QR para mostrar (WebP) y su respaldo (PNG), generadas con `npm run qr:display`. */
+  readonly qrDisplaySrc: string;
+  readonly qrDisplayFallbackSrc: string;
+  /** Nombre del archivo al descargar el QR oficial. */
+  readonly qrDownloadFileName: string;
+  readonly qrAlt: string;
+  readonly qrHint: string;
+  /** Letra del separador entre el QR y "Reportar ahora" ("o"). */
+  readonly qrSeparatorLabel: string;
+  /** Título de la tarjeta de reporte (QR + "Reportar ahora"). */
+  readonly credentialTitle: string;
+  readonly reportUrl: string;
+  /** `true` mientras `reportUrl` sea un marcador: el botón se muestra deshabilitado. */
+  readonly reportUrlPending: boolean;
+  readonly ctaLabel: string;
+  /** Explica por qué "Reportar ahora" está deshabilitado (tooltip en escritorio, línea visible en táctil). */
+  readonly ctaPendingHint: string;
+  readonly howItWorksTitle: string;
+  /** Pasos del reporte, en orden (`StepStrip`). */
+  readonly howItWorks: readonly ReportStep[];
+  readonly downloadQrLabel: string;
+  /** Abre el QR ampliado en un modal (drawer en móvil, diálogo en escritorio) para que otro lo escanee. */
+  readonly showQrLabel: string;
+  /** Título del modal del QR; el subtítulo es "<credentialTitle> · <organización>". */
+  readonly qrModalTitle: string;
+  readonly qrBrightnessHint: string;
+  /** Nombre accesible de la X que cierra el modal del QR. */
+  readonly close: string;
+  /** Ruta de la página del canal de reportes dentro del portal. */
+  readonly pageHref: string;
+  readonly backHref: string;
+  readonly backLabel: string;
+  /** Etiqueta del acceso desde el encabezado de la inducción. */
+  readonly quickAccessLabel: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Biblioteca de capacitaciones                                        */
+/* ------------------------------------------------------------------ */
+
+export type TrainingResourceKind = 'video' | 'presentation' | 'link';
+export type TrainingProvider = 'drive' | 'canva' | 'youtube' | 'other';
+
+export interface TrainingResource {
+  readonly id: string;
+  readonly kind: TrainingResourceKind;
+  readonly title: string;
+  readonly description: string;
+  readonly provider: TrainingProvider;
+  readonly embedUrl?: string;
+  readonly externalUrl: string;
+  readonly durationLabel?: string;
+  readonly tags: readonly string[];
+  /** `true` mientras la URL sea un marcador: se muestra sin acciones. */
+  readonly isPlaceholder?: boolean;
+}
+
+export interface TrainingCategory {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly resources: readonly TrainingResource[];
+}
+
+export type TrainingLibraryLabelKey =
+  | 'open'
+  | 'watch'
+  | 'openExternal'
+  | 'empty'
+  | 'filterAll'
+  | 'filterGroup'
+  | 'comingSoon'
+  | 'embedFallbackHint';
+
+export interface TrainingLibrary {
+  readonly title: string;
+  readonly intro: string;
+  /** Ruta de la página de la biblioteca dentro del portal. */
+  readonly pageHref: string;
+  readonly categories: readonly TrainingCategory[];
+  readonly labels: Readonly<Record<TrainingLibraryLabelKey, string>>;
+  readonly kindLabels: Readonly<Record<TrainingResourceKind, string>>;
+  readonly providerLabels: Readonly<Record<TrainingProvider, string>>;
+  readonly close: string;
+  /** Etiqueta del acceso desde el encabezado de la inducción. */
+  readonly quickAccessLabel: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Conceptos clave (canal de reportes)                                 */
+/* ------------------------------------------------------------------ */
+
+export interface SafetyConcept {
+  /** Id estable en kebab-case. */
+  readonly id: string;
+  readonly term: string;
+  readonly definition: string;
+  /** Aclaración que sigue a la definición. */
+  readonly detail?: string;
+  readonly examples?: readonly string[];
+  readonly icon: IconName;
+}
+
+export interface SafetyConceptsSection {
+  readonly title: string;
+  readonly intro: string;
+  readonly examplesLabel: string;
+  readonly items: readonly SafetyConcept[];
+}

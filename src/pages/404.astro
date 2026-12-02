@@ -1,0 +1,16 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Button } from '@core/ui/atoms/Button';
+import { SectionHeader } from '@core/ui/molecules/SectionHeader';
+import { site } from '@core/config/site';
+import { navItems } from '@app/modules.config';
+---
+
+<BaseLayout title={site.notFound.title} navItems={navItems}>
+  <Container class="flex flex-col items-start gap-6 py-16">
+    <p class="font-mono text-sm text-zinc-500" aria-hidden="true">{site.notFound.code}</p>
+    <SectionHeader as="h1" size="page" title={site.notFound.title} description={site.notFound.message} />
+    <Button href="/" icon="arrow-left">{site.notFound.backLabel}</Button>
+  </Container>
+</BaseLayout>

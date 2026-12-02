@@ -1,0 +1,47 @@
+---
+import { Image } from 'astro:assets';
+import { cn } from '@core/lib/cn';
+import { findPublicAsset } from '@core/lib/publicAsset';
+import type { BrandIdentity } from '@core/ui/brand/types';
+
+interface Props {
+  readonly name: string;
+  readonly identity: BrandIdentity;
+  /** `md` (header, 28px) o `sm` (pie, 20px). */
+  readonly size?: 'sm' | 'md';
+  readonly class?: string;
+}
+
+const { name, identity, size = 'md', class: className } = Astro.props;
+const small = size === 'sm';
+// Logo oficial si existe en public/; si no, monograma con acento `brand` + nombre en Geist (tamaño fijo: cero CLS).
+const logo = findPublicAsset(identity.logoCandidates);
+---
+
+{
+  logo ? (
+    <Image
+      src={logo.src}
+      width={logo.width}
+      height={logo.height}
+      alt={name}
+      class={cn(small ? 'h-5 w-auto' : 'h-7 w-auto', className)}
+      loading={small ? 'lazy' : 'eager'}
+    />
+  ) : (
+    <span class={cn('flex items-center', small ? 'gap-1.5' : 'gap-2', className)}>
+      <span
+        aria-hidden="true"
+        class:list={[
+          'flex items-center justify-center bg-brand font-semibold tracking-tight text-brand-foreground italic',
+          small ? 'size-5 rounded-[5px] text-[0.5625rem]' : 'size-7 rounded-md text-xs',
+        ]}
+      >
+        {identity.monogram}
+      </span>
+      <span class:list={[small ? 'text-xs font-medium text-zinc-700' : 'text-sm font-semibold tracking-tight text-zinc-900']}>
+        {name}
+      </span>
+    </span>
+  )
+}

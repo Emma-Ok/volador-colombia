@@ -1,0 +1,18 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { cobrascoInduction } from '@modules/sst/data/cobrasco.data';
+import { sstQuickLinks } from '@modules/sst/data/navigation.data';
+import { sstManifest } from '@modules/sst/manifest';
+import { InductionWizard } from '@modules/sst/components/InductionWizard';
+import { navItems } from '@app/modules.config';
+---
+
+<BaseLayout
+  title={cobrascoInduction.title}
+  description={cobrascoInduction.intro}
+  navItems={navItems}
+  module={sstManifest}
+  layout="app"
+>
+  <InductionWizard client:load program={cobrascoInduction} quickLinks={sstQuickLinks} />
+</BaseLayout>

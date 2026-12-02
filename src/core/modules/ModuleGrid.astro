@@ -1,0 +1,64 @@
+---
+import { sortModules, type ModuleManifest } from '@core/modules/registry';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
+import { cardSurface } from '@core/ui/tokens';
+
+interface Props {
+  readonly modules: readonly ModuleManifest[];
+  readonly comingSoonLabel: string;
+  readonly openLabel: string;
+}
+
+const { modules, comingSoonLabel, openLabel } = Astro.props;
+const sorted = sortModules(modules);
+/** Celdas del bento para los módulos próximos (escritorio): el primero 2×1, los demás 1×1. */
+const comingSoonSpan = (index: number) => (index === 0 ? 'lg:col-span-2' : '');
+let comingSoonIndex = 0;
+---
+
+<!--
+  Bento asimétrico: 1 columna en móvil (activos primero), 2 desde 768px y 4 desde 1100px.
+  El módulo activo ocupa 2×2; los próximos, una celda 2×1 y el resto 1×1.
+-->
+<ul class="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-4 lg:grid-rows-[repeat(2,minmax(10rem,auto))]">
+  {
+    sorted.map((m, i) => {
+      if (m.status === 'active') {
+        return (
+          <li class="md:col-span-2 lg:row-span-2" data-align={i === 0 ? 'card' : undefined}>
+            <article class:list={[cardSurface, 'flex h-full flex-col gap-6 p-5 md:p-8']}>
+              <IconBadge icon={m.icon} />
+              <div class="flex-1">
+                <h3 class="text-xl font-semibold tracking-tight text-zinc-900 md:text-2xl">{m.title}</h3>
+                <p class="mt-1 text-zinc-600">{m.description}</p>
+                {m.metrics && <p class="mt-4 font-mono text-xs text-zinc-500">{m.metrics}</p>}
+              </div>
+              <div>
+                <Button href={m.href} icon="arrow-right" iconPosition="end" aria-label={`${openLabel}: ${m.title}`}>
+                  {openLabel}
+                </Button>
+              </div>
+            </article>
+          </li>
+        );
+      }
+      const span = comingSoonSpan(comingSoonIndex++);
+      return (
+        <li class:list={[span]}>
+          <div aria-disabled="true" class:list={[cardSurface, 'flex h-full flex-col gap-3 p-4 shadow-none md:p-5']}>
+            <div class="flex items-start justify-between gap-3">
+              <IconBadge icon={m.icon} />
+              <Badge>{comingSoonLabel}</Badge>
+            </div>
+            <div>
+              <h3 class="font-medium text-zinc-700">{m.title}</h3>
+              <p class="mt-1 text-sm text-zinc-500">{m.description}</p>
+            </div>
+          </div>
+        </li>
+      );
+    })
+  }
+</ul>

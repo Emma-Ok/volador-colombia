@@ -1,0 +1,26 @@
+---
+import BrandMark from '@core/ui/brand/BrandMark.astro';
+import type { BrandIdentity } from '@core/ui/brand/types';
+import Container from '@core/ui/layout/Container.astro';
+import { cn } from '@core/lib/cn';
+
+interface Props {
+  readonly siteName: string;
+  readonly legalName: string;
+  readonly identity: BrandIdentity;
+  readonly class?: string | undefined;
+}
+
+const { siteName, legalName, identity, class: className } = Astro.props;
+// Año calculado al compilar (sitio estático).
+const year = new Date().getFullYear();
+---
+
+<!-- Pie de una sola línea: marca · copyright. Sin enlaces (la navegación vive en el header). -->
+<footer class={cn('border-t border-zinc-200 bg-white py-4 text-xs text-zinc-500', className)}>
+  <Container class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 md:justify-start">
+    <BrandMark name={siteName} identity={identity} size="sm" />
+    <span aria-hidden="true">·</span>
+    <span>© {year} {legalName}</span>
+  </Container>
+</footer>
