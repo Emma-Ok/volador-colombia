@@ -64,7 +64,7 @@ test('captura de la vista previa de un formato (respaldo)', async ({ page }, tes
   await gotoInduction(page);
   const scope = await openTask(page, document, testInfo);
   await scope.locator(`[aria-controls="${previewDomId(document.id)}"]`).click();
-  await page.locator(`#${previewDomId(document.id)} [data-slot="pdf-preview"]`).waitFor();
+  await page.locator(`#${previewDomId(document.id)} [data-slot="document-preview"]`).waitFor();
   await page.waitForTimeout(400);
   await shoot(page, testInfo, 'sst-vista-previa', false);
 });

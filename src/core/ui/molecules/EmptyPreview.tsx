@@ -5,8 +5,11 @@ import { Icon, type IconName } from '@core/ui/icons/Icon';
 export interface EmptyPreviewProps {
   readonly title: string;
   readonly description?: string;
-  /** Enlace de respaldo (pestaña nueva). Solo si hay una URL real que abrir. */
-  readonly action?: { readonly label: string; readonly href: string };
+  /**
+   * Enlace de respaldo. Solo si hay una URL real: se abre en pestaña nueva o, con `download`, se descarga con ese
+   * nombre de archivo.
+   */
+  readonly action?: { readonly label: string; readonly href: string; readonly download?: string };
   readonly icon?: IconName;
   readonly className?: string | undefined;
 }
@@ -23,11 +26,16 @@ export function EmptyPreview({ title, description, action, icon = 'file-text', c
       </span>
       <p className="max-w-xs text-sm font-medium text-balance text-zinc-900">{title}</p>
       {description && <p className="max-w-xs text-xs text-pretty text-zinc-500">{description}</p>}
-      {action && (
-        <Button href={action.href} external variant="outline" size="sm" icon="external" iconPosition="end" className="mt-1">
-          {action.label}
-        </Button>
-      )}
+      {action &&
+        (action.download === undefined ? (
+          <Button href={action.href} external variant="outline" size="sm" icon="external" iconPosition="end" className="mt-1">
+            {action.label}
+          </Button>
+        ) : (
+          <Button href={action.href} download={action.download} variant="outline" size="sm" icon="download" className="mt-1">
+            {action.label}
+          </Button>
+        ))}
     </div>
   );
 }

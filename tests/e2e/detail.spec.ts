@@ -24,7 +24,7 @@ function previewToggle(scope: Locator, activity: DocumentActivity): Locator {
 }
 
 function previewFrame(page: Page, activity: DocumentActivity): Locator {
-  return page.locator(`#${previewDomId(activity.id)} [data-slot="pdf-preview"]`);
+  return page.locator(`#${previewDomId(activity.id)} [data-slot="document-preview"]`);
 }
 
 /** Cierra la hoja (móvil) para poder tocar otra fila; en escritorio no hace nada. */
@@ -65,11 +65,14 @@ test.describe('Detalle de la actividad: ficha técnica y vista previa', () => {
     expect(box).not.toBeNull();
     if (box) expect(box.width / box.height).toBeCloseTo(4 / 3, 1);
 
-    // Los PDF actuales son marcadores: respaldo "Formato en preparación", sin iframe ni enlace.
-    expect(firstDocument.isPlaceholder).toBe(true);
-    await expect(frame.getByText(labels.preview.placeholderTitle, { exact: true })).toBeVisible();
+    // Word/Excel en localhost: el visor de Office no alcanza el archivo. Aviso + descarga, sin iframe.
+    expect(firstDocument.fileType).not.toBe('pdf');
+    await expect(frame).toHaveAttribute('data-state', 'published-only');
+    await expect(frame.getByText(labels.preview.publishedOnlyTitle, { exact: true })).toBeVisible();
     await expect(frame.locator('iframe')).toHaveCount(0);
-    await expect(frame.getByRole('link')).toHaveCount(0);
+    const download = frame.getByRole('link', { name: labels.primaryAction.document });
+    await expect(download).toHaveAttribute('href', firstDocument.downloadUrl);
+    await expect(download).toHaveAttribute('download', firstDocument.downloadFileName);
 
     // El código del formato aparece una sola vez en el panel (badge mono), también con la vista previa abierta.
     await expect(scope.getByText(firstDocument.code, { exact: true })).toHaveCount(1);
@@ -89,7 +92,7 @@ test.describe('Detalle de la actividad: ficha técnica y vista previa', () => {
     await closeSheet(scope, testInfo);
     scope = await openTask(page, secondDocument, testInfo);
     await expect(previewToggle(scope, secondDocument)).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('[data-slot="pdf-preview"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="document-preview"]')).toHaveCount(0);
 
     // Volver a la primera tampoco la reabre.
     await closeSheet(scope, testInfo);

@@ -1,6 +1,7 @@
 ---
 import { site } from '@core/config/site';
 import { cn } from '@core/lib/cn';
+import Carousel from '@core/ui/molecules/Carousel.astro';
 import { StepStrip } from '@core/ui/molecules/StepStrip';
 import { cardSurface } from '@core/ui/tokens';
 import type { SafetyConceptsSection, UnsafeReportChannel } from '@modules/sst/domain/types';
@@ -16,7 +17,7 @@ const { channel, concepts } = Astro.props;
 ---
 
 <!--
-  Escritorio (lg): grid de 12 columnas. Izquierda (7): título, descripción, "¿Cómo funciona?", ejemplos y conceptos.
+  Escritorio (lg): grid de 12 columnas. Izquierda (7): título, descripción, "¿Cómo funciona?", ejemplos (carrusel) y conceptos.
   Derecha (5): la tarjeta de reporte (QR + "Reportar ahora"), fija al hacer scroll y alineada arriba con el título.
   Móvil: el orden del DOM; la tarjeta va justo después del título, con "Reportar ahora" visible sin scroll.
 -->
@@ -39,18 +40,9 @@ const { channel, concepts } = Astro.props;
       <StepStrip items={channel.howItWorks} labelledBy="report-how-it-works" className="mt-3 sm:mt-4" />
     </section>
 
-    <section aria-labelledby="report-examples" class={cn(cardSurface, 'mt-4 p-4 md:p-5')}>
+    <section aria-labelledby="report-examples" class="mt-6">
       <h2 id="report-examples" class="text-sm font-medium text-zinc-900">{channel.examplesTitle}</h2>
-      <ul class="mt-3 grid gap-x-6 gap-y-2 text-sm text-zinc-700 lg:grid-cols-2">
-        {
-          channel.examples.map((example) => (
-            <li class="flex items-start gap-2.5">
-              <span aria-hidden="true" class="mt-2 size-1.5 shrink-0 rounded-[1px] bg-red-500" />
-              <span>{example}</span>
-            </li>
-          ))
-        }
-      </ul>
+      <Carousel id="ejemplos-reporte" label={channel.examplesTitle} items={channel.examples} tone="danger" class="mt-3" />
     </section>
 
     <div class="mt-8">

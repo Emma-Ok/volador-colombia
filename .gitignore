@@ -5,6 +5,7 @@ dist/
 
 # dependencies
 node_modules/
+.pnpm-store/
 
 # logs
 npm-debug.log*
@@ -36,6 +37,7 @@ blob-report/
 claude/
 CLAUDE.md
 docs/decisions/
+docs/formularios-sst/
 
 # metadatos de Windows al copiar archivos desde descargas
 *:Zone.Identifier

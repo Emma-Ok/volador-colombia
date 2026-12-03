@@ -484,7 +484,7 @@ export function InductionWizard({ program, quickLinks }: InductionWizardProps) {
       <PreviewToggle activity={activity} labels={labels} open={previewOpen} onToggle={() => togglePreview(activity.id)} />
     ) : undefined;
   const previewPanelFor = (activity: Activity) =>
-    activity.kind === 'document' ? <DocumentPreviewPanel activity={activity} labels={labels} open={previewOpen} /> : null;
+    activity.kind === 'document' ? <DocumentPreviewPanel activity={activity} labels={labels} viewer={program.documentViewer} open={previewOpen} /> : null;
   const factsFor = (activity: Activity) => (
     <ActivityFacts
       activity={activity}

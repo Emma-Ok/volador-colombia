@@ -1,0 +1,10 @@
+# Cabeceras para Cloudflare Pages / Workers (assets estáticos).
+# Sin X-Frame-Options ni CSP frame-src: bloquearían los visores embebidos de Google Drive y Canva.
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

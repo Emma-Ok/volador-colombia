@@ -1,0 +1,162 @@
+---
+import { cn } from '@core/lib/cn';
+import { Icon } from '@core/ui/icons/Icon';
+import { focusRing } from '@core/ui/tokens';
+
+interface Props {
+  /** `id` del riel (destino de `aria-controls` de las flechas). */
+  readonly id: string;
+  /** Nombre accesible de la región. */
+  readonly label: string;
+  readonly items: readonly string[];
+  /** Marcador de cada tarjeta: `danger` (riesgo, rojo) o `neutral`. */
+  readonly tone?: 'danger' | 'neutral';
+  /**
+   * Hasta dónde sangra el riel para que la siguiente tarjeta asome hasta el borde:
+   * `page` (margen del `Container`: 20/32px, sin sangrado desde `lg`) o `card` (padding `p-4` de una tarjeta).
+   */
+  readonly bleed?: 'page' | 'card';
+  readonly class?: string;
+}
+
+const { id, label, items, tone = 'neutral', bleed = 'page', class: className } = Astro.props;
+const total = items.length;
+const arrowClass = cn(
+  'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-40',
+  focusRing,
+);
+---
+
+<!--
+  Carrusel horizontal solo con CSS (scroll-snap): funciona sin JS y con el gesto del pulgar. El script añade las
+  flechas de escritorio (lg), el indicador "2 / 6" y las teclas ← → Inicio Fin con el riel enfocado.
+  Barra de desplazamiento oculta, pero el riel es enfocable y navegable con teclado.
+-->
+<div
+  data-carousel
+  role="region"
+  aria-roledescription="carrusel"
+  aria-label={label}
+  class={cn(bleed === 'card' ? '@container' : undefined, className)}
+>
+  <ul
+    id={id}
+    role="list"
+    tabindex="0"
+    data-carousel-track
+    class={cn(
+      'relative flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2',
+      '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+      bleed === 'page'
+        ? '-mx-5 scroll-px-5 px-5 md:-mx-8 md:scroll-px-8 md:px-8 lg:mx-0 lg:scroll-px-0 lg:px-0'
+        : '-mx-4 scroll-px-4 px-4',
+      'rounded-lg',
+      focusRing,
+    )}
+  >
+    {
+      items.map((item) => (
+        <li
+          data-carousel-item
+          class={cn(
+            'flex shrink-0 snap-start items-start gap-2.5 rounded-lg border border-zinc-200 p-3 text-sm text-zinc-700',
+            bleed === 'page'
+              ? 'w-[78%] bg-white sm:w-[45%] lg:w-[30%]'
+              : 'w-[78%] bg-zinc-50 @sm:w-[60%] @lg:w-[45%]',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            class={cn('mt-2 size-1.5 shrink-0 rounded-[1px]', tone === 'danger' ? 'bg-red-500' : 'bg-zinc-400')}
+          />
+          <span>{item}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <div class="mt-1 flex min-h-8 items-center justify-between gap-2">
+    <p data-carousel-status aria-hidden="true" class="font-mono text-xs text-zinc-500 tabular-nums">
+      1 / {total}
+    </p>
+    <div class="hidden items-center gap-1 lg:flex">
+      <button
+        type="button"
+        data-carousel-prev
+        aria-controls={id}
+        aria-label="Ver anterior"
+        disabled
+        class={arrowClass}
+      >
+        <Icon name="chevron-left" />
+      </button>
+      <button
+        type="button"
+        data-carousel-next
+        aria-controls={id}
+        aria-label="Ver siguiente"
+        class={arrowClass}
+      >
+        <Icon name="chevron-right" />
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function setup(root: HTMLElement): void {
+    const track = root.querySelector<HTMLElement>('[data-carousel-track]');
+    const prev = root.querySelector<HTMLButtonElement>('[data-carousel-prev]');
+    const next = root.querySelector<HTMLButtonElement>('[data-carousel-next]');
+    const status = root.querySelector<HTMLElement>('[data-carousel-status]');
+    if (!track || !prev || !next || !status) return;
+    const items = (): HTMLElement[] => Array.from(track.querySelectorAll<HTMLElement>('[data-carousel-item]'));
+
+    // Distancia entre dos tarjetas (ancho + gap): lo que avanza una flecha o una tecla.
+    const step = (): number => {
+      const [first, second] = items();
+      return first && second ? second.offsetLeft - first.offsetLeft : track.clientWidth;
+    };
+
+    let frame = 0;
+    const update = (): void => {
+      frame = 0;
+      const max = track.scrollWidth - track.clientWidth;
+      const atStart = track.scrollLeft <= 1;
+      const atEnd = track.scrollLeft >= max - 1;
+      prev.disabled = atStart;
+      next.disabled = atEnd;
+      const total = items().length;
+      const index = atEnd ? total : Math.min(total, Math.round(track.scrollLeft / Math.max(1, step())) + 1);
+      status.textContent = `${index} / ${total}`;
+    };
+    const schedule = (): void => {
+      if (frame === 0) frame = requestAnimationFrame(update);
+    };
+    const behavior = (): ScrollBehavior => (reducedMotion.matches ? 'auto' : 'smooth');
+    const go = (direction: 1 | -1): void => track.scrollBy({ left: direction * step(), behavior: behavior() });
+
+    prev.addEventListener('click', () => go(-1));
+    next.addEventListener('click', () => go(1));
+    track.addEventListener('scroll', schedule, { passive: true });
+    track.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const keys: Record<string, () => void> = {
+        ArrowRight: () => go(1),
+        ArrowLeft: () => go(-1),
+        Home: () => track.scrollTo({ left: 0, behavior: behavior() }),
+        End: () => track.scrollTo({ left: track.scrollWidth, behavior: behavior() }),
+      };
+      const action = keys[event.key];
+      if (!action) return;
+      event.preventDefault();
+      action();
+    });
+    // Cambios de ancho (rotar el celular, abrir un acordeón que estaba plegado).
+    new ResizeObserver(schedule).observe(track);
+    update();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-carousel]').forEach(setup);
+</script>

@@ -44,3 +44,24 @@ export const driveVideos = {
   policies: driveVideo('Socialización de políticas', '1AKmxcjSOdhCi21AOXvQcfryMUYX3Vt-C'),
   unsafeActs: driveVideo('Reporte de actos y condiciones inseguras', '1ls2z4qesG26p_n2HwGTVLkSyGYrk0h6p'),
 } as const;
+
+/**
+ * Guía de la capacitación IPVRDC (identificación de peligros, valoración de riesgos y determinación de controles):
+ * explica los 4 pasos de la plataforma externa (video, evaluación, ejercicio y certificado) y enlaza a ella.
+ * No coincide con ninguna actividad de la inducción, así que vive en la biblioteca.
+ */
+export const ipvrdcTrainingGuide = {
+  title: 'Capacitación IPVRDC: identificación de peligros y controles',
+  description:
+    'Guía de los 4 pasos en la plataforma: video, evaluación, identificación de peligros y certificado PDF para enviar a SST.',
+  externalUrl: '/docs/sst/capacitacion-ipvrdc.pdf',
+} as const;
+
+/**
+ * Visor en línea de Microsoft Office para los formatos Word/Excel. Lee el archivo desde su URL pública,
+ * así que solo funciona en el sitio publicado (no en localhost).
+ */
+export const officeOnlineViewer = {
+  embedUrlPrefix: 'https://view.officeapps.live.com/op/embed.aspx?src=',
+  pageUrlPrefix: 'https://view.officeapps.live.com/op/view.aspx?src=',
+} as const;

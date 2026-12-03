@@ -44,13 +44,31 @@ interface BaseActivity {
   readonly meta?: ActivityMeta;
 }
 
+/** Tipo real del archivo de un formato: define la vista previa y la etiqueta "Word · 44 KB". */
+export type DocumentFileType = 'pdf' | 'docx' | 'xlsx';
+
 export interface DocumentActivity extends BaseActivity {
   readonly kind: 'document';
   readonly code: string;
+  /** Ruta pública del archivo (`/docs/sst/<slug>.<ext>`). */
   readonly downloadUrl: string;
+  readonly fileType: DocumentFileType;
+  /** Peso del archivo en bytes (una prueba lo compara con el archivo publicado). */
+  readonly fileSizeBytes: number;
+  /** Nombre legible con el que se guarda la descarga (atributo `download`). */
+  readonly downloadFileName: string;
   readonly requiresSignature: boolean;
-  /** `true` mientras el PDF no esté publicado en `public/docs/`: la vista previa muestra "Formato en preparación". */
+  /** `true` mientras el archivo no esté publicado en `public/docs/`: la vista previa muestra "Formato en preparación". */
   readonly isPlaceholder?: boolean;
+}
+
+/**
+ * Visor en línea de Office (Word/Excel). Recibe la URL absoluta y pública del archivo, codificada, al final:
+ * `embed` va en un iframe y `page` se abre en pestaña nueva.
+ */
+export interface OfficeViewer {
+  readonly embedUrlPrefix: string;
+  readonly pageUrlPrefix: string;
 }
 
 export interface VideoActivity extends BaseActivity {
@@ -124,7 +142,19 @@ export interface DocumentPreviewLabels {
   /** Fallback: el PDF aún es un marcador. */
   readonly placeholderTitle: string;
   readonly placeholderDescription: string;
+  /** Word/Excel en desarrollo o en la red local: el visor de Office solo lee archivos publicados en internet. */
+  readonly publishedOnlyTitle: string;
+  readonly publishedOnlyDescription: string;
   readonly loading: string;
+}
+
+/** Video incrustado: pantalla completa sin salir del portal y respaldo en el proveedor. */
+export interface VideoFrameLabels {
+  readonly fullscreen: string;
+  /** Nombre accesible de la X que cierra la pantalla completa. */
+  readonly exitFullscreen: string;
+  /** Enlace secundario al proveedor ("¿No carga? Abrir en Drive"). */
+  readonly openInProvider: string;
 }
 
 /** Barra Anterior / Siguiente del detalle. */
@@ -154,8 +184,11 @@ export interface SidebarLabels {
 
 export interface InductionLabels {
   readonly signatureNotice: string;
-  /** Acción principal por tipo: "Descargar formato", "Ver video", "Abrir formulario"… */
-  readonly primaryAction: Readonly<Record<ActivityKind, string>>;
+  /**
+   * Acción principal por tipo: "Descargar formato", "Ver presentación", "Abrir formulario". El video no tiene:
+   * se ve en el visor (con "Pantalla completa") y abrirlo en Drive es un enlace secundario.
+   */
+  readonly primaryAction: Readonly<Record<Exclude<ActivityKind, 'video'>, string>>;
   /** Texto explicativo de la hoja de un formulario. */
   readonly formExplanation: string;
   /** Aviso al volver al portal tras abrir un formulario. */
@@ -183,6 +216,9 @@ export interface InductionLabels {
   readonly selectTaskHint: string;
   readonly openExternal: string;
   readonly embedFallbackHint: string;
+  readonly video: VideoFrameLabels;
+  /** Tipo de archivo de un formato, junto a "Descargar formato" ("Word · 44 KB"). */
+  readonly fileTypes: Readonly<Record<DocumentFileType, string>>;
   readonly close: string;
   /** Barra de acción inferior. `{title}` y `{order}` según el caso. */
   readonly dock: {
@@ -220,6 +256,8 @@ export interface InductionProgram {
   readonly intro: string;
   readonly steps: readonly InductionStep[];
   readonly metaDefaults: ActivityMetaDefaults;
+  /** Visor de los formatos Word/Excel. */
+  readonly documentViewer: OfficeViewer;
   readonly completion: {
     /** Fragmento de URL del resumen final (`#resumen`). */
     readonly anchor: string;
@@ -271,7 +309,7 @@ export interface UnsafeReportChannel {
   readonly examplesTitle: string;
   /** QR oficial (ruta pública), servido tal cual en "Descargar QR". */
   readonly qrImageSrc: string;
-  /** Copia liviana del QR para mostrar (WebP) y su respaldo (PNG), generadas con `npm run qr:display`. */
+  /** Copia liviana del QR para mostrar (WebP) y su respaldo (PNG), generadas con `pnpm qr:display`. */
   readonly qrDisplaySrc: string;
   readonly qrDisplayFallbackSrc: string;
   /** Nombre del archivo al descargar el QR oficial. */
@@ -311,8 +349,10 @@ export interface UnsafeReportChannel {
 /* Biblioteca de capacitaciones                                        */
 /* ------------------------------------------------------------------ */
 
-export type TrainingResourceKind = 'video' | 'presentation' | 'link';
-export type TrainingProvider = 'drive' | 'canva' | 'youtube' | 'other';
+/** `document`: archivo publicado en el propio portal (`/docs/...`), p. ej. la guía PDF de una capacitación. */
+export type TrainingResourceKind = 'video' | 'presentation' | 'link' | 'document';
+/** `portal`: el recurso se sirve desde este mismo sitio. */
+export type TrainingProvider = 'drive' | 'canva' | 'youtube' | 'portal' | 'other';
 
 export interface TrainingResource {
   readonly id: string;
@@ -343,7 +383,10 @@ export type TrainingLibraryLabelKey =
   | 'filterAll'
   | 'filterGroup'
   | 'comingSoon'
-  | 'embedFallbackHint';
+  | 'embedFallbackHint'
+  | 'fullscreen'
+  | 'exitFullscreen'
+  | 'openInDrive';
 
 export interface TrainingLibrary {
   readonly title: string;

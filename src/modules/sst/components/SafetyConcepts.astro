@@ -1,6 +1,7 @@
 ---
 import { cn } from '@core/lib/cn';
 import { IconBadge } from '@core/ui/atoms/IconBadge';
+import Carousel from '@core/ui/molecules/Carousel.astro';
 import { Icon } from '@core/ui/icons/Icon';
 import { cardSurface } from '@core/ui/tokens';
 import type { SafetyConceptsSection } from '@modules/sst/domain/types';
@@ -14,7 +15,8 @@ const { section } = Astro.props;
 
 <!--
   Conceptos clave: lista compacta en móvil y grid 2×2 de tarjetas desde 768px. El detalle y los ejemplos van en
-  un acordeón nativo (<details>): sin JS, accesible con teclado y lectores de pantalla.
+  un acordeón nativo (<details>): sin JS, accesible con teclado y lectores de pantalla. Los ejemplos de riesgo son
+  un carrusel horizontal que sangra hasta el borde de la tarjeta.
 -->
 <section aria-labelledby="conceptos-clave">
   <h2 id="conceptos-clave" class="text-lg font-semibold tracking-tight text-zinc-900">{section.title}</h2>
@@ -37,14 +39,14 @@ const { section } = Astro.props;
               <div class="flex flex-col gap-2 pt-1 pb-1 text-sm">
                 {concept.detail && <p class="text-zinc-600">{concept.detail}</p>}
                 {concept.examples && (
-                  <ul class="flex flex-col gap-1.5">
-                    {concept.examples.map((example) => (
-                      <li class="flex items-start gap-2.5 text-zinc-600">
-                        <span aria-hidden="true" class="mt-2 size-1.5 shrink-0 rounded-[1px] bg-zinc-400" />
-                        <span>{example}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <Carousel
+                    id={`ejemplos-${concept.id}`}
+                    label={`${section.examplesLabel}: ${concept.term}`}
+                    items={concept.examples}
+                    tone="danger"
+                    bleed="card"
+                    class="mt-1"
+                  />
                 )}
               </div>
             </details>

@@ -1,5 +1,5 @@
 import type { DocumentActivity, InductionProgram } from '@modules/sst/domain/types';
-import { canvaInductionPresentation, driveVideos } from '@modules/sst/data/media.data';
+import { canvaInductionPresentation, driveVideos, officeOnlineViewer } from '@modules/sst/data/media.data';
 
 /**
  * Inducción SG-SST — Proyecto Cobrasco.
@@ -8,7 +8,8 @@ import { canvaInductionPresentation, driveVideos } from '@modules/sst/data/media
  *
  * TODO(datos):
  *  - IDs reales de los videos de Drive: en `media.data.ts` (compartidos con la biblioteca de capacitaciones).
- *  - Subir los PDF a `public/docs/<CODIGO>.pdf` y quitar `isPlaceholder` del formato (activa la vista previa).
+ *  - Formatos oficiales en `public/docs/sst/` (Word/Excel). Si se reemplaza un archivo, actualiza `fileSizeBytes`
+ *    (lo verifica `tests/e2e/formats.spec.ts`).
  *  - Correo del área de SST: agregar `completion.contactEmail` (el resumen final ofrecerá copiarlo).
  *  - Ficha técnica (`meta`): duración real de la presentación, de los videos (`durationMinutes` en `media.data.ts`)
  *    y de los formularios. Mientras no se conozca se muestra "Por confirmar" (no se inventa).
@@ -22,40 +23,44 @@ const documents = [
     id: 'doc-th-for-011',
     code: 'TH-FOR-011',
     title: 'Formato de autorización',
-    downloadUrl: '/docs/TH-FOR-011.pdf',
+    downloadUrl: '/docs/sst/th-for-011-autorizacion-tratamiento-datos-uso-imagen.docx',
+    fileType: 'docx',
+    fileSizeBytes: 39_400,
+    downloadFileName: 'TH-FOR-011 Formato Autorización para el tratamiento de datos personales y uso de imagen.docx',
     requiresSignature: true,
-    // TODO(datos): quitar al subir public/docs/TH-FOR-011.pdf.
-    isPlaceholder: true,
   },
   {
     kind: 'document',
     id: 'doc-sst-for-093',
     code: 'SST-FOR-093',
     title: 'Formato de evaluación',
-    downloadUrl: '/docs/SST-FOR-093.pdf',
+    downloadUrl: '/docs/sst/sst-for-093-evaluacion-induccion-reinduccion.docx',
+    fileType: 'docx',
+    fileSizeBytes: 479_969,
+    downloadFileName: 'SST-FOR-093 Formato de evaluación de inducción y reinducción SG-SST.docx',
     requiresSignature: true,
-    // TODO(datos): quitar al subir public/docs/SST-FOR-093.pdf.
-    isPlaceholder: true,
   },
   {
     kind: 'document',
     id: 'doc-sst-for-011',
     code: 'SST-FOR-011',
     title: 'Matriz de perfil',
-    downloadUrl: '/docs/SST-FOR-011.pdf',
+    downloadUrl: '/docs/sst/sst-for-011-matriz-perfil-sociodemografico.xlsx',
+    fileType: 'xlsx',
+    fileSizeBytes: 157_144,
+    downloadFileName: 'SST-FOR-011 Matriz de perfil sociodemográfico.xlsx',
     requiresSignature: true,
-    // TODO(datos): quitar al subir public/docs/SST-FOR-011.pdf.
-    isPlaceholder: true,
   },
   {
     kind: 'document',
     id: 'doc-sst-for-057',
     code: 'SST-FOR-057',
     title: 'Reporte de condiciones de salud',
-    downloadUrl: '/docs/SST-FOR-057.pdf',
+    downloadUrl: '/docs/sst/sst-for-057-reporte-condiciones-salud.docx',
+    fileType: 'docx',
+    fileSizeBytes: 44_104,
+    downloadFileName: 'SST-FOR-057 Reporte de condiciones de salud.docx',
     requiresSignature: true,
-    // TODO(datos): quitar al subir public/docs/SST-FOR-057.pdf.
-    isPlaceholder: true,
   },
 ] as const satisfies readonly DocumentActivity[];
 
@@ -155,6 +160,7 @@ export const cobrascoInduction = {
     documentMinutes: 3,
     owner: 'SG-SST · Proyecto Cobrasco',
   },
+  documentViewer: officeOnlineViewer,
   completion: {
     anchor: 'resumen',
     title: '¡Completaste la inducción!',
@@ -175,7 +181,6 @@ export const cobrascoInduction = {
     signatureNotice: SIGNATURE_NOTICE,
     primaryAction: {
       document: 'Descargar formato',
-      video: 'Ver video',
       presentation: 'Ver presentación',
       form: 'Abrir formulario',
     },
@@ -206,6 +211,12 @@ export const cobrascoInduction = {
     selectTaskHint: 'Elige una actividad de la lista para ver qué hacer.',
     openExternal: 'Abrir en pestaña nueva',
     embedFallbackHint: '¿No carga? Ábrelo en una pestaña nueva.',
+    video: {
+      fullscreen: 'Pantalla completa',
+      exitFullscreen: 'Salir de pantalla completa',
+      openInProvider: '¿No carga? Abrir en Drive',
+    },
+    fileTypes: { pdf: 'PDF', docx: 'Word', xlsx: 'Excel' },
     close: 'Cerrar',
     dock: {
       continue: 'Continuar: {title}',
@@ -240,6 +251,8 @@ export const cobrascoInduction = {
       unavailableDescription: 'Ábrelo en una pestaña nueva o descárgalo para verlo completo.',
       placeholderTitle: 'Formato en preparación',
       placeholderDescription: 'Mientras se publica, solicítalo al área de SG-SST.',
+      publishedOnlyTitle: 'La vista previa funciona en el sitio publicado',
+      publishedOnlyDescription: 'Aquí puedes descargar el formato para abrirlo en tu equipo.',
       loading: 'Cargando vista previa…',
     },
     navigation: {

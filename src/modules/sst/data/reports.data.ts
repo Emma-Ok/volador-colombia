@@ -5,9 +5,9 @@ import type { UnsafeReportChannel } from '@modules/sst/domain/types';
  * Los componentes no contienen textos de negocio.
  *
  * QR: PNG oficial (`public/images/sst/qr-reportes.png`, 2600px), servido tal cual en "Descargar QR". La tarjeta
- * muestra una copia liviana de 800px (`qr-reportes-display.webp` + PNG de respaldo) generada con `npm run qr:display`.
+ * muestra una copia liviana de 800px (`qr-reportes-display.webp` + PNG de respaldo) generada con `pnpm qr:display`.
  * IMPORTANTE: el QR apunta a `reportUrl` (verificado al decodificarlo). Si cambia el formulario, hay que reemplazar
- * el PNG oficial y volver a correr `npm run qr:display`.
+ * el PNG oficial y volver a correr `pnpm qr:display`.
  */
 export const unsafeReportChannel = {
   title: 'Reporte de actos y condiciones inseguras',

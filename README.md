@@ -17,15 +17,27 @@ canvas-confetti (una ráfaga al completar la inducción). Todo respeta `prefers-
 | `/sst/capacitaciones` | Biblioteca de capacitaciones (presentaciones y videos, solo consulta) |
 | `/sst/reportes` | Canal de reporte: botón "Reportar ahora", QR (tarjeta en escritorio, drawer en móvil) y conceptos clave |
 
-## Desarrollo local (Node ≥ 22.23.4)
+## Desarrollo local (Node ≥ 22.23.4 y pnpm)
+
+El gestor de paquetes es **pnpm**, fijado en `packageManager` de `package.json` y activado con Corepack. Desde
+Node 25, Corepack ya no viene incluido; si falta, instálalo una vez con `npm install -g corepack`.
 
 ```sh
-npm install
-npm run dev       # http://localhost:4321
-npm run check     # astro check (0 errores / 0 warnings)
-npm run build     # astro check && astro build → dist/
-npm run preview
+corepack enable   # una vez: activa pnpm con la versión de packageManager
+pnpm install
+pnpm dev          # http://localhost:4321
+pnpm check        # astro check (0 errores / 0 warnings)
+pnpm build        # astro check && astro build → dist/
+pnpm preview
 ```
+
+Notas de pnpm:
+- No hay scripts de build que aprobar: la única dependencia con binario nativo es `sharp`, que usa el
+  precompilado de `@img/sharp-*` y no ejecuta scripts de instalación.
+- `sharp` está declarada como `devDependency` (misma versión que trae Astro) porque la usa
+  `scripts/qr-display.mjs`; con pnpm, un paquete no declarado no es accesible.
+- `pnpm-workspace.yaml` lo genera pnpm: excluye `tailwind-merge@3.7.3` de la política de antigüedad mínima de
+  versiones (`minimumReleaseAgeExclude`).
 
 ## Con Docker Desktop
 
@@ -33,40 +45,74 @@ El portal de producción (nginx) es el servicio por defecto y queda corriendo de
 (`restart: unless-stopped`): vuelve a levantarse solo al reiniciar Docker Desktop o el equipo.
 
 ```sh
-npm run docker:up     # build + levanta el portal → http://localhost:8080 (healthcheck cada 30 s)
-npm run docker:logs   # logs en vivo del portal
-npm run docker:down   # detiene y elimina el portal
+pnpm docker:up     # build + levanta el portal → http://localhost:8080 (healthcheck cada 30 s)
+pnpm docker:logs   # logs en vivo del portal
+pnpm docker:down   # detiene y elimina el portal
 
-npm run docker:dev    # desarrollo con hot reload → http://localhost:4321 (perfil "dev")
+pnpm docker:dev    # desarrollo con hot reload → http://localhost:4321 (perfil "dev")
 docker compose --profile dev down   # detiene también el contenedor de desarrollo
 ```
 
-Equivalentes sin npm: `docker compose up -d --build portal-prod` y `docker compose --profile dev up -d portal-dev`.
+La imagen usa `node:22-alpine` con Corepack y `pnpm install --frozen-lockfile`; copia primero
+`package.json`, `pnpm-lock.yaml` y `pnpm-workspace.yaml` para reutilizar la capa de dependencias.
+
+Equivalentes sin pnpm: `docker compose up -d --build portal-prod` y `docker compose --profile dev up -d portal-dev`.
 Estado y salud: `docker ps` muestra `volador-portal-prod` como `healthy`.
 
 El servicio `portal-dev` monta el código como volumen y usa sondeo de archivos
 (`CHOKIDAR_USEPOLLING=true`) para que el hot reload funcione en Windows/macOS. Mientras esté activo ocupa el
-puerto 4321, el mismo que usan las pruebas E2E: detenlo antes de ejecutar `npm run test:e2e`.
+puerto 4321, el mismo que usan las pruebas E2E: detenlo antes de ejecutar `pnpm test:e2e`.
 
 ### Acceso desde el celular (misma red Wi-Fi)
 
 Abre `http://<IP-local-del-equipo>:8080`. En Windows la IP se consulta con `ipconfig` (adaptador Wi-Fi o
 Ethernet, campo "Dirección IPv4"). Si no carga, permite el puerto 8080 en el Firewall de Windows.
 
+## Despliegue en Cloudflare
+
+Sitio estático (Cloudflare Pages o Workers con assets estáticos):
+
+| Ajuste | Valor |
+| --- | --- |
+| Build command | `pnpm build` |
+| Build output directory | `dist` |
+| Variable de entorno | `NODE_VERSION=22.23.4` (lo que exige `engines`) |
+
+- Cloudflare detecta pnpm por el `pnpm-lock.yaml` (y la versión por `packageManager`); no hace falta configurarlo.
+- `public/_headers` se copia a `dist/_headers`:
+  - Caché de un año e inmutable para `/_astro/*` (archivos con hash).
+  - Cabeceras de seguridad para todo el sitio: `nosniff`, `Referrer-Policy` y `Permissions-Policy` sin cámara,
+    micrófono ni ubicación.
+  - A propósito no hay `X-Frame-Options` ni CSP de `frame-src`, que bloquearían los visores embebidos de
+    Google Drive y Canva.
+- La página 404 se genera como `dist/404.html` y Cloudflare la sirve automáticamente.
+- `astro.config.mjs` define `site` con la URL de producción
+  (`https://volador-colombia.emmanuel-bustamante.workers.dev`); la variable `PUBLIC_SITE_URL` la reemplaza si el
+  portal cambia de dominio. El visor de Office de los formatos Word/Excel la usa para leer el archivo publicado,
+  por eso en `localhost` la vista previa muestra un aviso y la descarga.
+- Los formatos oficiales viven en `public/docs/sst/` (Word/Excel) y se sirven con su `Content-Type` por
+  extensión; `_headers` no los bloquea (solo `nosniff`).
+
 ## Pruebas E2E y QA visual (Playwright)
 
 ```sh
-npx playwright install chromium            # una vez
-sudo npx playwright install-deps chromium  # una vez en Linux/WSL: librerías del sistema para Chromium
-npm run test:e2e                           # build + preview + 2 proyectos: mobile (360x740) y desktop (1280x800)
-npm run test:e2e:ui                        # modo interactivo
+pnpm exec playwright install chromium                 # una vez
+sudo pnpm exec playwright install-deps chromium       # una vez en Linux/WSL: librerías del sistema para Chromium
+pnpm test:e2e                                         # build + preview + 2 proyectos: mobile (360x740) y desktop (1280x800)
+pnpm test:e2e:ui                                      # modo interactivo
 ```
 
-Sin permisos de administrador, la misma suite corre en la imagen oficial de Playwright (Linux):
+Sin permisos de administrador, la misma suite corre en la imagen oficial de Playwright (Linux). Esa imagen trae
+Node 26 sin Corepack: se instala en una carpeta temporal del contenedor. `pnpm_config_verify_deps_before_run=false`
+evita que pnpm reinstale el `node_modules` del equipo con otro store:
 
 ```sh
 docker run --rm --ipc=host --init --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.65.2-noble npx playwright test
+  -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 -e pnpm_config_verify_deps_before_run=false \
+  -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.65.2-noble sh -c '\
+    mkdir -p /tmp/bin && npm i -g --silent --prefix /tmp/corepack corepack && \
+    /tmp/corepack/bin/corepack enable --install-directory /tmp/bin pnpm && \
+    PATH=/tmp/bin:$PATH pnpm test:e2e'
 ```
 
 Las capturas para revisión humana (cada página, cada paso de la inducción, la tarea abierta, el resumen final,
@@ -94,7 +140,7 @@ códigos de formato.
 - Marca (`src/core/config/site.ts`): logotipo en `public/images/brand/logo.svg` (o `.png`). Mientras no exista,
   se muestra el monograma "VC" sobre el verde Volador.
 - QR del canal de reportes: PNG oficial en `public/images/sst/qr-reportes.png` (se descarga tal cual; reemplazarlo
-  si cambia `reportUrl`). Después de reemplazarlo, `npm run qr:display` regenera la copia liviana que se muestra.
+  si cambia `reportUrl`). Después de reemplazarlo, `pnpm qr:display` regenera la copia liviana que se muestra.
 
 ## Estructura
 

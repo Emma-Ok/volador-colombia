@@ -1,7 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { cn } from '@core/lib/cn';
 import { canEmbedPdf } from '@core/lib/device';
 import { Button } from '@core/ui/atoms/Button';
-import type { MediaItem } from '@modules/sst/domain/types';
+import { useFullscreenStage } from '@core/ui/hooks/useFullscreenStage';
+import { Icon } from '@core/ui/icons/Icon';
+import { focusRing } from '@core/ui/tokens';
+import type { MediaItem, VideoFrameLabels } from '@modules/sst/domain/types';
 
 /** Por qué no se muestra un PDF incrustado. */
 export type PdfFallbackReason = 'placeholder' | 'unsupported' | 'failed';
@@ -12,6 +16,11 @@ export interface EmbedFrameProps {
   readonly fallbackHint: string;
   /** Si se define, añade un botón outline para abrir en pestaña nueva (algunos proveedores bloquean el embed). */
   readonly openExternalLabel?: string;
+  /**
+   * Video: debajo, "Pantalla completa" (sin salir del portal) y, como respaldo secundario, el enlace al proveedor
+   * ("¿No carga? Abrir en Drive"). Reemplaza al aviso y al botón de pestaña nueva.
+   */
+  readonly video?: VideoFrameLabels | undefined;
 }
 
 export interface PdfFrameProps {
@@ -26,12 +35,16 @@ export interface PdfFrameProps {
 
 export type MediaFrameProps = EmbedFrameProps | PdfFrameProps;
 
+/** `allow` del iframe del proveedor: reproducción, su propio botón de pantalla completa e imagen en imagen. */
+const EMBED_ALLOW = 'autoplay; fullscreen; picture-in-picture';
+
 /**
  * Visor incrustado dentro del panel de detalle, del drawer o del diálogo.
  * `embed` (por defecto): video o presentación en 16:9. `pdf`: vista previa de un formato en 4:3, con respaldo.
  */
 export function MediaFrame(props: MediaFrameProps) {
   if (props.kind === 'pdf') return <PdfFrame {...props} />;
+  if (props.video) return <VideoStage media={props.media} labels={props.video} />;
   const { media, fallbackHint, openExternalLabel } = props;
   return (
     <div>
@@ -40,7 +53,7 @@ export function MediaFrame(props: MediaFrameProps) {
           key={media.id}
           src={media.embedUrl}
           title={media.title}
-          allow="fullscreen"
+          allow={EMBED_ALLOW}
           allowFullScreen
           loading="lazy"
           referrerPolicy="strict-origin-when-cross-origin"
@@ -54,6 +67,90 @@ export function MediaFrame(props: MediaFrameProps) {
             {openExternalLabel}
           </Button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Video con pantalla completa propia. El iframe nunca cambia de lugar en el DOM (se recargaría): lo que cambia es
+ * el escenario que lo envuelve, que pasa de la tarjeta 16:9 a una capa negra con el video centrado (máx. 16:9).
+ */
+function VideoStage({ media, labels }: { readonly media: MediaItem; readonly labels: VideoFrameLabels }) {
+  const { stageRef, triggerRef, closeRef, mode, expanded, enter, exit } = useFullscreenStage<HTMLDivElement>();
+  const [iframe, setIframe] = useState<HTMLIFrameElement | null>(null);
+
+  return (
+    <div>
+      <div
+        ref={stageRef}
+        data-video-stage
+        data-mode={mode}
+        // vaul: arrastrar sobre el video no mueve la hoja que lo contiene.
+        data-vaul-no-drag
+        role={expanded ? 'dialog' : undefined}
+        aria-modal={expanded ? true : undefined}
+        aria-label={expanded ? `${labels.fullscreen}: ${media.title}` : undefined}
+        className={cn(
+          expanded
+            ? 'fixed inset-0 z-[70] m-0 flex h-dvh max-h-none w-dvw max-w-none items-center justify-center overscroll-contain border-0 bg-black p-0'
+            : 'relative aspect-video overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100',
+        )}
+      >
+        {/* Guardas de foco: con la capa abierta, Tab recorre solo la X y el video. */}
+        {expanded && <span tabIndex={0} data-focus-guard onFocus={() => iframe?.focus()} />}
+        {expanded && (
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={exit}
+            className={cn(
+              'absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10',
+              'flex size-11 cursor-pointer items-center justify-center rounded-lg bg-white/15 text-white',
+              'transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none',
+            )}
+          >
+            <Icon name="x" label={labels.exitFullscreen} className="size-5" />
+          </button>
+        )}
+        <div className={expanded ? 'aspect-video max-h-full w-full max-w-[calc(100dvh*16/9)]' : 'size-full'}>
+          <iframe
+            ref={setIframe}
+            key={media.id}
+            src={media.embedUrl}
+            title={media.title}
+            allow={EMBED_ALLOW}
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="size-full"
+          />
+        </div>
+        {expanded && <span tabIndex={0} data-focus-guard onFocus={() => closeRef.current?.focus()} />}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <Button
+          ref={triggerRef}
+          variant="outline"
+          size="sm"
+          icon="maximize"
+          aria-haspopup="dialog"
+          onClick={() => void enter()}
+        >
+          {labels.fullscreen}
+        </Button>
+        <a
+          href={media.externalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            'inline-flex min-h-11 items-center gap-1 rounded-md text-xs text-zinc-500 underline-offset-4 hover:text-zinc-900 hover:underline desk:min-h-8',
+            focusRing,
+          )}
+        >
+          {labels.openInProvider}
+          <Icon name="external" className="size-3.5" />
+        </a>
       </div>
     </div>
   );
@@ -110,7 +207,8 @@ function PdfFrame({ media, isPlaceholder, loadingLabel, renderFallback }: PdfFra
 
   return (
     <div
-      data-slot="pdf-preview"
+      data-slot="document-preview"
+      data-viewer="pdf"
       data-state={state.kind === 'fallback' ? state.reason : state.kind}
       className="aspect-[4/3] overflow-hidden rounded-md border border-zinc-200 bg-zinc-50"
     >

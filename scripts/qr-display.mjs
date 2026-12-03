@@ -2,7 +2,7 @@
  * Genera la versión liviana del QR oficial para mostrar en /sst/reportes:
  *   public/images/sst/qr-reportes.png (oficial, 2600px)  →  qr-reportes-display.webp + qr-reportes-display.png (800px)
  * El PNG oficial no se toca: se sigue sirviendo en "Descargar QR".
- * Uso: `npm run qr:display` (cada vez que se reemplace el PNG oficial). Usa `sharp`, que ya trae Astro.
+ * Uso: `pnpm qr:display` (cada vez que se reemplace el PNG oficial). Usa `sharp` (devDependency, misma versión que trae Astro).
  */
 import sharp from 'sharp';
 import { statSync } from 'node:fs';

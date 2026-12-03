@@ -16,6 +16,7 @@ const kindIcon: Record<TrainingResourceKind, IconName> = {
   video: 'film',
   presentation: 'presentation',
   link: 'link',
+  document: 'file-text',
 };
 
 /**
@@ -99,14 +100,26 @@ export function TrainingCard({ resource, library, onView }: TrainingCardProps) {
         <button type="button" disabled aria-label={labels.comingSoon} className="absolute inset-0 cursor-not-allowed md:hidden" />
       ) : (
         <>
-          <button
-            type="button"
-            aria-label={canEmbed ? viewLabel : labels.openExternal}
-            aria-describedby={titleId}
-            aria-haspopup={canEmbed ? 'dialog' : undefined}
-            onClick={() => (canEmbed ? onView(resource) : window.open(resource.externalUrl, '_blank', 'noopener,noreferrer'))}
-            className={cn('absolute inset-0 cursor-pointer rounded-xl md:hidden', focusRing)}
-          />
+          {canEmbed ? (
+            <button
+              type="button"
+              aria-label={viewLabel}
+              aria-describedby={titleId}
+              aria-haspopup="dialog"
+              onClick={() => onView(resource)}
+              className={cn('absolute inset-0 cursor-pointer rounded-xl md:hidden', focusRing)}
+            />
+          ) : (
+            // Sin visor: la fila es un enlace real (funciona sin JS y se puede abrir con el menú del navegador).
+            <a
+              href={resource.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={labels.openExternal}
+              aria-describedby={titleId}
+              className={cn('absolute inset-0 rounded-xl md:hidden', focusRing)}
+            />
+          )}
           {canEmbed && (
             <a
               href={resource.externalUrl}

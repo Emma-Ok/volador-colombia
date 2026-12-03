@@ -136,10 +136,11 @@ test.describe('Inducción SG-SST como asistente guiado', () => {
     // El código de formato aparece una sola vez en el detalle: en el badge mono.
     await expect(scope.getByText(firstDocument.code, { exact: true })).toHaveCount(1);
     await expect(scope.getByText(labels.signatureNotice)).toBeVisible();
-    await expect(scope.getByRole('link', { name: labels.primaryAction.document })).toHaveAttribute(
-      'href',
-      firstDocument.downloadUrl,
-    );
+    const download = scope.getByRole('link', { name: labels.primaryAction.document });
+    await expect(download).toHaveAttribute('href', firstDocument.downloadUrl);
+    await expect(download).toHaveAttribute('download', firstDocument.downloadFileName);
+    // Tipo y peso junto a la descarga ("Word · 39 KB"), asociados como descripción del enlace.
+    await expect(download).toHaveAccessibleDescription(/^Word · \d+ KB$/);
 
     await confirmButton(scope, firstDocument).click();
     await expectProgress(page, 1);
@@ -169,12 +170,14 @@ test.describe('Inducción SG-SST como asistente guiado', () => {
     const iframe = scope.locator('iframe');
     await expect(iframe).toHaveAttribute('src', playableVideo.embedUrl);
     await expect(iframe).toHaveAttribute('title', playableVideo.title);
-    await expect(iframe).toHaveAttribute('allow', /fullscreen/);
+    await expect(iframe).toHaveAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+    await expect(iframe).toHaveAttribute('allowfullscreen', '');
     const box = await iframe.boundingBox();
     expect(box).not.toBeNull();
     if (box) expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
-    // La acción principal ("Ver video") abre en pestaña nueva: respaldo si el proveedor bloquea el embed.
-    const external = scope.getByRole('link', { name: labels.primaryAction.video });
+    await expect(scope.getByRole('button', { name: labels.video.fullscreen })).toBeVisible();
+    // Drive queda como respaldo secundario (enlace pequeño), no como acción principal.
+    const external = scope.getByRole('link', { name: labels.video.openInProvider });
     await expect(external).toHaveAttribute('href', playableVideo.externalUrl);
     await expect(external).toHaveAttribute('target', '_blank');
     await expect(external).toHaveAttribute('rel', /noopener/);
@@ -208,7 +211,7 @@ test.describe('Inducción SG-SST como asistente guiado', () => {
       await expect(row).not.toContainText(labels.unavailable);
       const scope = await openTask(page, video, testInfo);
       await expect(scope.locator('iframe')).toHaveAttribute('src', `https://drive.google.com/file/d/${id}/preview`);
-      await expect(scope.getByRole('link', { name: labels.primaryAction.video })).toHaveAttribute(
+      await expect(scope.getByRole('link', { name: labels.video.openInProvider })).toHaveAttribute(
         'href',
         `https://drive.google.com/file/d/${id}/view`,
       );

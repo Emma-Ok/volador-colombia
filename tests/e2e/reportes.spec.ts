@@ -232,9 +232,14 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
     const link = bar.getByRole('link', { name: channel.ctaLabel });
     await expect(link).toHaveAttribute('href', FORM_URL);
     await expect(link).toHaveAttribute('target', '_blank');
-    const box = await bar.boundingBox();
-    const viewport = page.viewportSize();
-    if (box && viewport) expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(1);
+    // Pegada al borde inferior una vez termina la entrada (slide de 8px, 200ms).
+    const viewportHeight = page.viewportSize()?.height ?? 0;
+    await expect
+      .poll(async () => {
+        const box = await bar.boundingBox();
+        return box ? Math.abs(box.y + box.height - viewportHeight) : Number.POSITIVE_INFINITY;
+      })
+      .toBeLessThanOrEqual(1);
     // El pie de página no queda tapado: hay espacio reservado al final.
     await expect(page.getByRole('contentinfo')).toBeInViewport();
     await page.evaluate(() => window.scrollTo(0, 0));

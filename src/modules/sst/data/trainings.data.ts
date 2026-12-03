@@ -1,5 +1,5 @@
 import type { TrainingLibrary } from '@modules/sst/domain/types';
-import { canvaInductionPresentation, driveVideos } from '@modules/sst/data/media.data';
+import { canvaInductionPresentation, driveVideos, ipvrdcTrainingGuide } from '@modules/sst/data/media.data';
 
 /**
  * Biblioteca de capacitaciones SG-SST (solo consulta, sin progreso).
@@ -63,7 +63,15 @@ export const sstTrainingLibrary = {
       id: 'capacitaciones-adicionales',
       title: 'Capacitaciones adicionales',
       description: 'Formación complementaria por cargo, tarea o frente de obra.',
-      resources: [],
+      resources: [
+        {
+          id: 'guia-capacitacion-ipvrdc',
+          kind: 'document',
+          provider: 'portal',
+          ...ipvrdcTrainingGuide,
+          tags: ['Peligros', 'Riesgos', 'Certificado'],
+        },
+      ],
     },
   ],
   labels: {
@@ -75,9 +83,12 @@ export const sstTrainingLibrary = {
     filterGroup: 'Filtrar por categoría',
     comingSoon: 'Disponible próximamente',
     embedFallbackHint: '¿No carga? Ábrelo en una pestaña nueva.',
+    fullscreen: 'Pantalla completa',
+    exitFullscreen: 'Salir de pantalla completa',
+    openInDrive: '¿No carga? Abrir en Drive',
   },
-  kindLabels: { video: 'Video', presentation: 'Presentación', link: 'Enlace' },
-  providerLabels: { drive: 'Google Drive', canva: 'Canva', youtube: 'YouTube', other: 'Enlace externo' },
+  kindLabels: { video: 'Video', presentation: 'Presentación', link: 'Enlace', document: 'Guía' },
+  providerLabels: { drive: 'Google Drive', canva: 'Canva', youtube: 'YouTube', portal: 'PDF', other: 'Enlace externo' },
   close: 'Cerrar',
   quickAccessLabel: 'Biblioteca',
 } satisfies TrainingLibrary;

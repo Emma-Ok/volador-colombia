@@ -7,10 +7,8 @@ const canva = first(
   trainingResources.filter((r) => r.provider === 'canva' && r.kind === 'presentation'),
   'presentaciones de Canva',
 );
-const emptyCategory = first(
-  library.categories.filter((c) => c.resources.length === 0),
-  'categorías vacías',
-);
+/** Puede no haber ninguna (todas publicadas): las pruebas del estado vacío se omiten. */
+const emptyCategory = library.categories.find((c) => c.resources.length === 0);
 const filled = library.categories.filter((c) => c.resources.length > 0);
 
 const filters = (page: Page) => page.getByRole('group', { name: labels.filterGroup });
@@ -65,6 +63,8 @@ test.describe('Biblioteca de capacitaciones', () => {
   });
 
   test('una categoría sin recursos muestra el estado vacío', async ({ page }) => {
+    test.skip(emptyCategory === undefined, 'Todas las categorías tienen recursos publicados');
+    if (!emptyCategory) return;
     await chip(page, emptyCategory.title).click();
     const region = categoryRegion(page, emptyCategory.title);
     await expect(region.getByText(labels.empty, { exact: true })).toBeVisible();
@@ -97,6 +97,18 @@ test.describe('Biblioteca de capacitaciones', () => {
     await expect(trigger).toBeFocused();
   });
 
+  test('la guía PDF de la capacitación IPVRDC está en la biblioteca y se sirve como PDF', async ({ page, request }) => {
+    const guide = first(
+      trainingResources.filter((r) => r.kind === 'document'),
+      'guías PDF',
+    );
+    expect(guide.externalUrl).toBe('/docs/sst/capacitacion-ipvrdc.pdf');
+    await expect(resourceCard(page, guide.title)).toBeVisible();
+    const res = await request.get(guide.externalUrl);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('application/pdf');
+  });
+
   test('cada recurso publicado ofrece abrirse en pestaña nueva', async ({ page }) => {
     for (const resource of trainingResources.filter((r) => !r.isPlaceholder)) {
       const link = resourceCard(page, resource.title).getByRole('link', { name: labels.openExternal });
@@ -115,7 +127,9 @@ test.describe('Biblioteca de capacitaciones', () => {
 
   test('sin violaciones serious/critical (axe)', async ({ page }) => {
     expect(await blockingViolations(page)).toEqual([]);
-    await chip(page, emptyCategory.title).click();
+    const lastCategory = library.categories.at(-1);
+    if (!lastCategory) throw new Error('Faltan categorías');
+    await chip(page, (emptyCategory ?? lastCategory).title).click();
     expect(await blockingViolations(page)).toEqual([]);
   });
 });

@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { assertNever } from '@core/lib/assertNever';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
-import type { Activity, InductionLabels } from '@modules/sst/domain/types';
+import { Icon, type IconName } from '@core/ui/icons/Icon';
+import type { Activity, DocumentFileType, InductionLabels } from '@modules/sst/domain/types';
 import { MediaFrame } from '@modules/sst/components/MediaFrame';
+import { documentFileLabel } from '@modules/sst/lib/document-file';
+
+const fileTypeIcon: Readonly<Record<DocumentFileType, IconName>> = {
+  pdf: 'file-pdf',
+  docx: 'file-text',
+  xlsx: 'file-spreadsheet',
+};
 
 /**
  * Detecta el regreso al portal tras abrir el formulario en otra pestaña, para recordar confirmar el envío.
@@ -85,6 +92,7 @@ export function TaskDetailBody({ activity, labels, formReturned }: TaskDetailBod
           <MediaFrame
             media={{ id: activity.id, title: activity.title, embedUrl: activity.embedUrl, externalUrl: activity.externalUrl }}
             fallbackHint={labels.embedFallbackHint}
+            video={activity.kind === 'video' ? labels.video : undefined}
           />
         </div>
       );
@@ -119,29 +127,50 @@ export interface TaskActionsProps {
   readonly secondary?: ReactNode;
 }
 
-/** Acciones de la tarea: primaria (zinc-900) + confirmación outline; completada → badge success y "Deshacer". */
+/**
+ * Acciones de la tarea: primaria (zinc-900) + confirmación outline; completada → badge success y "Deshacer".
+ * El video no tiene acción externa (se ve en el visor, con pantalla completa): su confirmación es la primaria.
+ */
 export function TaskActions({ activity, labels, completed, ready, onToggle, onOpenForm, layout, secondary }: TaskActionsProps) {
   const stacked = layout === 'stacked';
-  const label = labels.primaryAction[activity.kind];
+  const fileMetaId = useId();
   const primary = (() => {
     switch (activity.kind) {
       case 'document':
         return (
-          <Button href={activity.downloadUrl} download icon="download" size="lg" fullWidth={stacked}>
-            {label}
-          </Button>
+          <>
+            <Button
+              href={activity.downloadUrl}
+              download={activity.downloadFileName}
+              icon="download"
+              size="lg"
+              fullWidth={stacked}
+              aria-describedby={fileMetaId}
+            >
+              {labels.primaryAction.document}
+            </Button>
+            <span
+              id={fileMetaId}
+              data-file-meta
+              className={cn('inline-flex items-center gap-1.5 text-xs text-zinc-500', stacked && 'self-center')}
+            >
+              <Icon name={fileTypeIcon[activity.fileType]} />
+              {documentFileLabel(activity, labels.fileTypes)}
+            </span>
+          </>
         );
       case 'video':
+        return null;
       case 'presentation':
         return (
           <Button href={activity.externalUrl} external icon="external" iconPosition="end" size="lg" fullWidth={stacked}>
-            {label}
+            {labels.primaryAction.presentation}
           </Button>
         );
       case 'form':
         return (
           <Button href={activity.formUrl} external icon="external" iconPosition="end" size="lg" fullWidth={stacked} onClick={onOpenForm}>
-            {label}
+            {labels.primaryAction.form}
           </Button>
         );
       default:
@@ -164,7 +193,14 @@ export function TaskActions({ activity, labels, completed, ready, onToggle, onOp
           </Button>
         </div>
       ) : (
-        <Button variant="outline" size="lg" icon="check" disabled={!ready} fullWidth={stacked} onClick={() => onToggle(activity.id)}>
+        <Button
+          variant={primary === null ? 'primary' : 'outline'}
+          size="lg"
+          icon="check"
+          disabled={!ready}
+          fullWidth={stacked}
+          onClick={() => onToggle(activity.id)}
+        >
           {labels.confirm[activity.kind]}
         </Button>
       )}

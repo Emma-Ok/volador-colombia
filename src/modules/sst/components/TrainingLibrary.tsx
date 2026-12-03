@@ -25,8 +25,14 @@ function toMedia(resource: TrainingResource): MediaItem | null {
 export function TrainingLibrary({ library }: TrainingLibraryProps) {
   const { labels, categories } = library;
   const [filter, setFilter] = useState<string>(ALL);
-  const [active, setActive] = useState<MediaItem | null>(null);
-  const close = useCallback(() => setActive(null), []);
+  const [activeResource, setActiveResource] = useState<TrainingResource | null>(null);
+  const active = activeResource ? toMedia(activeResource) : null;
+  const close = useCallback(() => setActiveResource(null), []);
+  const videoLabels = {
+    fullscreen: labels.fullscreen,
+    exitFullscreen: labels.exitFullscreen,
+    openInProvider: labels.openInDrive,
+  };
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
 
   const visible = useMemo(
@@ -89,7 +95,7 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
                       key={resource.id}
                       resource={resource}
                       library={library}
-                      onView={(r) => setActive(toMedia(r))}
+                      onView={(r) => setActiveResource(toMedia(r) ? r : null)}
                     />
                   ))}
                 </ul>
@@ -107,7 +113,12 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
         variant={isDesktop ? 'dialog' : 'drawer'}
       >
         {active && (
-          <MediaFrame media={active} openExternalLabel={labels.openExternal} fallbackHint={labels.embedFallbackHint} />
+          <MediaFrame
+            media={active}
+            openExternalLabel={labels.openExternal}
+            fallbackHint={labels.embedFallbackHint}
+            video={activeResource?.kind === 'video' && activeResource.provider === 'drive' ? videoLabels : undefined}
+          />
         )}
       </DetailSheet>
     </div>

@@ -17,7 +17,7 @@ export default defineConfig({
   webServer: {
     // `--ignore-lock`: Astro 7 pasa `preview` a background cuando detecta un agente de IA,
     // y Playwright necesita el proceso en primer plano (sin efecto en una terminal normal).
-    command: `npm run build && npm run preview -- --port ${PORT} --ignore-lock`,
+    command: `pnpm build && pnpm preview --port ${PORT} --ignore-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !isCI,
     timeout: 180_000,
