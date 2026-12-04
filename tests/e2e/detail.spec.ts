@@ -65,14 +65,12 @@ test.describe('Detalle de la actividad: ficha técnica y vista previa', () => {
     expect(box).not.toBeNull();
     if (box) expect(box.width / box.height).toBeCloseTo(4 / 3, 1);
 
-    // Word/Excel en localhost: el visor de Office no alcanza el archivo. Aviso + descarga, sin iframe.
+    // Word/Excel, también en localhost: el visor de Office recibe la URL del sitio publicado (el visor real se
+    // prueba en `document-access.spec.ts`; aquí está bloqueado por `stubExternalServices`).
     expect(firstDocument.fileType).not.toBe('pdf');
-    await expect(frame).toHaveAttribute('data-state', 'published-only');
-    await expect(frame.getByText(labels.preview.publishedOnlyTitle, { exact: true })).toBeVisible();
-    await expect(frame.locator('iframe')).toHaveCount(0);
-    const download = frame.getByRole('link', { name: labels.primaryAction.document });
-    await expect(download).toHaveAttribute('href', firstDocument.downloadUrl);
-    await expect(download).toHaveAttribute('download', firstDocument.downloadFileName);
+    await expect(frame).toHaveAttribute('data-state', 'ready');
+    const src = await frame.locator('iframe').getAttribute('src');
+    expect(src?.startsWith(program.documentViewer.embedUrlPrefix)).toBe(true);
 
     // El código del formato aparece una sola vez en el panel (badge mono), también con la vista previa abierta.
     await expect(scope.getByText(firstDocument.code, { exact: true })).toHaveCount(1);

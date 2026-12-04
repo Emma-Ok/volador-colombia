@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { assertNever } from '@core/lib/assertNever';
-import { absoluteUrl, isLocalHostname } from '@core/lib/url';
+import { absoluteUrl } from '@core/lib/url';
 import { Button } from '@core/ui/atoms/Button';
 import { MOTION } from '@core/ui/motion/MotionList';
 import { EmptyPreview } from '@core/ui/molecules/EmptyPreview';
@@ -113,9 +113,10 @@ type OfficeState =
   | { readonly kind: 'placeholder' };
 
 /**
- * Word/Excel en el visor de Office. El visor descarga el archivo desde internet con la URL del sitio publicado
- * (`site` en `astro.config.mjs`); en localhost o en la red local no lo alcanza, así que se avisa y se ofrece la
- * descarga. En el celular, además, "Abrir en pestaña nueva" abre el visor completo (más cómodo que el recuadro).
+ * Word/Excel en el visor de Office. El visor descarga el archivo desde internet, así que siempre recibe la URL del
+ * sitio publicado (`site` en `astro.config.mjs`), también cuando el portal corre en localhost o en la red local:
+ * el archivo es el mismo y el visor sí alcanza ese origen. Solo si falta `site` se avisa y se ofrece la descarga.
+ * En el celular, además, "Abrir en pestaña nueva" abre el visor completo (más cómodo que el recuadro).
  */
 function OfficePreview({
   activity,
@@ -137,7 +138,7 @@ function OfficePreview({
     }
     const fileUrl = absoluteUrl(activity.downloadUrl, import.meta.env.SITE);
     setState(
-      fileUrl === undefined || isLocalHostname(window.location.hostname)
+      fileUrl === undefined
         ? { kind: 'published-only' }
         : { kind: 'ready', urls: officeViewerUrls(viewer, fileUrl) },
     );

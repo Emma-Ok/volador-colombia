@@ -88,8 +88,10 @@ Sitio estático (Cloudflare Pages o Workers con assets estáticos):
 - La página 404 se genera como `dist/404.html` y Cloudflare la sirve automáticamente.
 - `astro.config.mjs` define `site` con la URL de producción
   (`https://volador-colombia.emmanuel-bustamante.workers.dev`); la variable `PUBLIC_SITE_URL` la reemplaza si el
-  portal cambia de dominio. El visor de Office de los formatos Word/Excel la usa para leer el archivo publicado,
-  por eso en `localhost` la vista previa muestra un aviso y la descarga.
+  portal cambia de dominio. El visor de Office de los formatos Word/Excel siempre lee el archivo de esa URL
+  (también desde `localhost` o la red local), así que la vista previa solo funciona si producción ya tiene el
+  archivo desplegado. `tests/e2e/document-access.spec.ts` lo verifica sin stubs; contra el sitio desplegado:
+  `PLAYWRIGHT_BASE_URL=https://volador-colombia.emmanuel-bustamante.workers.dev pnpm exec playwright test document-access`.
 - Los formatos oficiales viven en `public/docs/sst/` (Word/Excel) y se sirven con su `Content-Type` por
   extensión; `_headers` no los bloquea (solo `nosniff`).
 
