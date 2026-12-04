@@ -107,8 +107,11 @@ export function DetailSheet({
     );
   }
 
+  // `autoFocus`: vaul cancela por defecto el foco inicial de Radix. El foco se quedaba en el disparador mientras
+  // Radix ocultaba el resto de la página con `aria-hidden` (aviso "Blocked aria-hidden…" de Chrome y un lector de
+  // pantalla apuntando a contenido oculto). Así entra en la hoja, igual que en el Dialog de escritorio.
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
       <DrawerContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} className={cn('bg-white', contentClassName)} {...describedBy}>
         {header(DrawerTitle, DrawerDescription)}
         {body}
