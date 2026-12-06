@@ -1,8 +1,9 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import { calcularHeartbeat, createProgresoService, porcentajeDe } from '../src/services/progresoService.ts';
-import { CURSO, OTRA_EMPRESA_ID, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
+import { createServices } from '../src/services/index.ts';
+import { calcularHeartbeat, porcentajeDe } from '../src/services/progresoService.ts';
+import { ACT, CONFIG_PRUEBAS, CURSO, OTRA_EMPRESA_ID, PROGRAMA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
 
 const T0 = '2026-12-05T10:00:00.000Z';
 const CURSO_REGLAS = { duracionSeg: 100, porcentajeMinimo: 95 };
@@ -103,23 +104,42 @@ describe('calcularHeartbeat — anti-trampa', () => {
 });
 
 describe('ProgresoService.registrarHeartbeat', () => {
-  async function montar() {
+  async function montar(programa = PROGRAMA) {
     const reloj = relojEn(T0);
-    const { repos, progresos } = crearRepositoriosEnMemoria(reloj.ahora);
-    const servicio = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, ahora: reloj.ahora });
+    const { repos, progresos, registrosActividad } = crearRepositoriosEnMemoria(reloj.ahora, undefined, undefined, programa);
+    const servicio = createServices(repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora }).progreso;
     // Como en la app: el registro se crea al abrir el curso (GET /cursos/:id), en T0.
     await servicio.obtenerOIniciar(TRABAJADOR.id, CURSO);
-    return { reloj, servicio, progresos };
+    return { reloj, servicio, progresos, registrosActividad };
   }
 
-  it('acumula los heartbeats y completa el curso al ver el 95%', async () => {
-    const { reloj, servicio } = await montar();
+  it('acumula los heartbeats, completa el curso al ver el 95% y marca la actividad y su asistencia', async () => {
+    const { reloj, servicio, registrosActividad } = await montar();
     let ultimo;
     for (let visto = 0; visto < 95; visto += 10) {
       reloj.avanzar(10);
       ultimo = await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: visto + 10, delta: 10 });
+      if (!ultimo.completado) expect(registrosActividad.get(`${TRABAJADOR.id}:${ACT.video}`)).toBeUndefined();
     }
     expect(ultimo).toEqual({ cursoId: CURSO.id, segundosVistos: 100, maxPosicion: 100, porcentaje: 100, completado: true });
+    expect(registrosActividad.get(`${TRABAJADOR.id}:${ACT.video}`)).toMatchObject({ estado: 'completada' });
+    expect(registrosActividad.get(`${TRABAJADOR.id}:${ACT.asistenciaVideo}`)).toMatchObject({ estado: 'completada' });
+  });
+
+  it('depende_de: un video bloqueado no puede empezar (409 actividad_bloqueada)', async () => {
+    const bloqueado = {
+      ...PROGRAMA,
+      secciones: PROGRAMA.secciones.map((s) => ({
+        ...s,
+        actividades: s.actividades.map((a) => (a.id === ACT.video ? { ...a, dependeDe: ACT.formato1 } : a)),
+      })),
+    };
+    const { reloj, servicio } = await montar(bloqueado);
+    reloj.avanzar(10);
+    await expect(servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 10, delta: 10 })).rejects.toMatchObject({
+      status: 409,
+      code: 'actividad_bloqueada',
+    });
   });
 
   it('el primer heartbeat se mide desde que se abrió el curso (registro creado al consultarlo)', async () => {

@@ -1,6 +1,5 @@
 import type {
   EnviarRespuestasPayload,
-  EstadoCurso,
   IntentoActivo,
   PreguntaPublica,
   ResultadoIntento,
@@ -8,17 +7,15 @@ import type {
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
-  CertificadosRepository,
   Curso,
   CursosRepository,
   EvaluacionRepository,
   Intento,
-  PeligrosRepository,
   PreguntaConOpciones,
   ProgresoRepository,
   RespuestaElegida,
 } from '../repositories/types.ts';
-import type { CertificadoService } from './certificadoService.ts';
+import type { ProgramaService } from './programaService.ts';
 
 // ── Lógica pura (sin E/S): el servidor elige, baraja y califica ──────────────────────────────────────────────
 
@@ -100,27 +97,25 @@ export interface EvaluacionServiceDeps {
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoRepository;
   readonly evaluacion: EvaluacionRepository;
-  readonly certificados: CertificadosRepository;
-  readonly peligros: PeligrosRepository;
-  readonly certificado: CertificadoService;
+  /** Programa del trabajador: dependencias (`depende_de`), logros y certificado. */
+  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible'>;
   readonly ahora: () => Date;
   /** Fuente de aleatoriedad en [0, 1) (criptográfica en el Worker; fija en las pruebas). */
   readonly aleatorio: () => number;
 }
 
 export interface EvaluacionService {
-  estado(sesion: SesionTrabajador, cursoId: string): Promise<EstadoCurso>;
   /** Abre un intento (o devuelve el abierto, con las mismas preguntas). */
   iniciarIntento(sesion: SesionTrabajador, cursoId: string): Promise<IntentoActivo>;
   /**
-   * Califica en el servidor y cierra el intento. Si aprueba, emite el certificado, salvo que el curso exija la
-   * identificación de peligros (`requiere_peligros`): entonces se emite al registrarla (paso 3).
+   * Califica en el servidor y cierra el intento. Al aprobar, la actividad de evaluación del programa queda
+   * completa (y si con eso el programa está completo, se emite el certificado).
    */
   enviarRespuestas(sesion: SesionTrabajador, intentoId: string, payload: EnviarRespuestasPayload): Promise<ResultadoIntento>;
 }
 
 export function createEvaluacionService(deps: EvaluacionServiceDeps): EvaluacionService {
-  const { cursos, progreso, evaluacion, certificados, peligros, certificado, ahora, aleatorio } = deps;
+  const { cursos, progreso, evaluacion, programa, ahora, aleatorio } = deps;
 
   async function cursoDe(sesion: SesionTrabajador, cursoId: string): Promise<Curso> {
     const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
@@ -154,44 +149,10 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
   }
 
   return {
-    async estado(sesion, cursoId) {
-      const curso = await cursoDe(sesion, cursoId);
-      const [completado, intentos, emitido, identificacion] = await Promise.all([
-        videoCompletado(sesion.trabajadorId, curso.id),
-        evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id),
-        certificados.findByTrabajadorCurso(sesion.trabajadorId, curso.id),
-        curso.requierePeligros ? peligros.findIdentificacion(sesion.trabajadorId, curso.id) : Promise.resolve(null),
-      ]);
-      const resumen = resumir(intentos);
-      const aprobada = resumen.aprobado || emitido !== null;
-      const evaluacionEstado: EstadoCurso['evaluacion'] = aprobada
-        ? 'aprobada'
-        : !completado
-          ? 'bloqueada'
-          : resumen.finalizados >= curso.maxIntentos
-            ? 'agotada'
-            : 'disponible';
-      const vigente = emitido !== null && !emitido.revocado;
-      return {
-        video: completado ? 'completado' : 'pendiente',
-        evaluacion: evaluacionEstado,
-        // Paso 3: con `requiere_peligros = false` el flujo va del 2 al 4.
-        peligros: !curso.requierePeligros
-          ? 'no_aplica'
-          : identificacion
-            ? 'completada'
-            : aprobada
-              ? 'disponible'
-              : 'bloqueada',
-        // Solo con todo completo: el certificado existe únicamente si se cumplieron los pasos que exige el curso.
-        certificado: vigente ? 'disponible' : 'bloqueado',
-        certificadoCodigo: vigente ? emitido.codigo : null,
-      };
-    },
-
     async iniciarIntento(sesion, cursoId) {
       const curso = await cursoDe(sesion, cursoId);
       if (!(await videoCompletado(sesion.trabajadorId, curso.id))) throw errores.videoPendiente();
+      await programa.verificarDisponible(sesion, 'evaluacion', curso.id);
 
       const intentos = await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id);
       const resumen = resumir(intentos);
@@ -249,20 +210,12 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       const base = { aprobado, puntaje, total, notaMinima: curso.notaMinima };
 
       if (aprobado) {
-        const restantes = Math.max(0, curso.maxIntentos - finalizados);
-        // Con identificación de peligros pendiente, el certificado espera al paso 3 (si ya la hizo, p. ej. tras una
-        // reinducción, se emite ahora).
-        const faltanPeligros =
-          curso.requierePeligros && (await peligros.findIdentificacion(sesion.trabajadorId, curso.id)) === null;
-        if (faltanPeligros) {
-          return { ...base, intentosRestantes: restantes, certificadoCodigo: null, peligrosPendiente: true, debeReverVideo: false };
-        }
-        const emitido = await certificado.emitir({ trabajadorId: sesion.trabajadorId, curso, intento: { id: intento.id, puntaje, total } });
+        // La actividad de evaluación queda completa; el certificado sale solo si ya completó todo el programa.
+        const codigo = await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
         return {
           ...base,
-          intentosRestantes: restantes,
-          certificadoCodigo: emitido.revocado ? null : emitido.codigo,
-          peligrosPendiente: false,
+          intentosRestantes: Math.max(0, curso.maxIntentos - finalizados),
+          certificadoCodigo: codigo,
           debeReverVideo: false,
         };
       }
@@ -271,14 +224,15 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
         // Agotó los intentos: vuelve a ver el video y tendrá intentos nuevos (los anteriores quedan archivados).
         await progreso.reiniciar(sesion.trabajadorId, curso.id, ahora().toISOString());
         await evaluacion.archivarIntentos(sesion.trabajadorId, curso.id);
-        return { ...base, intentosRestantes: 0, certificadoCodigo: null, peligrosPendiente: false, debeReverVideo: true };
+        // La actividad del video vuelve a pendiente (y su registro de asistencia con ella).
+        await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+        return { ...base, intentosRestantes: 0, certificadoCodigo: null, debeReverVideo: true };
       }
 
       return {
         ...base,
         intentosRestantes: curso.maxIntentos - finalizados,
         certificadoCodigo: null,
-        peligrosPendiente: false,
         debeReverVideo: false,
       };
     },

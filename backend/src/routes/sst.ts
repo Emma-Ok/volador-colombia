@@ -1,4 +1,5 @@
 import {
+  CompletarActividadPayloadSchema,
   EnviarRespuestasPayloadSchema,
   HeartbeatPayloadSchema,
   IdentificacionPayloadSchema,
@@ -10,6 +11,7 @@ import type { AppEnv } from '../env.ts';
 import { errores } from '../lib/errors.ts';
 import { responderPdf } from '../lib/http.ts';
 import { leerJson } from '../lib/validation.ts';
+import { leerTokenAdmin } from '../middleware/admin.ts';
 import { borrarCookieSesion, escribirCookieSesion, leerTokenSesion, requireSesion } from '../middleware/auth.ts';
 
 const IdSchema = z.uuid();
@@ -34,6 +36,33 @@ export const sstRoutes = new Hono<AppEnv>()
 
   .get('/me', requireSesion, (c) => c.json(c.var.sesion))
 
+  /**
+   * Saludo del header en todo el portal: siempre 200 (sin sesión, `null`), así las páginas públicas no generan
+   * errores 401 en la consola. No expone más que el nombre.
+   */
+  .get('/cuenta', async (c) => {
+    const tokenTrabajador = leerTokenSesion(c);
+    const tokenAdmin = leerTokenAdmin(c);
+    const [trabajador, admin] = await Promise.all([
+      tokenTrabajador ? c.var.services.auth.sesionDesdeToken(tokenTrabajador) : Promise.resolve(null),
+      tokenAdmin ? c.var.services.adminAuth.sesionDesdeToken(tokenAdmin) : Promise.resolve(null),
+    ]);
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({
+      trabajador: trabajador && { nombre: trabajador.nombre },
+      admin: admin && { nombre: admin.nombre },
+    });
+  })
+
+  .get('/programa', requireSesion, async (c) => c.json(await c.var.services.programa.obtener(c.var.sesion)))
+
+  .post('/actividades/:id/completar', requireSesion, async (c) => {
+    const id = IdSchema.safeParse(c.req.param('id'));
+    if (!id.success) throw errores.actividadNoEncontrada();
+    await leerJson(c, CompletarActividadPayloadSchema);
+    return c.json(await c.var.services.programa.completar(c.var.sesion, id.data));
+  })
+
   .get('/cursos', requireSesion, async (c) => c.json(await c.var.services.cursos.listar(c.var.sesion)))
 
   .get('/cursos/:id', requireSesion, async (c) => {
@@ -45,12 +74,6 @@ export const sstRoutes = new Hono<AppEnv>()
   .post('/progreso', requireSesion, async (c) => {
     const payload = await leerJson(c, HeartbeatPayloadSchema);
     return c.json(await c.var.services.progreso.registrarHeartbeat(c.var.sesion, payload));
-  })
-
-  .get('/cursos/:id/estado', requireSesion, async (c) => {
-    const id = IdSchema.safeParse(c.req.param('id'));
-    if (!id.success) throw errores.cursoNoEncontrado();
-    return c.json(await c.var.services.evaluacion.estado(c.var.sesion, id.data));
   })
 
   .post('/cursos/:id/intentos', requireSesion, async (c) => {

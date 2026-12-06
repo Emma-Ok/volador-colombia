@@ -1,4 +1,11 @@
-import type { CategoriaPeligro, EstadoTrabajador, NivelPeligro, TipoTrabajador } from '@volador/shared';
+import type {
+  CategoriaPeligro,
+  EstadoActividadValor,
+  EstadoTrabajador,
+  NivelPeligro,
+  Programa,
+  TipoTrabajador,
+} from '@volador/shared';
 
 /**
  * Contratos de acceso a datos. Los servicios dependen SOLO de estas interfaces: la implementación con Supabase
@@ -150,6 +157,8 @@ export interface Certificado {
   readonly codigo: string;
   readonly trabajadorId: string;
   readonly cursoId: string;
+  /** Programa completado (`null` en los certificados por curso anteriores a la unificación). */
+  readonly programaId: string | null;
   readonly intentoId: string;
   readonly emitidoAt: string;
   readonly pdfPath: string | null;
@@ -163,6 +172,7 @@ export interface NuevoCertificado {
   readonly codigo: string;
   readonly trabajadorId: string;
   readonly cursoId: string;
+  readonly programaId: string;
   readonly intentoId: string;
   readonly emitidoAt: string;
   readonly datos: DatosCertificado;
@@ -171,7 +181,7 @@ export interface NuevoCertificado {
 /** Resultado de insertar un certificado (las restricciones únicas resuelven la idempotencia y las colisiones). */
 export type CreacionCertificado =
   | { readonly kind: 'creado'; readonly certificado: Certificado }
-  /** Ya había uno para el trabajador y el curso (emisión concurrente). */
+  /** Ya había uno para el trabajador y el programa (emisión concurrente). */
   | { readonly kind: 'ya_existe' }
   /** El código aleatorio ya estaba en uso: generar otro. */
   | { readonly kind: 'codigo_repetido' };
@@ -259,6 +269,8 @@ export interface FilaCumplimiento {
   readonly nombre: string;
   readonly cargo: string | null;
   readonly tipo: TipoTrabajador | null;
+  readonly actividadesCompletadas: number;
+  readonly actividadesTotal: number;
   readonly porcentajeVideo: number;
   readonly videoCompletado: boolean;
   readonly intentosUsados: number;
@@ -282,7 +294,7 @@ export interface ConteosCumplimiento {
 
 export interface ConsultaTrabajadores {
   readonly empresaId: string;
-  readonly cursoId: string | null;
+  readonly programaId: string | null;
   readonly buscar?: string | undefined;
   readonly estado?: EstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
@@ -347,6 +359,8 @@ export interface ProgresoRepository {
   updateSiNoCambio(id: string, versionLeida: string, cambios: CambiosProgreso): Promise<RegistroProgreso | null>;
   /** Deja el video en cero (agotó los intentos sin aprobar). `updatedAt` es el nuevo ancla del heartbeat. */
   reiniciar(trabajadorId: string, cursoId: string, updatedAt: string): Promise<void>;
+  /** Registros del trabajador en varios cursos (estado de las actividades de video del programa). */
+  listDeTrabajador(trabajadorId: string, cursoIds: readonly string[]): Promise<readonly RegistroProgreso[]>;
 }
 
 export interface EvaluacionRepository {
@@ -371,7 +385,8 @@ export interface EvaluacionRepository {
 }
 
 export interface CertificadosRepository {
-  findByTrabajadorCurso(trabajadorId: string, cursoId: string): Promise<Certificado | null>;
+  /** Certificado del programa (uno por trabajador y programa). */
+  findByTrabajadorPrograma(trabajadorId: string, programaId: string): Promise<Certificado | null>;
   findByCodigo(codigo: string): Promise<Certificado | null>;
   crear(certificado: NuevoCertificado): Promise<CreacionCertificado>;
   setPdfPath(id: string, pdfPath: string): Promise<void>;
@@ -427,9 +442,33 @@ export interface AuditoriaRepository {
   registrar(entrada: EntradaAuditoria): Promise<void>;
 }
 
+// ── Programa unificado (`/sst`) ──────────────────────────────────────────────────────────────────────────────
+
+/** Programa activo de la empresa con sus secciones y actividades (orden de la base). */
+export interface ProgramaEmpresa extends Programa {
+  readonly empresaId: string;
+}
+
+/** Fila de `progreso_actividad`. */
+export interface RegistroActividad {
+  readonly trabajadorId: string;
+  readonly actividadId: string;
+  readonly estado: EstadoActividadValor;
+  readonly completadaAt: string | null;
+}
+
+export interface ProgramasRepository {
+  findActivoDeEmpresa(empresaId: string): Promise<ProgramaEmpresa | null>;
+  listProgreso(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;
+  /** Inserta o actualiza (`unique (trabajador_id, actividad_id)`). */
+  guardarProgreso(registros: readonly RegistroActividad[]): Promise<void>;
+  /** Registros de todos los trabajadores en esas actividades (exportación del panel). */
+  listProgresoDeActividades(actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;
+}
+
 /** Consultas agregadas del panel (funciones SQL; SOLO la service role puede ejecutarlas). */
 export interface ConsultasAdminRepository {
-  resumen(empresaId: string, cursoId: string | null): Promise<ConteosCumplimiento>;
+  resumen(empresaId: string, programaId: string | null): Promise<ConteosCumplimiento>;
   listar(consulta: ConsultaTrabajadores): Promise<{ readonly filas: readonly FilaCumplimiento[]; readonly total: number }>;
 }
 
@@ -449,4 +488,5 @@ export interface Repositories {
   readonly codigoCorreo: CodigoCorreoRepository;
   readonly auditoria: AuditoriaRepository;
   readonly consultasAdmin: ConsultasAdminRepository;
+  readonly programas: ProgramasRepository;
 }

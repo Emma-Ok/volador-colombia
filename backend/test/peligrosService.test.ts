@@ -2,11 +2,30 @@ import { IdentificacionPayloadSchema, type SesionTrabajador } from '@volador/sha
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import { createServices } from '../src/services/index.ts';
-import { CATALOGO, CONFIG_PRUEBAS, CURSO, TRABAJADOR, crearRepositoriosEnMemoria, relojEn, respuestasPara } from './fakes.ts';
+import {
+  ACT,
+  CATALOGO,
+  CONFIG_PRUEBAS,
+  CURSO,
+  CURSO_POLITICAS,
+  PROGRAMA,
+  TRABAJADOR,
+  crearRepositoriosEnMemoria,
+  relojEn,
+  respuestasPara,
+} from './fakes.ts';
 
 const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
-const CURSO_CON_PELIGROS = { ...CURSO, requierePeligros: true };
 const [RUIDO, POSTURAS, ALTURAS, INACTIVO] = CATALOGO;
+
+/** Programa sin la actividad de peligros (ni su asistencia). */
+const PROGRAMA_SIN_PELIGROS = {
+  ...PROGRAMA,
+  secciones: PROGRAMA.secciones.map((s) => ({
+    ...s,
+    actividades: s.actividades.filter((a) => a.id !== ACT.peligros && a.id !== ACT.asistenciaPeligros),
+  })),
+};
 
 function payload(items = [RUIDO, ALTURAS]) {
   return IdentificacionPayloadSchema.parse({
@@ -23,11 +42,14 @@ function payload(items = [RUIDO, ALTURAS]) {
   });
 }
 
-function montar(curso = CURSO_CON_PELIGROS) {
+function montar(programa = PROGRAMA) {
   const reloj = relojEn('2026-12-05T15:00:00.000Z');
-  const memoria = crearRepositoriosEnMemoria(reloj.ahora, [curso]);
+  const memoria = crearRepositoriosEnMemoria(reloj.ahora, undefined, undefined, programa);
   const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
-  return { ...memoria, services };
+  /** Estado de una actividad según el programa del trabajador. */
+  const estado = async (actividadId: string) =>
+    (await services.programa.obtener(SESION)).estados.find((e) => e.actividadId === actividadId);
+  return { ...memoria, services, estado };
 }
 
 async function rechazo(promesa: Promise<unknown>): Promise<AppError> {
@@ -47,35 +69,32 @@ describe('identificación de peligros (paso 3)', () => {
     expect(catalogo).toContainEqual({ id: RUIDO?.id, categoria: 'Físico', nombre: 'Ruido' });
   });
 
-  it('bloqueado sin aprobar la evaluación (409 evaluacion_pendiente)', async () => {
-    const { services, completarVideo } = montar();
+  it('bloqueado sin aprobar la evaluación (409 evaluacion_pendiente) y bloqueado en el programa', async () => {
+    const { services, completarVideo, estado } = montar();
     await completarVideo(TRABAJADOR.id, CURSO.id);
     const error = await rechazo(services.peligros.registrar(SESION, CURSO.id, payload()));
     expect([error.status, error.code]).toEqual([409, 'evaluacion_pendiente']);
-    expect((await services.evaluacion.estado(SESION, CURSO.id)).peligros).toBe('bloqueada');
+    expect(await estado(ACT.peligros)).toMatchObject({ estado: 'pendiente', bloqueada: true });
   });
 
-  it('con requiere_peligros, aprobar NO emite el certificado: queda pendiente del paso 3', async () => {
-    const { services, completarVideo, certificados } = montar();
+  it('aprobar desbloquea la identificación; el certificado espera a que el programa esté completo', async () => {
+    const { services, completarVideo, certificados, estado } = montar();
     await completarVideo(TRABAJADOR.id, CURSO.id);
     const intento = await services.evaluacion.iniciarIntento(SESION, CURSO.id);
     const resultado = await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, respuestasPara(intento, 10));
-    expect(resultado).toMatchObject({ aprobado: true, certificadoCodigo: null, peligrosPendiente: true });
+    expect(resultado).toMatchObject({ aprobado: true, certificadoCodigo: null });
     expect(certificados).toHaveLength(0);
-    expect(await services.evaluacion.estado(SESION, CURSO.id)).toMatchObject({
-      evaluacion: 'aprobada',
-      peligros: 'disponible',
-      certificado: 'bloqueado',
-      certificadoCodigo: null,
-    });
+    expect(await estado(ACT.evaluacion)).toMatchObject({ estado: 'completada' });
+    expect(await estado(ACT.peligros)).toMatchObject({ estado: 'pendiente', bloqueada: false });
   });
 
-  it('al registrar la identificación se emite el certificado con el texto de peligros; un segundo envío → 409', async () => {
-    const { services, aprobarEvaluacion, certificados, identificaciones } = montar();
+  it('registrar completa la actividad y su asistencia; con todo el programa completo sale el certificado', async () => {
+    const { services, aprobarEvaluacion, completarVideo, certificados, identificaciones, estado } = montar();
     await aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
 
     const registro = await services.peligros.registrar(SESION, CURSO.id, payload());
-    expect(registro.certificadoCodigo).toMatch(/^VC-2026-[A-HJ-NP-Z2-9]{8}$/);
+    // Faltan los formatos y el video de políticas: aún sin certificado.
+    expect(registro.certificadoCodigo).toBeNull();
     expect(registro.identificacion).toMatchObject({
       area: 'Frente 3, torre B',
       actividad: 'Armado de formaleta',
@@ -99,13 +118,16 @@ describe('identificación de peligros (paso 3)', () => {
         controlSugerido: null,
       },
     ]);
+    expect(await estado(ACT.peligros)).toMatchObject({ estado: 'completada' });
+    expect(await estado(ACT.asistenciaPeligros)).toMatchObject({ estado: 'completada' });
+
+    await services.programa.completar(SESION, ACT.formato1);
+    await services.programa.completar(SESION, ACT.formato2);
+    await completarVideo(TRABAJADOR.id, CURSO_POLITICAS.id);
+    const final = await services.programa.obtener(SESION);
+    expect(final.progreso.certificado.codigo).toMatch(/^VC-2026-[A-HJ-NP-Z2-9]{8}$/);
     // Snapshot con `requiere_peligros`: el PDF dice "y participó en la identificación de peligros…".
     expect(certificados[0]?.datos.requiere_peligros).toBe(true);
-    expect(await services.evaluacion.estado(SESION, CURSO.id)).toMatchObject({
-      peligros: 'completada',
-      certificado: 'disponible',
-      certificadoCodigo: registro.certificadoCodigo,
-    });
 
     const duplicado = await rechazo(services.peligros.registrar(SESION, CURSO.id, payload([POSTURAS])));
     expect([duplicado.status, duplicado.code]).toEqual([409, 'peligros_registrados']);
@@ -113,17 +135,16 @@ describe('identificación de peligros (paso 3)', () => {
     expect(certificados).toHaveLength(1);
   });
 
-  it('peligro inactivo → 400; curso sin el paso 3 → 409 peligros_no_aplica; curso de otra empresa → 404', async () => {
+  it('peligro inactivo → 400; programa sin la actividad → 409 peligros_no_aplica; curso de otra empresa → 404', async () => {
     const { services, aprobarEvaluacion } = montar();
     await aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
     const inactivo = await rechazo(services.peligros.registrar(SESION, CURSO.id, payload([INACTIVO])));
     expect([inactivo.status, inactivo.code]).toEqual([400, 'peligro_invalido']);
 
-    const sinPaso3 = montar(CURSO);
-    await sinPaso3.aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
-    const noAplica = await rechazo(sinPaso3.services.peligros.registrar(SESION, CURSO.id, payload()));
+    const sinPeligros = montar(PROGRAMA_SIN_PELIGROS);
+    await sinPeligros.aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
+    const noAplica = await rechazo(sinPeligros.services.peligros.registrar(SESION, CURSO.id, payload()));
     expect([noAplica.status, noAplica.code]).toEqual([409, 'peligros_no_aplica']);
-    expect((await sinPaso3.services.evaluacion.estado(SESION, CURSO.id)).peligros).toBe('no_aplica');
 
     const ajena = await rechazo(services.peligros.registrar({ ...SESION, empresaId: '99999999-9999-4999-8999-999999999999' }, CURSO.id, payload()));
     expect(ajena.status).toBe(404);

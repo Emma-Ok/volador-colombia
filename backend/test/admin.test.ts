@@ -5,6 +5,7 @@ import { celdaCsv, leerCsv } from '../src/lib/csv.ts';
 import { prepararImportacion } from '../src/services/adminService.ts';
 import { createServices } from '../src/services/index.ts';
 import {
+  ACT,
   ADMIN,
   ADMIN_OTRA_EMPRESA,
   CATALOGO,
@@ -12,6 +13,7 @@ import {
   CODIGO_OTP_VALIDO,
   CONFIG_PRUEBAS,
   CURSO,
+  CURSO_POLITICAS,
   OTRO_TRABAJADOR,
   TRABAJADOR,
   TRABAJADOR_OTRA_EMPRESA,
@@ -20,7 +22,6 @@ import {
 } from './fakes.ts';
 
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
-const CURSO_CON_PELIGROS = { ...CURSO, requierePeligros: true };
 
 const json = (body: unknown, cookie?: string, method = 'POST') => ({
   method,
@@ -30,7 +31,7 @@ const json = (body: unknown, cookie?: string, method = 'POST') => ({
 
 function montar() {
   const reloj = relojEn('2026-12-05T15:00:00.000Z');
-  const memoria = crearRepositoriosEnMemoria(reloj.ahora, [CURSO_CON_PELIGROS]);
+  const memoria = crearRepositoriosEnMemoria(reloj.ahora);
   const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
   const app = createApp(() => services);
   const request = (path: string, init?: RequestInit) => app.request(path, init, ENV);
@@ -42,11 +43,16 @@ function montar() {
     return { res, setCookie, cookie: setCookie.split(';')[0] ?? '' };
   }
 
-  /** Trabajador 1 con certificado emitido (evaluación aprobada + identificación de peligros). */
+  /**
+   * Trabajador 1 con el programa completo: formatos firmados, videos vistos, evaluación aprobada y, al final, la
+   * identificación de peligros (que es la que emite el certificado).
+   */
   async function certificadoDelTrabajador(): Promise<string> {
     await memoria.aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
+    await memoria.completarVideo(TRABAJADOR.id, CURSO_POLITICAS.id);
     const login = await request('/api/sst/login', json({ cedula: CEDULA, codigoEmpresa: 'VOLADOR' }));
     const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    for (const id of [ACT.formato1, ACT.formato2]) await request(`/api/sst/actividades/${id}/completar`, json({}, cookie));
     const res = await request(
       `/api/sst/cursos/${CURSO.id}/peligros`,
       json(
@@ -101,7 +107,7 @@ describe('login del admin por código al correo', () => {
     expect(await me.json()).toMatchObject({
       email: ADMIN.email,
       codigoEmpresa: 'VOLADOR',
-      urlAcceso: 'http://localhost:4321/sst/capacitacion/ingresar?empresa=VOLADOR',
+      urlAcceso: 'http://localhost:4321/sst/ingresar?empresa=VOLADOR',
     });
 
     const salida = await request('/api/admin/logout', { method: 'POST', headers: { cookie } });
@@ -167,13 +173,22 @@ describe('API /api/admin', () => {
       certificadosEmitidos: 1,
       porcentajeCumplimiento: 50,
     });
-    expect(resumen.curso?.requierePeligros).toBe(true);
+    expect(resumen.programa).toMatchObject({ nombre: 'Inducción SG-SST', proyecto: 'Proyecto Cobrasco' });
+    expect(resumen.programa?.actividades).toBe(10);
 
     const lista = (await (await request('/api/admin/trabajadores', conCookie)).json()) as ListaTrabajadores;
     expect(lista.total).toBe(2);
     expect(lista.filas.map((f) => f.cedula)).not.toContain(TRABAJADOR_OTRA_EMPRESA.cedula);
     const andres = lista.filas.find((f) => f.id === TRABAJADOR.id);
-    expect(andres).toMatchObject({ estado: 'completado', peligros: true, mejorPuntaje: 10, totalPreguntas: 10, intentosUsados: 1 });
+    expect(andres).toMatchObject({
+      estado: 'completado',
+      actividadesCompletadas: 9,
+      actividadesTotal: 10,
+      peligros: true,
+      mejorPuntaje: 10,
+      totalPreguntas: 10,
+      intentosUsados: 1,
+    });
 
     const filtrada = (await (await request('/api/admin/trabajadores?estado=en_progreso&buscar=laura', conCookie)).json()) as ListaTrabajadores;
     expect(filtrada.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
@@ -196,7 +211,7 @@ describe('API /api/admin', () => {
     const lista = (await (await request('/api/admin/trabajadores', conCookie)).json()) as ListaTrabajadores;
     expect(lista.filas.map((f) => f.id)).toEqual([TRABAJADOR_OTRA_EMPRESA.id]);
     const resumen = (await (await request('/api/admin/resumen', conCookie)).json()) as ResumenAdmin;
-    expect(resumen).toMatchObject({ trabajadores: 1, completados: 0, curso: null });
+    expect(resumen).toMatchObject({ trabajadores: 1, completados: 0, programa: null, curso: null });
     const cumplimiento = await (await request('/api/admin/exportar/cumplimiento.csv', conCookie)).text();
     expect(cumplimiento).not.toContain(TRABAJADOR.cedula);
     const peligros = await (await request('/api/admin/exportar/peligros.csv', conCookie)).text();
@@ -274,7 +289,7 @@ describe('API /api/admin', () => {
     expect(detalle.certificado).toMatchObject({ revocado: true, revocadoMotivo: 'Suplantación detectada' });
   });
 
-  it('reiniciar (reinducción): video en cero e intentos archivados; conserva el certificado', async () => {
+  it('reiniciar (reinducción): video en cero e intentos archivados; conserva certificado, formatos y peligros', async () => {
     const { request, loginAdmin, certificadoDelTrabajador, progresos, intentos } = montar();
     const codigo = await certificadoDelTrabajador();
     const { cookie } = await loginAdmin();
@@ -286,6 +301,13 @@ describe('API /api/admin', () => {
     expect(detalle.certificado?.codigo).toBe(codigo);
     expect(detalle.identificacion?.items).toHaveLength(2);
     expect(detalle.intentos.every((i) => i.archivado)).toBe(true);
+    const estadoDe = (id: string) => detalle.actividades.find((a) => a.id === id)?.estado;
+    expect([estadoDe(ACT.video), estadoDe(ACT.asistenciaVideo), estadoDe(ACT.evaluacion)]).toEqual(['pendiente', 'pendiente', 'pendiente']);
+    expect([estadoDe(ACT.formato1), estadoDe(ACT.peligros), estadoDe(ACT.videoPoliticas)]).toEqual([
+      'completada',
+      'completada',
+      'completada',
+    ]);
     expect((await request(`/api/publico/certificados/${codigo}`)).status).toBe(200);
     // Exige JSON (defensa CSRF).
     expect((await request(`/api/admin/trabajadores/${TRABAJADOR.id}/reiniciar`, { method: 'POST', headers: { cookie } })).status).toBe(415);
@@ -308,8 +330,19 @@ describe('API /api/admin', () => {
       'Nombre',
       'Cargo',
       'Tipo',
-      'Capacitación',
+      'Programa',
       'Estado',
+      'Actividades completadas',
+      'SST-FOR-001 Formato 1',
+      'SST-FOR-002 Formato 2',
+      'Inducción',
+      'Socialización de políticas',
+      'Reporte de actos y condiciones inseguras',
+      'Lectura opcional',
+      'Evaluación de conocimientos SG-SST',
+      'Asistencia – Inducción',
+      'Asistencia – Políticas',
+      'Asistencia – Actos y condiciones',
       '% video',
       'Intentos usados',
       'Mejor puntaje',
@@ -319,7 +352,12 @@ describe('API /api/admin', () => {
       'Certificado revocado',
     ]);
     expect(lineas).toHaveLength(2);
-    expect(lineas.find((l) => l.startsWith(CEDULA))).toContain(`;Completado;100;1;10/10;Sí;${codigo};2026-12-05;No`);
+    const andres = lineas.find((l) => l.startsWith(CEDULA));
+    // Una columna por actividad: fecha de cumplimiento (Bogotá) o "Pendiente" (el enlace opcional).
+    expect(andres).toContain(
+      `;Inducción SG-SST · Proyecto Cobrasco;Completado;9/10;${'2026-12-05;'.repeat(5)}Pendiente;${'2026-12-05;'.repeat(4)}100;1;10/10;Sí;${codigo};2026-12-05;No`,
+    );
+    expect(lineas.find((l) => l.startsWith(OTRO_TRABAJADOR.cedula))).toContain(';Sin iniciar;0/10;Pendiente;');
 
     // `Response.text()` descarta el BOM al decodificar: se revisan los bytes.
     const bytesPeligros = new Uint8Array(await (await request('/api/admin/exportar/peligros.csv', { headers: { cookie } })).arrayBuffer());

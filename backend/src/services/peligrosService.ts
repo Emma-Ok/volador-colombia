@@ -6,14 +6,8 @@ import type {
   SesionTrabajador,
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
-import type {
-  CertificadosRepository,
-  CursosRepository,
-  EvaluacionRepository,
-  IdentificacionGuardada,
-  PeligrosRepository,
-} from '../repositories/types.ts';
-import type { CertificadoService } from './certificadoService.ts';
+import type { CursosRepository, EvaluacionRepository, IdentificacionGuardada, PeligrosRepository } from '../repositories/types.ts';
+import type { ProgramaService } from './programaService.ts';
 
 /** Vista de una identificación guardada (trabajador y admin). */
 export function aIdentificacionResumen(identificacion: IdentificacionGuardada): IdentificacionResumen {
@@ -37,21 +31,21 @@ export interface PeligrosServiceDeps {
   readonly cursos: CursosRepository;
   readonly evaluacion: EvaluacionRepository;
   readonly peligros: PeligrosRepository;
-  readonly certificados: CertificadosRepository;
-  readonly certificado: CertificadoService;
+  /** Programa del trabajador: la actividad de peligros debe existir y estar disponible. */
+  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible'>;
 }
 
 export interface PeligrosService {
   catalogo(): Promise<PeligroCatalogo[]>;
   /**
-   * Paso 3: exige la evaluación aprobada; se registra una sola vez (409 si ya existe). Si el curso exige la
-   * identificación (`requiere_peligros`), aquí se emite el certificado.
+   * Exige la evaluación aprobada y que el programa tenga la actividad de peligros de ese curso; se registra una
+   * sola vez (409 si ya existe). Si con esto el programa queda completo, se emite el certificado.
    */
   registrar(sesion: SesionTrabajador, cursoId: string, payload: IdentificacionPayloadValidado): Promise<RegistroPeligrosResultado>;
 }
 
 export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosService {
-  const { cursos, evaluacion, peligros, certificados, certificado } = deps;
+  const { cursos, evaluacion, peligros, programa } = deps;
 
   return {
     async catalogo() {
@@ -62,16 +56,15 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
       if (payload.cursoId !== cursoId) throw new AppError(400, 'datos_invalidos', 'La identificación no corresponde a este curso.');
       const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
-      if (!curso.requierePeligros) throw errores.peligrosNoAplica();
 
-      const [intentos, emitido, existente] = await Promise.all([
+      const [intentos, existente] = await Promise.all([
         evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id),
-        certificados.findByTrabajadorCurso(sesion.trabajadorId, curso.id),
         peligros.findIdentificacion(sesion.trabajadorId, curso.id),
       ]);
-      const aprobado = intentos.find((i) => i.aprobado === true);
-      if (!aprobado && !emitido) throw errores.evaluacionPendiente();
+      if (!intentos.some((i) => i.aprobado === true)) throw errores.evaluacionPendiente();
       if (existente) throw errores.peligrosRegistrados();
+      // Sin la actividad de peligros en el programa no aplica; si está bloqueada, 409 `actividad_bloqueada`.
+      if (!(await programa.verificarDisponible(sesion, 'peligros', curso.id))) throw errores.peligrosNoAplica();
 
       const activos = new Set((await peligros.listCatalogoActivo()).map((p) => p.id));
       if (payload.items.some((item) => !activos.has(item.peligroId))) throw errores.peligroInvalido();
@@ -92,18 +85,10 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
       // Otra pestaña la guardó a la vez.
       if (!guardada) throw errores.peligrosRegistrados();
 
-      const certificadoFinal =
-        emitido ??
-        (aprobado && aprobado.puntaje !== null && aprobado.total !== null
-          ? await certificado.emitir({
-              trabajadorId: sesion.trabajadorId,
-              curso,
-              intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
-            })
-          : null);
+      const codigo = await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
       return {
         identificacion: aIdentificacionResumen(guardada),
-        certificadoCodigo: certificadoFinal && !certificadoFinal.revocado ? certificadoFinal.codigo : null,
+        certificadoCodigo: codigo,
       };
     },
   };

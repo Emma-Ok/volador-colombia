@@ -1,5 +1,13 @@
 import type { PostgrestError } from '@supabase/supabase-js';
-import { CATEGORIAS_PELIGRO, ESTADOS_TRABAJADOR, NIVELES_PELIGRO, TIPOS_TRABAJADOR } from '@volador/shared';
+import {
+  ActividadSchema,
+  CATEGORIAS_PELIGRO,
+  ESTADOS_ACTIVIDAD,
+  ESTADOS_TRABAJADOR,
+  NIVELES_PELIGRO,
+  TIPOS_TRABAJADOR,
+  type Actividad,
+} from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from '../db/supabase.ts';
 import type { Tables } from '../db/database.types.ts';
@@ -17,6 +25,9 @@ import type {
   OtpEventosRepository,
   PeligroCatalogo,
   PeligrosRepository,
+  ProgramaEmpresa,
+  ProgramasRepository,
+  RegistroActividad,
   TrabajadorCertificado,
   CambiosProgreso,
   Certificado,
@@ -332,6 +343,15 @@ function progresoRepository(db: Db): ProgresoRepository {
         .eq('curso_id', cursoId);
       if (error) fallo('progreso.reiniciar', error);
     },
+    async listDeTrabajador(trabajadorId, cursoIds) {
+      const { data, error } = await db
+        .from('progreso_video')
+        .select(PROGRESO_COLUMNAS)
+        .eq('trabajador_id', trabajadorId)
+        .in('curso_id', [...cursoIds]);
+      if (error) fallo('progreso.listDeTrabajador', error);
+      return data.map(toProgreso);
+    },
   };
 }
 
@@ -476,7 +496,7 @@ const DatosCertificadoSchema = z.object({
 }) satisfies z.ZodType<DatosCertificado>;
 
 const CERTIFICADO_COLUMNAS =
-  'id, codigo, trabajador_id, curso_id, intento_id, emitido_at, pdf_path, datos, revocado, revocado_at, revocado_motivo' as const;
+  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, emitido_at, pdf_path, datos, revocado, revocado_at, revocado_motivo' as const;
 
 type CertificadoRow = Pick<
   Tables<'certificados'>,
@@ -484,6 +504,7 @@ type CertificadoRow = Pick<
   | 'codigo'
   | 'trabajador_id'
   | 'curso_id'
+  | 'programa_id'
   | 'intento_id'
   | 'emitido_at'
   | 'pdf_path'
@@ -504,6 +525,7 @@ function toCertificado(row: CertificadoRow): Certificado {
     codigo: row.codigo,
     trabajadorId: row.trabajador_id,
     cursoId: row.curso_id,
+    programaId: row.programa_id,
     intentoId: row.intento_id,
     emitidoAt: row.emitido_at,
     pdfPath: row.pdf_path,
@@ -516,14 +538,14 @@ function toCertificado(row: CertificadoRow): Certificado {
 
 function certificadosRepository(db: Db): CertificadosRepository {
   return {
-    async findByTrabajadorCurso(trabajadorId, cursoId) {
+    async findByTrabajadorPrograma(trabajadorId, programaId) {
       const { data, error } = await db
         .from('certificados')
         .select(CERTIFICADO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
-        .eq('curso_id', cursoId)
+        .eq('programa_id', programaId)
         .maybeSingle();
-      if (error) fallo('certificados.findByTrabajadorCurso', error);
+      if (error) fallo('certificados.findByTrabajadorPrograma', error);
       return data && toCertificado(data);
     },
     async findByCodigo(codigo) {
@@ -538,6 +560,7 @@ function certificadosRepository(db: Db): CertificadosRepository {
           codigo: nuevo.codigo,
           trabajador_id: nuevo.trabajadorId,
           curso_id: nuevo.cursoId,
+          programa_id: nuevo.programaId,
           intento_id: nuevo.intentoId,
           emitido_at: nuevo.emitidoAt,
           datos: { ...nuevo.datos },
@@ -869,8 +892,8 @@ function auditoriaRepository(db: Db): AuditoriaRepository {
   };
 }
 
-/** UUID que no existe: sin curso, las funciones del panel devuelven a todos "sin iniciar". */
-const SIN_CURSO = '00000000-0000-0000-0000-000000000000';
+/** UUID que no existe: sin programa, las funciones del panel devuelven a todos "sin iniciar". */
+const SIN_PROGRAMA = '00000000-0000-0000-0000-000000000000';
 
 /** Las columnas de las funciones SQL llegan como "no nulas" en los tipos generados: se validan aquí. */
 const FilaCumplimientoSchema = z.object({
@@ -879,6 +902,8 @@ const FilaCumplimientoSchema = z.object({
   nombre: z.string(),
   cargo: z.string().nullable(),
   tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+  actividades_completadas: z.number().int(),
+  actividades_total: z.number().int(),
   porcentaje_video: z.coerce.number(),
   video_completado: z.boolean(),
   intentos_usados: z.number().int(),
@@ -908,6 +933,8 @@ function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
     nombre: row.nombre,
     cargo: row.cargo,
     tipo: row.tipo,
+    actividadesCompletadas: row.actividades_completadas,
+    actividadesTotal: row.actividades_total,
     porcentajeVideo: row.porcentaje_video,
     videoCompletado: row.video_completado,
     intentosUsados: row.intentos_usados,
@@ -929,7 +956,7 @@ function consultasAdminRepository(db: Db): ConsultasAdminRepository {
   ): Promise<{ filas: FilaCumplimiento[]; total: number }> {
     const { data, error } = await db.rpc('admin_listar_trabajadores', {
       p_empresa_id: consulta.empresaId,
-      p_curso_id: consulta.cursoId ?? SIN_CURSO,
+      p_programa_id: consulta.programaId ?? SIN_PROGRAMA,
       ...(consulta.buscar ? { p_buscar: consulta.buscar } : {}),
       ...(consulta.estado ? { p_estado: consulta.estado } : {}),
       ...(consulta.tipo ? { p_tipo: consulta.tipo } : {}),
@@ -946,8 +973,11 @@ function consultasAdminRepository(db: Db): ConsultasAdminRepository {
   }
 
   return {
-    async resumen(empresaId, cursoId) {
-      const { data, error } = await db.rpc('admin_resumen', { p_empresa_id: empresaId, p_curso_id: cursoId ?? SIN_CURSO });
+    async resumen(empresaId, programaId) {
+      const { data, error } = await db.rpc('admin_resumen', {
+        p_empresa_id: empresaId,
+        p_programa_id: programaId ?? SIN_PROGRAMA,
+      });
       if (error) fallo('consultasAdmin.resumen', error);
       const fila = ResumenRowSchema.safeParse(data[0]);
       if (!fila.success) {
@@ -977,6 +1007,185 @@ function consultasAdminRepository(db: Db): ConsultasAdminRepository {
   };
 }
 
+// ── Programa unificado (/sst) ────────────────────────────────────────────────────────────────────────────────
+
+/** Programa con secciones y actividades embebidas (relaciones uno-a-muchos de PostgREST). */
+const ProgramaRowSchema = z.object({
+  id: z.string(),
+  empresa_id: z.string(),
+  nombre: z.string(),
+  proyecto: z.string().nullable(),
+  secciones: z.array(
+    z.object({
+      id: z.string(),
+      nombre: z.string(),
+      descripcion: z.string().nullable(),
+      orden: z.number().int(),
+      actividades: z.array(
+        z.object({
+          id: z.string(),
+          seccion_id: z.string(),
+          codigo: z.string().nullable(),
+          titulo: z.string(),
+          descripcion: z.string().nullable(),
+          tipo: z.string(),
+          orden: z.number().int(),
+          obligatoria: z.boolean(),
+          config: z.record(z.string(), z.unknown()),
+          curso_id: z.string().nullable(),
+          depende_de: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+});
+type ActividadRow = z.infer<typeof ProgramaRowSchema>['secciones'][number]['actividades'][number];
+
+/** `config` (jsonb en snake_case) → contrato de `shared` (camelCase), validado por tipo. */
+function toActividad(row: ActividadRow): Actividad {
+  const c = row.config;
+  const base = {
+    id: row.id,
+    seccionId: row.seccion_id,
+    codigo: row.codigo,
+    titulo: row.titulo,
+    descripcion: row.descripcion,
+    orden: row.orden,
+    obligatoria: row.obligatoria,
+    dependeDe: row.depende_de,
+    tipo: row.tipo,
+  };
+  const candidata =
+    row.tipo === 'formato'
+      ? {
+          ...base,
+          config: {
+            archivoUrl: c['archivo_url'],
+            formato: c['formato'],
+            peso: c['peso'],
+            requiereFirma: c['requiere_firma'] ?? false,
+            modalidad: c['modalidad'] ?? null,
+            duracion: c['duracion'] ?? null,
+            nombreArchivo: c['nombre_archivo'] ?? null,
+          },
+        }
+      : row.tipo === 'asistencia'
+        ? { ...base, config: { actividadOrigenId: c['actividad_origen_id'] } }
+        : row.tipo === 'enlace'
+          ? { ...base, config: { url: c['url'] } }
+          : { ...base, cursoId: row.curso_id };
+  const actividad = ActividadSchema.safeParse(candidata);
+  if (!actividad.success) {
+    console.error(`[db] actividad ${row.id}: configuración inválida`, actividad.error.issues[0]);
+    throw errores.baseDeDatos();
+  }
+  return actividad.data;
+}
+
+const RegistroActividadRowSchema = z.object({
+  trabajador_id: z.string(),
+  actividad_id: z.string(),
+  estado: z.enum(ESTADOS_ACTIVIDAD),
+  completada_at: z.string().nullable(),
+});
+
+function toRegistroActividad(row: z.infer<typeof RegistroActividadRowSchema>): RegistroActividad {
+  return { trabajadorId: row.trabajador_id, actividadId: row.actividad_id, estado: row.estado, completadaAt: row.completada_at };
+}
+
+function registrosActividad(operacion: string, data: unknown): RegistroActividad[] {
+  const filas = z.array(RegistroActividadRowSchema).safeParse(data);
+  if (!filas.success) {
+    console.error(`[db] ${operacion}: forma inesperada`, filas.error.issues[0]);
+    throw errores.baseDeDatos();
+  }
+  return filas.data.map(toRegistroActividad);
+}
+
+const REGISTRO_ACTIVIDAD_COLUMNAS = 'trabajador_id, actividad_id, estado, completada_at' as const;
+/** `.in()` viaja en la URL: los ids se piden por lotes para no superar su largo máximo. */
+const LOTE_IDS = 100;
+
+function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
+  return {
+    async findActivoDeEmpresa(empresaId) {
+      const { data, error } = await db
+        .from('programas')
+        .select(
+          'id, empresa_id, nombre, proyecto, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de))',
+        )
+        .eq('empresa_id', empresaId)
+        .eq('activo', true)
+        .maybeSingle();
+      if (error) fallo('programas.findActivoDeEmpresa', error);
+      if (!data) return null;
+      const row = ProgramaRowSchema.safeParse(data);
+      if (!row.success) {
+        console.error('[db] programa con forma inesperada', row.error.issues[0]);
+        throw errores.baseDeDatos();
+      }
+      const programa: ProgramaEmpresa = {
+        id: row.data.id,
+        empresaId: row.data.empresa_id,
+        nombre: row.data.nombre,
+        proyecto: row.data.proyecto,
+        secciones: [...row.data.secciones]
+          .sort((a, b) => a.orden - b.orden)
+          .map((s) => ({
+            id: s.id,
+            nombre: s.nombre,
+            descripcion: s.descripcion,
+            orden: s.orden,
+            actividades: [...s.actividades].sort((a, b) => a.orden - b.orden).map(toActividad),
+          })),
+      };
+      return programa;
+    },
+    async listProgreso(trabajadorId, actividadIds) {
+      if (actividadIds.length === 0) return [];
+      const { data, error } = await db
+        .from('progreso_actividad')
+        .select(REGISTRO_ACTIVIDAD_COLUMNAS)
+        .eq('trabajador_id', trabajadorId)
+        .in('actividad_id', [...actividadIds]);
+      if (error) fallo('programas.listProgreso', error);
+      return registrosActividad('programas.listProgreso', data);
+    },
+    async guardarProgreso(registros) {
+      if (registros.length === 0) return;
+      const { error } = await db.from('progreso_actividad').upsert(
+        registros.map((r) => ({
+          trabajador_id: r.trabajadorId,
+          actividad_id: r.actividadId,
+          estado: r.estado,
+          completada_at: r.completadaAt,
+          updated_at: ahora().toISOString(),
+        })),
+        { onConflict: 'trabajador_id,actividad_id' },
+      );
+      if (error) fallo('programas.guardarProgreso', error);
+    },
+    async listProgresoDeActividades(actividadIds) {
+      const registros: RegistroActividad[] = [];
+      for (let i = 0; i < actividadIds.length; i += LOTE_IDS) {
+        const lote = actividadIds.slice(i, i + LOTE_IDS);
+        const filas = await todasLasPaginas(async (desde, hasta) => {
+          const { data, error } = await db
+            .from('progreso_actividad')
+            .select(REGISTRO_ACTIVIDAD_COLUMNAS)
+            .in('actividad_id', [...lote])
+            .order('id')
+            .range(desde, hasta);
+          if (error) fallo('programas.listProgresoDeActividades', error);
+          return registrosActividad('programas.listProgresoDeActividades', data);
+        });
+        registros.push(...filas);
+      }
+      return registros;
+    },
+  };
+}
+
 export function createSupabaseRepositories(db: Db, clienteAuth: () => Db): Repositories {
   return {
     empresas: empresasRepository(db),
@@ -994,5 +1203,6 @@ export function createSupabaseRepositories(db: Db, clienteAuth: () => Db): Repos
     codigoCorreo: codigoCorreoRepository(db, clienteAuth),
     auditoria: auditoriaRepository(db),
     consultasAdmin: consultasAdminRepository(db),
+    programas: programasRepository(db),
   };
 }

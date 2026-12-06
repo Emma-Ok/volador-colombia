@@ -10,7 +10,17 @@ import {
 } from '../src/services/certificadoService.ts';
 import { fechaDDMMAAAA, formatearCedula } from '../src/services/certificadoPdf.ts';
 import { createServices } from '../src/services/index.ts';
-import { CONFIG_PRUEBAS, CURSO, EMPRESA, OTRO_TRABAJADOR, TRABAJADOR, crearRepositoriosEnMemoria, relojEn, uuid } from './fakes.ts';
+import {
+  CONFIG_PRUEBAS,
+  CURSO,
+  EMPRESA,
+  OTRO_TRABAJADOR,
+  PROGRAMA,
+  TRABAJADOR,
+  crearRepositoriosEnMemoria,
+  relojEn,
+  uuid,
+} from './fakes.ts';
 
 const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
 const SESION_OTRO: SesionTrabajador = {
@@ -19,6 +29,13 @@ const SESION_OTRO: SesionTrabajador = {
   nombre: OTRO_TRABAJADOR.nombre,
 };
 const INTENTO = { id: uuid(9000), puntaje: 9, total: 10 };
+/** Emisión por programa: el certificado sale al completar todas sus actividades obligatorias. */
+const EMISION = {
+  programa: { id: PROGRAMA.id, nombre: PROGRAMA.nombre, proyecto: PROGRAMA.proyecto },
+  cursoId: CURSO.id,
+  requierePeligros: false,
+} as const;
+const TITULO = 'Inducción SG-SST · Proyecto Cobrasco';
 
 function montar(bytesAleatorios?: (n: number) => Uint8Array) {
   // 00:30 en UTC del 1 de enero = 31 de diciembre en Bogotá (UTC−5).
@@ -69,7 +86,7 @@ describe('reglas del certificado', () => {
 describe('certificadoService', () => {
   it('emite con snapshot inmutable, sube el PDF a <empresa>/<codigo>.pdf y es idempotente', async () => {
     const { servicio, certificados, archivos } = montar();
-    const primero = await servicio.emitir({ trabajadorId: TRABAJADOR.id, curso: CURSO, intento: INTENTO });
+    const primero = await servicio.emitir({ trabajadorId: TRABAJADOR.id, ...EMISION, intento: INTENTO });
     expect(primero.codigo).toMatch(/^VC-2026-[A-HJ-NP-Z2-9]{8}$/);
     expect(primero.datos).toEqual({
       empresa: EMPRESA.nombre,
@@ -78,7 +95,7 @@ describe('certificadoService', () => {
       cedula: TRABAJADOR.cedula,
       cargo: TRABAJADOR.cargo,
       tipo: TRABAJADOR.tipo,
-      curso: CURSO.titulo,
+      curso: TITULO,
       puntaje: 9,
       total: 10,
       fecha: '2026-12-31',
@@ -99,8 +116,9 @@ describe('certificadoService', () => {
     expect([Math.round(width), Math.round(height)]).toEqual([842, 595]); // A4 horizontal
     expect(doc.getTitle()).toBe(`Certificado ${primero.codigo} · Andrés Felipe Castañeda`);
 
-    const segundo = await servicio.emitir({ trabajadorId: TRABAJADOR.id, curso: CURSO, intento: { ...INTENTO, puntaje: 10 } });
+    const segundo = await servicio.emitir({ trabajadorId: TRABAJADOR.id, ...EMISION, intento: { ...INTENTO, puntaje: 10 } });
     expect(segundo.codigo).toBe(primero.codigo);
+    expect(certificados[0]).toMatchObject({ programaId: PROGRAMA.id, cursoId: CURSO.id });
     expect(segundo.datos.puntaje).toBe(9);
     expect(certificados).toHaveLength(1);
   });
@@ -109,14 +127,14 @@ describe('certificadoService', () => {
     let llamada = 0;
     // Dos primeras emisiones con el mismo código: la segunda debe reintentar con otro.
     const { servicio, certificados } = montar((n) => new Uint8Array(n).fill(llamada++ < 2 ? 0 : 5));
-    await servicio.emitir({ trabajadorId: TRABAJADOR.id, curso: CURSO, intento: INTENTO });
-    await servicio.emitir({ trabajadorId: OTRO_TRABAJADOR.id, curso: CURSO, intento: INTENTO });
+    await servicio.emitir({ trabajadorId: TRABAJADOR.id, ...EMISION, intento: INTENTO });
+    await servicio.emitir({ trabajadorId: OTRO_TRABAJADOR.id, ...EMISION, intento: INTENTO });
     expect(certificados.map((c) => c.codigo)).toEqual(['VC-2026-AAAAAAAA', 'VC-2026-FFFFFFFF']);
   });
 
   it('PDF solo para el dueño; se regenera si falta en Storage', async () => {
     const { servicio, archivos } = montar();
-    const { codigo } = await servicio.emitir({ trabajadorId: TRABAJADOR.id, curso: CURSO, intento: INTENTO });
+    const { codigo } = await servicio.emitir({ trabajadorId: TRABAJADOR.id, ...EMISION, intento: INTENTO });
     archivos.clear();
     const pdf = await servicio.pdfDelDueno(SESION, codigo);
     expect(pdf.nombreArchivo).toBe('certificado-123456789.pdf');
@@ -131,14 +149,14 @@ describe('certificadoService', () => {
 
   it('verificación pública: datos mínimos y cédula enmascarada; revocado → valido false; inexistente → 404', async () => {
     const { servicio, certificados } = montar();
-    const { codigo } = await servicio.emitir({ trabajadorId: OTRO_TRABAJADOR.id, curso: CURSO, intento: INTENTO });
+    const { codigo } = await servicio.emitir({ trabajadorId: OTRO_TRABAJADOR.id, ...EMISION, intento: INTENTO });
     const publico = await servicio.verificar(codigo);
     expect(publico).toEqual({
       codigo,
       valido: true,
       nombre: 'Laura Peña Ruiz',
       cedulaEnmascarada: '****0777',
-      curso: CURSO.titulo,
+      curso: TITULO,
       empresa: EMPRESA.nombre,
       fecha: '2026-12-31',
       revocadoFecha: null,
@@ -164,7 +182,7 @@ describe('certificadoService', () => {
       },
     };
     const { certificado } = createServices({ ...memoria.repos, archivos }, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
-    const emitido = await certificado.emitir({ trabajadorId: TRABAJADOR.id, curso: CURSO, intento: INTENTO });
+    const emitido = await certificado.emitir({ trabajadorId: TRABAJADOR.id, ...EMISION, intento: INTENTO });
     expect(emitido.pdfPath).toBeNull();
     expect(memoria.certificados).toHaveLength(1);
   });

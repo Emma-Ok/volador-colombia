@@ -4,7 +4,6 @@ import type {
   ArchivosRepository,
   Certificado,
   CertificadosRepository,
-  Curso,
   DatosCertificado,
   EmpresaCertificado,
   EmpresasRepository,
@@ -64,8 +63,18 @@ export interface CertificadoServiceDeps {
 
 export interface EmisionCertificado {
   readonly trabajadorId: string;
-  readonly curso: Curso;
+  /** Programa completado (el certificado es uno por trabajador y programa). */
+  readonly programa: { readonly id: string; readonly nombre: string; readonly proyecto: string | null };
+  /** Curso de la evaluación del programa (de él sale el puntaje). */
+  readonly cursoId: string;
   readonly intento: { readonly id: string; readonly puntaje: number; readonly total: number };
+  /** El programa incluye la identificación de peligros (cambia el texto del certificado). */
+  readonly requierePeligros: boolean;
+}
+
+/** Nombre que lleva el certificado: "Inducción SG-SST · Proyecto Cobrasco". */
+export function tituloPrograma(programa: EmisionCertificado['programa']): string {
+  return programa.proyecto ? `${programa.nombre} · ${programa.proyecto}` : programa.nombre;
 }
 
 export interface PdfCertificado {
@@ -74,7 +83,7 @@ export interface PdfCertificado {
 }
 
 export interface CertificadoService {
-  /** Idempotente: si ya existe uno para el trabajador y el curso, lo devuelve. */
+  /** Idempotente: si ya existe uno para el trabajador y el programa, lo devuelve. */
   emitir(input: EmisionCertificado): Promise<Certificado>;
   /** PDF del certificado, solo para su dueño (lo regenera desde el snapshot si aún no está en Storage). */
   pdfDelDueno(sesion: SesionTrabajador, codigo: string): Promise<PdfCertificado>;
@@ -146,8 +155,8 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
   }
 
   return {
-    async emitir({ trabajadorId, curso, intento }) {
-      const existente = await certificados.findByTrabajadorCurso(trabajadorId, curso.id);
+    async emitir({ trabajadorId, programa, cursoId, intento, requierePeligros }) {
+      const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
       if (existente) return existente;
 
       const trabajador = await trabajadores.findParaCertificado(trabajadorId);
@@ -162,28 +171,29 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
         cedula: trabajador.cedula,
         cargo: trabajador.cargo,
         tipo: trabajador.tipo,
-        curso: curso.titulo,
+        curso: tituloPrograma(programa),
         puntaje: intento.puntaje,
         total: intento.total,
         fecha: fechaBogota(momento),
         responsable_sst: empresa.responsableSst,
         representante_legal: empresa.representanteLegal,
-        requiere_peligros: curso.requierePeligros,
+        requiere_peligros: requierePeligros,
       };
 
       for (let i = 0; i < MAX_REINTENTOS_CODIGO; i++) {
         const resultado = await certificados.crear({
           codigo: generarCodigoCertificado(momento, bytesAleatorios),
           trabajadorId,
-          cursoId: curso.id,
+          cursoId,
+          programaId: programa.id,
           intentoId: intento.id,
           emitidoAt: momento.toISOString(),
           datos,
         });
         if (resultado.kind === 'codigo_repetido') continue;
         if (resultado.kind === 'ya_existe') {
-          // Otra petición lo emitió a la vez: se devuelve ese (unique trabajador + curso).
-          const ganador = await certificados.findByTrabajadorCurso(trabajadorId, curso.id);
+          // Otra petición lo emitió a la vez: se devuelve ese (unique trabajador + programa).
+          const ganador = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
           if (!ganador) throw errores.baseDeDatos();
           return ganador;
         }

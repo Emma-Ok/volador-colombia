@@ -4,6 +4,7 @@ import { AppError } from '../src/lib/errors.ts';
 import { barajar, calificar, preguntaValida, validarRespuestas } from '../src/services/evaluacionService.ts';
 import { createServices } from '../src/services/index.ts';
 import {
+  ACT,
   CONFIG_PRUEBAS,
   CURSO,
   OTRO_TRABAJADOR,
@@ -35,7 +36,10 @@ function montar() {
   const reloj = relojEn('2026-12-05T15:00:00.000Z');
   const memoria = crearRepositoriosEnMemoria(reloj.ahora);
   const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora, aleatorio: semilla(7) });
-  return { ...memoria, reloj, servicio: services.evaluacion };
+  /** Estado de una actividad en el programa del trabajador. */
+  const estado = async (sesion: SesionTrabajador, actividadId: string) =>
+    (await services.programa.obtener(sesion)).estados.find((e) => e.actividadId === actividadId);
+  return { ...memoria, reloj, servicio: services.evaluacion, estado };
 }
 
 async function rechazo(promesa: Promise<unknown>): Promise<AppError> {
@@ -89,15 +93,10 @@ describe('reglas puras', () => {
 });
 
 describe('evaluacionService', () => {
-  it('estado inicial: video pendiente, evaluación bloqueada, peligros no aplica, certificado bloqueado', async () => {
-    const { servicio } = montar();
-    expect(await servicio.estado(SESION, CURSO.id)).toEqual({
-      video: 'pendiente',
-      evaluacion: 'bloqueada',
-      peligros: 'no_aplica',
-      certificado: 'bloqueado',
-      certificadoCodigo: null,
-    });
+  it('estado inicial: video pendiente y evaluación bloqueada por su dependencia (el video)', async () => {
+    const { estado } = montar();
+    expect(await estado(SESION, ACT.video)).toMatchObject({ estado: 'pendiente', bloqueada: false });
+    expect(await estado(SESION, ACT.evaluacion)).toMatchObject({ estado: 'pendiente', bloqueada: true });
   });
 
   it('intento: exige el video completado (409)', async () => {
@@ -124,23 +123,24 @@ describe('evaluacionService', () => {
     expect(otraVez.preguntas.map((p) => p.id)).toEqual(intento.preguntas.map((p) => p.id));
   });
 
-  it('aprobar (8/10): cierra el intento, emite el certificado y el estado lo refleja', async () => {
-    const { servicio, completarVideo, certificados } = montar();
+  it('aprobar (8/10): cierra el intento y completa la actividad (sin certificado: faltan otras actividades)', async () => {
+    const { servicio, completarVideo, certificados, estado } = montar();
     await completarVideo(TRABAJADOR.id, CURSO.id);
     const intento = await servicio.iniciarIntento(SESION, CURSO.id);
     const resultado = await servicio.enviarRespuestas(SESION, intento.intentoId, respuestasPara(intento, 8));
-    expect(resultado).toMatchObject({ aprobado: true, puntaje: 8, total: 10, notaMinima: 8, intentosRestantes: 2, debeReverVideo: false });
-    expect(resultado.certificadoCodigo).toMatch(/^VC-2026-[A-HJ-NP-Z2-9]{8}$/);
-    expect(JSON.stringify(resultado)).not.toMatch(/correcta/i);
-    expect(certificados).toHaveLength(1);
-
-    expect(await servicio.estado(SESION, CURSO.id)).toEqual({
-      video: 'completado',
-      evaluacion: 'aprobada',
-      peligros: 'no_aplica',
-      certificado: 'disponible',
-      certificadoCodigo: resultado.certificadoCodigo,
+    expect(resultado).toEqual({
+      aprobado: true,
+      puntaje: 8,
+      total: 10,
+      notaMinima: 8,
+      intentosRestantes: 2,
+      certificadoCodigo: null,
+      debeReverVideo: false,
     });
+    expect(JSON.stringify(resultado)).not.toMatch(/correcta/i);
+    expect(certificados).toHaveLength(0);
+    expect(await estado(SESION, ACT.evaluacion)).toMatchObject({ estado: 'completada' });
+    expect(await estado(SESION, ACT.peligros)).toMatchObject({ bloqueada: false });
     // Ya aprobó: no abre otro intento.
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
     expect([error.status, error.code]).toEqual([409, 'evaluacion_aprobada']);
@@ -158,7 +158,6 @@ describe('evaluacionService', () => {
       notaMinima: 8,
       intentosRestantes: 2,
       certificadoCodigo: null,
-      peligrosPendiente: false,
       debeReverVideo: false,
     });
     const repetido = await rechazo(servicio.enviarRespuestas(SESION, intento.intentoId, respuestasPara(intento, 10)));
@@ -189,8 +188,10 @@ describe('evaluacionService', () => {
   });
 
   it('agotar los 3 intentos: reinicia el video, archiva los intentos y da 3 nuevos tras volver a verlo', async () => {
-    const { servicio, completarVideo, progresos, intentos } = montar();
+    const { servicio, completarVideo, progresos, intentos, estado, registrosActividad } = montar();
     await completarVideo(OTRO_TRABAJADOR.id, CURSO.id);
+    // El programa ya registró el video (y su asistencia) como completos.
+    expect(await estado(SESION_OTRO, ACT.asistenciaVideo)).toMatchObject({ estado: 'completada' });
 
     for (const restantes of [2, 1]) {
       const intento = await servicio.iniciarIntento(SESION_OTRO, CURSO.id);
@@ -209,7 +210,10 @@ describe('evaluacionService', () => {
       completadoAt: null,
     });
     expect(intentos.filter((i) => i.trabajadorId === OTRO_TRABAJADOR.id).every((i) => i.archivado)).toBe(true);
-    expect(await servicio.estado(SESION_OTRO, CURSO.id)).toMatchObject({ video: 'pendiente', evaluacion: 'bloqueada' });
+    // El video y su asistencia vuelven a pendiente (también en la tabla del panel) y la evaluación se bloquea.
+    expect(registrosActividad.get(`${OTRO_TRABAJADOR.id}:${ACT.video}`)).toMatchObject({ estado: 'pendiente', completadaAt: null });
+    expect(registrosActividad.get(`${OTRO_TRABAJADOR.id}:${ACT.asistenciaVideo}`)).toMatchObject({ estado: 'pendiente' });
+    expect(await estado(SESION_OTRO, ACT.evaluacion)).toMatchObject({ bloqueada: true });
     const sinVideo = await rechazo(servicio.iniciarIntento(SESION_OTRO, CURSO.id));
     expect(sinVideo.code).toBe('video_pendiente');
 
@@ -235,22 +239,42 @@ describe('evaluacionService', () => {
     }
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
     expect([error.status, error.code]).toEqual([403, 'intentos_agotados']);
-    expect(await servicio.estado(SESION, CURSO.id)).toMatchObject({ evaluacion: 'agotada' });
   });
 
   it('sin suficientes preguntas válidas la evaluación no se publica (404)', async () => {
     const reloj = relojEn('2026-12-05T15:00:00.000Z');
-    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [CURSO], PREGUNTAS.slice(0, 9));
+    const memoria = crearRepositoriosEnMemoria(reloj.ahora, undefined, PREGUNTAS.slice(0, 9));
     const { evaluacion: servicio } = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     await memoria.completarVideo(TRABAJADOR.id, CURSO.id);
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
     expect([error.status, error.code]).toEqual([404, 'evaluacion_no_disponible']);
   });
 
-  it('requiere_peligros: el paso 3 deja de ser "no aplica"', async () => {
+  it('con el programa, la evaluación respeta depende_de aunque el video del curso esté completo', async () => {
     const reloj = relojEn('2026-12-05T15:00:00.000Z');
-    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [{ ...CURSO, requierePeligros: true }]);
-    const { evaluacion: servicio } = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
-    expect((await servicio.estado(SESION, CURSO.id)).peligros).toBe('bloqueada');
+    const memoria = crearRepositoriosEnMemoria(reloj.ahora);
+    // La evaluación pasa a depender del primer formato (sin firmar).
+    const programa = memoria.repos.programas;
+    const conDependencia = {
+      ...programa,
+      async findActivoDeEmpresa(empresaId: string) {
+        const p = await programa.findActivoDeEmpresa(empresaId);
+        return (
+          p && {
+            ...p,
+            secciones: p.secciones.map((s) => ({
+              ...s,
+              actividades: s.actividades.map((a) => (a.id === ACT.evaluacion ? { ...a, dependeDe: ACT.formato1 } : a)),
+            })),
+          }
+        );
+      },
+    };
+    const services = createServices({ ...memoria.repos, programas: conDependencia }, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
+    await memoria.completarVideo(TRABAJADOR.id, CURSO.id);
+    const error = await rechazo(services.evaluacion.iniciarIntento(SESION, CURSO.id));
+    expect([error.status, error.code, error.message]).toEqual([409, 'actividad_bloqueada', 'Primero completa «Formato 1».']);
+    await services.programa.completar(SESION, ACT.formato1);
+    expect((await services.evaluacion.iniciarIntento(SESION, CURSO.id)).preguntas).toHaveLength(10);
   });
 });

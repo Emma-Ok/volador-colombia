@@ -1,6 +1,8 @@
 import type { IntentoActivo } from '@volador/shared';
 import type {
   AdminCuenta,
+  ProgramaEmpresa,
+  RegistroActividad,
   Certificado,
   Curso,
   EmpresaCertificado,
@@ -16,6 +18,7 @@ import type {
   TrabajadorCertificado,
 } from '../src/repositories/types.ts';
 import { estadoTrabajador } from '../src/services/adminService.ts';
+import { actividadesEnOrden } from '../src/services/programaService.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -87,6 +90,139 @@ export const CURSO: Curso = {
   requierePeligros: false,
 };
 
+/** Curso de solo video (una socialización del programa). */
+export const CURSO_POLITICAS: Curso = {
+  ...CURSO,
+  id: '33333333-3333-4333-8333-000000000002',
+  titulo: 'Socialización de políticas',
+  subtitulo: null,
+};
+
+/** Ids de las actividades del programa de prueba (`act(n)`). */
+const act = (n: number) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const ACT = {
+  formato1: act(1),
+  formato2: act(2),
+  video: act(3),
+  videoPoliticas: act(4),
+  peligros: act(5),
+  enlace: act(6),
+  evaluacion: act(7),
+  asistenciaVideo: act(8),
+  asistenciaPoliticas: act(9),
+  asistenciaPeligros: act(10),
+} as const;
+
+const base = { descripcion: null, obligatoria: true, dependeDe: null, codigo: null } as const;
+
+/**
+ * Programa de prueba con la forma del real: formatos, videos, peligros (depende de la evaluación), un enlace
+ * opcional, la evaluación (depende del video) y tres asistencias. 10 actividades, 9 obligatorias.
+ */
+export const PROGRAMA: ProgramaEmpresa = {
+  id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  empresaId: EMPRESA.id,
+  nombre: 'Inducción SG-SST',
+  proyecto: 'Proyecto Cobrasco',
+  secciones: [
+    {
+      id: 'cccccccc-0000-4000-8000-000000000001',
+      nombre: 'Formatos',
+      descripcion: 'Descarga cada formato, diligéncialo y fírmalo.',
+      orden: 1,
+      actividades: [1, 2].map((n) => ({
+        ...base,
+        id: n === 1 ? ACT.formato1 : ACT.formato2,
+        seccionId: 'cccccccc-0000-4000-8000-000000000001',
+        codigo: `SST-FOR-00${n}`,
+        titulo: `Formato ${n}`,
+        orden: n,
+        tipo: 'formato' as const,
+        config: {
+          archivoUrl: `/docs/sst/formato-${n}.docx`,
+          formato: 'docx' as const,
+          peso: 1000,
+          requiereFirma: true,
+          modalidad: 'download-sign-email' as const,
+          duracion: 3,
+          nombreArchivo: `Formato ${n}.docx`,
+        },
+      })),
+    },
+    {
+      id: 'cccccccc-0000-4000-8000-000000000002',
+      nombre: 'Capacitación',
+      descripcion: null,
+      orden: 2,
+      actividades: [
+        { ...base, id: ACT.video, seccionId: 'cccccccc-0000-4000-8000-000000000002', titulo: 'Inducción', orden: 1, tipo: 'video', cursoId: CURSO.id },
+        {
+          ...base,
+          id: ACT.videoPoliticas,
+          seccionId: 'cccccccc-0000-4000-8000-000000000002',
+          titulo: 'Socialización de políticas',
+          orden: 2,
+          tipo: 'video',
+          cursoId: CURSO_POLITICAS.id,
+        },
+        {
+          ...base,
+          id: ACT.peligros,
+          seccionId: 'cccccccc-0000-4000-8000-000000000002',
+          titulo: 'Reporte de actos y condiciones inseguras',
+          orden: 3,
+          tipo: 'peligros',
+          cursoId: CURSO.id,
+          dependeDe: ACT.evaluacion,
+        },
+        {
+          ...base,
+          id: ACT.enlace,
+          seccionId: 'cccccccc-0000-4000-8000-000000000002',
+          titulo: 'Lectura opcional',
+          orden: 4,
+          tipo: 'enlace',
+          obligatoria: false,
+          config: { url: 'https://example.com/lectura' },
+        },
+      ],
+    },
+    {
+      id: 'cccccccc-0000-4000-8000-000000000003',
+      nombre: 'Evaluación',
+      descripcion: null,
+      orden: 3,
+      actividades: [
+        {
+          ...base,
+          id: ACT.evaluacion,
+          seccionId: 'cccccccc-0000-4000-8000-000000000003',
+          titulo: 'Evaluación de conocimientos SG-SST',
+          orden: 1,
+          tipo: 'evaluacion',
+          cursoId: CURSO.id,
+          dependeDe: ACT.video,
+        },
+        ...(
+          [
+            [ACT.asistenciaVideo, 'Asistencia – Inducción', ACT.video],
+            [ACT.asistenciaPoliticas, 'Asistencia – Políticas', ACT.videoPoliticas],
+            [ACT.asistenciaPeligros, 'Asistencia – Actos y condiciones', ACT.peligros],
+          ] as const
+        ).map(([id, titulo, origen], i) => ({
+          ...base,
+          id,
+          seccionId: 'cccccccc-0000-4000-8000-000000000003',
+          titulo,
+          orden: i + 2,
+          tipo: 'asistencia' as const,
+          config: { actividadOrigenId: origen },
+        })),
+      ],
+    },
+  ],
+};
+
 /** UUID v4 válido y legible para pruebas: `uuid(5, 2)` → 00000005-0000-4000-8000-000000000002. */
 export function uuid(pregunta: number, opcion = 0): string {
   return `${String(pregunta).padStart(8, '0')}-0000-4000-8000-${String(opcion).padStart(12, '0')}`;
@@ -135,9 +271,11 @@ export function relojEn(iso: string) {
 /** Repositorios en memoria con el mismo contrato que los de Supabase. */
 export function crearRepositoriosEnMemoria(
   ahora: () => Date,
-  cursos: readonly Curso[] = [CURSO],
+  cursos: readonly Curso[] = [CURSO, CURSO_POLITICAS],
   preguntas: readonly PreguntaConOpciones[] = PREGUNTAS,
+  programa: ProgramaEmpresa | null = PROGRAMA,
 ) {
+  const registrosActividad = new Map<string, RegistroActividad>();
   const sesiones = new Map<string, { trabajadorId: string; expiresAt: string }>();
   const progresos = new Map<string, RegistroProgreso>();
   const intentos: Intento[] = [];
@@ -158,18 +296,27 @@ export function crearRepositoriosEnMemoria(
   let secuencia = 0;
 
   /** Misma lógica que la función SQL `admin_estado_trabajadores` (para el panel en memoria). */
-  function filaCumplimiento(t: TrabajadorCertificado, cursoId: string | null): FilaCumplimiento {
+  function filaCumplimiento(t: TrabajadorCertificado, programaId: string | null): FilaCumplimiento {
+    const activo = programa && programa.id === programaId ? programa : null;
+    const actividades = activo ? actividadesEnOrden(activo) : [];
+    const cursoId = actividades.flatMap((a) => (a.tipo === 'evaluacion' ? [a.cursoId] : []))[0] ?? null;
+    const registros = actividades.flatMap((a) => {
+      const r = registrosActividad.get(`${t.id}:${a.id}`);
+      return r ? [r] : [];
+    });
     const progreso = cursoId ? (progresos.get(`${t.id}:${cursoId}`) ?? null) : null;
     const propios = intentos.filter((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
     const mejor = [...propios].filter((i) => i.puntaje !== null).sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0))[0];
     const identificacion = identificaciones.some((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
-    const certificado = certificados.find((c) => c.trabajadorId === t.id && c.cursoId === cursoId) ?? null;
+    const certificado = certificados.find((c) => c.trabajadorId === t.id && c.programaId === programaId) ?? null;
     return {
       trabajadorId: t.id,
       cedula: t.cedula,
       nombre: t.nombre,
       cargo: t.cargo,
       tipo: t.tipo === 'Trabajador' || t.tipo === 'Contratista' ? t.tipo : null,
+      actividadesCompletadas: registros.filter((r) => r.estado === 'completada').length,
+      actividadesTotal: actividades.length,
       porcentajeVideo: progreso?.porcentaje ?? 0,
       videoCompletado: progreso?.completadoAt != null,
       intentosUsados: propios.filter((i) => !i.archivado && i.finalizadoAt !== null).length,
@@ -179,7 +326,7 @@ export function crearRepositoriosEnMemoria(
       certificadoCodigo: certificado?.codigo ?? null,
       certificadoFecha: certificado?.datos.fecha ?? null,
       certificadoRevocado: certificado?.revocado ?? false,
-      estado: estadoTrabajador({ progreso, intentos: propios, identificacion, certificado }),
+      estado: estadoTrabajador({ actividadIniciada: registros.length > 0, progreso, intentos: propios, identificacion, certificado }),
     };
   }
 
@@ -298,6 +445,9 @@ export function crearRepositoriosEnMemoria(
           progresos.set(clave, { ...actual, segundosVistos: 0, maxPosicion: 0, porcentaje: 0, completadoAt: null, updatedAt });
         }
       },
+      async listDeTrabajador(trabajadorId, cursoIds) {
+        return [...progresos.values()].filter((p) => p.trabajadorId === trabajadorId && cursoIds.includes(p.cursoId));
+      },
     },
     evaluacion: {
       async listPreguntasActivas(cursoId) {
@@ -355,15 +505,15 @@ export function crearRepositoriosEnMemoria(
       },
     },
     certificados: {
-      async findByTrabajadorCurso(trabajadorId, cursoId) {
-        return certificados.find((c) => c.trabajadorId === trabajadorId && c.cursoId === cursoId) ?? null;
+      async findByTrabajadorPrograma(trabajadorId, programaId) {
+        return certificados.find((c) => c.trabajadorId === trabajadorId && c.programaId === programaId) ?? null;
       },
       async findByCodigo(codigo) {
         return certificados.find((c) => c.codigo === codigo) ?? null;
       },
       async crear(nuevo) {
         if (certificados.some((c) => c.codigo === nuevo.codigo)) return { kind: 'codigo_repetido' };
-        if (certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.cursoId === nuevo.cursoId)) {
+        if (certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId)) {
           return { kind: 'ya_existe' };
         }
         const certificado: Certificado = {
@@ -486,8 +636,8 @@ export function crearRepositoriosEnMemoria(
       },
     },
     consultasAdmin: {
-      async resumen(empresaId, cursoId) {
-        const filas = trabajadores.filter((t) => t.empresaId === empresaId).map((t) => filaCumplimiento(t, cursoId));
+      async resumen(empresaId, programaId) {
+        const filas = trabajadores.filter((t) => t.empresaId === empresaId).map((t) => filaCumplimiento(t, programaId));
         return {
           trabajadores: filas.length,
           completados: filas.filter((f) => f.estado === 'completado').length,
@@ -500,7 +650,7 @@ export function crearRepositoriosEnMemoria(
       async listar(consulta) {
         const filas = trabajadores
           .filter((t) => t.empresaId === consulta.empresaId)
-          .map((t) => filaCumplimiento(t, consulta.cursoId))
+          .map((t) => filaCumplimiento(t, consulta.programaId))
           .filter(
             (f) =>
               (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
@@ -511,6 +661,20 @@ export function crearRepositoriosEnMemoria(
         const desde = consulta.offset ?? 0;
         const pagina = consulta.limite === undefined ? filas.slice(desde) : filas.slice(desde, desde + consulta.limite);
         return { filas: pagina, total: filas.length };
+      },
+    },
+    programas: {
+      async findActivoDeEmpresa(empresaId) {
+        return programa && programa.empresaId === empresaId ? programa : null;
+      },
+      async listProgreso(trabajadorId, actividadIds) {
+        return [...registrosActividad.values()].filter((r) => r.trabajadorId === trabajadorId && actividadIds.includes(r.actividadId));
+      },
+      async guardarProgreso(registros) {
+        for (const r of registros) registrosActividad.set(`${r.trabajadorId}:${r.actividadId}`, r);
+      },
+      async listProgresoDeActividades(actividadIds) {
+        return [...registrosActividad.values()].filter((r) => actividadIds.includes(r.actividadId));
       },
     },
   };
@@ -546,6 +710,7 @@ export function crearRepositoriosEnMemoria(
 
   return {
     repos,
+    registrosActividad,
     sesiones,
     progresos,
     intentos,

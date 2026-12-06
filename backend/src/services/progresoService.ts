@@ -1,6 +1,7 @@
 import { REGLAS_PROGRESO, type HeartbeatPayload, type ProgresoVideo, type SesionTrabajador } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
 import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../repositories/types.ts';
+import type { ProgramaService } from './programaService.ts';
 
 // ── Lógica pura (sin E/S): el servidor es la única fuente de verdad del % visto ──────────────────────────────
 
@@ -82,6 +83,8 @@ const MENSAJES_RECHAZO: Record<MotivoRechazo, string> = {
 export interface ProgresoServiceDeps {
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoRepository;
+  /** Programa del trabajador: dependencias (`depende_de`) y actividad del video al completarlo. */
+  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible'>;
   readonly ahora: () => Date;
 }
 
@@ -91,7 +94,7 @@ export interface ProgresoService {
   registrarHeartbeat(sesion: SesionTrabajador, payload: HeartbeatPayload): Promise<ProgresoVideo>;
 }
 
-export function createProgresoService({ cursos, progreso, ahora }: ProgresoServiceDeps): ProgresoService {
+export function createProgresoService({ cursos, progreso, programa, ahora }: ProgresoServiceDeps): ProgresoService {
   return {
     obtenerOIniciar(trabajadorId, curso) {
       return progreso.ensure(trabajadorId, curso.id);
@@ -102,6 +105,9 @@ export function createProgresoService({ cursos, progreso, ahora }: ProgresoServi
       if (!curso) throw errores.cursoNoEncontrado();
 
       const registro = await progreso.ensure(sesion.trabajadorId, curso.id);
+      // Primer avance: el video no puede empezar si su actividad está bloqueada (`depende_de`). Sin avance
+      // aceptado no hay progreso posible, así que basta con revisarlo aquí (y no en cada heartbeat).
+      if (registro.segundosVistos === 0) await programa.verificarDisponible(sesion, 'video', curso.id);
       const momento = ahora();
       const resultado = calcularHeartbeat(registro, curso, payload, momento);
       if (!resultado.ok) throw new AppError(400, resultado.motivo, MENSAJES_RECHAZO[resultado.motivo]);
@@ -112,6 +118,10 @@ export function createProgresoService({ cursos, progreso, ahora }: ProgresoServi
       });
       // Otro heartbeat del mismo trabajador ganó la carrera: no se suma dos veces el mismo tiempo.
       if (!actualizado) throw new AppError(409, 'progreso_concurrente', 'Hubo otro reporte al mismo tiempo. Reintenta.');
+      // Acaba de completarse: la actividad del video (y su registro de asistencia) quedan completas.
+      if (registro.completadoAt === null && actualizado.completadoAt !== null) {
+        await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+      }
       return toProgresoVideo(actualizado);
     },
   };

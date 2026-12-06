@@ -6,6 +6,7 @@ import { createCertificadoService, type CertificadoService } from './certificado
 import { createCursosService, type CursosService } from './cursosService.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
 import { createPeligrosService, type PeligrosService } from './peligrosService.ts';
+import { createProgramaService, type ProgramaService } from './programaService.ts';
 import { createProgresoService, type ProgresoService } from './progresoService.ts';
 
 export interface Services {
@@ -15,6 +16,7 @@ export interface Services {
   readonly evaluacion: EvaluacionService;
   readonly certificado: CertificadoService;
   readonly peligros: PeligrosService;
+  readonly programa: ProgramaService;
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
 }
@@ -33,7 +35,6 @@ export interface ServicesConfig {
 export function createServices(repos: Repositories, config: ServicesConfig): Services {
   const ahora = config.ahora ?? (() => new Date());
   const aleatorio = config.aleatorio ?? aleatorioSeguro;
-  const progreso = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, ahora });
   const certificado = createCertificadoService({
     empresas: repos.empresas,
     trabajadores: repos.trabajadores,
@@ -44,6 +45,16 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     cargarImagen: config.cargarImagen,
     ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
   });
+  const programa = createProgramaService({
+    programas: repos.programas,
+    progreso: repos.progreso,
+    evaluacion: repos.evaluacion,
+    peligros: repos.peligros,
+    certificados: repos.certificados,
+    certificado,
+    ahora,
+  });
+  const progreso = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, programa, ahora });
   return {
     auth: createAuthService({ empresas: repos.empresas, trabajadores: repos.trabajadores, sesiones: repos.sesiones, ahora }),
     cursos: createCursosService({ cursos: repos.cursos, progreso }),
@@ -52,9 +63,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       cursos: repos.cursos,
       progreso: repos.progreso,
       evaluacion: repos.evaluacion,
-      certificados: repos.certificados,
-      peligros: repos.peligros,
-      certificado,
+      programa,
       ahora,
       aleatorio,
     }),
@@ -63,9 +72,9 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       cursos: repos.cursos,
       evaluacion: repos.evaluacion,
       peligros: repos.peligros,
-      certificados: repos.certificados,
-      certificado,
+      programa,
     }),
+    programa,
     adminAuth: createAdminAuthService({
       admins: repos.admins,
       adminSesiones: repos.adminSesiones,
@@ -80,10 +89,11 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       progreso: repos.progreso,
       evaluacion: repos.evaluacion,
       peligros: repos.peligros,
-      certificados: repos.certificados,
       consultas: repos.consultasAdmin,
       auditoria: repos.auditoria,
       certificado,
+      programas: repos.programas,
+      programa,
       ahora,
       publicSiteUrl: config.publicSiteUrl,
     }),

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { createServices } from '../src/services/index.ts';
-import type { IntentoActivo } from '@volador/shared';
+import type { IntentoActivo, ProgramaTrabajador } from '@volador/shared';
 import {
+  ACT,
+  CATALOGO,
   CEDULA,
   CEDULA_OTRO,
   CODIGO,
   CONFIG_PRUEBAS,
   CURSO,
+  CURSO_POLITICAS,
   OTRO_TRABAJADOR,
   TRABAJADOR,
   crearRepositoriosEnMemoria,
@@ -105,47 +108,99 @@ describe('API /api/sst', () => {
     expect((await request('/api/sst/me', conCookie)).status).toBe(401);
   });
 
-  it('evaluación: estado, intento sin respuestas correctas, aprobar, PDF y verificación pública sin sesión', async () => {
-    const { request, completarVideo } = montar();
+  it('cuenta: siempre 200; nombre del trabajador con sesión y null sin ella', async () => {
+    const { request } = montar();
+    const anonimo = await request('/api/sst/cuenta');
+    expect(anonimo.status).toBe(200);
+    expect(await anonimo.json()).toEqual({ trabajador: null, admin: null });
+    const { cookie } = await login(request);
+    expect(await (await request('/api/sst/cuenta', { headers: { cookie } })).json()).toEqual({
+      trabajador: { nombre: TRABAJADOR.nombre },
+      admin: null,
+    });
+  });
+
+  it('programa: progreso real, formatos marcados en el servidor, automáticos y bloqueos', async () => {
+    const { request } = montar();
+    expect((await request('/api/sst/programa')).status).toBe(401);
+    expect((await request(`/api/sst/actividades/${ACT.formato1}/completar`, json({}))).status).toBe(401);
+    const { cookie } = await login(request);
+
+    const inicial = (await (await request('/api/sst/programa', { headers: { cookie } })).json()) as ProgramaTrabajador;
+    expect(inicial.progreso).toEqual({
+      completadas: 0,
+      total: 10,
+      porcentaje: 0,
+      siguienteActividadId: ACT.formato1,
+      certificado: { disponible: false, codigo: null },
+    });
+    expect(inicial.programa.secciones.map((s) => s.nombre)).toEqual(['Formatos', 'Capacitación', 'Evaluación']);
+    expect(inicial.estados.find((e) => e.actividadId === ACT.evaluacion)).toMatchObject({ bloqueada: true });
+
+    const url = `/api/sst/actividades/${ACT.formato1}/completar`;
+    expect((await request(url, { method: 'POST', headers: { cookie } })).status).toBe(415);
+    expect((await request(url, json({ extra: 1 }, cookie))).status).toBe(400);
+    const marcado = await request(url, json({}, cookie));
+    expect(marcado.status).toBe(200);
+    const despues = (await marcado.json()) as ProgramaTrabajador;
+    expect(despues.progreso).toMatchObject({ completadas: 1, porcentaje: 10, siguienteActividadId: ACT.formato2 });
+    // Idempotente.
+    expect(((await (await request(url, json({}, cookie))).json()) as ProgramaTrabajador).progreso.completadas).toBe(1);
+
+    const automatica = await request(`/api/sst/actividades/${ACT.video}/completar`, json({}, cookie));
+    expect(automatica.status).toBe(409);
+    expect(await automatica.json()).toMatchObject({ error: { code: 'actividad_automatica' } });
+    expect((await request('/api/sst/actividades/aaaaaaaa-0000-4000-8000-999999999999/completar', json({}, cookie))).status).toBe(404);
+    expect((await request('/api/sst/actividades/no-es-uuid/completar', json({}, cookie))).status).toBe(404);
+  });
+
+  /** Recorre todo el programa por la API (los videos se dan por vistos con el doble de pruebas). */
+  async function completarPrograma(m: ReturnType<typeof montar>, cookie: string, trabajadorId: string) {
+    for (const id of [ACT.formato1, ACT.formato2]) await m.request(`/api/sst/actividades/${id}/completar`, json({}, cookie));
+    await m.completarVideo(trabajadorId, CURSO.id);
+    await m.completarVideo(trabajadorId, CURSO_POLITICAS.id);
+    const intento = (await (await m.request(`/api/sst/cursos/${CURSO.id}/intentos`, json({}, cookie))).json()) as IntentoActivo;
+    const aprobado = await m.request(`/api/sst/intentos/${intento.intentoId}/respuestas`, json(respuestasPara(intento, 9), cookie));
+    const peligros = await m.request(
+      `/api/sst/cursos/${CURSO.id}/peligros`,
+      json({ cursoId: CURSO.id, area: 'Frente 1', actividad: 'Excavación', items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }] }, cookie),
+    );
+    return { intento, aprobado, peligros };
+  }
+
+  it('recorrido completo: evaluación sin respuestas correctas, peligros, certificado al completar todo, PDF y verificación', async () => {
+    const m = montar();
+    const { request } = m;
     const { cookie } = await login(request);
     const conCookie = { headers: { cookie } };
     const urlIntentos = `/api/sst/cursos/${CURSO.id}/intentos`;
 
-    expect((await request(`/api/sst/cursos/${CURSO.id}/estado`)).status).toBe(401);
     expect((await request(urlIntentos, json({}))).status).toBe(401);
-    expect(await (await request(`/api/sst/cursos/${CURSO.id}/estado`, conCookie)).json()).toEqual({
-      video: 'pendiente',
-      evaluacion: 'bloqueada',
-      peligros: 'no_aplica',
-      certificado: 'bloqueado',
-      certificadoCodigo: null,
-    });
     const pendiente = await request(urlIntentos, json({}, cookie));
     expect(pendiente.status).toBe(409);
     expect(await pendiente.json()).toMatchObject({ error: { code: 'video_pendiente' } });
-
-    await completarVideo(TRABAJADOR.id, CURSO.id);
     // Sin `Content-Type: application/json` → 415 (defensa CSRF).
     expect((await request(urlIntentos, { method: 'POST', headers: { cookie } })).status).toBe(415);
-    const abierto = await request(urlIntentos, json({}, cookie));
-    expect(abierto.status).toBe(200);
-    const cuerpo = await abierto.text();
-    expect(cuerpo).not.toMatch(/es_correcta|esCorrecta|correcta/i);
-    const intento = JSON.parse(cuerpo) as IntentoActivo;
-    expect(intento.preguntas).toHaveLength(10);
 
-    const urlRespuestas = `/api/sst/intentos/${intento.intentoId}/respuestas`;
-    const respuesta = await request(urlRespuestas, json(respuestasPara(intento, 9), cookie));
-    expect(respuesta.status).toBe(200);
-    const resultado = (await respuesta.json()) as { certificadoCodigo: string };
-    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10, notaMinima: 8, debeReverVideo: false });
-    const codigo = resultado.certificadoCodigo;
+    const { intento, aprobado, peligros } = await completarPrograma(m, cookie, TRABAJADOR.id);
+    expect(intento.preguntas).toHaveLength(10);
+    expect(JSON.stringify(intento)).not.toMatch(/es_correcta|esCorrecta|correcta/i);
+    const resultado = await aprobado.json();
+    expect(JSON.stringify(resultado)).not.toMatch(/correcta/i);
+    // Al aprobar faltaba la identificación de peligros: aún sin certificado.
+    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10, notaMinima: 8, debeReverVideo: false, certificadoCodigo: null });
+    expect(peligros.status).toBe(201);
+    const codigo = ((await peligros.json()) as { certificadoCodigo: string }).certificadoCodigo;
     expect(codigo).toMatch(/^VC-2026-[A-HJ-NP-Z2-9]{8}$/);
 
-    expect(await (await request(`/api/sst/cursos/${CURSO.id}/estado`, conCookie)).json()).toMatchObject({
-      evaluacion: 'aprobada',
-      certificado: 'disponible',
-      certificadoCodigo: codigo,
+    const programa = (await (await request('/api/sst/programa', conCookie)).json()) as ProgramaTrabajador;
+    // 9 de 10: el enlace opcional no impide el certificado.
+    expect(programa.progreso).toEqual({
+      completadas: 9,
+      total: 10,
+      porcentaje: 90,
+      siguienteActividadId: ACT.enlace,
+      certificado: { disponible: true, codigo },
     });
     expect((await request(urlIntentos, json({}, cookie))).status).toBe(409);
 
@@ -165,7 +220,7 @@ describe('API /api/sst', () => {
       valido: true,
       nombre: TRABAJADOR.nombre,
       cedulaEnmascarada: '****6789',
-      curso: CURSO.titulo,
+      curso: 'Inducción SG-SST · Proyecto Cobrasco',
       empresa: 'Volador Colombia SAS',
       fecha: '2026-12-05',
       revocadoFecha: null,
@@ -175,11 +230,12 @@ describe('API /api/sst', () => {
   });
 
   it('evaluación: intento ajeno → 403, PDF ajeno → 403, agotar intentos reinicia el video', async () => {
-    const { request, completarVideo, progresos } = montar();
+    const m = montar();
+    const { request, completarVideo, progresos } = m;
     const duena = await login(request);
     const otra = await login(request, CEDULA_OTRO);
-    await completarVideo(TRABAJADOR.id, CURSO.id);
     await completarVideo(OTRO_TRABAJADOR.id, CURSO.id);
+    await completarVideo(TRABAJADOR.id, CURSO.id);
     const urlIntentos = `/api/sst/cursos/${CURSO.id}/intentos`;
 
     const intento = (await (await request(urlIntentos, json({}, duena.cookie))).json()) as IntentoActivo;
@@ -187,8 +243,9 @@ describe('API /api/sst', () => {
     expect(ajeno.status).toBe(403);
     expect(await ajeno.json()).toMatchObject({ error: { code: 'intento_ajeno' } });
 
-    const aprobado = await request(`/api/sst/intentos/${intento.intentoId}/respuestas`, json(respuestasPara(intento, 10), duena.cookie));
-    const { certificadoCodigo } = (await aprobado.json()) as { certificadoCodigo: string };
+    const { peligros } = await completarPrograma(m, duena.cookie, TRABAJADOR.id);
+    const { certificadoCodigo } = (await peligros.json()) as { certificadoCodigo: string };
+    expect(certificadoCodigo).toMatch(/^VC-/);
     expect((await request(`/api/sst/certificados/${certificadoCodigo}/pdf`, { headers: { cookie: otra.cookie } })).status).toBe(403);
 
     let ultimo: unknown;
