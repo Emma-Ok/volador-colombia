@@ -26,14 +26,146 @@ curso as (
   )
   returning id
 )
--- Trabajador de prueba (nombre y cargo con tildes y ñ).
+-- Dos trabajadores: el principal (aprueba y obtiene el certificado; nombre y cargo con tildes y ñ para revisar
+-- el PDF) y uno para probar los intentos agotados (reprobar 3 veces reinicia el video).
 insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo)
 select empresa.id, t.cedula, t.nombre, t.cargo, t.tipo
 from empresa
 cross join (
   values
-    ('123456789', 'Andrés Felipe Castañeda', 'Auxiliar de Gestión SST', 'Trabajador')
+    ('123456789',  'Andrés Felipe Castañeda', 'Auxiliar de Gestión SST', 'Trabajador'),
+    ('1020300777', 'Laura Peña Ruiz',         'Auxiliar de obra',        'Contratista')
 ) as t (cedula, nombre, cargo, tipo)
 on conflict (empresa_id, cedula) do update
   set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo;
 
+-- ── Evaluación (paso 2): 20 preguntas DE EJEMPLO de inducción SST ─────────────────────────────────────────────
+-- Cada intento toma 10 al azar (`cursos.preguntas_por_intento`) y aprueba con 8 (`nota_minima`), máx. 3 intentos.
+-- `correcta` = número (1–4) de la opción correcta. El backend baraja preguntas y opciones en cada intento.
+-- Se insertan solo si el curso aún no tiene preguntas.
+--
+-- Para reemplazarlas por las reales del responsable SST (SQL Editor de Supabase o MCP `execute_sql`):
+--   1. Desactívalas (el historial de intentos y respuestas se conserva): update public.preguntas set activa = false
+--      where curso_id = '<curso>';
+--   2. Inserta las reales con el mismo bloque de abajo (sin la condición `not exists`).
+with curso as (
+  select c.id
+  from public.cursos c
+  join public.empresas e on e.id = c.empresa_id
+  where e.codigo_acceso = 'VOLADOR' and c.titulo = 'Tu trabajo tiene riesgos.'
+),
+datos (orden, enunciado, correcta, opciones) as (
+  values
+    (1, '¿Cuál de estas afirmaciones sobre los Elementos de Protección Personal (EPP) es correcta?', 4,
+     array['Solo se usan cuando el supervisor está presente.',
+           'Se pueden quitar si hace calor o resultan incómodos.',
+           'Si un EPP está dañado, se usa igual hasta terminar el turno.',
+           'Se revisan antes de usarlos, se usan durante toda la tarea y se reportan si están dañados.']),
+    (2, 'Tu casco tiene una fisura después de un golpe. ¿Qué debes hacer?', 2,
+     array['Seguir usándolo: la fisura es pequeña.',
+           'Dejar de usarlo, reportarlo y pedir uno nuevo antes de continuar.',
+           'Pegarlo con cinta y seguir trabajando.',
+           'Cambiarlo con el de un compañero sin avisar.']),
+    (3, 'Ves un cable eléctrico expuesto en tu frente de trabajo. ¿Qué debes hacer?', 2,
+     array['Seguir trabajando con cuidado y comentarlo al final de la semana.',
+           'Reportarlo de inmediato por el canal de reportes y avisar a tu supervisor.',
+           'Esperar a que otro compañero lo reporte, porque no es tu área.',
+           'Repararlo tú mismo aunque no estés capacitado ni autorizado.']),
+    (4, '¿Qué es un acto inseguro?', 1,
+     array['Una acción de una persona que la expone a ella o a otros a un accidente, como no usar el arnés.',
+           'Un piso en mal estado o una máquina sin guarda.',
+           'Una enfermedad causada por el trabajo.',
+           'Una inspección de seguridad programada.']),
+    (5, '¿Qué es una condición insegura?', 3,
+     array['Trabajar cansado o con sueño.',
+           'Hacer bromas pesadas en el frente de obra.',
+           'Una situación del lugar o de los equipos que puede causar un accidente, como una escalera rota.',
+           'Usar el celular mientras se camina.']),
+    (6, 'Un compañero casi se cae por un piso resbaloso, pero no se lastimó. ¿Qué es lo correcto?', 3,
+     array['No reportarlo, porque nadie salió herido.',
+           'Reportarlo solo si se dañó algún equipo o herramienta.',
+           'Reportarlo como casi-accidente: la próxima vez puede haber una lesión.',
+           'Reportarlo únicamente si el supervisor lo vio.']),
+    (7, '¿A quién debes reportar un peligro, un incidente o un casi-accidente?', 1,
+     array['A tu jefe inmediato y al responsable SST, por el canal de reportes de la empresa.',
+           'Solo a tus compañeros de cuadrilla, para que tengan cuidado.',
+           'A nadie: los reportes los hace únicamente el área de SST.',
+           'A la ARL, cuando termine la obra.']),
+    (8, 'Suena la alarma de evacuación. ¿Qué haces primero?', 4,
+     array['Terminar la tarea que estabas haciendo.',
+           'Volver al campamento por tus objetos personales.',
+           'Correr por la ruta más corta aunque no esté señalizada.',
+           'Suspender la tarea, seguir la ruta de evacuación señalizada y dirigirte al punto de encuentro.']),
+    (9, '¿Para qué sirve el punto de encuentro en una emergencia?', 2,
+     array['Para guardar las herramientas mientras pasa la emergencia.',
+           'Para reunirse en un lugar seguro y verificar que nadie falte.',
+           'Para esperar a que la emergencia termine y volver a trabajar.',
+           'Para que los visitantes firmen el registro de ingreso.']),
+    (10, 'Se inicia un conato de incendio y no sabes usar el extintor. ¿Qué es lo correcto?', 3,
+     array['Intentar apagarlo con agua aunque haya equipos eléctricos.',
+           'Grabarlo con el celular para reportarlo después.',
+           'Dar la alarma, alejarte y avisar a la brigada de emergencias.',
+           'Esconderte en una oficina cercana.']),
+    (11, 'Un compañero sufre una herida y sangra. ¿Cuál es la primera acción adecuada?', 1,
+     array['Avisar al brigadista o a la persona de primeros auxilios y protegerte antes de ayudarlo.',
+           'Darle cualquier medicamento que tengas.',
+           'Moverlo rápido a otro lugar aunque tenga golpes fuertes.',
+           'Esperar a que termine el turno para atenderlo.']),
+    (12, 'Te piden un trabajo en alturas y la línea de vida está en mal estado. ¿Qué haces?', 2,
+     array['Lo haces rápido para no retrasar la obra.',
+           'Detienes la tarea y la reportas: tienes derecho a no hacer un trabajo inseguro.',
+           'Lo haces, porque negarte puede traerte una sanción.',
+           'Le pides a un compañero con más experiencia que lo haga por ti.']),
+    (13, '¿Cuál es un deber del trabajador en seguridad y salud en el trabajo?', 4,
+     array['Decidir por su cuenta qué normas cumplir.',
+           'Usar los EPP solo cuando lo vigilan.',
+           'Ocultar los accidentes leves para no afectar los indicadores.',
+           'Cumplir las normas, procurar el cuidado de su salud y reportar los peligros.']),
+    (14, '¿Cuál es un derecho del trabajador en seguridad y salud en el trabajo?', 1,
+     array['Recibir capacitación, EPP adecuados y trabajar en condiciones seguras.',
+           'Trabajar sin afiliación a la ARL si así lo prefiere.',
+           'Negarse a toda capacitación obligatoria.',
+           'Pagar de su bolsillo los EPP que necesita.']),
+    (15, '¿Qué es el COPASST?', 3,
+     array['La aseguradora que paga las incapacidades.',
+           'Un formato para solicitar vacaciones.',
+           'El Comité Paritario de Seguridad y Salud en el Trabajo, con representantes de la empresa y de los trabajadores.',
+           'El área de compras de los elementos de protección.']),
+    (16, '¿Cuál es una función del COPASST?', 2,
+     array['Contratar y despedir personal.',
+           'Vigilar el cumplimiento del SG-SST, proponer mejoras y participar en la investigación de accidentes.',
+           'Fijar los salarios de los trabajadores.',
+           'Aprobar los permisos personales de los trabajadores.']),
+    (17, '¿Para qué sirven las pausas activas?', 4,
+     array['Para reemplazar la hora de almuerzo.',
+           'Para salir temprano de la jornada.',
+           'Solo para el personal de oficina.',
+           'Para estirar y relajar el cuerpo durante la jornada y prevenir lesiones por posturas y movimientos repetitivos.']),
+    (18, '¿Cuál es la forma correcta de levantar una carga del piso?', 1,
+     array['Doblar las rodillas, mantener la espalda recta y la carga cerca del cuerpo.',
+           'Doblar la espalda con las piernas rectas.',
+           'Girar el tronco mientras se levanta la carga.',
+           'Levantarla de un tirón para hacerlo más rápido.']),
+    (19, '¿Qué indica una señal de seguridad de color amarillo con negro?', 3,
+     array['Una salida de emergencia.',
+           'La ubicación de un equipo contra incendios.',
+           'Advertencia de un peligro: hay que tener precaución.',
+           'Una obligación, como usar casco.']),
+    (20, '¿Por qué se debe mantener el orden y el aseo en el frente de trabajo?', 2,
+     array['Solo para que se vea bien ante los visitantes.',
+           'Porque reduce tropiezos, caídas, golpes e incendios.',
+           'Porque así lo exige únicamente el cliente.',
+           'No es necesario si el trabajo es temporal.'])
+),
+preguntas as (
+  insert into public.preguntas (curso_id, orden, enunciado)
+  select curso.id, d.orden, d.enunciado
+  from curso, datos d
+  where not exists (select 1 from public.preguntas p where p.curso_id = curso.id)
+  returning id, orden
+)
+insert into public.opciones (pregunta_id, texto, es_correcta)
+select p.id, o.texto, o.n = d.correcta
+from preguntas p
+join datos d using (orden)
+cross join lateral unnest(d.opciones) with ordinality as o (texto, n);
