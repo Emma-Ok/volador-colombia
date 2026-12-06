@@ -1,20 +1,56 @@
 import type { Repositories } from '../repositories/types.ts';
 import { createAuthService, type AuthService } from './authService.ts';
+import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
 import { createCursosService, type CursosService } from './cursosService.ts';
+import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
 import { createProgresoService, type ProgresoService } from './progresoService.ts';
 
 export interface Services {
   readonly auth: AuthService;
   readonly cursos: CursosService;
   readonly progreso: ProgresoService;
+  readonly evaluacion: EvaluacionService;
+  readonly certificado: CertificadoService;
+}
+
+export interface ServicesConfig {
+  /** URL pública del portal (QR de verificación del certificado). */
+  readonly publicSiteUrl: string;
+  /** Descarga de imágenes del certificado (logo y firmas). */
+  readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
+  readonly ahora?: () => Date;
+  readonly aleatorio?: () => number;
+  readonly bytesAleatorios?: (n: number) => Uint8Array;
 }
 
 /** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
-export function createServices(repos: Repositories, ahora: () => Date = () => new Date()): Services {
+export function createServices(repos: Repositories, config: ServicesConfig): Services {
+  const ahora = config.ahora ?? (() => new Date());
+  const aleatorio = config.aleatorio ?? aleatorioSeguro;
   const progreso = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, ahora });
+  const certificado = createCertificadoService({
+    empresas: repos.empresas,
+    trabajadores: repos.trabajadores,
+    certificados: repos.certificados,
+    archivos: repos.archivos,
+    ahora,
+    publicSiteUrl: config.publicSiteUrl,
+    cargarImagen: config.cargarImagen,
+    ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
+  });
   return {
     auth: createAuthService({ empresas: repos.empresas, trabajadores: repos.trabajadores, sesiones: repos.sesiones, ahora }),
     cursos: createCursosService({ cursos: repos.cursos, progreso }),
     progreso,
+    evaluacion: createEvaluacionService({
+      cursos: repos.cursos,
+      progreso: repos.progreso,
+      evaluacion: repos.evaluacion,
+      certificados: repos.certificados,
+      certificado,
+      ahora,
+      aleatorio,
+    }),
+    certificado,
   };
 }

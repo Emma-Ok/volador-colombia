@@ -2,3 +2,5 @@
 SUPABASE_URL=https://<project-ref>.supabase.co
 # Service role: acceso total que omite RLS. Solo en este Worker; jamás en el frontend ni en el navegador.
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+# URL pública del portal (QR de verificación del certificado). En dev, el frontend local (mismo origen que /api).
+PUBLIC_SITE_URL=http://localhost:4321

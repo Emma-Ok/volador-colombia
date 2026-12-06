@@ -1,6 +1,6 @@
 import type { ApiError } from '@volador/shared';
 
-export type HttpErrorStatus = 400 | 401 | 404 | 409 | 415 | 500;
+export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 415 | 500;
 
 /** Error de negocio con estado HTTP y mensaje en español apto para mostrar al trabajador. */
 export class AppError extends Error {
@@ -22,5 +22,20 @@ export const errores = {
   noAutenticado: () => new AppError(401, 'no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu cédula.'),
   noRegistrado: () => new AppError(404, 'no_registrado', 'No estás registrado, contacta al responsable SST'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
+  videoPendiente: () => new AppError(409, 'video_pendiente', 'Primero completa el video de la capacitación.'),
+  evaluacionNoDisponible: () =>
+    new AppError(404, 'evaluacion_no_disponible', 'La evaluación de esta capacitación aún no está publicada.'),
+  evaluacionAprobada: () => new AppError(409, 'evaluacion_aprobada', 'Ya aprobaste esta evaluación.'),
+  intentosAgotados: () =>
+    new AppError(403, 'intentos_agotados', 'Agotaste los intentos. Debes volver a ver el video para intentarlo de nuevo.'),
+  intentoNoEncontrado: () => new AppError(404, 'intento_no_encontrado', 'Este intento de la evaluación no existe.'),
+  intentoAjeno: () => new AppError(403, 'intento_ajeno', 'Este intento de la evaluación no es tuyo.'),
+  intentoCerrado: () =>
+    new AppError(409, 'intento_cerrado', 'Este intento ya fue calificado. Vuelve a la evaluación para ver tu resultado.'),
+  respuestasInvalidas: () =>
+    new AppError(400, 'respuestas_invalidas', 'Responde cada pregunta del intento con una de sus opciones.'),
+  certificadoNoEncontrado: () => new AppError(404, 'certificado_no_encontrado', 'No encontramos este certificado.'),
+  certificadoAjeno: () => new AppError(403, 'certificado_ajeno', 'Este certificado no es tuyo.'),
+  certificadoRevocado: () => new AppError(410, 'certificado_revocado', 'Este certificado fue revocado.'),
   baseDeDatos: () => new AppError(500, 'error_interno', 'No pudimos procesar la solicitud. Intenta de nuevo.'),
 } as const;

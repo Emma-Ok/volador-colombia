@@ -1,0 +1,273 @@
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
+import qrcode from 'qrcode-generator';
+import type { DatosCertificado } from '../repositories/types.ts';
+
+/**
+ * PDF del certificado con pdf-lib (JS puro: funciona en Workers, sin Puppeteer ni APIs de Node).
+ * A4 horizontal, fuentes estándar (Helvetica, codificación WinAnsi: tildes y ñ incluidas) y QR dibujado como
+ * rectángulos. Paleta del sitio (frontend/src/core/styles/global.css): zinc + verde Volador `brand` #234a3a.
+ */
+
+const hex = (value: string): RGB => {
+  const n = Number.parseInt(value.slice(1), 16);
+  return rgb(((n >> 16) & 0xff) / 255, ((n >> 8) & 0xff) / 255, (n & 0xff) / 255);
+};
+
+/** Tokens de color del frontend (zinc de Tailwind en hex + `--color-brand`). */
+const COLOR = {
+  brand: hex('#234a3a'),
+  zinc900: hex('#18181b'),
+  zinc700: hex('#3f3f46'),
+  zinc600: hex('#52525b'),
+  zinc500: hex('#71717a'),
+  zinc300: hex('#d4d4d8'),
+  zinc200: hex('#e4e4e7'),
+  white: rgb(1, 1, 1),
+} as const;
+
+/** A4 horizontal en puntos. */
+const ANCHO = 841.89;
+const ALTO = 595.28;
+const CENTRO = ANCHO / 2;
+
+export interface ImagenesCertificado {
+  /** Bytes PNG o JPEG (otros formatos se ignoran). */
+  readonly logo: Uint8Array | null;
+  readonly firmaSst: Uint8Array | null;
+  readonly firmaRepresentante: Uint8Array | null;
+}
+
+export interface EntradaPdf {
+  readonly codigo: string;
+  readonly datos: DatosCertificado;
+  /** URL completa que codifica el QR: `${PUBLIC_SITE_URL}/verificar/<codigo>`. */
+  readonly urlVerificacion: string;
+  readonly imagenes: ImagenesCertificado;
+}
+
+export const TEXTO_CERTIFICA =
+  'completó satisfactoriamente la inducción y aprobó la evaluación de seguridad y salud en el trabajo, conforme a los procedimientos internos y la reglamentación normativa vigente en materia de seguridad y salud en el trabajo.';
+export const TEXTO_CERTIFICA_CON_PELIGROS =
+  'completó satisfactoriamente la inducción, aprobó la evaluación de seguridad y salud en el trabajo y participó en la identificación de peligros para la gestión del riesgo, conforme a los procedimientos internos y la reglamentación normativa vigente en materia de seguridad y salud en el trabajo.';
+
+/** `aaaa-mm-dd` → `dd/mm/aaaa`. */
+export function fechaDDMMAAAA(isoDate: string): string {
+  const [anio, mes, dia] = isoDate.split('-');
+  return `${dia}/${mes}/${anio}`;
+}
+
+/** Cédula con separador de miles (123456789 → 123.456.789). */
+export function formatearCedula(cedula: string): string {
+  return /^\d+$/.test(cedula) ? cedula.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : cedula;
+}
+
+/**
+ * Deja solo caracteres que la fuente estándar puede codificar (WinAnsi): las tildes, la ñ y la ü se conservan;
+ * lo demás se reemplaza por su letra base (p. ej. "ő" → "o") o se omite.
+ */
+function texto(font: PDFFont, value: string): string {
+  const soportados = new Set(font.getCharacterSet());
+  let salida = '';
+  for (const char of value.replace(/\s+/g, ' ')) {
+    const code = char.codePointAt(0) ?? 0;
+    if (soportados.has(code)) {
+      salida += char;
+      continue;
+    }
+    const base = char.normalize('NFD').replace(/\p{M}/gu, '');
+    salida += [...base].every((c) => soportados.has(c.codePointAt(0) ?? 0)) ? base : '';
+  }
+  return salida;
+}
+
+interface Estilo {
+  readonly font: PDFFont;
+  readonly size: number;
+  readonly color: RGB;
+  /** Espaciado entre letras (pt). */
+  readonly tracking?: number;
+}
+
+function anchoDe(value: string, { font, size, tracking = 0 }: Estilo): number {
+  return font.widthOfTextAtSize(value, size) + tracking * Math.max(0, [...value].length - 1);
+}
+
+/** Dibuja texto centrado en `cx` (con espaciado entre letras opcional). Devuelve el ancho dibujado. */
+function centrado(page: PDFPage, raw: string, cx: number, y: number, estilo: Estilo): number {
+  const value = texto(estilo.font, raw);
+  const ancho = anchoDe(value, estilo);
+  let x = cx - ancho / 2;
+  if (!estilo.tracking) {
+    page.drawText(value, { x, y, font: estilo.font, size: estilo.size, color: estilo.color });
+    return ancho;
+  }
+  for (const char of value) {
+    page.drawText(char, { x, y, font: estilo.font, size: estilo.size, color: estilo.color });
+    x += estilo.font.widthOfTextAtSize(char, estilo.size) + estilo.tracking;
+  }
+  return ancho;
+}
+
+function alineadoDerecha(page: PDFPage, raw: string, xDerecha: number, y: number, estilo: Estilo): void {
+  const value = texto(estilo.font, raw);
+  page.drawText(value, { x: xDerecha - anchoDe(value, estilo), y, font: estilo.font, size: estilo.size, color: estilo.color });
+}
+
+/** Parte un párrafo en líneas de como máximo `anchoMax`. */
+function lineas(raw: string, anchoMax: number, estilo: Estilo): string[] {
+  const resultado: string[] = [];
+  let actual = '';
+  for (const palabra of texto(estilo.font, raw).split(' ')) {
+    const tentativa = actual ? `${actual} ${palabra}` : palabra;
+    if (actual && anchoDe(tentativa, estilo) > anchoMax) {
+      resultado.push(actual);
+      actual = palabra;
+    } else {
+      actual = tentativa;
+    }
+  }
+  if (actual) resultado.push(actual);
+  return resultado;
+}
+
+/** Tamaño de letra máximo (≤ `size`) con el que `value` cabe en `anchoMax`. */
+function ajustar(value: string, anchoMax: number, estilo: Estilo, minimo: number): Estilo {
+  let size = estilo.size;
+  while (size > minimo && anchoDe(texto(estilo.font, value), { ...estilo, size }) > anchoMax) size -= 0.5;
+  return { ...estilo, size };
+}
+
+async function incrustar(pdf: PDFDocument, bytes: Uint8Array | null): Promise<PDFImage | null> {
+  if (!bytes || bytes.length < 4) return null;
+  try {
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return await pdf.embedPng(bytes);
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) return await pdf.embedJpg(bytes);
+  } catch (error) {
+    console.error('[certificado] imagen inválida, se omite', error);
+  }
+  return null;
+}
+
+/** Dibuja la imagen dentro de la caja (`maxAncho` × `maxAlto`) centrada en `cx`, apoyada en `yBase`. */
+function imagenEnCaja(page: PDFPage, imagen: PDFImage, cx: number, yBase: number, maxAncho: number, maxAlto: number): void {
+  const escala = Math.min(maxAncho / imagen.width, maxAlto / imagen.height, 1);
+  const ancho = imagen.width * escala;
+  const alto = imagen.height * escala;
+  page.drawImage(imagen, { x: cx - ancho / 2, y: yBase, width: ancho, height: alto });
+}
+
+/** QR como rectángulos (una tira por cada racha horizontal de módulos oscuros). */
+function dibujarQr(page: PDFPage, contenido: string, x: number, y: number, lado: number): void {
+  const qr = qrcode(0, 'M');
+  qr.addData(contenido);
+  qr.make();
+  const n = qr.getModuleCount();
+  const modulo = lado / n;
+  page.drawRectangle({ x: x - modulo * 2, y: y - modulo * 2, width: lado + modulo * 4, height: lado + modulo * 4, color: COLOR.white });
+  for (let fila = 0; fila < n; fila++) {
+    let col = 0;
+    while (col < n) {
+      if (!qr.isDark(fila, col)) {
+        col++;
+        continue;
+      }
+      const inicio = col;
+      while (col < n && qr.isDark(fila, col)) col++;
+      page.drawRectangle({
+        x: x + inicio * modulo,
+        // La fila 0 del QR es la de arriba; en PDF el eje y crece hacia arriba.
+        y: y + lado - (fila + 1) * modulo,
+        width: (col - inicio) * modulo,
+        height: modulo,
+        color: COLOR.zinc900,
+      });
+    }
+  }
+}
+
+export async function generarPdfCertificado({ codigo, datos, urlVerificacion, imagenes }: EntradaPdf): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  // Metadatos en UTF-16 (sin límite de la codificación WinAnsi de la fuente).
+  pdf.setTitle(`Certificado ${codigo} · ${datos.nombre}`);
+  pdf.setAuthor(datos.empresa);
+  pdf.setSubject(datos.curso);
+  pdf.setCreator('Volador Colombia');
+  pdf.setProducer('Volador Colombia');
+
+  const page = pdf.addPage([ANCHO, ALTO]);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const negrita = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const [logo, firmaSst, firmaRepresentante] = await Promise.all([
+    incrustar(pdf, imagenes.logo),
+    incrustar(pdf, imagenes.firmaSst),
+    incrustar(pdf, imagenes.firmaRepresentante),
+  ]);
+
+  // ── Doble marco ──────────────────────────────────────────────────────────────────────────────────────────
+  page.drawRectangle({ x: 18, y: 18, width: ANCHO - 36, height: ALTO - 36, borderColor: COLOR.brand, borderWidth: 2.5 });
+  page.drawRectangle({ x: 27, y: 27, width: ANCHO - 54, height: ALTO - 54, borderColor: COLOR.zinc300, borderWidth: 0.75 });
+
+  // ── Encabezado: logo o nombre de la empresa ──────────────────────────────────────────────────────────────
+  if (logo) {
+    imagenEnCaja(page, logo, CENTRO, 494, 180, 54);
+  } else {
+    const estilo = ajustar(datos.empresa.toUpperCase(), 560, { font: negrita, size: 14, color: COLOR.brand, tracking: 1.5 }, 9);
+    centrado(page, datos.empresa.toUpperCase(), CENTRO, 516, estilo);
+  }
+
+  centrado(page, 'CERTIFICA', CENTRO, 452, { font: negrita, size: 30, color: COLOR.zinc900, tracking: 6 });
+  centrado(page, datos.empresa, CENTRO, 424, ajustar(datos.empresa, 640, { font: negrita, size: 13, color: COLOR.zinc900 }, 9));
+  if (datos.nit) centrado(page, `NIT ${datos.nit}`, CENTRO, 409, { font: regular, size: 9.5, color: COLOR.zinc500 });
+  centrado(page, 'que el siguiente participante', CENTRO, 384, { font: regular, size: 11.5, color: COLOR.zinc600 });
+
+  // ── Participante ─────────────────────────────────────────────────────────────────────────────────────────
+  const nombre = datos.nombre.toUpperCase();
+  const anchoNombre = centrado(page, nombre, CENTRO, 343, ajustar(nombre, 640, { font: negrita, size: 26, color: COLOR.zinc900, tracking: 0.5 }, 14));
+  const largoLinea = Math.min(Math.max(anchoNombre + 48, 360), 680);
+  page.drawLine({
+    start: { x: CENTRO - largoLinea / 2, y: 332 },
+    end: { x: CENTRO + largoLinea / 2, y: 332 },
+    thickness: 1,
+    color: COLOR.brand,
+  });
+  centrado(page, `Identificación: ${formatearCedula(datos.cedula)}`, CENTRO, 311, { font: regular, size: 11, color: COLOR.zinc700 });
+  const cargoTipo = [datos.cargo && `Cargo: ${datos.cargo}`, datos.tipo && `Tipo: ${datos.tipo}`].filter(Boolean).join('  ·  ');
+  if (cargoTipo) centrado(page, cargoTipo, CENTRO, 295, { font: regular, size: 11, color: COLOR.zinc700 });
+
+  // ── Texto de la certificación ────────────────────────────────────────────────────────────────────────────
+  const parrafo: Estilo = { font: regular, size: 11, color: COLOR.zinc600 };
+  const textoCertifica = datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
+  lineas(textoCertifica, 600, parrafo).forEach((linea, i) => centrado(page, linea, CENTRO, 266 - i * 15.5, parrafo));
+
+  // ── Firmas ───────────────────────────────────────────────────────────────────────────────────────────────
+  const firmas = [
+    { cx: CENTRO - 175, imagen: firmaSst, nombre: datos.responsable_sst, rol: 'RESPONSABLE SST' },
+    { cx: CENTRO + 175, imagen: firmaRepresentante, nombre: datos.representante_legal, rol: 'REPRESENTANTE LEGAL' },
+  ];
+  for (const firma of firmas) {
+    if (firma.imagen) imagenEnCaja(page, firma.imagen, firma.cx, 154, 150, 44);
+    page.drawLine({ start: { x: firma.cx - 100, y: 150 }, end: { x: firma.cx + 100, y: 150 }, thickness: 0.75, color: COLOR.zinc500 });
+    if (firma.nombre) {
+      centrado(page, firma.nombre, firma.cx, 137, ajustar(firma.nombre, 220, { font: negrita, size: 10, color: COLOR.zinc900 }, 7));
+    }
+    centrado(page, firma.rol, firma.cx, 124, { font: regular, size: 7.5, color: COLOR.zinc500, tracking: 1.2 });
+  }
+
+  // ── Pie: datos, código y QR de verificación ──────────────────────────────────────────────────────────────
+  page.drawLine({ start: { x: 48, y: 106 }, end: { x: ANCHO - 48, y: 106 }, thickness: 0.5, color: COLOR.zinc200 });
+  const pie: Estilo = { font: regular, size: 8.5, color: COLOR.zinc600 };
+  const curso = lineas(`Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
+  page.drawText(curso, { x: 48, y: 87, font: regular, size: 8.5, color: COLOR.zinc600 });
+  page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}`), { x: 48, y: 73, font: regular, size: 8.5, color: COLOR.zinc600 });
+  page.drawText(`Fecha: ${fechaDDMMAAAA(datos.fecha)}`, { x: 48, y: 59, font: regular, size: 8.5, color: COLOR.zinc600 });
+  page.drawText(texto(negrita, `Código: ${codigo}`), { x: 48, y: 42, font: negrita, size: 9.5, color: COLOR.zinc900 });
+
+  const ladoQr = 62;
+  const xQr = ANCHO - 48 - ladoQr;
+  dibujarQr(page, urlVerificacion, xQr, 38, ladoQr);
+  alineadoDerecha(page, 'Verifica este certificado', xQr - 12, 80, { font: negrita, size: 8.5, color: COLOR.zinc900 });
+  alineadoDerecha(page, 'Escanea el código QR o visita', xQr - 12, 67, { font: regular, size: 7.5, color: COLOR.zinc500 });
+  alineadoDerecha(page, urlVerificacion, xQr - 12, 56, ajustar(urlVerificacion, 300, { font: regular, size: 7.5, color: COLOR.zinc600 }, 5));
+
+  return pdf.save();
+}

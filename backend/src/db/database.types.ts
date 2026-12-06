@@ -16,6 +16,65 @@ export type Database = {
   }
   public: {
     Tables: {
+      certificados: {
+        Row: {
+          codigo: string
+          curso_id: string
+          datos: NonNullable<Json>
+          emitido_at: string
+          id: string
+          intento_id: string
+          pdf_path: string | null
+          revocado: boolean
+          trabajador_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          curso_id: string
+          datos: NonNullable<Json>
+          emitido_at?: string
+          id?: string
+          intento_id: string
+          pdf_path?: string | null
+          revocado?: boolean
+          trabajador_id: string
+        }
+        Update: {
+          codigo?: string
+          curso_id?: string
+          datos?: NonNullable<Json>
+          emitido_at?: string
+          id?: string
+          intento_id?: string
+          pdf_path?: string | null
+          revocado?: boolean
+          trabajador_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificados_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificados_intento_id_fkey"
+            columns: ["intento_id"]
+            isOneToOne: false
+            referencedRelation: "intentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificados_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cursos: {
         Row: {
           activo: boolean
@@ -23,7 +82,11 @@ export type Database = {
           duracion_seg: number
           empresa_id: string
           id: string
+          max_intentos: number
+          nota_minima: number
           porcentaje_minimo: number
+          preguntas_por_intento: number
+          requiere_peligros: boolean
           subtitulo: string | null
           titulo: string
           video_url: string
@@ -35,7 +98,11 @@ export type Database = {
           duracion_seg: number
           empresa_id: string
           id?: string
+          max_intentos?: number
+          nota_minima?: number
           porcentaje_minimo?: number
+          preguntas_por_intento?: number
+          requiere_peligros?: boolean
           subtitulo?: string | null
           titulo: string
           video_url: string
@@ -46,7 +113,11 @@ export type Database = {
           duracion_seg?: number
           empresa_id?: string
           id?: string
+          max_intentos?: number
+          nota_minima?: number
           porcentaje_minimo?: number
+          preguntas_por_intento?: number
+          requiere_peligros?: boolean
           subtitulo?: string | null
           titulo?: string
           video_url?: string
@@ -65,7 +136,10 @@ export type Database = {
         Row: {
           codigo_acceso: string
           created_at: string
+          firma_representante_url: string | null
+          firma_sst_url: string | null
           id: string
+          logo_url: string | null
           nit: string | null
           nombre: string
           representante_legal: string | null
@@ -75,7 +149,10 @@ export type Database = {
         Insert: {
           codigo_acceso: string
           created_at?: string
+          firma_representante_url?: string | null
+          firma_sst_url?: string | null
           id?: string
+          logo_url?: string | null
           nit?: string | null
           nombre: string
           representante_legal?: string | null
@@ -84,13 +161,134 @@ export type Database = {
         Update: {
           codigo_acceso?: string
           created_at?: string
+          firma_representante_url?: string | null
+          firma_sst_url?: string | null
           id?: string
+          logo_url?: string | null
           nit?: string | null
           nombre?: string
           representante_legal?: string | null
           responsable_sst?: string | null
         }
         Relationships: []
+      }
+      intentos: {
+        Row: {
+          aprobado: boolean | null
+          archivado: boolean
+          curso_id: string
+          finalizado_at: string | null
+          id: string
+          iniciado_at: string
+          preguntas_ids: string[]
+          puntaje: number | null
+          total: number | null
+          trabajador_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aprobado?: boolean | null
+          archivado?: boolean
+          curso_id: string
+          finalizado_at?: string | null
+          id?: string
+          iniciado_at?: string
+          preguntas_ids: string[]
+          puntaje?: number | null
+          total?: number | null
+          trabajador_id: string
+        }
+        Update: {
+          aprobado?: boolean | null
+          archivado?: boolean
+          curso_id?: string
+          finalizado_at?: string | null
+          id?: string
+          iniciado_at?: string
+          preguntas_ids?: string[]
+          puntaje?: number | null
+          total?: number | null
+          trabajador_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "intentos_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intentos_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      opciones: {
+        Row: {
+          es_correcta: boolean
+          id: string
+          pregunta_id: string
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          es_correcta?: boolean
+          id?: string
+          pregunta_id: string
+          texto: string
+        }
+        Update: {
+          es_correcta?: boolean
+          id?: string
+          pregunta_id?: string
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opciones_pregunta_id_fkey"
+            columns: ["pregunta_id"]
+            isOneToOne: false
+            referencedRelation: "preguntas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      preguntas: {
+        Row: {
+          activa: boolean
+          curso_id: string
+          enunciado: string
+          id: string
+          orden: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          activa?: boolean
+          curso_id: string
+          enunciado: string
+          id?: string
+          orden?: number | null
+        }
+        Update: {
+          activa?: boolean
+          curso_id?: string
+          enunciado?: string
+          id?: string
+          orden?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preguntas_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       progreso_video: {
         Row: {
@@ -137,6 +335,50 @@ export type Database = {
             columns: ["trabajador_id"]
             isOneToOne: false
             referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      respuestas: {
+        Row: {
+          id: string
+          intento_id: string
+          opcion_id: string
+          pregunta_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          intento_id: string
+          opcion_id: string
+          pregunta_id: string
+        }
+        Update: {
+          id?: string
+          intento_id?: string
+          opcion_id?: string
+          pregunta_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "respuestas_intento_id_fkey"
+            columns: ["intento_id"]
+            isOneToOne: false
+            referencedRelation: "intentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "respuestas_opcion_id_fkey"
+            columns: ["opcion_id"]
+            isOneToOne: false
+            referencedRelation: "opciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "respuestas_pregunta_id_fkey"
+            columns: ["pregunta_id"]
+            isOneToOne: false
+            referencedRelation: "preguntas"
             referencedColumns: ["id"]
           },
         ]
