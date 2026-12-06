@@ -428,7 +428,7 @@ export interface SafetyConceptsSection {
 /* Capacitación obligatoria (video → evaluación → peligros → certificado) */
 /* ------------------------------------------------------------------ */
 
-/** Pasos del flujo. Fase 1 implementa `video`; los demás se muestran bloqueados. */
+/** Pasos del flujo. Fase 2: video, evaluación y certificado; `peligros` (Fase 3) se muestra como "No aplica". */
 export type CapacitacionStepId = 'video' | 'evaluacion' | 'peligros' | 'certificado';
 
 export interface CapacitacionStep {
@@ -436,8 +436,8 @@ export interface CapacitacionStep {
   readonly title: string;
 }
 
-/** Estado visual de un paso en el stepper. */
-export type CapacitacionStepState = 'done' | 'current' | 'available' | 'locked';
+/** Estado visual de un paso en el stepper. `skipped`: no aplica al curso (identificación de peligros en F2). */
+export type CapacitacionStepState = 'done' | 'current' | 'available' | 'locked' | 'skipped';
 
 export interface CapacitacionLoginTexts {
   readonly title: string;
@@ -459,6 +459,8 @@ export interface CapacitacionPlayerTexts {
   /** "Paso {n} de {total}" (lectores de pantalla). */
   readonly stepCounter: string;
   readonly stepStates: Readonly<Record<CapacitacionStepState, string>>;
+  /** Etiqueta visible del paso que no aplica: "No aplica · Próximamente". */
+  readonly skippedLabel: string;
   readonly play: string;
   readonly pause: string;
   readonly fullscreen: string;
@@ -469,8 +471,10 @@ export interface CapacitacionPlayerTexts {
   /** "Mínimo {minimo}% para continuar". */
   readonly minimumHint: string;
   readonly completedHint: string;
-  /** "Continuar: {paso}". */
+  /** "Ir a la evaluación" (al completar el video). */
   readonly continueCta: string;
+  /** "Ver mi certificado" (si ya aprobó la evaluación). */
+  readonly certificateCta: string;
   readonly seekBlocked: string;
   readonly videoError: string;
   readonly sessionExpired: string;
@@ -487,15 +491,15 @@ export interface CapacitacionContent {
     readonly inicio: string;
     /** Prefijo de `/sst/capacitacion/<cursoId>`. */
     readonly cursoBase: string;
+    /** Prefijo de la verificación pública `/verificar/<codigo>`. */
+    readonly verificarBase: string;
   };
   readonly steps: readonly CapacitacionStep[];
   readonly login: CapacitacionLoginTexts;
   readonly player: CapacitacionPlayerTexts;
-  readonly evaluacionPlaceholder: {
-    readonly title: string;
-    readonly message: string;
-    readonly back: string;
-  };
+  readonly evaluacion: CapacitacionEvaluacionTexts;
+  readonly certificado: CapacitacionCertificadoTexts;
+  readonly verificacion: CapacitacionVerificacionTexts;
   readonly notFound: {
     readonly title: string;
     readonly message: string;
@@ -508,5 +512,83 @@ export interface CapacitacionContent {
     readonly title: string;
     readonly message: string;
     readonly retry: string;
+  };
+}
+
+/** Paso 2: evaluación (una pregunta por pantalla, resumen, confirmación y resultado). */
+export interface CapacitacionEvaluacionTexts {
+  readonly title: string;
+  readonly loading: string;
+  /** "Pregunta {n} de {total}". */
+  readonly questionCounter: string;
+  readonly optionsLabel: string;
+  readonly previous: string;
+  readonly next: string;
+  readonly review: string;
+  readonly answerToContinue: string;
+  readonly summaryTitle: string;
+  readonly summaryIntro: string;
+  /** "Intento {n} de {max}". */
+  readonly attemptNotice: string;
+  readonly unanswered: string;
+  readonly change: string;
+  readonly submit: string;
+  readonly confirmTitle: string;
+  readonly confirmMessage: string;
+  readonly confirmCancel: string;
+  readonly confirmSubmit: string;
+  readonly submitting: string;
+  readonly draftRestored: string;
+  readonly passedTitle: string;
+  readonly passedMessage: string;
+  /** "Obtuviste {puntaje} de {total}". */
+  readonly score: string;
+  readonly viewCertificate: string;
+  readonly failedTitle: string;
+  /** "Necesitas {minima} de {total} para aprobar." */
+  readonly failedMessage: string;
+  /** "Te quedan {n} intentos." / "Te queda 1 intento." */
+  readonly attemptsLeft: string;
+  readonly attemptsLeftOne: string;
+  readonly retry: string;
+  readonly exhaustedTitle: string;
+  readonly exhaustedMessage: string;
+  readonly backToVideo: string;
+  readonly loadError: string;
+  readonly submitError: string;
+  readonly retryLoad: string;
+}
+
+/** Paso 4: vista previa y descarga del certificado. */
+export interface CapacitacionCertificadoTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly codeLabel: string;
+  readonly download: string;
+  readonly previewTitle: string;
+  readonly previewUnavailable: string;
+  readonly previewUnavailableHint: string;
+  readonly verifyLink: string;
+  readonly back: string;
+}
+
+/** Página pública `/verificar/[codigo]`. */
+export interface CapacitacionVerificacionTexts {
+  readonly title: string;
+  readonly validTitle: string;
+  readonly validMessage: string;
+  readonly revokedTitle: string;
+  readonly revokedMessage: string;
+  readonly notFoundTitle: string;
+  readonly notFoundMessage: string;
+  readonly unavailableTitle: string;
+  readonly unavailableMessage: string;
+  readonly fields: {
+    readonly nombre: string;
+    readonly cedula: string;
+    readonly curso: string;
+    readonly empresa: string;
+    readonly fecha: string;
+    readonly codigo: string;
   };
 }

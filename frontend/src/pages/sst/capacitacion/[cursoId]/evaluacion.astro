@@ -1,32 +1,45 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
 import { navItems } from '@app/modules.config';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
-import { cursoHref, ingresarHref } from '@modules/sst/lib/capacitacion';
-import { loadCurso, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { certificadoHref, cursoHref, evaluacionHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { loadCurso, loadEstado, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
-/** Paso 2 (Fase 2). Por ahora "Próximamente", solo con el video completado. */
+/** Paso 2: evaluación. Requiere el video completado; si ya aprobó, va al certificado. */
 export const prerender = false;
 
 const cursoId = Astro.params['cursoId'] ?? '';
-const self = `${cursoHref(cursoId)}/evaluacion`;
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
-const curso = await loadCurso(Astro.request, cursoId);
-if (curso.kind === 'unauthenticated') return Astro.redirect(ingresarHref({ next: self }));
-if (curso.kind === 'ok' && !curso.data.progreso.completado) return Astro.redirect(cursoHref(cursoId));
-if (curso.kind === 'not-found') Astro.response.status = 404;
-else if (curso.kind !== 'ok') Astro.response.status = 503;
+const [curso, estado] = await Promise.all([loadCurso(Astro.request, cursoId), loadEstado(Astro.request, cursoId)]);
+if (curso.kind === 'unauthenticated' || estado.kind === 'unauthenticated') {
+  return Astro.redirect(ingresarHref({ next: evaluacionHref(cursoId) }));
+}
+if (estado.kind === 'ok' && estado.data.evaluacion === 'aprobada') return Astro.redirect(certificadoHref(cursoId));
+if (estado.kind === 'ok' && estado.data.video === 'pendiente') return Astro.redirect(cursoHref(cursoId));
+if (curso.kind === 'not-found' || estado.kind === 'not-found') Astro.response.status = 404;
+else if (curso.kind !== 'ok' || estado.kind !== 'ok') Astro.response.status = 503;
 
-const { evaluacionPlaceholder, notFound, apiUnavailable } = capacitacionContent;
-const notice = curso.kind === 'ok' ? evaluacionPlaceholder : curso.kind === 'not-found' ? notFound : apiUnavailable;
+const { evaluacion, notFound, apiUnavailable } = capacitacionContent;
+const notice = Astro.response.status === 404 ? notFound : apiUnavailable;
 ---
 
-<BaseLayout title={notice.title} navItems={navItems}>
-  <CapacitacionNotice
-    title={notice.title}
-    message={notice.message}
-    icon={curso.kind === 'ok' ? 'clock' : 'alert'}
-    action={curso.kind === 'ok' ? { label: evaluacionPlaceholder.back, href: cursoHref(cursoId) } : undefined}
-  />
+<BaseLayout title={curso.kind === 'ok' ? `${evaluacion.title} · ${curso.data.titulo}` : notice.title} navItems={navItems}>
+  {
+    curso.kind === 'ok' && estado.kind === 'ok' ? (
+      <Container class="max-w-2xl py-6 sm:py-10">
+        <EvaluacionWizard
+          client:load
+          cursoId={curso.data.id}
+          cursoTitulo={curso.data.titulo}
+          estadoInicial={estado.data}
+          content={capacitacionContent}
+        />
+      </Container>
+    ) : (
+      <CapacitacionNotice title={notice.title} message={notice.message} />
+    )
+  }
 </BaseLayout>

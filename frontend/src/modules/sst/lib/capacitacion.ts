@@ -1,4 +1,12 @@
-import type { ApiError, ProgresoVideo, SesionTrabajador } from '@volador/shared';
+import type {
+  ApiError,
+  EstadoCurso,
+  IntentoActivo,
+  PreguntaPublica,
+  ProgresoVideo,
+  ResultadoIntento,
+  SesionTrabajador,
+} from '@volador/shared';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import type { CapacitacionStepId, CapacitacionStepState } from '@modules/sst/domain/types';
 
@@ -12,6 +20,15 @@ export function cursoHref(cursoId: string): string {
 
 export function evaluacionHref(cursoId: string): string {
   return `${cursoHref(cursoId)}/evaluacion`;
+}
+
+export function certificadoHref(cursoId: string): string {
+  return `${cursoHref(cursoId)}/certificado`;
+}
+
+/** Verificación pública del certificado (misma ruta que codifica el QR del PDF). */
+export function verificarHref(codigo: string): string {
+  return `${routes.verificarBase}/${encodeURIComponent(codigo)}`;
 }
 
 /** Página de ingreso, conservando a dónde volver y el código de empresa (QR). */
@@ -49,14 +66,37 @@ export function normalizeCodigoEmpresa(raw: string | null | undefined): string {
 
 // ── Pasos ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Fase 1: solo existe el video. Al completarlo se habilita la evaluación; peligros y certificado siguen bloqueados. */
-export function stepStates(videoCompletado: boolean): Readonly<Record<CapacitacionStepId, CapacitacionStepState>> {
+/**
+ * Estado visual de los 4 pasos a partir del estado que calcula el servidor (`GET /api/sst/cursos/:id/estado`).
+ * `actual` marca el paso de la pantalla abierta. Identificación de peligros (F3) sin aplicar → "No aplica".
+ */
+export function stepStates(
+  estado: EstadoCurso,
+  actual: CapacitacionStepId,
+): Readonly<Record<CapacitacionStepId, CapacitacionStepState>> {
+  const marcar = (id: CapacitacionStepId, base: CapacitacionStepState): CapacitacionStepState =>
+    id === actual && base !== 'done' && base !== 'skipped' ? 'current' : base;
+  const evaluacion: CapacitacionStepState =
+    estado.evaluacion === 'aprobada' ? 'done' : estado.evaluacion === 'disponible' ? 'available' : 'locked';
+  const peligros: CapacitacionStepState =
+    estado.peligros === 'no_aplica'
+      ? 'skipped'
+      : estado.peligros === 'completada'
+        ? 'done'
+        : estado.peligros === 'disponible'
+          ? 'available'
+          : 'locked';
   return {
-    video: videoCompletado ? 'done' : 'current',
-    evaluacion: videoCompletado ? 'available' : 'locked',
-    peligros: 'locked',
-    certificado: 'locked',
+    video: marcar('video', estado.video === 'completado' ? 'done' : 'available'),
+    evaluacion: marcar('evaluacion', evaluacion),
+    peligros: marcar('peligros', peligros),
+    certificado: marcar('certificado', estado.certificado === 'disponible' ? 'available' : 'locked'),
   };
+}
+
+/** Enlaces del stepper: solo se usan en los pasos `available` (o `done` que se puedan revisar). */
+export function stepHrefs(cursoId: string): Readonly<Partial<Record<CapacitacionStepId, string>>> {
+  return { video: cursoHref(cursoId), evaluacion: evaluacionHref(cursoId), certificado: certificadoHref(cursoId) };
 }
 
 // ── Guards de respuestas de la API (el navegador no carga zod) ───────────────────────────────────────────────
@@ -85,6 +125,63 @@ export function isSesionTrabajador(value: unknown): value is SesionTrabajador {
   );
 }
 
+const ESTADOS = {
+  video: ['pendiente', 'completado'],
+  evaluacion: ['bloqueada', 'disponible', 'aprobada', 'agotada'],
+  peligros: ['no_aplica', 'bloqueada', 'disponible', 'completada'],
+  certificado: ['bloqueado', 'disponible'],
+} as const satisfies { readonly [K in keyof Omit<EstadoCurso, 'certificadoCodigo'>]: readonly EstadoCurso[K][] };
+
+function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
+  return typeof value === 'string' && (options as readonly string[]).includes(value);
+}
+
+export function isEstadoCurso(value: unknown): value is EstadoCurso {
+  return (
+    isRecord(value) &&
+    isOneOf(value['video'], ESTADOS.video) &&
+    isOneOf(value['evaluacion'], ESTADOS.evaluacion) &&
+    isOneOf(value['peligros'], ESTADOS.peligros) &&
+    isOneOf(value['certificado'], ESTADOS.certificado) &&
+    (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string')
+  );
+}
+
+function isPreguntaPublica(value: unknown): value is PreguntaPublica {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['enunciado'] === 'string' &&
+    Array.isArray(value['opciones']) &&
+    value['opciones'].every((o: unknown) => isRecord(o) && typeof o['id'] === 'string' && typeof o['texto'] === 'string')
+  );
+}
+
+export function isIntentoActivo(value: unknown): value is IntentoActivo {
+  return (
+    isRecord(value) &&
+    typeof value['intentoId'] === 'string' &&
+    typeof value['intentoNumero'] === 'number' &&
+    typeof value['maxIntentos'] === 'number' &&
+    Array.isArray(value['preguntas']) &&
+    value['preguntas'].length > 0 &&
+    value['preguntas'].every(isPreguntaPublica)
+  );
+}
+
+export function isResultadoIntento(value: unknown): value is ResultadoIntento {
+  return (
+    isRecord(value) &&
+    typeof value['aprobado'] === 'boolean' &&
+    typeof value['puntaje'] === 'number' &&
+    typeof value['total'] === 'number' &&
+    typeof value['notaMinima'] === 'number' &&
+    typeof value['intentosRestantes'] === 'number' &&
+    (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string') &&
+    typeof value['debeReverVideo'] === 'boolean'
+  );
+}
+
 export function isApiError(value: unknown): value is ApiError {
   return (
     isRecord(value) &&
@@ -97,4 +194,10 @@ export function isApiError(value: unknown): value is ApiError {
 /** Porcentaje para mostrar: entero si lo es, si no un decimal (es-CO). */
 export function formatPercent(value: number): string {
   return value.toLocaleString('es-CO', { maximumFractionDigits: Number.isInteger(value) ? 0 : 1 });
+}
+
+/** `aaaa-mm-dd` → `dd/mm/aaaa` (formato del certificado). */
+export function formatFecha(isoDate: string): string {
+  const [anio, mes, dia] = isoDate.split('-');
+  return anio && mes && dia ? `${dia}/${mes}/${anio}` : isoDate;
 }

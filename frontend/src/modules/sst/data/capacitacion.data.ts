@@ -1,8 +1,10 @@
 import type { CapacitacionContent } from '@modules/sst/domain/types';
 
 /**
- * Capacitación obligatoria del trabajador: ingreso con cédula + código de empresa y video con seguimiento.
- * Los cursos (título, video, duración, % mínimo) viven en la base de datos; aquí solo los textos de la interfaz.
+ * Capacitación obligatoria del trabajador: ingreso con cédula + código de empresa, video con seguimiento,
+ * evaluación y certificado con QR de verificación.
+ * Los cursos (título, video, duración, % mínimo, preguntas) viven en la base de datos; aquí solo los textos de la
+ * interfaz.
  * QR para un frente de obra: `/sst/capacitacion/ingresar?empresa=<CODIGO>`.
  */
 export const capacitacionContent = {
@@ -10,6 +12,7 @@ export const capacitacionContent = {
     ingresar: '/sst/capacitacion/ingresar',
     inicio: '/sst/capacitacion',
     cursoBase: '/sst/capacitacion',
+    verificarBase: '/verificar',
   },
   steps: [
     { id: 'video', title: 'Video' },
@@ -38,7 +41,9 @@ export const capacitacionContent = {
       current: 'paso actual',
       available: 'disponible',
       locked: 'bloqueado',
+      skipped: 'no aplica, próximamente',
     },
+    skippedLabel: 'No aplica · Próximamente',
     play: 'Reproducir',
     pause: 'Pausar',
     fullscreen: 'Pantalla completa',
@@ -47,7 +52,8 @@ export const capacitacionContent = {
     progressLabel: 'Progreso del video',
     minimumHint: 'Mínimo {minimo}% para continuar',
     completedHint: 'Video completado',
-    continueCta: 'Continuar: {paso}',
+    continueCta: 'Ir a la evaluación',
+    certificateCta: 'Ver mi certificado',
     seekBlocked: 'Para avanzar, mira el video sin adelantar.',
     videoError: 'El video no cargó. Revisa tu señal y vuelve a intentarlo.',
     sessionExpired: 'Tu sesión terminó. Vuelve a ingresar con tu cédula.',
@@ -55,10 +61,72 @@ export const capacitacionContent = {
     greeting: 'Hola, {nombre}',
     logout: 'Salir',
   },
-  evaluacionPlaceholder: {
+  evaluacion: {
     title: 'Evaluación',
-    message: 'Próximamente. Ya completaste el video: cuando la evaluación esté publicada la encontrarás aquí.',
-    back: 'Volver al video',
+    loading: 'Preparando tus preguntas…',
+    questionCounter: 'Pregunta {n} de {total}',
+    optionsLabel: 'Opciones de respuesta',
+    previous: 'Anterior',
+    next: 'Siguiente',
+    review: 'Revisar respuestas',
+    answerToContinue: 'Elige una opción para continuar.',
+    summaryTitle: 'Revisa tus respuestas',
+    summaryIntro: 'Puedes cambiar cualquier respuesta antes de enviar. Después de enviarlas no se pueden modificar.',
+    attemptNotice: 'Intento {n} de {max}',
+    unanswered: 'Sin responder',
+    change: 'Cambiar',
+    submit: 'Enviar respuestas',
+    confirmTitle: '¿Enviar tus respuestas?',
+    confirmMessage: 'Se calificarán de inmediato y este intento quedará cerrado.',
+    confirmCancel: 'Seguir revisando',
+    confirmSubmit: 'Sí, enviar',
+    submitting: 'Calificando…',
+    draftRestored: 'Recuperamos las respuestas que llevabas.',
+    passedTitle: '¡Aprobaste la evaluación!',
+    passedMessage: 'Tu certificado ya está listo. Puedes verlo y descargarlo cuando quieras.',
+    score: 'Obtuviste {puntaje} de {total}',
+    viewCertificate: 'Ver mi certificado',
+    failedTitle: 'No alcanzaste la nota mínima',
+    failedMessage: 'Necesitas {minima} de {total} para aprobar.',
+    attemptsLeft: 'Te quedan {n} intentos.',
+    attemptsLeftOne: 'Te queda 1 intento.',
+    retry: 'Reintentar',
+    exhaustedTitle: 'Debes volver a ver el video',
+    exhaustedMessage: 'Usaste todos los intentos. Mira el video completo otra vez y tendrás nuevos intentos.',
+    backToVideo: 'Ir al video',
+    loadError: 'No pudimos cargar la evaluación. Revisa tu señal e intenta de nuevo.',
+    submitError: 'No pudimos enviar tus respuestas. Revisa tu señal e intenta de nuevo: no se perdieron.',
+    retryLoad: 'Reintentar',
+  },
+  certificado: {
+    title: 'Tu certificado',
+    intro: 'Aprobaste la capacitación. Este es tu certificado con código de verificación.',
+    codeLabel: 'Código del certificado',
+    download: 'Descargar PDF',
+    previewTitle: 'Vista previa del certificado',
+    previewUnavailable: 'La vista previa no está disponible en este dispositivo.',
+    previewUnavailableHint: 'Descarga el PDF para verlo.',
+    verifyLink: 'Página de verificación',
+    back: 'Volver a la capacitación',
+  },
+  verificacion: {
+    title: 'Verificación de certificado',
+    validTitle: 'Certificado válido',
+    validMessage: 'Este certificado fue emitido por la empresa y está vigente.',
+    revokedTitle: 'Certificado revocado',
+    revokedMessage: 'Este certificado existió, pero fue revocado y ya no es válido.',
+    notFoundTitle: 'Certificado no encontrado',
+    notFoundMessage: 'No existe un certificado con este código. Revisa que esté escrito completo, por ejemplo VC-2026-ABCD2345.',
+    unavailableTitle: 'No pudimos verificar el certificado',
+    unavailableMessage: 'El servicio no respondió. Intenta de nuevo en unos segundos.',
+    fields: {
+      nombre: 'Nombre',
+      cedula: 'Identificación',
+      curso: 'Capacitación',
+      empresa: 'Empresa',
+      fecha: 'Fecha de emisión',
+      codigo: 'Código',
+    },
   },
   notFound: {
     title: 'Capacitación no encontrada',

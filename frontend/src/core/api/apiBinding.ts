@@ -20,3 +20,8 @@ export function getFromApi(path: string, from: Request): Promise<Response> {
   if (cookie) headers.set('cookie', cookie);
   return env.API.fetch(new Request(new URL(path, from.url), { method: 'GET', headers }));
 }
+
+/** GET interno a una ruta pública de la API, SIN la cookie del visitante (p. ej. verificación de certificados). */
+export function getPublicFromApi(path: string, from: Request): Promise<Response> {
+  return env.API.fetch(new Request(new URL(path, from.url), { method: 'GET', headers: { accept: 'application/json' } }));
+}

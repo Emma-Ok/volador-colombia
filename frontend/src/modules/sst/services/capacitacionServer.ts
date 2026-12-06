@@ -1,6 +1,14 @@
 import { z } from 'zod';
-import { API_SST, CursoDetalleSchema, CursoResumenSchema, SesionTrabajadorSchema } from '@volador/shared';
-import { getFromApi } from '@core/api/apiBinding';
+import {
+  API_PUBLICO,
+  API_SST,
+  CertificadoPublicoSchema,
+  CursoDetalleSchema,
+  CursoResumenSchema,
+  EstadoCursoSchema,
+  SesionTrabajadorSchema,
+} from '@volador/shared';
+import { getFromApi, getPublicFromApi } from '@core/api/apiBinding';
 
 /**
  * Carga de datos de la capacitación en el servidor (páginas con `prerender = false`), siempre a través del
@@ -12,10 +20,15 @@ export type ApiLoad<T> =
   | { readonly kind: 'not-found' }
   | { readonly kind: 'unavailable' };
 
-async function load<S extends z.ZodType>(path: string, request: Request, schema: S): Promise<ApiLoad<z.output<S>>> {
+async function load<S extends z.ZodType>(
+  path: string,
+  request: Request,
+  schema: S,
+  fetcher: (path: string, from: Request) => Promise<Response> = getFromApi,
+): Promise<ApiLoad<z.output<S>>> {
   let response: Response;
   try {
-    response = await getFromApi(path, request);
+    response = await fetcher(path, request);
   } catch (error) {
     console.error('[capacitacion] el backend no respondió', error);
     return { kind: 'unavailable' };
@@ -37,6 +50,13 @@ export const loadCursos = (request: Request) => load(API_SST.cursos, request, z.
 
 export const loadCurso = (request: Request, cursoId: string) =>
   load(API_SST.curso(cursoId), request, CursoDetalleSchema);
+
+export const loadEstado = (request: Request, cursoId: string) =>
+  load(API_SST.estado(cursoId), request, EstadoCursoSchema);
+
+/** Verificación pública: no reenvía la cookie del visitante. */
+export const loadCertificadoPublico = (request: Request, codigo: string) =>
+  load(API_PUBLICO.certificado(codigo), request, CertificadoPublicoSchema, getPublicFromApi);
 
 /** Las pantallas con sesión muestran datos personales: nunca en caché compartida. */
 export const PRIVATE_NO_STORE = 'private, no-store';

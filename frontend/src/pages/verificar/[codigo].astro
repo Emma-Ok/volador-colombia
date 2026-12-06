@@ -1,0 +1,22 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { loadCertificadoPublico } from '@modules/sst/services/capacitacionServer';
+import VerificacionCertificado from '@modules/sst/components/capacitacion/VerificacionCertificado.astro';
+
+/** Verificación pública (sin login) del certificado: destino del QR del PDF. SSR en cada visita. */
+export const prerender = false;
+
+const codigo = Astro.params['codigo'] ?? '';
+const result = await loadCertificadoPublico(Astro.request, codigo);
+if (result.kind === 'not-found') Astro.response.status = 404;
+else if (result.kind !== 'ok') Astro.response.status = 503;
+// Cambia si se revoca: sin caché compartida.
+Astro.response.headers.set('Cache-Control', 'no-store');
+const texts = capacitacionContent.verificacion;
+---
+
+<BaseLayout title={texts.title} navItems={navItems}>
+  <VerificacionCertificado result={result} texts={texts} />
+</BaseLayout>

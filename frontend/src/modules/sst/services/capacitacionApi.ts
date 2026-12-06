@@ -1,6 +1,22 @@
-import type { HeartbeatPayload, LoginPayload, ProgresoVideo, SesionTrabajador } from '@volador/shared';
+import type {
+  EnviarRespuestasPayload,
+  EstadoCurso,
+  HeartbeatPayload,
+  IntentoActivo,
+  LoginPayload,
+  ProgresoVideo,
+  ResultadoIntento,
+  SesionTrabajador,
+} from '@volador/shared';
 import { API_SST } from '@volador/shared/reglas';
-import { isApiError, isProgresoVideo, isSesionTrabajador } from '@modules/sst/lib/capacitacion';
+import {
+  isApiError,
+  isEstadoCurso,
+  isIntentoActivo,
+  isProgresoVideo,
+  isResultadoIntento,
+  isSesionTrabajador,
+} from '@modules/sst/lib/capacitacion';
 
 /**
  * Cliente de la API de capacitación para las islas (navegador). Mismo origen: `/api/*` lo reenvía el Worker del
@@ -47,4 +63,18 @@ export function logout(): Promise<ApiResult<void>> {
 /** `keepalive`: el envío sobrevive al cierre o cambio de pestaña (heartbeat al ocultar la página). */
 export function sendHeartbeat(payload: HeartbeatPayload, keepalive = false): Promise<ApiResult<ProgresoVideo>> {
   return send(API_SST.progreso, postJson(payload, keepalive), isProgresoVideo);
+}
+
+export function fetchEstado(cursoId: string): Promise<ApiResult<EstadoCurso>> {
+  return send(API_SST.estado(cursoId), { method: 'GET', headers: { accept: 'application/json' } }, isEstadoCurso);
+}
+
+/** Abre un intento o retoma el abierto (mismas preguntas). */
+export function iniciarIntento(cursoId: string): Promise<ApiResult<IntentoActivo>> {
+  return send(API_SST.intentos(cursoId), postJson({}), isIntentoActivo);
+}
+
+/** El servidor califica; la respuesta no revela cuáles opciones eran las correctas. */
+export function enviarRespuestas(payload: EnviarRespuestasPayload): Promise<ApiResult<ResultadoIntento>> {
+  return send(API_SST.respuestas(payload.intentoId), postJson(payload), isResultadoIntento);
 }
