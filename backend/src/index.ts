@@ -1,5 +1,5 @@
 import { createApp } from './app.ts';
-import { getSupabase } from './db/supabase.ts';
+import { crearClienteAuth, getSupabase } from './db/supabase.ts';
 import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './repositories/supabaseRepositories.ts';
 import { createServices } from './services/index.ts';
@@ -9,7 +9,7 @@ import { createServices } from './services/index.ts';
  * Service Binding `API`, que le reenvía `/api/*` con método, headers, cookies y cuerpo.
  */
 const app = createApp((env) =>
-  createServices(createSupabaseRepositories(getSupabase(env)), {
+  createServices(createSupabaseRepositories(getSupabase(env), () => crearClienteAuth(env)), {
     publicSiteUrl: env.PUBLIC_SITE_URL,
     cargarImagen: cargarImagenRemota,
   }),

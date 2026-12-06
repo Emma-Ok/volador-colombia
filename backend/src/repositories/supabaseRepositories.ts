@@ -1,10 +1,23 @@
 import type { PostgrestError } from '@supabase/supabase-js';
+import { CATEGORIAS_PELIGRO, ESTADOS_TRABAJADOR, NIVELES_PELIGRO, TIPOS_TRABAJADOR } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from '../db/supabase.ts';
 import type { Tables } from '../db/database.types.ts';
 import { errores } from '../lib/errors.ts';
 import type {
+  AdminSesionesRepository,
+  AdminsRepository,
   ArchivosRepository,
+  AuditoriaRepository,
+  CodigoCorreoRepository,
+  ConsultasAdminRepository,
+  FilaCumplimiento,
+  IdentificacionConTrabajador,
+  IdentificacionGuardada,
+  OtpEventosRepository,
+  PeligroCatalogo,
+  PeligrosRepository,
+  TrabajadorCertificado,
   CambiosProgreso,
   Certificado,
   CertificadosRepository,
@@ -30,6 +43,24 @@ function fallo(operacion: string, error: PostgrestError): never {
 
 /** Violación de una restricción única de Postgres. */
 const UNIQUE_VIOLATION = '23505';
+
+/** PostgREST corta cada respuesta en `max_rows` (1000 por defecto en Supabase): las listas largas se paginan. */
+const PAGINA_DB = 1000;
+
+async function todasLasPaginas<T>(leer: (desde: number, hasta: number) => Promise<readonly T[]>): Promise<T[]> {
+  const filas: T[] = [];
+  for (let desde = 0; ; desde += PAGINA_DB) {
+    const pagina = await leer(desde, desde + PAGINA_DB - 1);
+    filas.push(...pagina);
+    if (pagina.length < PAGINA_DB) return filas;
+  }
+}
+
+const TRABAJADOR_COLUMNAS = 'id, empresa_id, nombre, cedula, cargo, tipo' as const;
+
+function toTrabajador(row: Pick<Tables<'trabajadores'>, 'id' | 'empresa_id' | 'nombre' | 'cedula' | 'cargo' | 'tipo'>): TrabajadorCertificado {
+  return { id: row.id, empresaId: row.empresa_id, nombre: row.nombre, cedula: row.cedula, cargo: row.cargo, tipo: row.tipo };
+}
 
 const CURSO_COLUMNAS =
   'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, preguntas_por_intento, nota_minima, max_intentos, requiere_peligros' as const;
@@ -134,16 +165,59 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
         .eq('id', trabajadorId)
         .maybeSingle();
       if (error) fallo('trabajadores.findParaCertificado', error);
-      return (
-        data && {
-          id: data.id,
-          empresaId: data.empresa_id,
-          nombre: data.nombre,
-          cedula: data.cedula,
-          cargo: data.cargo,
-          tipo: data.tipo,
-        }
-      );
+      return data && toTrabajador(data);
+    },
+    async findDeEmpresa(id, empresaId) {
+      const { data, error } = await db
+        .from('trabajadores')
+        .select(TRABAJADOR_COLUMNAS)
+        .eq('id', id)
+        .eq('empresa_id', empresaId)
+        .maybeSingle();
+      if (error) fallo('trabajadores.findDeEmpresa', error);
+      return data && toTrabajador(data);
+    },
+    async crear(empresaId, datos) {
+      const { data, error } = await db
+        .from('trabajadores')
+        .insert({ empresa_id: empresaId, ...datos })
+        .select(TRABAJADOR_COLUMNAS)
+        .single();
+      if (error?.code === UNIQUE_VIOLATION) return 'cedula_duplicada';
+      if (error) fallo('trabajadores.crear', error);
+      return toTrabajador(data);
+    },
+    async actualizar(id, empresaId, cambios) {
+      const { data, error } = await db
+        .from('trabajadores')
+        .update(cambios)
+        .eq('id', id)
+        .eq('empresa_id', empresaId)
+        .select(TRABAJADOR_COLUMNAS)
+        .maybeSingle();
+      if (error?.code === UNIQUE_VIOLATION) return 'cedula_duplicada';
+      if (error) fallo('trabajadores.actualizar', error);
+      return data && toTrabajador(data);
+    },
+    async listCedulas(empresaId) {
+      const filas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('trabajadores')
+          .select('cedula')
+          .eq('empresa_id', empresaId)
+          .order('cedula')
+          .range(desde, hasta);
+        if (error) fallo('trabajadores.listCedulas', error);
+        return data;
+      });
+      return new Set(filas.map((f) => f.cedula));
+    },
+    async upsertMuchos(empresaId, filas) {
+      for (let i = 0; i < filas.length; i += 500) {
+        const lote = filas.slice(i, i + 500).map((f) => ({ empresa_id: empresaId, ...f }));
+        const { error } = await db.from('trabajadores').upsert(lote, { onConflict: 'empresa_id,cedula' });
+        if (error) fallo('trabajadores.upsertMuchos', error);
+      }
     },
   };
 }
@@ -316,6 +390,16 @@ function evaluacionRepository(db: Db): EvaluacionRepository {
       if (error) fallo('evaluacion.findPreguntas', error);
       return data.map(toPregunta);
     },
+    async listIntentos(trabajadorId, cursoId) {
+      const { data, error } = await db
+        .from('intentos')
+        .select(INTENTO_COLUMNAS)
+        .eq('trabajador_id', trabajadorId)
+        .eq('curso_id', cursoId)
+        .order('iniciado_at', { ascending: true });
+      if (error) fallo('evaluacion.listIntentos', error);
+      return data.map(toIntento);
+    },
     async listIntentosVigentes(trabajadorId, cursoId) {
       const { data, error } = await db
         .from('intentos')
@@ -392,11 +476,21 @@ const DatosCertificadoSchema = z.object({
 }) satisfies z.ZodType<DatosCertificado>;
 
 const CERTIFICADO_COLUMNAS =
-  'id, codigo, trabajador_id, curso_id, intento_id, emitido_at, pdf_path, datos, revocado' as const;
+  'id, codigo, trabajador_id, curso_id, intento_id, emitido_at, pdf_path, datos, revocado, revocado_at, revocado_motivo' as const;
 
 type CertificadoRow = Pick<
   Tables<'certificados'>,
-  'id' | 'codigo' | 'trabajador_id' | 'curso_id' | 'intento_id' | 'emitido_at' | 'pdf_path' | 'datos' | 'revocado'
+  | 'id'
+  | 'codigo'
+  | 'trabajador_id'
+  | 'curso_id'
+  | 'intento_id'
+  | 'emitido_at'
+  | 'pdf_path'
+  | 'datos'
+  | 'revocado'
+  | 'revocado_at'
+  | 'revocado_motivo'
 >;
 
 function toCertificado(row: CertificadoRow): Certificado {
@@ -415,6 +509,8 @@ function toCertificado(row: CertificadoRow): Certificado {
     pdfPath: row.pdf_path,
     datos: datos.data,
     revocado: row.revocado,
+    revocadoAt: row.revocado_at,
+    revocadoMotivo: row.revocado_motivo,
   };
 }
 
@@ -458,6 +554,17 @@ function certificadosRepository(db: Db): CertificadosRepository {
       const { error } = await db.from('certificados').update({ pdf_path: pdfPath }).eq('id', id);
       if (error) fallo('certificados.setPdfPath', error);
     },
+    async revocar(id, revocadoAt, motivo) {
+      const { data, error } = await db
+        .from('certificados')
+        .update({ revocado: true, revocado_at: revocadoAt, revocado_motivo: motivo })
+        .eq('id', id)
+        .eq('revocado', false)
+        .select('id')
+        .maybeSingle();
+      if (error) fallo('certificados.revocar', error);
+      return data !== null;
+    },
   };
 }
 
@@ -488,7 +595,389 @@ function archivosRepository(db: Db): ArchivosRepository {
   };
 }
 
-export function createSupabaseRepositories(db: Db): Repositories {
+// ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
+
+const ordenCategoria = (categoria: string): number => (CATEGORIAS_PELIGRO as readonly string[]).indexOf(categoria);
+
+const PeligroRowSchema = z.object({
+  id: z.string(),
+  categoria: z.enum(CATEGORIAS_PELIGRO),
+  nombre: z.string(),
+  orden: z.number().nullable(),
+});
+
+/** Ítems con el peligro del catálogo embebido (relación muchos-a-uno de PostgREST). */
+const IdentificacionRowSchema = z.object({
+  id: z.string(),
+  trabajador_id: z.string(),
+  curso_id: z.string(),
+  area: z.string(),
+  actividad: z.string(),
+  observaciones: z.string().nullable(),
+  created_at: z.string(),
+  identificacion_items: z.array(
+    z.object({
+      peligro_id: z.string(),
+      descripcion: z.string().nullable(),
+      nivel_percibido: z.enum(NIVELES_PELIGRO),
+      control_sugerido: z.string().nullable(),
+      peligros_catalogo: z.object({ categoria: z.enum(CATEGORIAS_PELIGRO), nombre: z.string(), orden: z.number().nullable() }),
+    }),
+  ),
+});
+
+const IdentificacionConTrabajadorRowSchema = IdentificacionRowSchema.extend({
+  trabajadores: z.object({ nombre: z.string(), cedula: z.string(), cargo: z.string().nullable() }),
+});
+
+const IDENTIFICACION_COLUMNAS =
+  'id, trabajador_id, curso_id, area, actividad, observaciones, created_at, identificacion_items(peligro_id, descripcion, nivel_percibido, control_sugerido, peligros_catalogo(categoria, nombre, orden))' as const;
+
+function toIdentificacion(raw: unknown): IdentificacionGuardada {
+  const row = IdentificacionRowSchema.safeParse(raw);
+  if (!row.success) {
+    console.error('[db] identificación con forma inesperada', row.error.issues[0]);
+    throw errores.baseDeDatos();
+  }
+  const r = row.data;
+  const items = [...r.identificacion_items].sort(
+    (a, b) =>
+      ordenCategoria(a.peligros_catalogo.categoria) - ordenCategoria(b.peligros_catalogo.categoria) ||
+      (a.peligros_catalogo.orden ?? 999) - (b.peligros_catalogo.orden ?? 999),
+  );
+  return {
+    id: r.id,
+    trabajadorId: r.trabajador_id,
+    cursoId: r.curso_id,
+    area: r.area,
+    actividad: r.actividad,
+    observaciones: r.observaciones,
+    createdAt: r.created_at,
+    items: items.map((i) => ({
+      peligroId: i.peligro_id,
+      categoria: i.peligros_catalogo.categoria,
+      peligro: i.peligros_catalogo.nombre,
+      descripcion: i.descripcion,
+      nivelPercibido: i.nivel_percibido,
+      controlSugerido: i.control_sugerido,
+    })),
+  };
+}
+
+function peligrosRepository(db: Db): PeligrosRepository {
+  async function findIdentificacion(trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null> {
+    const { data, error } = await db
+      .from('identificaciones_peligros')
+      .select(IDENTIFICACION_COLUMNAS)
+      .eq('trabajador_id', trabajadorId)
+      .eq('curso_id', cursoId)
+      .maybeSingle();
+    if (error) fallo('peligros.findIdentificacion', error);
+    return data && toIdentificacion(data);
+  }
+
+  return {
+    async listCatalogoActivo() {
+      const { data, error } = await db.from('peligros_catalogo').select('id, categoria, nombre, orden').eq('activo', true);
+      if (error) fallo('peligros.listCatalogoActivo', error);
+      const filas = z.array(PeligroRowSchema).safeParse(data);
+      if (!filas.success) {
+        console.error('[db] catálogo de peligros con forma inesperada', filas.error.issues[0]);
+        throw errores.baseDeDatos();
+      }
+      return filas.data
+        .map((f): PeligroCatalogo => ({ id: f.id, categoria: f.categoria, nombre: f.nombre, orden: f.orden }))
+        .sort(
+          (a, b) =>
+            ordenCategoria(a.categoria) - ordenCategoria(b.categoria) ||
+            (a.orden ?? 999) - (b.orden ?? 999) ||
+            a.nombre.localeCompare(b.nombre, 'es'),
+        );
+    },
+    findIdentificacion,
+    async crearIdentificacion(nueva) {
+      const { data, error } = await db
+        .from('identificaciones_peligros')
+        .insert({
+          trabajador_id: nueva.trabajadorId,
+          curso_id: nueva.cursoId,
+          area: nueva.area,
+          actividad: nueva.actividad,
+          observaciones: nueva.observaciones,
+        })
+        .select('id')
+        .single();
+      // Ya registrada (doble clic u otra pestaña): `unique (trabajador_id, curso_id)`.
+      if (error?.code === UNIQUE_VIOLATION) return null;
+      if (error) fallo('peligros.crearIdentificacion', error);
+
+      const items = await db.from('identificacion_items').insert(
+        nueva.items.map((i) => ({
+          identificacion_id: data.id,
+          peligro_id: i.peligroId,
+          descripcion: i.descripcion,
+          nivel_percibido: i.nivelPercibido,
+          control_sugerido: i.controlSugerido,
+        })),
+      );
+      if (items.error) {
+        // Sin transacciones en PostgREST: se deshace la cabecera para que el trabajador pueda reintentar.
+        const borrado = await db.from('identificaciones_peligros').delete().eq('id', data.id);
+        if (borrado.error) console.error(`[db] peligros.crearIdentificacion: no se pudo deshacer ${data.id}`);
+        fallo('peligros.crearIdentificacion.items', items.error);
+      }
+      const guardada = await findIdentificacion(nueva.trabajadorId, nueva.cursoId);
+      if (!guardada) throw errores.baseDeDatos();
+      return guardada;
+    },
+    async listIdentificaciones(empresaId, cursoId) {
+      const filas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('identificaciones_peligros')
+          .select(`${IDENTIFICACION_COLUMNAS}, trabajadores!inner(nombre, cedula, cargo)`)
+          .eq('curso_id', cursoId)
+          .eq('trabajadores.empresa_id', empresaId)
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('peligros.listIdentificaciones', error);
+        return data;
+      });
+      return filas.map((raw): IdentificacionConTrabajador => {
+        const row = IdentificacionConTrabajadorRowSchema.safeParse(raw);
+        if (!row.success) {
+          console.error('[db] identificación con forma inesperada', row.error.issues[0]);
+          throw errores.baseDeDatos();
+        }
+        return { ...toIdentificacion(raw), trabajador: row.data.trabajadores };
+      });
+    },
+  };
+}
+
+// ── Fase 3: panel admin ─────────────────────────────────────────────────────────────────────────────────────
+
+function adminsRepository(db: Db): AdminsRepository {
+  return {
+    async findActivoPorEmail(email) {
+      const { data, error } = await db
+        .from('admins')
+        .select('id, empresa_id, email, nombre')
+        .eq('email', email)
+        .eq('activo', true)
+        .maybeSingle();
+      if (error) fallo('admins.findActivoPorEmail', error);
+      return data && { id: data.id, empresaId: data.empresa_id, email: data.email, nombre: data.nombre };
+    },
+  };
+}
+
+function adminSesionesRepository(db: Db): AdminSesionesRepository {
+  return {
+    async create({ adminId, tokenHash, expiresAt }) {
+      const { error } = await db.from('admin_sesiones').insert({ admin_id: adminId, token_hash: tokenHash, expires_at: expiresAt });
+      if (error) fallo('adminSesiones.create', error);
+    },
+    async findActivaPorHash(tokenHash, ahora) {
+      const { data, error } = await db
+        .from('admin_sesiones')
+        .select('admin_id, admins!inner(email, nombre, activo, empresa_id, empresas!inner(nombre, codigo_acceso))')
+        .eq('token_hash', tokenHash)
+        .gt('expires_at', ahora)
+        // Desactivar al admin corta sus sesiones abiertas.
+        .eq('admins.activo', true)
+        .maybeSingle();
+      if (error) fallo('adminSesiones.findActivaPorHash', error);
+      if (!data) return null;
+      return {
+        adminId: data.admin_id,
+        email: data.admins.email,
+        nombre: data.admins.nombre,
+        empresaId: data.admins.empresa_id,
+        empresaNombre: data.admins.empresas.nombre,
+        codigoEmpresa: data.admins.empresas.codigo_acceso,
+      };
+    },
+    async deleteByHash(tokenHash) {
+      const { error } = await db.from('admin_sesiones').delete().eq('token_hash', tokenHash);
+      if (error) fallo('adminSesiones.deleteByHash', error);
+    },
+    async deleteVencidas(adminId, ahora) {
+      const { error } = await db.from('admin_sesiones').delete().eq('admin_id', adminId).lte('expires_at', ahora);
+      if (error) fallo('adminSesiones.deleteVencidas', error);
+    },
+  };
+}
+
+function otpEventosRepository(db: Db): OtpEventosRepository {
+  return {
+    async registrar(email, tipo, momento) {
+      const { error } = await db.from('admin_otp_eventos').insert({ email, tipo, created_at: momento });
+      if (error) fallo('otpEventos.registrar', error);
+    },
+    async contarDesde(email, tipo, desde) {
+      const { count, error } = await db
+        .from('admin_otp_eventos')
+        .select('id', { count: 'exact', head: true })
+        .eq('email', email)
+        .eq('tipo', tipo)
+        .gte('created_at', desde);
+      if (error) fallo('otpEventos.contarDesde', error);
+      return count ?? 0;
+    },
+  };
+}
+
+/**
+ * Código al correo con Supabase Auth (OTP por email). Cada llamada usa un cliente propio (`clienteAuth`): la
+ * sesión que crea `verifyOtp` no debe quedar en el cliente de la service role. Después se revoca: la identidad
+ * del admin es la cookie `sst_admin`, no una sesión de Supabase.
+ */
+function codigoCorreoRepository(db: Db, clienteAuth: () => Db): CodigoCorreoRepository {
+  return {
+    async enviar(email) {
+      const { error } = await clienteAuth().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      // Sin el correo en el log (dato personal).
+      if (error) console.error(`[auth] signInWithOtp: ${error.status ?? ''} ${error.code ?? ''} ${error.message}`);
+    },
+    async verificar(email, codigo) {
+      const { data, error } = await clienteAuth().auth.verifyOtp({ email, token: codigo, type: 'email' });
+      if (error || !data.session) {
+        if (error && (error.status ?? 0) >= 500) console.error(`[auth] verifyOtp: ${error.status} ${error.message}`);
+        return false;
+      }
+      const salida = await db.auth.admin.signOut(data.session.access_token, 'local');
+      if (salida.error) console.error(`[auth] signOut tras verifyOtp: ${salida.error.message}`);
+      return true;
+    },
+  };
+}
+
+function auditoriaRepository(db: Db): AuditoriaRepository {
+  return {
+    async registrar(entrada) {
+      const { error } = await db.from('audit_log').insert({
+        admin_id: entrada.adminId,
+        empresa_id: entrada.empresaId,
+        accion: entrada.accion,
+        entidad: entrada.entidad,
+        entidad_id: entrada.entidadId,
+        detalle: { ...entrada.detalle },
+      });
+      if (error) fallo('auditoria.registrar', error);
+    },
+  };
+}
+
+/** UUID que no existe: sin curso, las funciones del panel devuelven a todos "sin iniciar". */
+const SIN_CURSO = '00000000-0000-0000-0000-000000000000';
+
+/** Las columnas de las funciones SQL llegan como "no nulas" en los tipos generados: se validan aquí. */
+const FilaCumplimientoSchema = z.object({
+  trabajador_id: z.string(),
+  cedula: z.string(),
+  nombre: z.string(),
+  cargo: z.string().nullable(),
+  tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+  porcentaje_video: z.coerce.number(),
+  video_completado: z.boolean(),
+  intentos_usados: z.number().int(),
+  mejor_puntaje: z.number().int().nullable(),
+  total_preguntas: z.number().int().nullable(),
+  peligros: z.boolean(),
+  certificado_codigo: z.string().nullable(),
+  certificado_fecha: z.string().nullable(),
+  certificado_revocado: z.boolean(),
+  estado: z.enum(ESTADOS_TRABAJADOR),
+  total: z.coerce.number().int().optional(),
+});
+
+const ResumenRowSchema = z.object({
+  trabajadores: z.coerce.number().int(),
+  completados: z.coerce.number().int(),
+  en_progreso: z.coerce.number().int(),
+  sin_iniciar: z.coerce.number().int(),
+  certificados_emitidos: z.coerce.number().int(),
+  certificados_revocados: z.coerce.number().int(),
+});
+
+function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
+  return {
+    trabajadorId: row.trabajador_id,
+    cedula: row.cedula,
+    nombre: row.nombre,
+    cargo: row.cargo,
+    tipo: row.tipo,
+    porcentajeVideo: row.porcentaje_video,
+    videoCompletado: row.video_completado,
+    intentosUsados: row.intentos_usados,
+    mejorPuntaje: row.mejor_puntaje,
+    totalPreguntas: row.total_preguntas,
+    peligros: row.peligros,
+    certificadoCodigo: row.certificado_codigo,
+    certificadoFecha: row.certificado_fecha,
+    certificadoRevocado: row.certificado_revocado,
+    estado: row.estado,
+  };
+}
+
+function consultasAdminRepository(db: Db): ConsultasAdminRepository {
+  async function pagina(
+    consulta: Parameters<ConsultasAdminRepository['listar']>[0],
+    limite: number,
+    offset: number,
+  ): Promise<{ filas: FilaCumplimiento[]; total: number }> {
+    const { data, error } = await db.rpc('admin_listar_trabajadores', {
+      p_empresa_id: consulta.empresaId,
+      p_curso_id: consulta.cursoId ?? SIN_CURSO,
+      ...(consulta.buscar ? { p_buscar: consulta.buscar } : {}),
+      ...(consulta.estado ? { p_estado: consulta.estado } : {}),
+      ...(consulta.tipo ? { p_tipo: consulta.tipo } : {}),
+      p_limite: limite,
+      p_offset: offset,
+    });
+    if (error) fallo('consultasAdmin.listar', error);
+    const filas = z.array(FilaCumplimientoSchema).safeParse(data);
+    if (!filas.success) {
+      console.error('[db] admin_listar_trabajadores con forma inesperada', filas.error.issues[0]);
+      throw errores.baseDeDatos();
+    }
+    return { filas: filas.data.map(toFila), total: filas.data[0]?.total ?? 0 };
+  }
+
+  return {
+    async resumen(empresaId, cursoId) {
+      const { data, error } = await db.rpc('admin_resumen', { p_empresa_id: empresaId, p_curso_id: cursoId ?? SIN_CURSO });
+      if (error) fallo('consultasAdmin.resumen', error);
+      const fila = ResumenRowSchema.safeParse(data[0]);
+      if (!fila.success) {
+        console.error('[db] admin_resumen con forma inesperada', fila.error.issues[0]);
+        throw errores.baseDeDatos();
+      }
+      const r = fila.data;
+      return {
+        trabajadores: r.trabajadores,
+        completados: r.completados,
+        enProgreso: r.en_progreso,
+        sinIniciar: r.sin_iniciar,
+        certificadosEmitidos: r.certificados_emitidos,
+        certificadosRevocados: r.certificados_revocados,
+      };
+    },
+    async listar(consulta) {
+      if (consulta.limite !== undefined) return pagina(consulta, consulta.limite, consulta.offset ?? 0);
+      // Exportación: todas las filas, en páginas de `max_rows`.
+      const filas: FilaCumplimiento[] = [];
+      for (let offset = 0; ; offset += PAGINA_DB) {
+        const parte = await pagina(consulta, PAGINA_DB, offset);
+        filas.push(...parte.filas);
+        if (parte.filas.length < PAGINA_DB) return { filas, total: filas.length };
+      }
+    },
+  };
+}
+
+export function createSupabaseRepositories(db: Db, clienteAuth: () => Db): Repositories {
   return {
     empresas: empresasRepository(db),
     trabajadores: trabajadoresRepository(db),
@@ -498,5 +987,12 @@ export function createSupabaseRepositories(db: Db): Repositories {
     evaluacion: evaluacionRepository(db),
     certificados: certificadosRepository(db),
     archivos: archivosRepository(db),
+    peligros: peligrosRepository(db),
+    admins: adminsRepository(db),
+    adminSesiones: adminSesionesRepository(db),
+    otpEventos: otpEventosRepository(db),
+    codigoCorreo: codigoCorreoRepository(db, clienteAuth),
+    auditoria: auditoriaRepository(db),
+    consultasAdmin: consultasAdminRepository(db),
   };
 }

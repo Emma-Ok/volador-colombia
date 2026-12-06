@@ -2,6 +2,7 @@ import type { ApiError } from '@volador/shared';
 import { Hono } from 'hono';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './lib/errors.ts';
+import { adminRoutes } from './routes/admin.ts';
 import { publicoRoutes } from './routes/publico.ts';
 import { sstRoutes } from './routes/sst.ts';
 import type { Services } from './services/index.ts';
@@ -22,6 +23,7 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
 
   app.route('/api/sst', sstRoutes);
   app.route('/api/publico', publicoRoutes);
+  app.route('/api/admin', adminRoutes);
 
   app.notFound((c) => c.json<ApiError>({ error: { code: 'no_encontrado', message: 'Recurso no encontrado.' } }, 404));
 

@@ -1,3 +1,5 @@
+import type { CategoriaPeligro, EstadoTrabajador, NivelPeligro, TipoTrabajador } from '@volador/shared';
+
 /**
  * Contratos de acceso a datos. Los servicios dependen SOLO de estas interfaces: la implementación con Supabase
  * vive en `*.supabase.ts` y las pruebas usan dobles en memoria.
@@ -153,6 +155,8 @@ export interface Certificado {
   readonly pdfPath: string | null;
   readonly datos: DatosCertificado;
   readonly revocado: boolean;
+  readonly revocadoAt: string | null;
+  readonly revocadoMotivo: string | null;
 }
 
 export interface NuevoCertificado {
@@ -172,6 +176,128 @@ export type CreacionCertificado =
   /** El código aleatorio ya estaba en uso: generar otro. */
   | { readonly kind: 'codigo_repetido' };
 
+// ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
+
+export interface PeligroCatalogo {
+  readonly id: string;
+  readonly categoria: CategoriaPeligro;
+  readonly nombre: string;
+  readonly orden: number | null;
+}
+
+export interface ItemIdentificacion {
+  readonly peligroId: string;
+  readonly descripcion: string | null;
+  readonly nivelPercibido: NivelPeligro;
+  readonly controlSugerido: string | null;
+}
+
+export interface NuevaIdentificacion {
+  readonly trabajadorId: string;
+  readonly cursoId: string;
+  readonly area: string;
+  readonly actividad: string;
+  readonly observaciones: string | null;
+  readonly items: readonly ItemIdentificacion[];
+}
+
+export interface ItemIdentificacionGuardado extends ItemIdentificacion {
+  readonly categoria: CategoriaPeligro;
+  readonly peligro: string;
+}
+
+export interface IdentificacionGuardada {
+  readonly id: string;
+  readonly trabajadorId: string;
+  readonly cursoId: string;
+  readonly area: string;
+  readonly actividad: string;
+  readonly observaciones: string | null;
+  readonly createdAt: string;
+  readonly items: readonly ItemIdentificacionGuardado[];
+}
+
+/** Identificación con los datos del trabajador (consolidado y exportación del admin). */
+export interface IdentificacionConTrabajador extends IdentificacionGuardada {
+  readonly trabajador: { readonly nombre: string; readonly cedula: string; readonly cargo: string | null };
+}
+
+// ── Fase 3: panel admin ─────────────────────────────────────────────────────────────────────────────────────
+
+export interface AdminCuenta {
+  readonly id: string;
+  readonly empresaId: string;
+  readonly email: string;
+  readonly nombre: string | null;
+}
+
+/** Admin autenticado por su cookie (`c.var.admin`). Todo lo del panel se filtra por `empresaId`. */
+export interface AdminSesionActiva {
+  readonly adminId: string;
+  readonly email: string;
+  readonly nombre: string | null;
+  readonly empresaId: string;
+  readonly empresaNombre: string;
+  readonly codigoEmpresa: string;
+}
+
+export type TipoEventoOtp = 'solicitud' | 'fallo';
+
+export interface EntradaAuditoria {
+  readonly adminId: string;
+  readonly empresaId: string;
+  readonly accion: string;
+  readonly entidad: string;
+  readonly entidadId: string | null;
+  readonly detalle: Readonly<Record<string, string | number | boolean | null>>;
+}
+
+/** Fila de cumplimiento por trabajador (funciones SQL `admin_estado_trabajadores` / `admin_listar_trabajadores`). */
+export interface FilaCumplimiento {
+  readonly trabajadorId: string;
+  readonly cedula: string;
+  readonly nombre: string;
+  readonly cargo: string | null;
+  readonly tipo: TipoTrabajador | null;
+  readonly porcentajeVideo: number;
+  readonly videoCompletado: boolean;
+  readonly intentosUsados: number;
+  readonly mejorPuntaje: number | null;
+  readonly totalPreguntas: number | null;
+  readonly peligros: boolean;
+  readonly certificadoCodigo: string | null;
+  readonly certificadoFecha: string | null;
+  readonly certificadoRevocado: boolean;
+  readonly estado: EstadoTrabajador;
+}
+
+export interface ConteosCumplimiento {
+  readonly trabajadores: number;
+  readonly completados: number;
+  readonly enProgreso: number;
+  readonly sinIniciar: number;
+  readonly certificadosEmitidos: number;
+  readonly certificadosRevocados: number;
+}
+
+export interface ConsultaTrabajadores {
+  readonly empresaId: string;
+  readonly cursoId: string | null;
+  readonly buscar?: string | undefined;
+  readonly estado?: EstadoTrabajador | undefined;
+  readonly tipo?: TipoTrabajador | undefined;
+  /** `undefined` = todas (exportación). */
+  readonly limite?: number | undefined;
+  readonly offset?: number | undefined;
+}
+
+export interface DatosTrabajador {
+  readonly cedula: string;
+  readonly nombre: string;
+  readonly cargo: string | null;
+  readonly tipo: TipoTrabajador;
+}
+
 export interface EmpresasRepository {
   findByCodigoAcceso(codigo: string): Promise<Empresa | null>;
   findParaCertificado(empresaId: string): Promise<EmpresaCertificado | null>;
@@ -180,6 +306,19 @@ export interface EmpresasRepository {
 export interface TrabajadoresRepository {
   findByEmpresaYCedula(empresaId: string, cedula: string): Promise<Trabajador | null>;
   findParaCertificado(trabajadorId: string): Promise<TrabajadorCertificado | null>;
+  /** Trabajador de la empresa (`null` si no existe o es de otra empresa: aislamiento del panel admin). */
+  findDeEmpresa(id: string, empresaId: string): Promise<TrabajadorCertificado | null>;
+  /** `cedula_duplicada` si ya existe esa cédula en la empresa (`unique (empresa_id, cedula)`). */
+  crear(empresaId: string, datos: DatosTrabajador): Promise<TrabajadorCertificado | 'cedula_duplicada'>;
+  actualizar(
+    id: string,
+    empresaId: string,
+    cambios: Partial<DatosTrabajador>,
+  ): Promise<TrabajadorCertificado | 'cedula_duplicada' | null>;
+  /** Cédulas existentes de la empresa (para clasificar una importación en creados/actualizados). */
+  listCedulas(empresaId: string): Promise<ReadonlySet<string>>;
+  /** Inserta o actualiza por cédula (importación CSV). */
+  upsertMuchos(empresaId: string, filas: readonly DatosTrabajador[]): Promise<void>;
 }
 
 export interface SesionesRepository {
@@ -215,6 +354,8 @@ export interface EvaluacionRepository {
   listPreguntasActivas(cursoId: string): Promise<readonly PreguntaConOpciones[]>;
   /** Preguntas por id (aunque se hayan desactivado después de abrir el intento), en cualquier orden. */
   findPreguntas(ids: readonly string[]): Promise<readonly PreguntaConOpciones[]>;
+  /** Todos los intentos (también los archivados), del más antiguo al más reciente (detalle del admin). */
+  listIntentos(trabajadorId: string, cursoId: string): Promise<readonly Intento[]>;
   /** Intentos no archivados del trabajador en el curso, del más antiguo al más reciente. */
   listIntentosVigentes(trabajadorId: string, cursoId: string): Promise<readonly Intento[]>;
   findIntento(id: string): Promise<Intento | null>;
@@ -234,6 +375,8 @@ export interface CertificadosRepository {
   findByCodigo(codigo: string): Promise<Certificado | null>;
   crear(certificado: NuevoCertificado): Promise<CreacionCertificado>;
   setPdfPath(id: string, pdfPath: string): Promise<void>;
+  /** Revoca si no estaba revocado. `false` si ya lo estaba (o lo revocó otra petición a la vez). */
+  revocar(id: string, revocadoAt: string, motivo: string): Promise<boolean>;
 }
 
 /** Bucket privado `certificados` de Storage. */
@@ -241,6 +384,53 @@ export interface ArchivosRepository {
   subirPdf(path: string, contenido: Uint8Array): Promise<void>;
   /** `null` si el archivo no existe. */
   descargarPdf(path: string): Promise<Uint8Array | null>;
+}
+
+export interface PeligrosRepository {
+  /** Catálogo activo, ordenado por categoría y `orden`. */
+  listCatalogoActivo(): Promise<readonly PeligroCatalogo[]>;
+  findIdentificacion(trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null>;
+  /** Guarda la identificación con sus ítems. `null` si ya existía una (`unique (trabajador_id, curso_id)`). */
+  crearIdentificacion(nueva: NuevaIdentificacion): Promise<IdentificacionGuardada | null>;
+  /** Identificaciones del curso de los trabajadores de la empresa, de la más reciente a la más antigua. */
+  listIdentificaciones(empresaId: string, cursoId: string): Promise<readonly IdentificacionConTrabajador[]>;
+}
+
+export interface AdminsRepository {
+  /** Admin activo con ese correo (en minúsculas), o `null`. */
+  findActivoPorEmail(email: string): Promise<AdminCuenta | null>;
+}
+
+export interface AdminSesionesRepository {
+  create(input: { adminId: string; tokenHash: string; expiresAt: string }): Promise<void>;
+  /** Sesión vigente de un admin activo, con su empresa. */
+  findActivaPorHash(tokenHash: string, ahora: string): Promise<AdminSesionActiva | null>;
+  deleteByHash(tokenHash: string): Promise<void>;
+  deleteVencidas(adminId: string, ahora: string): Promise<void>;
+}
+
+/** Eventos del login por código (límite de solicitudes y de códigos fallidos por correo). */
+export interface OtpEventosRepository {
+  registrar(email: string, tipo: TipoEventoOtp, momento: string): Promise<void>;
+  contarDesde(email: string, tipo: TipoEventoOtp, desde: string): Promise<number>;
+}
+
+/** Código de un solo uso al correo (Supabase Auth). */
+export interface CodigoCorreoRepository {
+  /** Envía el código. Los fallos se registran en el log y no se propagan (la respuesta no revela nada). */
+  enviar(email: string): Promise<void>;
+  /** `true` si el código es válido para ese correo. */
+  verificar(email: string, codigo: string): Promise<boolean>;
+}
+
+export interface AuditoriaRepository {
+  registrar(entrada: EntradaAuditoria): Promise<void>;
+}
+
+/** Consultas agregadas del panel (funciones SQL; SOLO la service role puede ejecutarlas). */
+export interface ConsultasAdminRepository {
+  resumen(empresaId: string, cursoId: string | null): Promise<ConteosCumplimiento>;
+  listar(consulta: ConsultaTrabajadores): Promise<{ readonly filas: readonly FilaCumplimiento[]; readonly total: number }>;
 }
 
 export interface Repositories {
@@ -252,4 +442,11 @@ export interface Repositories {
   readonly evaluacion: EvaluacionRepository;
   readonly certificados: CertificadosRepository;
   readonly archivos: ArchivosRepository;
+  readonly peligros: PeligrosRepository;
+  readonly admins: AdminsRepository;
+  readonly adminSesiones: AdminSesionesRepository;
+  readonly otpEventos: OtpEventosRepository;
+  readonly codigoCorreo: CodigoCorreoRepository;
+  readonly auditoria: AuditoriaRepository;
+  readonly consultasAdmin: ConsultasAdminRepository;
 }

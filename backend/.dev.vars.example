@@ -4,3 +4,6 @@ SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 # URL pública del portal (QR de verificación del certificado). En dev, el frontend local (mismo origen que /api).
 PUBLIC_SITE_URL=http://localhost:4321
+# Correo del admin de prueba del panel /admin (dev). Se da de alta con `pnpm admin:crear` (empresa VOLADOR).
+# El ingreso es por código al correo (Supabase Auth): usa un correo que puedas leer.
+ADMIN_SEED_EMAIL=sst@tu-empresa.co

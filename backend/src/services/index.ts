@@ -1,8 +1,11 @@
 import type { Repositories } from '../repositories/types.ts';
+import { createAdminAuthService, type AdminAuthService } from './adminAuthService.ts';
+import { createAdminService, type AdminService } from './adminService.ts';
 import { createAuthService, type AuthService } from './authService.ts';
 import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
 import { createCursosService, type CursosService } from './cursosService.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
+import { createPeligrosService, type PeligrosService } from './peligrosService.ts';
 import { createProgresoService, type ProgresoService } from './progresoService.ts';
 
 export interface Services {
@@ -11,6 +14,9 @@ export interface Services {
   readonly progreso: ProgresoService;
   readonly evaluacion: EvaluacionService;
   readonly certificado: CertificadoService;
+  readonly peligros: PeligrosService;
+  readonly adminAuth: AdminAuthService;
+  readonly admin: AdminService;
 }
 
 export interface ServicesConfig {
@@ -47,10 +53,39 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       progreso: repos.progreso,
       evaluacion: repos.evaluacion,
       certificados: repos.certificados,
+      peligros: repos.peligros,
       certificado,
       ahora,
       aleatorio,
     }),
     certificado,
+    peligros: createPeligrosService({
+      cursos: repos.cursos,
+      evaluacion: repos.evaluacion,
+      peligros: repos.peligros,
+      certificados: repos.certificados,
+      certificado,
+    }),
+    adminAuth: createAdminAuthService({
+      admins: repos.admins,
+      adminSesiones: repos.adminSesiones,
+      otpEventos: repos.otpEventos,
+      codigoCorreo: repos.codigoCorreo,
+      auditoria: repos.auditoria,
+      ahora,
+    }),
+    admin: createAdminService({
+      cursos: repos.cursos,
+      trabajadores: repos.trabajadores,
+      progreso: repos.progreso,
+      evaluacion: repos.evaluacion,
+      peligros: repos.peligros,
+      certificados: repos.certificados,
+      consultas: repos.consultasAdmin,
+      auditoria: repos.auditoria,
+      certificado,
+      ahora,
+      publicSiteUrl: config.publicSiteUrl,
+    }),
   };
 }

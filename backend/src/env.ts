@@ -1,4 +1,5 @@
 import type { SesionTrabajador } from '@volador/shared';
+import type { AdminSesionActiva } from './repositories/types.ts';
 import type { Services } from './services/index.ts';
 
 /** Bindings del Worker `volador-api` (secretos: `.dev.vars` en local, `wrangler secret put` en producción). */
@@ -14,6 +15,8 @@ export interface AppVariables {
   services: Services;
   /** Trabajador autenticado (lo fija `requireSesion`). */
   sesion: SesionTrabajador;
+  /** Admin autenticado (lo fija `requireAdmin`; cookie `sst_admin`, distinta de la del trabajador). */
+  admin: AdminSesionActiva;
 }
 
 export interface AppEnv {

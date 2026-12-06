@@ -1,8 +1,14 @@
-import { EnviarRespuestasPayloadSchema, HeartbeatPayloadSchema, LoginPayloadSchema } from '@volador/shared';
+import {
+  EnviarRespuestasPayloadSchema,
+  HeartbeatPayloadSchema,
+  IdentificacionPayloadSchema,
+  LoginPayloadSchema,
+} from '@volador/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env.ts';
 import { errores } from '../lib/errors.ts';
+import { responderPdf } from '../lib/http.ts';
 import { leerJson } from '../lib/validation.ts';
 import { borrarCookieSesion, escribirCookieSesion, leerTokenSesion, requireSesion } from '../middleware/auth.ts';
 
@@ -61,15 +67,16 @@ export const sstRoutes = new Hono<AppEnv>()
     return c.json(await c.var.services.evaluacion.enviarRespuestas(c.var.sesion, id.data, payload));
   })
 
+  .get('/peligros/catalogo', requireSesion, async (c) => c.json(await c.var.services.peligros.catalogo()))
+
+  .post('/cursos/:id/peligros', requireSesion, async (c) => {
+    const id = IdSchema.safeParse(c.req.param('id'));
+    if (!id.success) throw errores.cursoNoEncontrado();
+    const payload = await leerJson(c, IdentificacionPayloadSchema);
+    return c.json(await c.var.services.peligros.registrar(c.var.sesion, id.data, payload), 201);
+  })
+
   .get('/certificados/:codigo/pdf', requireSesion, async (c) => {
-    const { contenido, nombreArchivo } = await c.var.services.certificado.pdfDelDueno(c.var.sesion, c.req.param('codigo'));
-    // `?vista=1`: inline para la vista previa (iframe); por defecto, descarga.
-    const disposicion = c.req.query('vista') === '1' ? 'inline' : 'attachment';
-    // Copia con `ArrayBuffer` propio (el tipo que acepta `c.body`).
-    return c.body(new Uint8Array(contenido), 200, {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `${disposicion}; filename="${nombreArchivo}"`,
-      'Content-Length': String(contenido.byteLength),
-      'X-Content-Type-Options': 'nosniff',
-    });
+    const pdf = await c.var.services.certificado.pdfDelDueno(c.var.sesion, c.req.param('codigo'));
+    return responderPdf(c, pdf, c.req.query('vista') === '1');
   });

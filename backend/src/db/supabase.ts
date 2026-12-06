@@ -23,3 +23,17 @@ export function getSupabase(env: Env): Db {
   }
   return cached.client;
 }
+
+/**
+ * Cliente NUEVO por llamada, solo para Supabase Auth (código de un solo uso del panel admin). `verifyOtp` deja una
+ * sesión de usuario dentro del cliente que lo llama: si fuera el cliente compartido, sus consultas siguientes
+ * irían con el JWT de ese usuario (rol `authenticated`, sin privilegios) en lugar de la service role.
+ */
+export function crearClienteAuth(env: Env): Db {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY (backend/.dev.vars o wrangler secret).');
+  }
+  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}

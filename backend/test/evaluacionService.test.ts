@@ -158,6 +158,7 @@ describe('evaluacionService', () => {
       notaMinima: 8,
       intentosRestantes: 2,
       certificadoCodigo: null,
+      peligrosPendiente: false,
       debeReverVideo: false,
     });
     const repetido = await rechazo(servicio.enviarRespuestas(SESION, intento.intentoId, respuestasPara(intento, 10)));

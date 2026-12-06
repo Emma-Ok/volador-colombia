@@ -1,6 +1,6 @@
 import type { ApiError } from '@volador/shared';
 
-export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 415 | 500;
+export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 415 | 429 | 500;
 
 /** Error de negocio con estado HTTP y mensaje en español apto para mostrar al trabajador. */
 export class AppError extends Error {
@@ -37,5 +37,20 @@ export const errores = {
   certificadoNoEncontrado: () => new AppError(404, 'certificado_no_encontrado', 'No encontramos este certificado.'),
   certificadoAjeno: () => new AppError(403, 'certificado_ajeno', 'Este certificado no es tuyo.'),
   certificadoRevocado: () => new AppError(410, 'certificado_revocado', 'Este certificado fue revocado.'),
+  // ── Identificación de peligros (F3) ──
+  evaluacionPendiente: () =>
+    new AppError(409, 'evaluacion_pendiente', 'Primero aprueba la evaluación para registrar la identificación de peligros.'),
+  peligrosNoAplica: () => new AppError(409, 'peligros_no_aplica', 'Esta capacitación no tiene identificación de peligros.'),
+  peligrosRegistrados: () => new AppError(409, 'peligros_registrados', 'Ya registraste tu identificación de peligros.'),
+  peligroInvalido: () => new AppError(400, 'peligro_invalido', 'Uno de los peligros marcados ya no está disponible. Recarga la página.'),
+  // ── Panel admin (F3) ──
+  adminNoAutenticado: () => new AppError(401, 'admin_no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu correo.'),
+  codigoInvalido: () => new AppError(401, 'codigo_invalido', 'El código no es válido o ya venció. Pide uno nuevo.'),
+  demasiadasSolicitudes: () =>
+    new AppError(429, 'demasiadas_solicitudes', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
+  trabajadorNoEncontrado: () => new AppError(404, 'trabajador_no_encontrado', 'Este trabajador no existe en tu empresa.'),
+  cedulaDuplicada: () => new AppError(409, 'cedula_duplicada', 'Ya existe un trabajador con esa cédula en tu empresa.'),
+  certificadoYaRevocado: () => new AppError(409, 'certificado_ya_revocado', 'Este certificado ya estaba revocado.'),
+  sinCurso: () => new AppError(404, 'sin_curso', 'Tu empresa aún no tiene una capacitación activa.'),
   baseDeDatos: () => new AppError(500, 'error_interno', 'No pudimos procesar la solicitud. Intenta de nuevo.'),
 } as const;

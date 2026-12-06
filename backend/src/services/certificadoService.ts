@@ -80,6 +80,12 @@ export interface CertificadoService {
   pdfDelDueno(sesion: SesionTrabajador, codigo: string): Promise<PdfCertificado>;
   /** Verificación pública (sin sesión). */
   verificar(codigo: string): Promise<CertificadoPublico>;
+  /** Certificado de un trabajador de la empresa (panel admin); 404 si no existe o es de otra empresa. */
+  deEmpresa(empresaId: string, codigo: string): Promise<Certificado>;
+  /** PDF para el admin de la empresa (también si está revocado: es parte del historial). */
+  pdfDeEmpresa(empresaId: string, codigo: string): Promise<PdfCertificado>;
+  /** Revoca (irreversible). 409 si ya estaba revocado. */
+  revocar(empresaId: string, codigo: string, motivo: string): Promise<Certificado>;
 }
 
 const MAX_REINTENTOS_CODIGO = 5;
@@ -123,6 +129,20 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
     const certificado = await certificados.findByCodigo(codigo);
     if (!certificado) throw errores.certificadoNoEncontrado();
     return certificado;
+  }
+
+  async function deEmpresa(empresaId: string, codigo: string): Promise<Certificado> {
+    const certificado = await buscarPorCodigo(codigo);
+    const trabajador = await trabajadores.findParaCertificado(certificado.trabajadorId);
+    // Mismo 404 que un código inexistente: no revela certificados de otras empresas.
+    if (trabajador?.empresaId !== empresaId) throw errores.certificadoNoEncontrado();
+    return certificado;
+  }
+
+  async function pdfDe(certificado: Certificado): Promise<PdfCertificado> {
+    const guardado = certificado.pdfPath ? await archivos.descargarPdf(certificado.pdfPath) : null;
+    const contenido = guardado ?? (await publicarPdf(certificado, await empresaDeTrabajador(certificado.trabajadorId)));
+    return { contenido, nombreArchivo: `certificado-${certificado.datos.cedula}.pdf` };
   }
 
   return {
@@ -184,13 +204,11 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
       const certificado = await buscarPorCodigo(codigo);
       if (certificado.trabajadorId !== sesion.trabajadorId) throw errores.certificadoAjeno();
       if (certificado.revocado) throw errores.certificadoRevocado();
-      const guardado = certificado.pdfPath ? await archivos.descargarPdf(certificado.pdfPath) : null;
-      const contenido = guardado ?? (await publicarPdf(certificado, await empresaDeTrabajador(certificado.trabajadorId)));
-      return { contenido, nombreArchivo: `certificado-${certificado.datos.cedula}.pdf` };
+      return pdfDe(certificado);
     },
 
     async verificar(codigo) {
-      const { datos, revocado } = await buscarPorCodigo(codigo);
+      const { datos, revocado, revocadoAt } = await buscarPorCodigo(codigo);
       return {
         codigo,
         valido: !revocado,
@@ -199,7 +217,22 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
         curso: datos.curso,
         empresa: datos.empresa,
         fecha: datos.fecha,
+        revocadoFecha: revocado && revocadoAt ? fechaBogota(new Date(revocadoAt)) : null,
       };
+    },
+
+    deEmpresa,
+
+    async pdfDeEmpresa(empresaId, codigo) {
+      return pdfDe(await deEmpresa(empresaId, codigo));
+    },
+
+    async revocar(empresaId, codigo, motivo) {
+      const certificado = await deEmpresa(empresaId, codigo);
+      if (certificado.revocado) throw errores.certificadoYaRevocado();
+      const revocadoAt = ahora().toISOString();
+      if (!(await certificados.revocar(certificado.id, revocadoAt, motivo))) throw errores.certificadoYaRevocado();
+      return { ...certificado, revocado: true, revocadoAt, revocadoMotivo: motivo };
     },
   };
 }

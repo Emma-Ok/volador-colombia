@@ -1,14 +1,21 @@
 import type { IntentoActivo } from '@volador/shared';
 import type {
+  AdminCuenta,
   Certificado,
   Curso,
   EmpresaCertificado,
+  EntradaAuditoria,
+  FilaCumplimiento,
+  IdentificacionGuardada,
   Intento,
+  PeligroCatalogo,
   PreguntaConOpciones,
   RegistroProgreso,
   Repositories,
+  TipoEventoOtp,
   TrabajadorCertificado,
 } from '../src/repositories/types.ts';
+import { estadoTrabajador } from '../src/services/adminService.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -40,7 +47,31 @@ export const OTRO_TRABAJADOR: TrabajadorCertificado = {
   cargo: 'Auxiliar de obra',
   tipo: 'Contratista',
 };
-const TRABAJADORES = [TRABAJADOR, OTRO_TRABAJADOR];
+/** Otra empresa, para probar el aislamiento del panel admin. */
+export const OTRA_EMPRESA = { id: '99999999-9999-4999-8999-999999999999', nombre: 'Otra Empresa SAS', codigo: 'OTRA' } as const;
+export const TRABAJADOR_OTRA_EMPRESA: TrabajadorCertificado = {
+  id: '55555555-5555-4555-8555-555555555555',
+  empresaId: OTRA_EMPRESA.id,
+  nombre: 'Pedro Gómez',
+  cedula: '5550001',
+  cargo: 'Operario',
+  tipo: 'Trabajador',
+};
+
+export const ADMIN: AdminCuenta = {
+  id: '66666666-6666-4666-8666-666666666666',
+  empresaId: EMPRESA.id,
+  email: 'sst@volador.test',
+  nombre: 'Carolina Muñoz',
+};
+export const ADMIN_OTRA_EMPRESA: AdminCuenta = {
+  id: '77777777-7777-4777-8777-777777777777',
+  empresaId: OTRA_EMPRESA.id,
+  email: 'sst@otra.test',
+  nombre: 'Responsable Otra',
+};
+/** Código que acepta el doble de Supabase Auth. */
+export const CODIGO_OTP_VALIDO = '123456';
 
 export const CURSO: Curso = {
   id: '33333333-3333-4333-8333-333333333333',
@@ -70,6 +101,14 @@ export const PREGUNTAS: readonly PreguntaConOpciones[] = Array.from({ length: 12
 
 const CORRECTA = new Map(PREGUNTAS.map((p) => [p.id, p.opciones.find((o) => o.esCorrecta)?.id ?? '']));
 const INCORRECTA = new Map(PREGUNTAS.map((p) => [p.id, p.opciones.find((o) => !o.esCorrecta)?.id ?? '']));
+
+/** Catálogo GTC 45 de prueba (uno inactivo). */
+export const CATALOGO: readonly (PeligroCatalogo & { readonly activo: boolean })[] = [
+  { id: uuid(700, 1), categoria: 'Físico', nombre: 'Ruido', orden: 1, activo: true },
+  { id: uuid(700, 2), categoria: 'Biomecánico', nombre: 'Posturas prolongadas', orden: 1, activo: true },
+  { id: uuid(700, 3), categoria: 'Condiciones de seguridad', nombre: 'Trabajo en alturas', orden: 1, activo: true },
+  { id: uuid(700, 4), categoria: 'Químico', nombre: 'Asbesto (retirado del catálogo)', orden: 9, activo: false },
+];
 
 /** Respuestas para el intento con `aciertos` correctas (las primeras) y el resto incorrectas. */
 export function respuestasPara(intento: IntentoActivo, aciertos: number) {
@@ -105,7 +144,44 @@ export function crearRepositoriosEnMemoria(
   const respuestas: { intentoId: string; preguntaId: string; opcionId: string }[] = [];
   const certificados: Certificado[] = [];
   const archivos = new Map<string, Uint8Array>();
+  const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA];
+  const identificaciones: IdentificacionGuardada[] = [];
+  const admins = [ADMIN, ADMIN_OTRA_EMPRESA];
+  const adminSesiones = new Map<string, { adminId: string; expiresAt: string }>();
+  const otpEventos: { email: string; tipo: TipoEventoOtp; createdAt: string }[] = [];
+  const correosEnviados: string[] = [];
+  const auditoria: EntradaAuditoria[] = [];
+  const empresas = [
+    { id: EMPRESA.id, nombre: EMPRESA.nombre, codigo: CODIGO },
+    { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre, codigo: OTRA_EMPRESA.codigo },
+  ];
   let secuencia = 0;
+
+  /** Misma lógica que la función SQL `admin_estado_trabajadores` (para el panel en memoria). */
+  function filaCumplimiento(t: TrabajadorCertificado, cursoId: string | null): FilaCumplimiento {
+    const progreso = cursoId ? (progresos.get(`${t.id}:${cursoId}`) ?? null) : null;
+    const propios = intentos.filter((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
+    const mejor = [...propios].filter((i) => i.puntaje !== null).sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0))[0];
+    const identificacion = identificaciones.some((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
+    const certificado = certificados.find((c) => c.trabajadorId === t.id && c.cursoId === cursoId) ?? null;
+    return {
+      trabajadorId: t.id,
+      cedula: t.cedula,
+      nombre: t.nombre,
+      cargo: t.cargo,
+      tipo: t.tipo === 'Trabajador' || t.tipo === 'Contratista' ? t.tipo : null,
+      porcentajeVideo: progreso?.porcentaje ?? 0,
+      videoCompletado: progreso?.completadoAt != null,
+      intentosUsados: propios.filter((i) => !i.archivado && i.finalizadoAt !== null).length,
+      mejorPuntaje: mejor?.puntaje ?? null,
+      totalPreguntas: mejor?.total ?? null,
+      peligros: identificacion,
+      certificadoCodigo: certificado?.codigo ?? null,
+      certificadoFecha: certificado?.datos.fecha ?? null,
+      certificadoRevocado: certificado?.revocado ?? false,
+      estado: estadoTrabajador({ progreso, intentos: propios, identificacion, certificado }),
+    };
+  }
 
   const actualizarIntento = (id: string, cambios: Partial<Intento>) => {
     const i = intentos.findIndex((x) => x.id === id);
@@ -124,11 +200,42 @@ export function crearRepositoriosEnMemoria(
     },
     trabajadores: {
       async findByEmpresaYCedula(empresaId, cedula) {
-        const t = TRABAJADORES.find((x) => x.empresaId === empresaId && x.cedula === cedula);
+        const t = trabajadores.find((x) => x.empresaId === empresaId && x.cedula === cedula);
         return t ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre } : null;
       },
       async findParaCertificado(trabajadorId) {
-        return TRABAJADORES.find((t) => t.id === trabajadorId) ?? null;
+        return trabajadores.find((t) => t.id === trabajadorId) ?? null;
+      },
+      async findDeEmpresa(id, empresaId) {
+        return trabajadores.find((t) => t.id === id && t.empresaId === empresaId) ?? null;
+      },
+      async crear(empresaId, datos) {
+        if (trabajadores.some((t) => t.empresaId === empresaId && t.cedula === datos.cedula)) return 'cedula_duplicada';
+        const nuevo: TrabajadorCertificado = { id: uuid(5000 + trabajadores.length), empresaId, ...datos };
+        trabajadores.push(nuevo);
+        return nuevo;
+      },
+      async actualizar(id, empresaId, cambios) {
+        const i = trabajadores.findIndex((t) => t.id === id && t.empresaId === empresaId);
+        const actual = trabajadores[i];
+        if (!actual) return null;
+        if (cambios.cedula && trabajadores.some((t) => t.empresaId === empresaId && t.cedula === cambios.cedula && t.id !== id)) {
+          return 'cedula_duplicada';
+        }
+        const actualizado = { ...actual, ...cambios };
+        trabajadores[i] = actualizado;
+        return actualizado;
+      },
+      async listCedulas(empresaId) {
+        return new Set(trabajadores.filter((t) => t.empresaId === empresaId).map((t) => t.cedula));
+      },
+      async upsertMuchos(empresaId, filas) {
+        for (const fila of filas) {
+          const i = trabajadores.findIndex((t) => t.empresaId === empresaId && t.cedula === fila.cedula);
+          const actual = trabajadores[i];
+          if (actual) trabajadores[i] = { ...actual, ...fila };
+          else trabajadores.push({ id: uuid(5000 + trabajadores.length), empresaId, ...fila });
+        }
       },
     },
     sesiones: {
@@ -137,7 +244,7 @@ export function crearRepositoriosEnMemoria(
       },
       async findActivaPorHash(tokenHash, momento) {
         const s = sesiones.get(tokenHash);
-        const t = s && TRABAJADORES.find((x) => x.id === s.trabajadorId);
+        const t = s && trabajadores.find((x) => x.id === s.trabajadorId);
         if (!s || !t || s.expiresAt <= momento) return null;
         return { trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre };
       },
@@ -199,6 +306,9 @@ export function crearRepositoriosEnMemoria(
       async findPreguntas(ids) {
         return preguntas.filter((p) => ids.includes(p.id));
       },
+      async listIntentos(trabajadorId, cursoId) {
+        return intentos.filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId);
+      },
       async listIntentosVigentes(trabajadorId, cursoId) {
         return intentos.filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && !i.archivado);
       },
@@ -256,7 +366,14 @@ export function crearRepositoriosEnMemoria(
         if (certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.cursoId === nuevo.cursoId)) {
           return { kind: 'ya_existe' };
         }
-        const certificado: Certificado = { ...nuevo, id: uuid(8000 + certificados.length), pdfPath: null, revocado: false };
+        const certificado: Certificado = {
+          ...nuevo,
+          id: uuid(8000 + certificados.length),
+          pdfPath: null,
+          revocado: false,
+          revocadoAt: null,
+          revocadoMotivo: null,
+        };
         certificados.push(certificado);
         return { kind: 'creado', certificado };
       },
@@ -265,6 +382,13 @@ export function crearRepositoriosEnMemoria(
         const actual = certificados[i];
         if (actual) certificados[i] = { ...actual, pdfPath };
       },
+      async revocar(id, revocadoAt, motivo) {
+        const i = certificados.findIndex((c) => c.id === id && !c.revocado);
+        const actual = certificados[i];
+        if (!actual) return false;
+        certificados[i] = { ...actual, revocado: true, revocadoAt, revocadoMotivo: motivo };
+        return true;
+      },
     },
     archivos: {
       async subirPdf(path, contenido) {
@@ -272,6 +396,121 @@ export function crearRepositoriosEnMemoria(
       },
       async descargarPdf(path) {
         return archivos.get(path) ?? null;
+      },
+    },
+    peligros: {
+      async listCatalogoActivo() {
+        return CATALOGO.filter((p) => p.activo).map(({ id, categoria, nombre, orden }) => ({ id, categoria, nombre, orden }));
+      },
+      async findIdentificacion(trabajadorId, cursoId) {
+        return identificaciones.find((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId) ?? null;
+      },
+      async crearIdentificacion(nueva) {
+        if (identificaciones.some((i) => i.trabajadorId === nueva.trabajadorId && i.cursoId === nueva.cursoId)) return null;
+        const guardada: IdentificacionGuardada = {
+          id: uuid(6000 + identificaciones.length),
+          trabajadorId: nueva.trabajadorId,
+          cursoId: nueva.cursoId,
+          area: nueva.area,
+          actividad: nueva.actividad,
+          observaciones: nueva.observaciones,
+          createdAt: ahora().toISOString(),
+          items: nueva.items.map((item) => {
+            const peligro = CATALOGO.find((p) => p.id === item.peligroId);
+            if (!peligro) throw new Error('peligro inexistente');
+            return { ...item, categoria: peligro.categoria, peligro: peligro.nombre };
+          }),
+        };
+        identificaciones.push(guardada);
+        return guardada;
+      },
+      async listIdentificaciones(empresaId, cursoId) {
+        return identificaciones
+          .filter((i) => i.cursoId === cursoId)
+          .flatMap((i) => {
+            const t = trabajadores.find((x) => x.id === i.trabajadorId && x.empresaId === empresaId);
+            return t ? [{ ...i, trabajador: { nombre: t.nombre, cedula: t.cedula, cargo: t.cargo } }] : [];
+          })
+          .reverse();
+      },
+    },
+    admins: {
+      async findActivoPorEmail(email) {
+        return admins.find((a) => a.email === email) ?? null;
+      },
+    },
+    adminSesiones: {
+      async create({ adminId, tokenHash, expiresAt }) {
+        adminSesiones.set(tokenHash, { adminId, expiresAt });
+      },
+      async findActivaPorHash(tokenHash, momento) {
+        const s = adminSesiones.get(tokenHash);
+        const admin = s && admins.find((a) => a.id === s.adminId);
+        const empresa = admin && empresas.find((e) => e.id === admin.empresaId);
+        if (!s || !admin || !empresa || s.expiresAt <= momento) return null;
+        return {
+          adminId: admin.id,
+          email: admin.email,
+          nombre: admin.nombre,
+          empresaId: empresa.id,
+          empresaNombre: empresa.nombre,
+          codigoEmpresa: empresa.codigo,
+        };
+      },
+      async deleteByHash(tokenHash) {
+        adminSesiones.delete(tokenHash);
+      },
+      async deleteVencidas(adminId, momento) {
+        for (const [hash, s] of adminSesiones) if (s.adminId === adminId && s.expiresAt <= momento) adminSesiones.delete(hash);
+      },
+    },
+    otpEventos: {
+      async registrar(email, tipo, momento) {
+        otpEventos.push({ email, tipo, createdAt: momento });
+      },
+      async contarDesde(email, tipo, desde) {
+        return otpEventos.filter((e) => e.email === email && e.tipo === tipo && e.createdAt >= desde).length;
+      },
+    },
+    codigoCorreo: {
+      async enviar(email) {
+        correosEnviados.push(email);
+      },
+      async verificar(_email, codigo) {
+        return codigo === CODIGO_OTP_VALIDO;
+      },
+    },
+    auditoria: {
+      async registrar(entrada) {
+        auditoria.push(entrada);
+      },
+    },
+    consultasAdmin: {
+      async resumen(empresaId, cursoId) {
+        const filas = trabajadores.filter((t) => t.empresaId === empresaId).map((t) => filaCumplimiento(t, cursoId));
+        return {
+          trabajadores: filas.length,
+          completados: filas.filter((f) => f.estado === 'completado').length,
+          enProgreso: filas.filter((f) => f.estado === 'en_progreso').length,
+          sinIniciar: filas.filter((f) => f.estado === 'sin_iniciar').length,
+          certificadosEmitidos: filas.filter((f) => f.certificadoCodigo !== null).length,
+          certificadosRevocados: filas.filter((f) => f.certificadoRevocado).length,
+        };
+      },
+      async listar(consulta) {
+        const filas = trabajadores
+          .filter((t) => t.empresaId === consulta.empresaId)
+          .map((t) => filaCumplimiento(t, consulta.cursoId))
+          .filter(
+            (f) =>
+              (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
+              (!consulta.estado || f.estado === consulta.estado) &&
+              (!consulta.tipo || f.tipo === consulta.tipo),
+          )
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+        const desde = consulta.offset ?? 0;
+        const pagina = consulta.limite === undefined ? filas.slice(desde) : filas.slice(desde, desde + consulta.limite);
+        return { filas: pagina, total: filas.length };
       },
     },
   };
@@ -288,7 +527,40 @@ export function crearRepositoriosEnMemoria(
     });
   }
 
-  return { repos, sesiones, progresos, intentos, respuestas, certificados, archivos, completarVideo };
+  /** Deja la evaluación aprobada (10/10) con el video completo, sin pasar por el servicio. */
+  async function aprobarEvaluacion(trabajadorId: string, cursoId: string) {
+    await completarVideo(trabajadorId, cursoId);
+    intentos.push({
+      id: uuid(9500 + intentos.length),
+      trabajadorId,
+      cursoId,
+      preguntasIds: PREGUNTAS.slice(0, 10).map((p) => p.id),
+      iniciadoAt: ahora().toISOString(),
+      finalizadoAt: ahora().toISOString(),
+      puntaje: 10,
+      total: 10,
+      aprobado: true,
+      archivado: false,
+    });
+  }
+
+  return {
+    repos,
+    sesiones,
+    progresos,
+    intentos,
+    respuestas,
+    certificados,
+    archivos,
+    trabajadores,
+    identificaciones,
+    adminSesiones,
+    otpEventos,
+    correosEnviados,
+    auditoria,
+    completarVideo,
+    aprobarEvaluacion,
+  };
 }
 
 /** Configuración de servicios para pruebas: sin red (las imágenes no se descargan). */

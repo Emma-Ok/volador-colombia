@@ -141,6 +141,7 @@ describe('certificadoService', () => {
       curso: CURSO.titulo,
       empresa: EMPRESA.nombre,
       fecha: '2026-12-31',
+      revocadoFecha: null,
     });
     expect(JSON.stringify(publico)).not.toContain(OTRO_TRABAJADOR.cedula);
 
