@@ -180,24 +180,19 @@ set requiere_peligros = true
 from public.empresas e
 where e.id = c.empresa_id and e.codigo_acceso = 'VOLADOR' and c.titulo = 'Tu trabajo tiene riesgos.';
 
--- ── Programa de inducción (recorrido /sst, migración 0005) ──────────────────────────────────────────────────
--- 4 formatos, 3 videos con seguimiento, evaluación, identificación de peligros y 3 registros de asistencia (12
--- actividades). La migración 0005 lo crea si la empresa VOLADOR ya existía; en una BD nueva las migraciones corren
--- antes que este seed, así que se repite aquí (mismo bloque; no hace nada si el programa ya existe).
+-- ── Programa de inducción (recorrido /sst, migraciones 0005 y 0008) ─────────────────────────────────────────
+-- 3 formatos y 3 módulos (video + evaluación + peligros + asistencia automática). La migración 0008 lo crea
+-- si la empresa VOLADOR ya existía; en una BD nueva las migraciones corren antes que este seed, así que se repite aquí
+-- (mismo bloque; deja inactivo un programa anterior y no hace nada si el activo ya tiene módulos).
 do $$
 declare
   v_empresa    uuid;
   v_curso      uuid;
-  v_politicas  uuid;
   v_peligros_c uuid;
+  v_politicas  uuid;
   v_programa   uuid;
   v_formatos   uuid;
-  v_capacit    uuid;
-  v_evalua     uuid;
-  v_video_ind  uuid;
-  v_video_pol  uuid;
-  v_peligros   uuid;
-  v_evaluacion uuid;
+  v_modulos    uuid;
   -- Video público de prueba (tráiler de Sintel, W3C): el mismo del curso principal.
   c_video      constant text := 'https://media.w3.org/2010/05/sintel/trailer.mp4';
 begin
@@ -205,81 +200,70 @@ begin
   if v_empresa is null then return; end if;
   select c.id into v_curso from public.cursos c where c.empresa_id = v_empresa and c.titulo = 'Tu trabajo tiene riesgos.';
   if v_curso is null then return; end if;
-  if exists (select 1 from public.programas p where p.empresa_id = v_empresa and p.nombre = 'Inducción SG-SST') then return; end if;
+  -- Ya migrado: el programa activo tiene módulos.
+  if exists (
+    select 1 from public.programas p
+    join public.secciones s on s.programa_id = p.id
+    join public.actividades a on a.seccion_id = s.id
+    where p.empresa_id = v_empresa and p.activo and a.tipo = 'modulo'
+  ) then return; end if;
 
-  -- Cursos de solo video (sin evaluación) para las dos socializaciones con seguimiento.
-  insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo)
-  values (v_empresa, 'Socialización de peligros y controles existentes', null, c_video, 52, 95, true)
-  returning id into v_peligros_c;
-  insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo)
-  values (v_empresa, 'Socialización de políticas', null, c_video, 52, 95, true)
-  returning id into v_politicas;
+  -- Cursos de solo video de las dos socializaciones (los crea 0005; en una base nueva, aquí).
+  select c.id into v_peligros_c from public.cursos c
+  where c.empresa_id = v_empresa and c.titulo = 'Socialización de peligros y controles existentes';
+  if v_peligros_c is null then
+    insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo)
+    values (v_empresa, 'Socialización de peligros y controles existentes', null, c_video, 52, 95, true)
+    returning id into v_peligros_c;
+  end if;
+  select c.id into v_politicas from public.cursos c
+  where c.empresa_id = v_empresa and c.titulo = 'Socialización de políticas';
+  if v_politicas is null then
+    insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo)
+    values (v_empresa, 'Socialización de políticas', null, c_video, 52, 95, true)
+    returning id into v_politicas;
+  end if;
+
+  -- El programa anterior (12 actividades) queda inactivo: sus certificados y su avance se conservan.
+  update public.programas set activo = false where empresa_id = v_empresa and activo;
 
   insert into public.programas (empresa_id, nombre, proyecto)
   values (v_empresa, 'Inducción SG-SST', 'Proyecto Cobrasco')
   returning id into v_programa;
 
   insert into public.secciones (programa_id, nombre, descripcion, orden)
-  values (v_programa, 'Formatos', 'Descarga cada formato, diligéncialo y fírmalo.', 1)
+  values (v_programa, 'Formatos', 'Diligencia y firma los formatos de ingreso.', 1)
   returning id into v_formatos;
   insert into public.secciones (programa_id, nombre, descripcion, orden)
-  values (v_programa, 'Capacitación', 'Mira cada video completo y reporta los peligros de tu trabajo.', 2)
-  returning id into v_capacit;
-  insert into public.secciones (programa_id, nombre, descripcion, orden)
-  values (v_programa, 'Evaluación', 'Responde la evaluación; los registros de asistencia se marcan solos.', 3)
-  returning id into v_evalua;
+  values (v_programa, 'Módulos', 'En cada módulo: el video, la evaluación y los peligros de tu trabajo. La asistencia se registra sola.', 2)
+  returning id into v_modulos;
 
-  -- Formatos (descargar, diligenciar y firmar).
   insert into public.actividades (seccion_id, codigo, titulo, tipo, orden, config)
   values
-    (v_formatos, 'TH-FOR-011', 'Formato de autorización', 'formato', 1, jsonb_build_object(
+    (v_formatos, 'TH-FOR-011', 'Autorización de datos personales y uso de imagen', 'formato', 1, jsonb_build_object(
       'archivo_url', '/docs/sst/th-for-011-autorizacion-tratamiento-datos-uso-imagen.docx', 'formato', 'docx',
       'peso', 39400, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
       'nombre_archivo', 'TH-FOR-011 Formato Autorización para el tratamiento de datos personales y uso de imagen.docx')),
-    (v_formatos, 'SST-FOR-093', 'Formato de evaluación', 'formato', 2, jsonb_build_object(
-      'archivo_url', '/docs/sst/sst-for-093-evaluacion-induccion-reinduccion.docx', 'formato', 'docx',
-      'peso', 479969, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
-      'nombre_archivo', 'SST-FOR-093 Formato de evaluación de inducción y reinducción SG-SST.docx')),
-    (v_formatos, 'SST-FOR-011', 'Matriz de perfil', 'formato', 3, jsonb_build_object(
+    (v_formatos, 'SST-FOR-057', 'Reporte de condiciones de salud', 'formato', 2, jsonb_build_object(
+      'archivo_url', '/docs/sst/sst-for-057-reporte-condiciones-salud.docx', 'formato', 'docx',
+      'peso', 44104, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 5,
+      'nombre_archivo', 'SST-FOR-057 Reporte de condiciones de salud.docx')),
+    (v_formatos, 'SST-FOR-011', 'Matriz de perfil sociodemográfico', 'formato', 3, jsonb_build_object(
       'archivo_url', '/docs/sst/sst-for-011-matriz-perfil-sociodemografico.xlsx', 'formato', 'xlsx',
       'peso', 157144, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
-      'nombre_archivo', 'SST-FOR-011 Matriz de perfil sociodemográfico.xlsx')),
-    (v_formatos, 'SST-FOR-057', 'Reporte de condiciones de salud', 'formato', 4, jsonb_build_object(
-      'archivo_url', '/docs/sst/sst-for-057-reporte-condiciones-salud.docx', 'formato', 'docx',
-      'peso', 44104, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
-      'nombre_archivo', 'SST-FOR-057 Reporte de condiciones de salud.docx'));
+      'nombre_archivo', 'SST-FOR-011 Matriz de perfil sociodemográfico.xlsx'));
 
-  -- Capacitación: tres videos con seguimiento y el reporte de actos y condiciones inseguras (peligros).
-  insert into public.actividades (seccion_id, titulo, descripcion, tipo, orden, curso_id)
-  values (v_capacit, 'Inducción y reinducción SG-SST — Volador Colombia SAS',
-          'Políticas de seguridad, procedimientos de emergencia y el rol del colaborador dentro del Sistema de Gestión de Seguridad y Salud en el Trabajo.',
-          'video', 1, v_curso)
-  returning id into v_video_ind;
-  insert into public.actividades (seccion_id, titulo, tipo, orden, curso_id)
-  values (v_capacit, 'Socialización de peligros y controles existentes', 'video', 2, v_peligros_c);
-  insert into public.actividades (seccion_id, titulo, tipo, orden, curso_id)
-  values (v_capacit, 'Socialización de políticas', 'video', 3, v_politicas)
-  returning id into v_video_pol;
-
-  -- Evaluación (depende del video de inducción) y, después, la identificación de peligros (depende de aprobarla).
-  insert into public.actividades (seccion_id, titulo, tipo, orden, curso_id, depende_de)
-  values (v_evalua, 'Evaluación de conocimientos SG-SST', 'evaluacion', 1, v_curso, v_video_ind)
-  returning id into v_evaluacion;
-  insert into public.actividades (seccion_id, titulo, descripcion, tipo, orden, curso_id, depende_de)
-  values (v_capacit, 'Reporte de actos y condiciones inseguras',
-          'Identifica los peligros de tu frente de trabajo (actos y condiciones inseguras) y cómo controlarlos.',
-          'peligros', 4, v_curso, v_evaluacion)
-  returning id into v_peligros;
-
-  -- Registros de asistencia: se marcan solos al completar su actividad de origen.
-  insert into public.actividades (seccion_id, titulo, tipo, orden, config)
+  insert into public.actividades (seccion_id, titulo, descripcion, tipo, orden, curso_id, config)
   values
-    (v_evalua, 'Registro de asistencia – Inducción general del SG-SST', 'asistencia', 2,
-     jsonb_build_object('actividad_origen_id', v_video_ind)),
-    (v_evalua, 'Registro de asistencia – Socialización de políticas', 'asistencia', 3,
-     jsonb_build_object('actividad_origen_id', v_video_pol)),
-    (v_evalua, 'Registro de asistencia – Socialización de actos y condiciones inseguras', 'asistencia', 4,
-     jsonb_build_object('actividad_origen_id', v_peligros));
+    (v_modulos, 'Inducción y reinducción SG-SST',
+     'Políticas de seguridad, procedimientos de emergencia y el rol del colaborador en el SG-SST. Incluye la evaluación (SST-FOR-093) y la identificación de los peligros de tu trabajo.',
+     'modulo', 1, v_curso, jsonb_build_object('evaluacion', true, 'peligros', true)),
+    (v_modulos, 'Socialización de peligros y controles',
+     'Los peligros del proyecto y los controles existentes.',
+     'modulo', 2, v_peligros_c, jsonb_build_object('evaluacion', false, 'peligros', false)),
+    (v_modulos, 'Socialización de políticas',
+     'Las políticas del SG-SST de Volador Colombia.',
+     'modulo', 3, v_politicas, jsonb_build_object('evaluacion', false, 'peligros', false));
 end;
 $$;
 

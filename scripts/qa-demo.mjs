@@ -53,7 +53,7 @@ function generarSql() {
   if (sql.includes('1020300777')) throw new Error('seed.sql cambió: no se reemplazaron los trabajadores de dev');
   reemplazar("codigo_acceso = 'VOLADOR'", `codigo_acceso = '${EMPRESA_DEMO.codigo}'`);
   reemplazar("'Proyecto Cobrasco'", sqlTexto(EMPRESA_DEMO.proyecto));
-  reemplazar('— Volador Colombia SAS', `— ${EMPRESA_DEMO.nombre}`);
+  reemplazar('del SG-SST de Volador Colombia.', `del SG-SST de ${EMPRESA_DEMO.nombre}.`);
   sql = sql
     .replace(/-- Dos trabajadores: .*\n-- el PDF\).*\n/, '-- Trabajadores ficticios de la demo.\n')
     .replace('la empresa VOLADOR ya existía', 'la empresa ya existía')

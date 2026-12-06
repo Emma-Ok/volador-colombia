@@ -124,6 +124,7 @@ export const adminContent = {
     actividadesTitle: 'Actividades de la inducción',
     actividadesResumen: '{completadas} de {total} completadas',
     actividadEstados: { completada: 'Completada', en_progreso: 'En progreso', pendiente: 'Pendiente', bloqueada: 'Bloqueada' },
+    pasosModulo: { video: 'Video', evaluacion: 'Evaluación', peligros: 'Identificación de peligros', asistencia: 'Asistencia (automática)' },
     timeline: {
       video: 'Video',
       videoAvance: '{porcentaje}% visto',

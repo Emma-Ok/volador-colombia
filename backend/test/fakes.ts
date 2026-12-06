@@ -239,6 +239,80 @@ export const PROGRAMA: ProgramaEmpresa = {
 };
 
 /** UUID v4 válido y legible para pruebas: `uuid(5, 2)` → 00000005-0000-4000-8000-000000000002. */
+/** Ids del programa v2 (`mod(n)`): 2 formatos + 2 módulos (0008). */
+const mod = (n: number) => `dddddddd-0000-4000-8000-${String(n).padStart(12, '0')}`;
+export const MOD = {
+  formato1: mod(1),
+  formato2: mod(2),
+  induccion: mod(3),
+  politicas: mod(4),
+} as const;
+
+/**
+ * Programa v2 (recorrido guiado): formatos y módulos. El de inducción recorre video → evaluación → peligros →
+ * asistencia; el de políticas, video → asistencia. 4 actividades.
+ */
+export const PROGRAMA_MODULOS: ProgramaEmpresa = {
+  id: 'bbbbbbbb-bbbb-4bbb-8bbb-00000000000d',
+  empresaId: EMPRESA.id,
+  nombre: 'Inducción SG-SST',
+  proyecto: 'Proyecto Cobrasco',
+  secciones: [
+    {
+      id: 'cccccccc-0000-4000-8000-0000000000d1',
+      nombre: 'Formatos',
+      descripcion: null,
+      orden: 1,
+      actividades: [MOD.formato1, MOD.formato2].map((id, i) => ({
+        ...base,
+        id,
+        seccionId: 'cccccccc-0000-4000-8000-0000000000d1',
+        codigo: `SST-FOR-00${i + 1}`,
+        titulo: `Formato ${i + 1}`,
+        orden: i + 1,
+        tipo: 'formato' as const,
+        config: {
+          archivoUrl: `/docs/sst/formato-${i + 1}.docx`,
+          formato: 'docx' as const,
+          peso: 1000,
+          requiereFirma: true,
+          modalidad: null,
+          duracion: null,
+          nombreArchivo: null,
+        },
+      })),
+    },
+    {
+      id: 'cccccccc-0000-4000-8000-0000000000d2',
+      nombre: 'Módulos',
+      descripcion: null,
+      orden: 2,
+      actividades: [
+        {
+          ...base,
+          id: MOD.induccion,
+          seccionId: 'cccccccc-0000-4000-8000-0000000000d2',
+          titulo: 'Inducción y reinducción SG-SST',
+          orden: 1,
+          tipo: 'modulo',
+          cursoId: CURSO.id,
+          config: { evaluacion: true, peligros: true },
+        },
+        {
+          ...base,
+          id: MOD.politicas,
+          seccionId: 'cccccccc-0000-4000-8000-0000000000d2',
+          titulo: 'Socialización de políticas',
+          orden: 2,
+          tipo: 'modulo',
+          cursoId: CURSO_POLITICAS.id,
+          config: { evaluacion: false, peligros: false },
+        },
+      ],
+    },
+  ],
+};
+
 export function uuid(pregunta: number, opcion = 0): string {
   return `${String(pregunta).padStart(8, '0')}-0000-4000-8000-${String(opcion).padStart(12, '0')}`;
 }

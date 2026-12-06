@@ -6,7 +6,7 @@
  * En el navegador: `import type` de estos tipos y constantes de `@volador/shared/reglas` (sin cargar zod).
  */
 import { z } from 'zod';
-import { ESTADOS_ACTIVIDAD, FORMATOS_ARCHIVO, MODALIDADES_ACTIVIDAD } from './reglas.ts';
+import { ESTADOS_ACTIVIDAD, FORMATOS_ARCHIVO, MODALIDADES_ACTIVIDAD, PASOS_MODULO } from './reglas.ts';
 
 // ── Actividades (unión discriminada por `tipo`) ──────────────────────────────────────────────────────────────
 
@@ -53,7 +53,18 @@ export const ActividadAsistenciaSchema = ActividadBaseSchema.extend({
   config: z.object({ actividadOrigenId: z.uuid() }),
 });
 
+/**
+ * Módulo (0008): un curso recorrido en una sola actividad. Video (siempre) → evaluación (si `evaluacion`) →
+ * identificación de peligros (si `peligros`) → asistencia automática. Cuenta como UNA actividad del programa.
+ */
+export const ActividadModuloSchema = ActividadBaseSchema.extend({
+  tipo: z.literal('modulo'),
+  cursoId: z.uuid(),
+  config: z.object({ evaluacion: z.boolean(), peligros: z.boolean() }),
+});
+
 export const ActividadSchema = z.discriminatedUnion('tipo', [
+  ActividadModuloSchema,
   ActividadFormatoSchema,
   ActividadEnlaceSchema,
   ActividadVideoSchema,
@@ -68,6 +79,7 @@ export type ActividadVideo = z.infer<typeof ActividadVideoSchema>;
 export type ActividadEvaluacion = z.infer<typeof ActividadEvaluacionSchema>;
 export type ActividadPeligros = z.infer<typeof ActividadPeligrosSchema>;
 export type ActividadAsistencia = z.infer<typeof ActividadAsistenciaSchema>;
+export type ActividadModulo = z.infer<typeof ActividadModuloSchema>;
 
 export const SeccionSchema = z.object({
   id: z.uuid(),
@@ -89,6 +101,15 @@ export type Programa = z.infer<typeof ProgramaSchema>;
 
 // ── Estado del trabajador ────────────────────────────────────────────────────────────────────────────────────
 
+/** Un paso de un módulo con su estado (la asistencia se completa sola al terminar los anteriores). */
+export const EstadoPasoSchema = z.object({
+  paso: z.enum(PASOS_MODULO),
+  estado: z.enum(ESTADOS_ACTIVIDAD),
+  /** ISO 8601. */
+  completadaAt: z.string().nullable(),
+});
+export type EstadoPaso = z.infer<typeof EstadoPasoSchema>;
+
 export const EstadoActividadSchema = z.object({
   actividadId: z.uuid(),
   estado: z.enum(ESTADOS_ACTIVIDAD),
@@ -96,6 +117,8 @@ export const EstadoActividadSchema = z.object({
   bloqueada: z.boolean(),
   /** ISO 8601. */
   completadaAt: z.string().nullable(),
+  /** Solo los módulos: sus pasos en orden (`null` en las demás actividades). */
+  pasos: z.array(EstadoPasoSchema).nullable(),
 });
 export type EstadoActividad = z.infer<typeof EstadoActividadSchema>;
 

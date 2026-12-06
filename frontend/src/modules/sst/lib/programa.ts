@@ -2,10 +2,12 @@ import type {
   Actividad,
   ActividadFormato,
   EstadoActividad,
+  EstadoPaso,
   ProgramaTrabajador,
   ProgresoPrograma,
 } from '@volador/shared';
-import type { DocumentActivity } from '@modules/sst/domain/types';
+import type { DocumentActivity, ModuloTexts } from '@modules/sst/domain/types';
+import { formatTemplate } from '@modules/sst/services/progress';
 import type { ProgressSummary } from '@modules/sst/services/progress';
 
 /**
@@ -22,7 +24,39 @@ export function buscarActividad(pt: ProgramaTrabajador, id: string): Actividad |
   return actividadesEnOrden(pt).find((a) => a.id === id);
 }
 
-const SIN_ESTADO: EstadoActividad = { actividadId: '', estado: 'pendiente', bloqueada: false, completadaAt: null };
+const SIN_ESTADO: EstadoActividad = { actividadId: '', estado: 'pendiente', bloqueada: false, completadaAt: null, pasos: null };
+
+/** Pasos que hace el trabajador (la asistencia se registra sola). */
+export type PasoTrabajador = 'video' | 'evaluacion' | 'peligros';
+
+/**
+ * Paso en el que se retoma un módulo: el primero sin completar (misma regla que el servidor, que es quien calcula
+ * los pasos). `'completado'` si solo falta la asistencia o ya está todo.
+ */
+export function pasoActual(pasos: readonly EstadoPaso[]): PasoTrabajador | 'completado' {
+  for (const p of pasos) {
+    if (p.paso === 'asistencia') break;
+    if (p.estado !== 'completada') return p.paso;
+  }
+  return 'completado';
+}
+
+/** Resumen de la fila del panel lateral: "Video ✓ · Evaluación pendiente" o "Asistencia registrada". */
+export function resumenPasos(pasos: readonly EstadoPaso[], texts: ModuloTexts): string {
+  const actual = pasoActual(pasos);
+  if (actual === 'completado') return texts.asistenciaRegistrada;
+  const partes: string[] = [];
+  for (const p of pasos) {
+    if (p.paso === 'asistencia') break;
+    const nombre = texts.pasos[p.paso];
+    if (p.estado === 'completada') partes.push(formatTemplate(texts.pasoListo, { paso: nombre }));
+    else {
+      partes.push(formatTemplate(p.estado === 'en_progreso' ? texts.pasoEnCurso : texts.pasoPendiente, { paso: nombre }));
+      break;
+    }
+  }
+  return partes.join(' · ');
+}
 
 export function estadoDe(pt: ProgramaTrabajador, id: string): EstadoActividad {
   return pt.estados.find((e) => e.actividadId === id) ?? { ...SIN_ESTADO, actividadId: id };

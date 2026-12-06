@@ -52,13 +52,20 @@ export const API_SST = {
 
 // ── Programa (inducción unificada en `/sst`) ─────────────────────────────────────────────────────────────────
 
-export const TIPOS_ACTIVIDAD = ['formato', 'video', 'evaluacion', 'peligros', 'asistencia', 'enlace'] as const;
+export const TIPOS_ACTIVIDAD = ['formato', 'video', 'evaluacion', 'peligros', 'asistencia', 'enlace', 'modulo'] as const;
 export type TipoActividad = (typeof TIPOS_ACTIVIDAD)[number];
 
 /** Tipos que marca el trabajador (`POST /api/sst/actividades/:id/completar`); los demás se completan solos. */
 export const TIPOS_ACTIVIDAD_MANUAL = ['formato', 'enlace'] as const satisfies readonly TipoActividad[];
 
 export const ESTADOS_ACTIVIDAD = ['pendiente', 'en_progreso', 'completada'] as const;
+
+/**
+ * Pasos de un módulo (migración 0008), en orden: video (obligatorio), evaluación y peligros (según el módulo) y la
+ * asistencia, que se registra sola al terminar los anteriores.
+ */
+export const PASOS_MODULO = ['video', 'evaluacion', 'peligros', 'asistencia'] as const;
+export type PasoModulo = (typeof PASOS_MODULO)[number];
 export type EstadoActividadValor = (typeof ESTADOS_ACTIVIDAD)[number];
 
 export const FORMATOS_ARCHIVO = ['pdf', 'docx', 'xlsx'] as const;

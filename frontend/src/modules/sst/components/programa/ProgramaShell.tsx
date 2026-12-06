@@ -24,6 +24,7 @@ import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
 import { EnlacePanel, EstadoCard, FormatoPanel } from '@modules/sst/components/programa/ActividadPaneles';
+import { ModuloPanel } from '@modules/sst/components/programa/ModuloPanel';
 import { ProgramaSidebar, tipoIcon } from '@modules/sst/components/programa/ProgramaSidebar';
 import { actividadHref, certificadoHref, verificarHref } from '@modules/sst/lib/capacitacion';
 import {
@@ -44,9 +45,9 @@ export type ProgramaVista =
   | {
       readonly kind: 'actividad';
       readonly actividadId: string;
-      /** Actividad de video: detalle del curso con su progreso. */
+      /** Actividad de video o módulo: detalle del curso con su progreso. */
       readonly curso?: CursoDetalle | undefined;
-      /** Identificación de peligros: catálogo GTC 45 activo. */
+      /** Identificación de peligros (suelta o paso de un módulo): catálogo GTC 45 activo. */
       readonly catalogo?: readonly PeligroCatalogo[] | undefined;
     }
   | { readonly kind: 'certificado' };
@@ -213,7 +214,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
     // ("¡Aprobaste!", "¡Listo!", "Debes volver a ver el video") hasta que el trabajador navegue.
     const alCargar = estadoDe(inicial, actividad.id);
     const completadaAlCargar = alCargar.estado === 'completada' ? alCargar.completadaAt : null;
-    const conAsistente = actividad.tipo === 'evaluacion' || actividad.tipo === 'peligros';
+    const conAsistente = actividad.tipo === 'evaluacion' || actividad.tipo === 'peligros' || actividad.tipo === 'modulo';
     const decide = conAsistente ? alCargar : estado;
     if (decide.bloqueada && decide.estado !== 'completada') {
       return (
@@ -305,6 +306,22 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
             loginHref={loginHref}
             onRegistrado={() => void refrescar()}
             accion={accionContinuar}
+          />
+        );
+      case 'modulo':
+        return (
+          <ModuloPanel
+            modulo={actividad}
+            pasos={estado.pasos ?? []}
+            pasosAlCargar={alCargar.pasos ?? []}
+            curso={vista.curso}
+            catalogo={vista.catalogo}
+            texts={texts.modulo}
+            capacitacion={capacitacion}
+            loginHref={loginHref}
+            moduloHref={actividadHref(actividad.id)}
+            onLogro={() => void refrescar()}
+            continuar={accionContinuar}
           />
         );
       case 'asistencia': {

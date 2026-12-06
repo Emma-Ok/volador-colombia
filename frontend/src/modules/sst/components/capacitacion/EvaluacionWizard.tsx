@@ -19,6 +19,8 @@ export interface EvaluacionWizardProps {
   readonly onResultado?: ((resultado: ResultadoIntento) => void) | undefined;
   /** Siguiente paso del recorrido ("Continuar: …"), visible al aprobar. */
   readonly accion?: ReactNode;
+  /** Junto a "Reintentar" al reprobar (en un módulo: "Volver a ver el video"). */
+  readonly accionFallo?: ReactNode;
 }
 
 type EvaluacionTexts = CapacitacionEvaluacionTexts;
@@ -28,7 +30,7 @@ type EvaluacionTexts = CapacitacionEvaluacionTexts;
  * tarjetas (radios nativos: flechas y espacio con teclado), resumen con "Intento n de m", confirmación y resultado.
  * La calificación la hace el servidor: aquí nunca hay respuestas correctas.
  */
-export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion }: EvaluacionWizardProps) {
+export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion, accionFallo }: EvaluacionWizardProps) {
   const { view, cargar, elegir, irA, enviar } = useEvaluacion({ cursoId, texts, hrefs, onResultado });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -77,6 +79,7 @@ export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion }:
             videoHref={hrefs.video}
             texts={texts}
             accion={accion}
+            accionFallo={accionFallo}
             onRetry={() => void cargar()}
           />
         )}
@@ -189,10 +192,11 @@ interface ResultScreenProps {
   readonly videoHref: string;
   readonly texts: EvaluacionTexts;
   readonly accion?: ReactNode;
+  readonly accionFallo?: ReactNode;
   readonly onRetry: () => void;
 }
 
-function ResultScreen({ headingRef, resultado, videoHref, texts, accion, onRetry }: ResultScreenProps) {
+function ResultScreen({ headingRef, resultado, videoHref, texts, accion, accionFallo, onRetry }: ResultScreenProps) {
   const score = (
     <p className="font-mono text-sm text-zinc-900 tabular-nums">
       {formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}
@@ -232,9 +236,12 @@ function ResultScreen({ headingRef, resultado, videoHref, texts, accion, onRetry
     >
       <div className="flex w-full flex-col items-start gap-4">
         {score}
-        <Button icon="refresh" onClick={onRetry}>
-          {texts.retry}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button icon="refresh" onClick={onRetry}>
+            {texts.retry}
+          </Button>
+          {accionFallo}
+        </div>
       </div>
     </StatusScreen>
   );

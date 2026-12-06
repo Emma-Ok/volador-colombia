@@ -192,12 +192,45 @@ export interface InductionLabels {
 }
 
 /** Tipos de actividad del programa (los define el servidor; aquí solo sus textos). */
-export type TipoActividadUi = 'formato' | 'enlace' | 'video' | 'evaluacion' | 'peligros' | 'asistencia';
+export type TipoActividadUi = 'formato' | 'enlace' | 'video' | 'evaluacion' | 'peligros' | 'asistencia' | 'modulo';
+
+/** Módulo (video → evaluación → peligros → asistencia automática): stepper, resumen en el panel lateral y cierre. */
+export interface ModuloTexts {
+  /** Nombre corto de cada paso (stepper y resumen de la fila). */
+  readonly pasos: Readonly<Record<'video' | 'evaluacion' | 'peligros' | 'asistencia', string>>;
+  /** Región accesible del stepper: "Pasos del módulo". */
+  readonly stepperLabel: string;
+  /** Resumen de la fila: "{paso} ✓" y "{paso} pendiente"; al terminar, "Asistencia registrada". */
+  readonly pasoListo: string;
+  readonly pasoPendiente: string;
+  readonly pasoEnCurso: string;
+  readonly asistenciaRegistrada: string;
+  /** Lector de pantalla en el stepper: "Paso {n} de {total}: {paso}, {estado}". */
+  readonly pasoAria: string;
+  readonly estadoPaso: Readonly<Record<'completada' | 'en_progreso' | 'pendiente' | 'actual', string>>;
+  /** Botones para avanzar en la misma página. */
+  readonly continuarEvaluacion: string;
+  readonly continuarPeligros: string;
+  readonly verResultado: string;
+  /** Al reprobar: volver al paso del video. */
+  readonly volverVideo: string;
+  /** Pantalla final: "Módulo completado ✓" · "Asistencia registrada el {fecha}." */
+  readonly completadoTitulo: string;
+  readonly completadoMensaje: string;
+  /** Repaso opcional del video (módulo ya completo). */
+  readonly repasarVideo: string;
+  /** El paso anterior aún no está completo (p. ej. abrir la evaluación sin terminar el video). */
+  readonly pasoBloqueado: string;
+  /** Paso ya hecho al volver a abrirlo. */
+  readonly evaluacionLista: string;
+  readonly peligrosListos: string;
+}
 
 /** Textos del recorrido unificado `/sst` (panel lateral + detalle de cada actividad + certificado). */
 export interface ProgramaTexts {
   /** Etiqueta de cada tipo de actividad (badge del detalle y meta de la fila). */
   readonly kinds: Readonly<Record<TipoActividadUi, string>>;
+  readonly modulo: ModuloTexts;
   /** Estado de cada fila para lectores de pantalla. */
   readonly status: Readonly<Record<'completada' | 'en_progreso' | 'pendiente' | 'bloqueada', string>>;
   /** Fila bloqueada: "Primero completa «{titulo}»". */

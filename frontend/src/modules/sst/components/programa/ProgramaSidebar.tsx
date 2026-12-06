@@ -11,7 +11,7 @@ import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible
 import { focusRing } from '@core/ui/tokens';
 import type { InduccionContent, TipoActividadUi } from '@modules/sst/domain/types';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
-import { dependenciaDe, estadoDe } from '@modules/sst/lib/programa';
+import { dependenciaDe, estadoDe, resumenPasos } from '@modules/sst/lib/programa';
 import { activityDomId, formatTemplate } from '@modules/sst/services/progress';
 
 export const tipoIcon: Readonly<Record<TipoActividadUi, IconName>> = {
@@ -21,6 +21,7 @@ export const tipoIcon: Readonly<Record<TipoActividadUi, IconName>> = {
   evaluacion: 'clipboard',
   peligros: 'hazard',
   asistencia: 'circle-check',
+  modulo: 'layers',
 };
 
 export interface ProgramaSidebarProps {
@@ -153,11 +154,14 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
               const e = estadoDe(programa, actividad.id);
               const state = estadoFila(programa, actividad);
               const dependencia = e.bloqueada ? dependenciaDe(programa, actividad) : undefined;
+              // Módulo: mini-progreso de sus pasos ("Video ✓ · Evaluación pendiente").
               const hint = dependencia
                 ? formatTemplate(texts.lockedHint, { titulo: dependencia.titulo })
-                : actividad.obligatoria
-                  ? undefined
-                  : texts.optional;
+                : e.pasos
+                  ? resumenPasos(e.pasos, texts.modulo)
+                  : actividad.obligatoria
+                    ? undefined
+                    : texts.optional;
               const stateText = e.bloqueada && e.estado !== 'completada' ? texts.status.bloqueada : texts.status[e.estado];
               return (
                 <li key={actividad.id} className="py-0.5 desk:py-0">

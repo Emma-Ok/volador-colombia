@@ -39,6 +39,7 @@ const estadoTexto = (a: (typeof actividades)[number]) =>
         <h3 class="text-xs font-medium tracking-wide text-zinc-500 uppercase">{seccion.nombre}</h3>
         <ul class="mt-1 divide-y divide-zinc-100">
           {seccion.actividades.map((a) => (
+            <Fragment>
             <li class="flex items-center gap-3 py-2 text-sm" data-actividad-estado={a.estado}>
               <StatusDot state={dot(a)} />
               <span class="min-w-0 flex-1">
@@ -52,6 +53,21 @@ const estadoTexto = (a: (typeof actividades)[number]) =>
                 {a.completadaAt ? formatFechaHora(a.completadaAt) : estadoTexto(a)}
               </span>
             </li>
+            {a.pasos && (
+              <li class="pb-2 pl-7" data-actividad-pasos>
+                <ul class="flex flex-col gap-1 border-l border-zinc-200 pl-3">
+                  {a.pasos.map((p) => (
+                    <li class="flex items-center justify-between gap-3 text-xs" data-paso={p.paso} data-paso-estado={p.estado}>
+                      <span class="text-zinc-600">{texts.pasosModulo[p.paso]}</span>
+                      <span class={cn('font-mono tabular-nums', p.estado === 'completada' ? 'text-emerald-700' : 'text-zinc-500')}>
+                        {p.completadaAt ? formatFechaHora(p.completadaAt) : texts.actividadEstados[p.estado]}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )}
+            </Fragment>
           ))}
         </ul>
       </div>

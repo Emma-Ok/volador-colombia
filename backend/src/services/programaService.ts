@@ -1,12 +1,15 @@
 import {
   TIPOS_ACTIVIDAD_MANUAL,
   type Actividad,
+  type ActividadModulo,
   type EstadoActividad,
+  type EstadoPaso,
   type EstadoActividadValor,
   type Programa,
   type ProgramaTrabajador,
   type ProgresoPrograma,
   type SesionTrabajador,
+  type PasoModulo,
   type TipoActividad,
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
@@ -51,6 +54,78 @@ interface Estado {
 
 const PENDIENTE: Estado = { estado: 'pendiente', completadaAt: null };
 
+/** Curso de un logro automático: el de la actividad (video, evaluación, peligros) o el de su módulo. */
+type ConCurso = Extract<Actividad, { cursoId: string }>;
+
+function estadoVideo(cursoId: string, fuentes: FuentesLogros): Estado {
+  const video = fuentes.videos.get(cursoId);
+  if (video?.completadoAt) return { estado: 'completada', completadaAt: video.completadoAt };
+  return video && video.segundosVistos > 0 ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
+}
+
+function estadoEvaluacion(cursoId: string, fuentes: FuentesLogros): Estado {
+  const intentos = fuentes.intentos.get(cursoId) ?? [];
+  const aprobado = intentoAprobado(intentos);
+  if (aprobado) return { estado: 'completada', completadaAt: aprobado.finalizadoAt };
+  return intentos.length > 0 ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
+}
+
+function estadoPeligros(cursoId: string, fuentes: FuentesLogros): Estado {
+  const fecha = fuentes.peligros.get(cursoId);
+  return fecha ? { estado: 'completada', completadaAt: fecha } : PENDIENTE;
+}
+
+/** Fecha más reciente (ISO) de una lista; las fechas ISO de la base se comparan como texto. */
+function masReciente(fechas: readonly (string | null)[]): string | null {
+  return fechas.reduce<string | null>((max, f) => (f !== null && (max === null || f > max) ? f : max), null);
+}
+
+/**
+ * Pasos de un módulo en orden: video → evaluación (si la tiene) → peligros (si los tiene) → asistencia. Cada paso
+ * sale de su tabla (`progreso_video`, `intentos`, `identificaciones_peligros`); la asistencia queda registrada sola,
+ * con la fecha del último paso, cuando todos los anteriores están completos.
+ */
+export function pasosModulo(modulo: ActividadModulo, fuentes: FuentesLogros): EstadoPaso[] {
+  const pasos: EstadoPaso[] = [{ paso: 'video', ...estadoVideo(modulo.cursoId, fuentes) }];
+  if (modulo.config.evaluacion) pasos.push({ paso: 'evaluacion', ...estadoEvaluacion(modulo.cursoId, fuentes) });
+  if (modulo.config.peligros) pasos.push({ paso: 'peligros', ...estadoPeligros(modulo.cursoId, fuentes) });
+  const completos = pasos.every((p) => p.estado === 'completada');
+  pasos.push(
+    completos
+      ? { paso: 'asistencia', estado: 'completada', completadaAt: masReciente(pasos.map((p) => p.completadaAt)) }
+      : { paso: 'asistencia', ...PENDIENTE },
+  );
+  return pasos;
+}
+
+/**
+ * Paso en el que se retoma el módulo (al recargar o volver): el primero sin completar. La asistencia es
+ * automática: si solo falta ella (no pasa) o todo está completo, `'completado'`.
+ */
+export function pasoActual(pasos: readonly EstadoPaso[]): Exclude<PasoModulo, 'asistencia'> | 'completado' {
+  const pendiente = pasos.find((p) => p.estado !== 'completada' && p.paso !== 'asistencia');
+  return pendiente && pendiente.paso !== 'asistencia' ? pendiente.paso : 'completado';
+}
+
+/** Estado del módulo: completo con la asistencia; en progreso si algún paso avanzó. */
+function estadoDeModulo(pasos: readonly EstadoPaso[]): Estado {
+  const asistencia = pasos.find((p) => p.paso === 'asistencia');
+  if (asistencia?.estado === 'completada') return { estado: 'completada', completadaAt: asistencia.completadaAt };
+  return pasos.some((p) => p.estado !== 'pendiente') ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
+}
+
+/** Curso de la evaluación del programa (la primera evaluación, suelta o dentro de un módulo): da el puntaje. */
+export function actividadDeEvaluacion(actividades: readonly Actividad[]): ConCurso | undefined {
+  return actividades.find(
+    (a): a is ConCurso => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config.evaluacion),
+  );
+}
+
+/** ¿Algún paso del programa exige la identificación de peligros? (texto del certificado). */
+export function programaConPeligros(actividades: readonly Actividad[]): boolean {
+  return actividades.some((a) => a.tipo === 'peligros' || (a.tipo === 'modulo' && a.config.peligros));
+}
+
 /** Intento aprobado más reciente entre los vigentes. */
 export function intentoAprobado(intentos: readonly Intento[] | undefined): Intento | undefined {
   return [...(intentos ?? [])]
@@ -65,21 +140,14 @@ function estadoPropio(actividad: Actividad, fuentes: FuentesLogros): Estado {
       const registro = fuentes.registros.get(actividad.id);
       return registro ? { estado: registro.estado, completadaAt: registro.completadaAt } : PENDIENTE;
     }
-    case 'video': {
-      const video = fuentes.videos.get(actividad.cursoId);
-      if (video?.completadoAt) return { estado: 'completada', completadaAt: video.completadoAt };
-      return video && video.segundosVistos > 0 ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
-    }
-    case 'evaluacion': {
-      const intentos = fuentes.intentos.get(actividad.cursoId) ?? [];
-      const aprobado = intentoAprobado(intentos);
-      if (aprobado) return { estado: 'completada', completadaAt: aprobado.finalizadoAt };
-      return intentos.length > 0 ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
-    }
-    case 'peligros': {
-      const fecha = fuentes.peligros.get(actividad.cursoId);
-      return fecha ? { estado: 'completada', completadaAt: fecha } : PENDIENTE;
-    }
+    case 'video':
+      return estadoVideo(actividad.cursoId, fuentes);
+    case 'evaluacion':
+      return estadoEvaluacion(actividad.cursoId, fuentes);
+    case 'peligros':
+      return estadoPeligros(actividad.cursoId, fuentes);
+    case 'modulo':
+      return estadoDeModulo(pasosModulo(actividad, fuentes));
     case 'asistencia':
       return PENDIENTE; // se resuelve con su origen
   }
@@ -102,7 +170,8 @@ export function calcularEstados(actividades: readonly Actividad[], fuentes: Fuen
     const propio = propios.get(a.id) ?? PENDIENTE;
     const bloqueada =
       propio.estado !== 'completada' && a.dependeDe !== null && propios.get(a.dependeDe)?.estado !== 'completada';
-    return { actividadId: a.id, estado: propio.estado, completadaAt: propio.completadaAt, bloqueada };
+    const pasos = a.tipo === 'modulo' ? pasosModulo(a, fuentes) : null;
+    return { actividadId: a.id, estado: propio.estado, completadaAt: propio.completadaAt, bloqueada, pasos };
   });
 }
 
@@ -178,6 +247,20 @@ export interface CalculoPrograma {
 
 export type TipoAutomatico = Extract<TipoActividad, 'video' | 'evaluacion' | 'peligros'>;
 
+/** Cursos con ese logro en el programa: actividades sueltas de ese tipo y módulos que tienen ese paso. */
+export function cursosCon(actividades: readonly Actividad[], tipo: TipoAutomatico): string[] {
+  return [
+    ...new Set(
+      actividades.flatMap((a) => {
+        if (a.tipo === tipo) return [a.cursoId];
+        if (a.tipo !== 'modulo') return [];
+        const tiene = tipo === 'video' || (tipo === 'evaluacion' ? a.config.evaluacion : a.config.peligros);
+        return tiene ? [a.cursoId] : [];
+      }),
+    ),
+  ];
+}
+
 export interface ProgramaService {
   /** `GET /api/sst/programa`: calcula, guarda los cambios y emite el certificado si ya completó todo. */
   obtener(sesion: SesionTrabajador): Promise<ProgramaTrabajador>;
@@ -201,9 +284,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
   const { programas, progreso, evaluacion, peligros, certificados, certificado, ahora } = deps;
 
   async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
-    const cursosDe = (tipo: TipoAutomatico) => [
-      ...new Set(actividades.flatMap((a) => (a.tipo === tipo ? [a.cursoId] : []))),
-    ];
+    const cursosDe = (tipo: TipoAutomatico) => cursosCon(actividades, tipo);
     const [registros, videos, intentos, identificaciones] = await Promise.all([
       programas.listProgreso(
         trabajadorId,
@@ -254,8 +335,8 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     actividades: readonly Actividad[],
     fuentes: FuentesLogros,
   ): Promise<Certificado | null> {
-    // El snapshot lleva el puntaje de la evaluación del programa (la primera).
-    const evaluacionDelPrograma = actividades.find((a) => a.tipo === 'evaluacion');
+    // El snapshot lleva el puntaje de la evaluación del programa (la primera, suelta o dentro de un módulo).
+    const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
     const aprobado = evaluacionDelPrograma && intentoAprobado(fuentes.intentos.get(evaluacionDelPrograma.cursoId));
     if (!evaluacionDelPrograma || !aprobado || aprobado.puntaje === null || aprobado.total === null) {
       console.error(`[programa] ${programa.id}: completo, pero sin evaluación aprobada para el certificado`);
@@ -266,7 +347,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto },
       cursoId: evaluacionDelPrograma.cursoId,
       intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
-      requierePeligros: actividades.some((a) => a.tipo === 'peligros'),
+      requierePeligros: programaConPeligros(actividades),
     });
   }
 
@@ -303,7 +384,10 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       const programa = await programas.findActivoDeEmpresa(sesion.empresaId);
       if (!programa) return null;
       const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
-      const actividad = actividades.find((a) => a.tipo === tipo && 'cursoId' in a && a.cursoId === cursoId);
+      // La actividad suelta de ese tipo, o el módulo del curso (sus pasos los ordenan los servicios del curso).
+      const actividad =
+        actividades.find((a) => a.tipo === tipo && a.cursoId === cursoId) ??
+        actividades.find((a) => a.tipo === 'modulo' && a.cursoId === cursoId && cursosCon([a], tipo).length > 0);
       if (!actividad) return null;
       if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
       return actividad;

@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { CedulaSchema, FechaExpedicionSchema } from './capacitacion.ts';
 import { IdentificacionResumenSchema } from './peligros.ts';
+import { EstadoPasoSchema } from './programa.ts';
 import {
   CATEGORIAS_PELIGRO,
   ESTADOS_ACTIVIDAD,
@@ -204,6 +205,8 @@ export const ActividadAdminSchema = z.object({
   bloqueada: z.boolean(),
   /** ISO 8601. */
   completadaAt: z.string().nullable(),
+  /** Módulos: cada paso (video, evaluación, peligros, asistencia) con su estado y fecha. */
+  pasos: z.array(EstadoPasoSchema).nullable(),
 });
 export type ActividadAdmin = z.infer<typeof ActividadAdminSchema>;
 

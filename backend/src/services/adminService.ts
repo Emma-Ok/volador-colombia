@@ -54,7 +54,7 @@ import type {
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
 import { enmascararCedula, fechaBogota } from './certificadoService.ts';
 import { aIdentificacionResumen } from './peligrosService.ts';
-import { actividadesEnOrden, type ProgramaService } from './programaService.ts';
+import { actividadDeEvaluacion, actividadesEnOrden, type ProgramaService } from './programaService.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -442,7 +442,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
    */
   async function contexto(empresaId: string): Promise<{ programa: ProgramaEmpresa | null; curso: Curso | null }> {
     const activo = await programas.findActivoDeEmpresa(empresaId);
-    const evaluacionDelPrograma = activo && actividadesEnOrden(activo).find((a) => a.tipo === 'evaluacion');
+    const evaluacionDelPrograma = activo && actividadDeEvaluacion(actividadesEnOrden(activo));
     const curso = evaluacionDelPrograma ? await cursos.findActivoDeEmpresa(evaluacionDelPrograma.cursoId, empresaId) : null;
     return { programa: activo, curso };
   }
@@ -488,6 +488,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         estado: e?.estado ?? 'pendiente',
         bloqueada: e?.bloqueada ?? false,
         completadaAt: e?.completadaAt ?? null,
+        pasos: e?.pasos ?? null,
       };
     });
     return {

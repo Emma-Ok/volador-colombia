@@ -13,7 +13,7 @@ import CapacitacionNotice from '@modules/sst/components/capacitacion/Capacitacio
 
 /**
  * Detalle de una actividad del recorrido con el panel lateral. El panel de la derecha depende del tipo: formato,
- * video (reproductor con seguimiento), evaluación, identificación de peligros, asistencia o enlace.
+ * módulo (stepper: video → evaluación → peligros → asistencia), video, evaluación, peligros, asistencia o enlace.
  */
 export const prerender = false;
 
@@ -27,8 +27,10 @@ const actividad = programa.kind === 'ok' ? buscarActividad(programa.data, activi
 const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, actividad.id).bloqueada : true;
 
 // Datos del panel (solo si la actividad se puede abrir): el video crea su registro en cero (ancla del heartbeat).
-const curso = actividad?.tipo === 'video' && !bloqueada ? await loadCurso(Astro.request, actividad.cursoId) : undefined;
-const catalogo = actividad?.tipo === 'peligros' && !bloqueada ? await loadCatalogoPeligros(Astro.request) : undefined;
+const conVideo = actividad?.tipo === 'video' || actividad?.tipo === 'modulo';
+const conPeligros = actividad?.tipo === 'peligros' || (actividad?.tipo === 'modulo' && actividad.config.peligros);
+const curso = actividad && conVideo && 'cursoId' in actividad && !bloqueada ? await loadCurso(Astro.request, actividad.cursoId) : undefined;
+const catalogo = conPeligros && !bloqueada ? await loadCatalogoPeligros(Astro.request) : undefined;
 if (curso?.kind === 'unauthenticated' || catalogo?.kind === 'unauthenticated') return Astro.redirect(loginHref);
 
 const fallo = (curso && curso.kind !== 'ok') || (catalogo && catalogo.kind !== 'ok');

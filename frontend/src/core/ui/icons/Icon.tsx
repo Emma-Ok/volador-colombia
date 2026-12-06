@@ -55,6 +55,10 @@ import {
   UserX,
   Wrench,
   X,
+  Layers,
+  Signature,
+  Eraser,
+  Send,
   type LucideProps,
 } from 'lucide-react';
 import { cn } from '@core/lib/cn';
@@ -119,6 +123,10 @@ const icons = {
   'panel-left-close': PanelLeftClose,
   'panel-left-open': PanelLeftOpen,
   'arrow-up-right': ArrowUpRight,
+  layers: Layers,
+  signature: Signature,
+  eraser: Eraser,
+  send: Send,
 } satisfies Record<IconName, ComponentType<LucideProps>>;
 
 export interface IconProps {

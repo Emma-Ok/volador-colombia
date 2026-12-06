@@ -1247,7 +1247,9 @@ function toActividad(row: ActividadRow): Actividad {
         ? { ...base, config: { actividadOrigenId: c['actividad_origen_id'] } }
         : row.tipo === 'enlace'
           ? { ...base, config: { url: c['url'] } }
-          : { ...base, cursoId: row.curso_id };
+          : row.tipo === 'modulo'
+            ? { ...base, cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }
+            : { ...base, cursoId: row.curso_id };
   const actividad = ActividadSchema.safeParse(candidata);
   if (!actividad.success) {
     console.error(`[db] actividad ${row.id}: configuración inválida`, actividad.error.issues[0]);
