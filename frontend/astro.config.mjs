@@ -3,12 +3,42 @@ import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { writeFile } from 'node:fs/promises';
+import { unstable_readConfig } from 'wrangler';
+import { archivoHeaders, esProduccion } from './src/core/security/cabeceras.ts';
+
+// Variables públicas del ambiente que se compila (`CLOUDFLARE_ENV=qa` → `env.qa` de wrangler.jsonc; sin ella,
+// producción). Una variable ya definida en el proceso tiene prioridad (p. ej. PUBLIC_SITE_URL de un túnel).
+// Vite las expone como `import.meta.env.PUBLIC_*`.
+const cloudflareEnv = process.env['CLOUDFLARE_ENV'];
+const wranglerVars = unstable_readConfig(
+  { config: new URL('./wrangler.jsonc', import.meta.url).pathname, ...(cloudflareEnv ? { env: cloudflareEnv } : {}) },
+  { hideWarnings: true },
+).vars;
+for (const nombre of ['PUBLIC_SITE_URL', 'PUBLIC_DEPLOY_ENV']) {
+  const valor = wranglerVars[nombre];
+  if (process.env[nombre] === undefined && typeof valor === 'string') process.env[nombre] = valor;
+}
+const deployEnv = process.env['PUBLIC_DEPLOY_ENV'];
+const siteUrl = process.env['PUBLIC_SITE_URL'];
+if (!siteUrl) throw new Error('Falta PUBLIC_SITE_URL (vars de frontend/wrangler.jsonc)');
+
+/** `_headers` de los archivos estáticos con las mismas cabeceras de seguridad que el middleware. */
+const cabecerasEstaticas = {
+  name: 'volador:cabeceras-estaticas',
+  hooks: {
+    /** @param {{ dir: URL }} options */
+    'astro:build:done': async ({ dir }) => {
+      await writeFile(new URL('./_headers', dir), archivoHeaders({ noindex: !esProduccion(deployEnv) }));
+    },
+  },
+};
 
 // https://astro.build/config
 export default defineConfig({
-  // URL pública (Cloudflare Workers). La usa el visor de Office de los formatos Word/Excel, que descarga el
-  // archivo desde internet (`import.meta.env.SITE`). `PUBLIC_SITE_URL` la cambia para otro dominio.
-  site: process.env['PUBLIC_SITE_URL'] ?? 'https://volador-colombia.emmanuel-bustamante.workers.dev',
+  // URL pública del ambiente (vars de wrangler.jsonc). La usa el visor de Office de los formatos Word/Excel, que
+  // descarga el archivo desde internet (`import.meta.env.SITE`).
+  site: siteUrl,
   // Worker en modo servidor: las páginas de contenido siguen siendo estáticas (`export const prerender = true`);
   // solo `/api/*` (proxy al Worker `volador-api`) y las pantallas con sesión se renderizan bajo demanda.
   output: 'server',
@@ -22,7 +52,7 @@ export default defineConfig({
   session: false,
   trailingSlash: 'ignore',
   build: { format: 'directory' },
-  integrations: [react()],
+  integrations: [react(), cabecerasEstaticas],
   vite: {
     plugins: [tailwindcss()],
     server: {

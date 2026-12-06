@@ -9,6 +9,7 @@ import type { NavItem } from '@core/navigation/types';
 import Header from '@core/navigation/Header.astro';
 import type { AccountMenuConfig } from '@core/navigation/AccountMenu';
 import Footer from '@core/navigation/Footer.astro';
+import { esProduccion } from '@core/security/cabeceras';
 
 interface Props {
   readonly title: string;
@@ -29,7 +30,9 @@ interface Props {
   readonly account?: AccountMenuConfig | undefined;
 }
 
-const { title, description = site.description, navItems = site.nav, module, layout = 'page', noindex = false, account } = Astro.props;
+const { title, description = site.description, navItems = site.nav, module, layout = 'page', noindex: noindexPagina = false, account } = Astro.props;
+// Fuera de producción (QA) ninguna página se indexa.
+const noindex = noindexPagina || !esProduccion(import.meta.env.PUBLIC_DEPLOY_ENV);
 const isApp = layout === 'app';
 const fullTitle = title === site.name ? title : `${title} · ${site.name}`;
 const section = module && !isApp ? sectionNavOf(module) : undefined;

@@ -1,4 +1,5 @@
 import { useId, useState, type SubmitEvent } from 'react';
+import { privacidad } from '@core/config/privacidad';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { focusRing } from '@core/ui/tokens';
@@ -101,6 +102,14 @@ export function LoginForm({ texts, initialCodigo, destination }: LoginFormProps)
           {submitting ? texts.submitting : texts.submit}
         </Button>
       </div>
+
+      {/* Aviso de tratamiento de datos (Ley 1581 de 2012). */}
+      <p className="text-xs leading-relaxed text-zinc-500" data-aviso-privacidad>
+        {privacidad.avisoCorto.texto}{' '}
+        <a href={privacidad.href} className={cn('font-medium text-zinc-700 underline underline-offset-2', focusRing)}>
+          {privacidad.avisoCorto.enlace}
+        </a>
+      </p>
     </form>
   );
 }

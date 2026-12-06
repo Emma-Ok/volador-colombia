@@ -1,4 +1,5 @@
-import { defineMiddleware } from 'astro:middleware';
+import { defineMiddleware, sequence } from 'astro:middleware';
+import { aplicarCabeceras, esProduccion } from '@core/security/cabeceras';
 import { COOKIE_ADMIN } from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { ingresarAdminHref, safeAdminNext } from '@modules/admin/lib/admin';
@@ -19,7 +20,7 @@ function esPanel(pathname: string): boolean {
  * `adminServer` (Service Binding, `cloudflare:workers`) se importa de forma dinámica: este middleware también se
  * carga en el entorno Node del prerender (`prerenderEnvironment: 'node'`), donde ese módulo no existe.
  */
-export const onRequest = defineMiddleware(async (context, next) => {
+const panelAdmin = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
   if (!esPanel(pathname) || context.isPrerendered) return next();
 
@@ -43,3 +44,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
   response.headers.set('Referrer-Policy', 'same-origin');
   return response;
 });
+
+/**
+ * Cabeceras de seguridad (CSP, frame-ancestors, HSTS…) en todo lo que responde el Worker: páginas SSR, `/admin`
+ * y `/api/*`. Las páginas estáticas las reciben de `_headers` (generado al compilar). Fuera de producción (QA),
+ * además `X-Robots-Tag: noindex`.
+ */
+const seguridad = defineMiddleware(async (_context, next) => {
+  // En producción las páginas prerenderizadas no pasan por aquí (las sirve `_headers`); en `astro dev` sí, y así
+  // el desarrollo ve las mismas cabeceras.
+  return aplicarCabeceras(await next(), {
+    conCsp: !import.meta.env.DEV,
+    noindex: !esProduccion(import.meta.env.PUBLIC_DEPLOY_ENV),
+  });
+});
+
+export const onRequest = sequence(seguridad, panelAdmin);

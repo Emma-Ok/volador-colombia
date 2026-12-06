@@ -72,7 +72,11 @@ export const TRABAJADOR = { cedula: '123456789', empresa: 'VOLADOR' } as const;
 export async function skipSinApi(page: Page): Promise<void> {
   const res = await page.request.get(API_SST.cuenta).catch(() => null);
   test.skip(res === null || res.status() !== 200, 'Sin API: correr contra `pnpm dev` (PLAYWRIGHT_BASE_URL)');
-  // `pnpm dev` inyecta la barra de herramientas de Astro, que tapa la barra de acción inferior.
+  await ocultarBarraDev(page);
+}
+
+/** `pnpm dev` inyecta la barra de herramientas de Astro, que tapa la barra de acción inferior y el pie. */
+export async function ocultarBarraDev(page: Page) {
   await page.addInitScript(() => {
     document.addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style');

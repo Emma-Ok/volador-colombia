@@ -3,6 +3,7 @@ import BrandMark from '@core/ui/brand/BrandMark.astro';
 import type { BrandIdentity } from '@core/ui/brand/types';
 import Container from '@core/ui/layout/Container.astro';
 import { cn } from '@core/lib/cn';
+import { privacidad } from '@core/config/privacidad';
 
 interface Props {
   readonly siteName: string;
@@ -16,11 +17,16 @@ const { siteName, legalName, identity, class: className } = Astro.props;
 const year = new Date().getFullYear();
 ---
 
-<!-- Pie de una sola línea: marca · copyright. Sin enlaces (la navegación vive en el header). -->
+<!-- Pie de una sola línea: marca · copyright · privacidad (la navegación vive en el header). -->
 <footer class={cn('border-t border-zinc-200 bg-white py-4 text-xs text-zinc-500', className)}>
   <Container class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 md:justify-start">
     <BrandMark name={siteName} identity={identity} size="sm" />
     <span aria-hidden="true">·</span>
     <span>© {year} {legalName}</span>
+    <!-- Móvil: el enlace va en su propia línea, centrado (sin el separador colgando al inicio). -->
+    <span aria-hidden="true" class="hidden md:inline">·</span>
+    <a href={privacidad.href} class="w-full text-center underline-offset-2 hover:text-zinc-700 hover:underline md:w-auto">
+      {privacidad.footerLink}
+    </a>
   </Container>
 </footer>
