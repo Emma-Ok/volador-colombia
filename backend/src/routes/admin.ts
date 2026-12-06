@@ -132,6 +132,18 @@ export const adminRoutes = new Hono<AppEnv>()
     return responderDescarga(c, contenido, CSV, nombreArchivo);
   })
 
+  // Matriz SST-FOR-011 (.xlsx generado aquí sobre la plantilla oficial): datos sensibles, sin caché.
+  .get('/exportar/matriz-sociodemografica.xlsx', requireAdmin, async (c) => {
+    const { contenido, nombreArchivo } = await c.var.services.admin.matrizSociodemografica(c.var.admin);
+    return c.body(new Uint8Array(contenido), 200, {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${nombreArchivo}"`,
+      'Content-Length': String(contenido.byteLength),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+  })
+
   .get('/peligros', requireAdmin, async (c) => c.json(await c.var.services.admin.consolidadoPeligros(c.var.admin)))
 
   // Formatos digitales: enlace firmado de 60 s (auditado; los de salud, solo el rol SST) y su descarga.

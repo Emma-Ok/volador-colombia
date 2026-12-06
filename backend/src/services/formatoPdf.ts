@@ -43,6 +43,7 @@ export const TEXTOS_PDF = {
   no: 'No',
   noResponde: 'Prefiere no responder',
   vacio: '—',
+  diligenciadoPor: 'Diligenciado por',
 } as const;
 
 export interface FormatoParaPdf {
@@ -136,7 +137,7 @@ function partir(raw: string, anchoMax: number, { font, size }: Estilo): string[]
   return resultado.length > 0 ? resultado : [''];
 }
 
-function base64ABytes(base64: string): Uint8Array {
+export function base64ABytes(base64: string): Uint8Array {
   const binario = atob(base64);
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
@@ -358,7 +359,13 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
     }
   }
 
-  lienzo.firma(formato.esquema.firma.etiqueta, imagenFirma, firmante.nombre, formatearCedula(firmante.cedula));
+  if (formato.esquema.firma) {
+    lienzo.firma(formato.esquema.firma.etiqueta, imagenFirma, firmante.nombre, formatearCedula(firmante.cedula));
+  } else {
+    // El formato original no pide firma (la encuesta): queda quién lo diligenció.
+    lienzo.titulo(TEXTOS_PDF.diligenciadoPor);
+    lienzo.parrafo(`${firmante.nombre} · C.C. ${formatearCedula(firmante.cedula)}`, cuerpo, { despues: 4 });
+  }
   lienzo.pies(envio, empresa);
   return pdf.save();
 }

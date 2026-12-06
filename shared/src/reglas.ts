@@ -215,6 +215,7 @@ export const API_ADMIN = {
     `/api/admin/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
   exportarCumplimiento: '/api/admin/exportar/cumplimiento.csv',
   exportarPeligros: '/api/admin/exportar/peligros.csv',
+  exportarMatrizSociodemografica: '/api/admin/exportar/matriz-sociodemografica.xlsx',
   peligros: '/api/admin/peligros',
   /** SVG del QR de acceso de los trabajadores (`/sst/ingresar?empresa=CODIGO`). */
   qrAcceso: '/api/admin/qr-acceso.svg',

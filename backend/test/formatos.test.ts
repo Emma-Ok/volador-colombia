@@ -10,6 +10,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import type { AdminSesionActiva, FormatoDefinicion, ProgramaEmpresa } from '../src/repositories/types.ts';
+import { PERFIL_LABORAL_VACIO } from '../src/repositories/types.ts';
 import { enmascararIp } from '../src/services/formatoPdf.ts';
 import { calcularPrellenado, decodificarFirma, huellaEnvio } from '../src/services/formatosService.ts';
 import { createServices } from '../src/services/index.ts';
@@ -268,7 +269,7 @@ describe('validación de formatos (shared, sin zod)', () => {
   });
 
   it('prellenado: perfil bloqueado; la modalidad solo si es una opción sin "¿cuál?"', () => {
-    const perfil = { nombre: 'Ana', cedula: '1', empresa: 'V', cargo: null, modalidad: null, hoy: '2026-12-06' } as const;
+    const perfil = { ...PERFIL_LABORAL_VACIO, nombre: 'Ana', cedula: '1', empresa: 'V', cargo: null, hoy: '2026-12-06' } as const;
     expect(calcularPrellenado(ESQUEMA_SALUD, perfil)).toEqual({
       valores: { nombre: 'Ana', cedula: '1', fecha: '2026-12-06' },
       bloqueados: ['nombre', 'cedula', 'fecha'],
@@ -326,7 +327,7 @@ describe('formatos digitales (trabajador)', () => {
     expect(memoria.archivosFormatos.get(guardada?.firmaPath ?? '')?.tipo).toBe('image/png');
     expect(guardada?.pdfPath.startsWith(`${EMPRESA.id}/${TRABAJADOR.id}/SST-FOR-057-`)).toBe(true);
 
-    expect(memoria.modalidades.get(TRABAJADOR.id)).toBe('contratista');
+    expect(memoria.perfiles.get(TRABAJADOR.id)?.modalidad).toBe('contratista');
     const programa = await services.programa.obtener(SESION);
     expect(programa.estados.find((e) => e.actividadId === ACT.formato1)).toMatchObject({ estado: 'completada', completadaAt: T });
 

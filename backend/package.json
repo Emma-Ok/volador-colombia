@@ -15,6 +15,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
     "@volador/shared": "workspace:*",
+    "fflate": "^0.8.3",
     "hono": "^4.13.23",
     "pdf-lib": "^1.17.1",
     "qrcode-generator": "^2.0.4",

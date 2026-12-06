@@ -612,6 +612,18 @@ export interface CapacitacionFormatoTexts {
   readonly send: string;
   readonly sending: string;
   readonly sendNotice: string;
+  /** Formatos sin firma (la encuesta sociodemográfica). */
+  readonly sendNoticeUnsigned: string;
+  /** Campo propuesto desde otro formato ya enviado (editable). */
+  readonly suggested: string;
+  /** Campos calculados (edad, IMC, antigüedad). */
+  readonly calculated: string;
+  readonly calculatedPending: string;
+  /** Lista de fechas (hijos). `{max}`, `{n}`. */
+  readonly addDate: string;
+  readonly maxDates: string;
+  readonly dateItem: string;
+  readonly removeDate: string;
   readonly sendError: string;
   readonly sentTitle: string;
   /** "{fecha}". */

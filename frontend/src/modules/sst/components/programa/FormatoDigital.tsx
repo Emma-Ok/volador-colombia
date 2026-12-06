@@ -4,7 +4,9 @@ import { API_SST } from '@volador/shared/reglas';
 import {
   LIMITES_FORMATO,
   NO_RESPONDE,
+  calcularCampos,
   camposConValor,
+  maxFechas,
   textoValor,
   validarCampo,
   validarDatosFormato,
@@ -17,6 +19,7 @@ import { toast } from 'sonner';
 import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
+import { IconButton } from '@core/ui/atoms/IconButton';
 import { Icon } from '@core/ui/icons/Icon';
 import { CollapseContent } from '@core/ui/motion/CollapseContent';
 import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible';
@@ -42,10 +45,22 @@ export interface FormatoDigitalProps {
 
 type Valores = Readonly<Record<string, unknown>>;
 
+/** Hoy en Colombia (`aaaa-mm-dd`): igual en el servidor (SSR) y en el celular, para los campos calculados. */
+const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
+
+/** Valor legible de una respuesta (fechas como dd/mm/aaaa). */
+function mostrarValor(campo: CampoFormato, valor: ValorCampo | undefined, textos: Parameters<typeof textoValor>[2]): string {
+  if (campo.tipo === 'fecha' && typeof valor === 'string' && valor !== NO_RESPONDE) return fechaCalendario(valor);
+  if (campo.tipo === 'fechas' && Array.isArray(valor)) return valor.length > 0 ? valor.map(fechaCalendario).join(', ') : textos.vacio;
+  return textoValor(campo, valor, textos);
+}
+
 /**
- * Formato digital (TH-FOR-011, SST-FOR-057): un paso por sección y uno final de firma. Los datos del registro
- * llegan bloqueados (el servidor los reescribe igual), la validación es la misma de `shared` en el navegador y en
- * el servidor, y al enviarlo queda de solo lectura con su PDF. La descarga en blanco es secundaria y no cuenta.
+ * Formato digital (TH-FOR-011, SST-FOR-057, encuesta SST-FOR-011): un paso por sección y, si el formato lleva
+ * firma, uno final para firmar. Los datos del registro llegan bloqueados (el servidor los reescribe igual); lo ya
+ * respondido en otro formato llega propuesto y se puede corregir. Los calculados (edad, IMC…) se muestran al vuelo
+ * y el servidor los vuelve a calcular. La validación es la misma de `shared` en el navegador y en el servidor, y al
+ * enviarlo queda de solo lectura con su PDF. La descarga en blanco es secundaria y no cuenta.
  */
 export function FormatoDigital({ actividad, formato, texts, loginHref, onEnviado, accion }: FormatoDigitalProps) {
   const [respuesta, setRespuesta] = useState<FormatoEnviado | null>(formato.respuesta);
@@ -87,7 +102,10 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
   const { esquema } = formato.formato;
   const bloqueados = new Set(formato.bloqueados);
   const secciones = esquema.secciones;
-  const totalPasos = secciones.length + 1;
+  const conFirma = esquema.firma !== undefined;
+  const totalPasos = secciones.length + (conFirma ? 1 : 0);
+  /** Lo del registro (bloqueado) manda sobre el borrador; lo propuesto desde otro formato, no. */
+  const fijos = Object.fromEntries(formato.bloqueados.flatMap((id) => (id in formato.prellenado ? [[id, formato.prellenado[id]]] : [])));
 
   const [valores, setValores] = useState<Valores>(formato.prellenado);
   const [paso, setPaso] = useState(0);
@@ -105,7 +123,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
     const draft = leerBorradorFormato(actividadId);
     cargado.current = true;
     if (!draft) return;
-    setValores({ ...draft.datos, ...formato.prellenado });
+    setValores({ ...formato.prellenado, ...draft.datos, ...fijos });
     setPaso(Math.min(draft.paso, totalPasos - 1));
     toast(texts.draftRestored, { id: `formato-borrador-${actividadId}` });
   }, [actividadId, formato.prellenado, totalPasos, texts.draftRestored]);
@@ -126,7 +144,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
   const erroresDe = (seccion: SeccionFormato) => {
     const encontrados: Record<string, ErrorCampo> = {};
     for (const campo of seccion.campos) {
-      if (campo.tipo === 'texto_legal' || bloqueados.has(campo.id)) continue;
+      if (campo.tipo === 'texto_legal' || campo.tipo === 'calculado' || bloqueados.has(campo.id)) continue;
       const { error } = validarCampo(campo, valores[campo.id]);
       if (error) encontrados[campo.id] = error;
     }
@@ -174,7 +192,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
     setPrevisualizando(true);
     // La ventana se abre en el clic (antes de esperar la red) para que el navegador no la bloquee.
     const ventana = window.open('', '_blank');
-    const result = await vistaPreviaFormato(actividadId, { datos: valores, firma: firmaRef.current?.png() ?? null });
+    const result = await vistaPreviaFormato(actividadId, { datos: valores, firma: conFirma ? (firmaRef.current?.png() ?? null) : null });
     setPrevisualizando(false);
     if (!result.ok) {
       ventana?.close();
@@ -193,8 +211,8 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
 
   const enviar = async () => {
     if (enviando || !validarTodo()) return;
-    const firma = firmaRef.current?.png() ?? null;
-    if (!firma) {
+    const firma = conFirma ? (firmaRef.current?.png() ?? null) : null;
+    if (conFirma && !firma) {
       setFirmaError(texts.signatureRequired);
       return;
     }
@@ -205,11 +223,15 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
     borrarBorradorFormato(actividadId);
     const validados = validarDatosFormato(esquema, valores);
     toast.success(texts.sentToast, { id: `formato-enviado-${actividadId}` });
-    onEnviado({ enviadoAt: result.data.enviadoAt, hash: result.data.hash, datos: validados.ok ? validados.datos : {} });
+    const datos = validados.ok ? { ...validados.datos, ...calcularCampos(esquema, validados.datos, hoyBogota()) } : {};
+    onEnviado({ enviadoAt: result.data.enviadoAt, hash: result.data.hash, datos });
   };
 
   const seccion = secciones[paso];
-  const enFirma = paso === secciones.length;
+  const enFirma = conFirma && paso === secciones.length;
+  /** Último paso: el de firma o, sin firma, la última sección (ahí se envía). */
+  const ultimo = paso === totalPasos - 1;
+  const calculados = calcularCampos(esquema, valores, hoyBogota());
   const id = useId();
 
   return (
@@ -242,8 +264,9 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
             <Campo
               key={campo.id}
               campo={campo}
-              valor={valores[campo.id]}
+              valor={campo.tipo === 'calculado' ? calculados[campo.id] : valores[campo.id]}
               bloqueado={bloqueados.has(campo.id)}
+              sugerido={!bloqueados.has(campo.id) && campo.id in formato.prellenado}
               error={errores[campo.id]}
               texts={texts}
               onChange={(valor) => cambiar(campo.id, valor)}
@@ -270,11 +293,18 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
         </div>
       )}
 
+      {!conFirma && ultimo && (
+        <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-pretty text-amber-800">
+          <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
+          {texts.sendNoticeUnsigned}
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
         <Button variant="outline" icon="arrow-left" onClick={() => irA(paso - 1)} disabled={paso === 0 || enviando}>
           {texts.previous}
         </Button>
-        {enFirma ? (
+        {ultimo ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" icon="eye" onClick={() => void verPdf()} disabled={previsualizando || enviando}>
               {previsualizando ? texts.previewing : texts.preview}
@@ -299,6 +329,8 @@ interface CampoProps {
   readonly campo: CampoFormato;
   readonly valor: unknown;
   readonly bloqueado: boolean;
+  /** Propuesto desde otro formato que ya envió (se puede corregir). */
+  readonly sugerido?: boolean;
   readonly error: ErrorCampo | undefined;
   readonly texts: CapacitacionFormatoTexts;
   readonly onChange: (valor: unknown) => void;
@@ -335,7 +367,7 @@ function mensajeError(campo: CampoFormato, error: ErrorCampo, texts: Capacitacio
     : texts.errors[error];
 }
 
-function Campo({ campo, valor, bloqueado, error, texts, onChange }: CampoProps) {
+function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChange }: CampoProps) {
   const domId = `campo-${campo.id}`;
   const errorId = `${domId}-error`;
   const noResponde = campo.sensible === true && valor === NO_RESPONDE;
@@ -343,11 +375,62 @@ function Campo({ campo, valor, bloqueado, error, texts, onChange }: CampoProps) 
 
   if (campo.tipo === 'texto_legal') return <TextoLegal campo={campo} texts={texts} />;
 
-  const errorNode = error && (
-    <p id={errorId} role="alert" className="text-xs text-red-600">
-      {mensajeError(campo, error, texts)}
-    </p>
+  const errorNode = (
+    <>
+      {sugerido && <p className="text-xs text-zinc-500">{texts.suggested}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs text-red-600">
+          {mensajeError(campo, error, texts)}
+        </p>
+      )}
+    </>
   );
+
+  // Calculado (edad, IMC, antigüedad…): solo lectura; lo vuelve a calcular el servidor al enviar.
+  if (campo.tipo === 'calculado') {
+    const textos = { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.calculatedPending };
+    return (
+      <div className="flex flex-col gap-1.5" data-campo={campo.id} data-calculado>
+        <span id={`${domId}-label`} className="text-sm font-medium text-zinc-900">
+          {campo.etiqueta}
+        </span>
+        <output id={domId} aria-labelledby={`${domId}-label`} className={cn(inputClass, 'min-h-10 bg-zinc-50 text-zinc-700 tabular-nums')}>
+          {textoValor(campo, valor as ValorCampo | undefined, textos)}
+        </output>
+        <p className="text-xs text-zinc-500">{texts.calculated}</p>
+      </div>
+    );
+  }
+
+  // Lista de fechas (los hijos): hasta `max`, se agregan y se quitan.
+  if (campo.tipo === 'fechas') {
+    const fechas = Array.isArray(valor) ? valor.map((v) => (typeof v === 'string' ? v : '')) : [];
+    const maximo = maxFechas(campo);
+    return (
+      <fieldset id={domId} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none" aria-describedby={describedBy} data-campo={campo.id}>
+        <legend className="mb-1.5">
+          <Etiqueta campo={campo} />
+        </legend>
+        {fechas.map((fecha, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input
+              type="date"
+              value={fecha}
+              aria-label={formatTemplate(texts.dateItem, { n: i + 1 })}
+              aria-invalid={error ? true : undefined}
+              className={cn(inputClass, 'max-w-48', error && 'border-red-600')}
+              onChange={(e) => onChange(fechas.map((f, j) => (j === i ? e.target.value : f)))}
+            />
+            <IconButton icon="x" label={formatTemplate(texts.removeDate, { n: i + 1 })} onClick={() => onChange(fechas.filter((_, j) => j !== i))} />
+          </div>
+        ))}
+        <Button variant="outline" icon="plus" className="w-fit" disabled={fechas.length >= maximo} onClick={() => onChange([...fechas, ''])}>
+          {fechas.length >= maximo ? formatTemplate(texts.maxDates, { max: maximo }) : texts.addDate}
+        </Button>
+        {errorNode}
+      </fieldset>
+    );
+  }
 
   if (bloqueado) {
     const mostrado = textoValor(campo, valor as ValorCampo | undefined, { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.empty });
@@ -383,7 +466,11 @@ function Campo({ campo, valor, bloqueado, error, texts, onChange }: CampoProps) 
         {campo.tipo === 'textarea' ? (
           <textarea {...comun} rows={3} maxLength={LIMITES_FORMATO.textarea} />
         ) : campo.tipo === 'numero' ? (
-          <input {...comun} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} className={cn(comun.className, 'max-w-32')} />
+          campo.decimales ? (
+            <input {...comun} type="text" inputMode="decimal" maxLength={8} className={cn(comun.className, 'max-w-32')} />
+          ) : (
+            <input {...comun} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} className={cn(comun.className, 'max-w-32')} />
+          )
         ) : campo.tipo === 'fecha' ? (
           <input {...comun} type="date" className={cn(comun.className, 'max-w-48')} />
         ) : (
@@ -609,9 +696,7 @@ function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProp
                       <div key={campo.id} className="flex flex-col gap-0.5 py-2">
                         <dt className="text-xs text-pretty text-zinc-500">{campo.etiqueta}</dt>
                         <dd className="text-sm text-pretty text-zinc-900">
-                          {campo.tipo === 'fecha' && typeof respuesta.datos[campo.id] === 'string'
-                            ? fechaCalendario(String(respuesta.datos[campo.id]))
-                            : textoValor(campo, respuesta.datos[campo.id], textos)}
+                          {mostrarValor(campo, respuesta.datos[campo.id], textos)}
                         </dd>
                       </div>
                     ))}

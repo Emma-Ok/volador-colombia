@@ -28,7 +28,7 @@ const { meta, errores } = adminContent;
   {
     resumen.kind === 'ok' && lista.kind === 'ok' ? (
       <Container class="flex flex-col gap-8 py-6 sm:py-8">
-        <ResumenCards resumen={resumen.data} />
+        <ResumenCards resumen={resumen.data} matrizSociodemografica={admin?.rol === 'sst'} />
         <TrabajadoresTabla lista={lista.data} filtros={filtros} />
       </Container>
     ) : (

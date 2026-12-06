@@ -18,7 +18,7 @@ import {
 } from '@volador/shared';
 import { z } from 'zod';
 import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from '../db/supabase.ts';
-import type { Json, Tables, TablesUpdate } from '../db/database.types.ts';
+import type { Json, Tables, TablesInsert, TablesUpdate } from '../db/database.types.ts';
 import { errores } from '../lib/errors.ts';
 import type {
   AdminSesionesRepository,
@@ -29,7 +29,6 @@ import type {
   ConsultasAdminRepository,
   DatosTrabajador,
   EnlacesAdminRepository,
-  FilaImportacion,
   FilaCumplimiento,
   IdentificacionConTrabajador,
   IdentificacionGuardada,
@@ -52,7 +51,9 @@ import type {
   Intento,
   PreguntaConOpciones,
   RespuestaCalificada,
+  FormatoDefinicion,
   FormatosRepository,
+  PerfilLaboral,
   RespuestaFormato,
   ProgresoRepository,
   RegistroProgreso,
@@ -60,6 +61,7 @@ import type {
   SesionesRepository,
   TrabajadoresRepository,
 } from './types.ts';
+import { PERFIL_LABORAL_VACIO } from './types.ts';
 
 /** Registra el detalle técnico (solo en logs del Worker) y responde un 500 genérico. */
 function fallo(operacion: string, error: PostgrestError): never {
@@ -269,12 +271,23 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
       return new Set(filas.map((f) => f.cedula));
     },
     async upsertMuchos(empresaId, filas) {
-      // Dos grupos: un upsert en bloque pone en NULL las columnas que faltan en una fila, y una fila sin fecha
-      // no debe borrar la fecha que ya estaba.
-      const base = (f: FilaImportacion) => ({ empresa_id: empresaId, cedula: f.cedula, nombre: f.nombre, cargo: f.cargo, tipo: f.tipo });
-      const conFecha = filas.flatMap((f) => (f.fechaExpedicion ? [{ ...base(f), fecha_expedicion: f.fechaExpedicion }] : []));
-      const sinFecha = filas.filter((f) => !f.fechaExpedicion).map(base);
-      for (const grupo of [conFecha, sinFecha]) {
+      // Un upsert en bloque pone en NULL las columnas que faltan en una fila: se agrupan las filas por las columnas
+      // opcionales que traen (fecha de expedición y perfil laboral), para que una vacía no borre lo que ya estaba.
+      const grupos = new Map<string, TablesInsert<'trabajadores'>[]>();
+      for (const f of filas) {
+        const fila: TablesInsert<'trabajadores'> = { empresa_id: empresaId, cedula: f.cedula, nombre: f.nombre, cargo: f.cargo, tipo: f.tipo };
+        if (f.fechaExpedicion) fila.fecha_expedicion = f.fechaExpedicion;
+        const p = f.perfil ?? {};
+        if (p.tipoDocumento) fila.tipo_documento = p.tipoDocumento;
+        if (p.area) fila.area = p.area;
+        if (p.sede) fila.sede = p.sede;
+        if (p.fechaIngreso) fila.fecha_ingreso = p.fechaIngreso;
+        if (p.relacionLaboral) fila.relacion_laboral = p.relacionLaboral;
+        if (p.formaVinculacion) fila.forma_vinculacion = p.formaVinculacion;
+        const forma = Object.keys(fila).sort().join(',');
+        grupos.set(forma, [...(grupos.get(forma) ?? []), fila]);
+      }
+      for (const grupo of grupos.values()) {
         for (let i = 0; i < grupo.length; i += 500) {
           const { error } = await db.from('trabajadores').upsert(grupo.slice(i, i + 500), { onConflict: 'empresa_id,cedula' });
           if (error) fallo('trabajadores.upsertMuchos', error);
@@ -1469,23 +1482,88 @@ const RESPUESTA_FORMATO_COLUMNAS =
   'id, trabajador_id, formato_id, datos, firma_path, pdf_path, enviado_at, hash_sha256' as const;
 const DatosFormatoRowSchema = z.record(z.string(), ValorCampoSchema);
 
+function datosDeFila(origen: string, datos: Json): DatosFormato {
+  const r = DatosFormatoRowSchema.safeParse(datos);
+  if (!r.success) console.error(`[db] ${origen}: datos con forma inesperada`);
+  return r.success ? (r.data as DatosFormato) : {};
+}
+
+const PERFIL_COLUMNAS =
+  'modalidad_vinculacion, tipo_documento, area, sede, fecha_ingreso, relacion_laboral, forma_vinculacion' as const;
+
+function toPerfilLaboral(row: {
+  modalidad_vinculacion: string | null;
+  tipo_documento: string | null;
+  area: string | null;
+  sede: string | null;
+  fecha_ingreso: string | null;
+  relacion_laboral: string | null;
+  forma_vinculacion: string | null;
+}): PerfilLaboral {
+  return {
+    modalidad: MODALIDADES_VINCULACION.find((m) => m === row.modalidad_vinculacion) ?? null,
+    tipoDocumento: row.tipo_documento,
+    area: row.area,
+    sede: row.sede,
+    fechaIngreso: row.fecha_ingreso,
+    relacionLaboral: row.relacion_laboral,
+    formaVinculacion: row.forma_vinculacion,
+  };
+}
+
+/** Perfil laboral → columnas de `trabajadores`. */
+const COLUMNA_PERFIL = {
+  modalidad: 'modalidad_vinculacion',
+  tipoDocumento: 'tipo_documento',
+  area: 'area',
+  sede: 'sede',
+  fechaIngreso: 'fecha_ingreso',
+  relacionLaboral: 'relacion_laboral',
+  formaVinculacion: 'forma_vinculacion',
+} as const satisfies Record<keyof PerfilLaboral, string>;
+
+function toFormatoDefinicion(data: {
+  id: string;
+  empresa_id: string;
+  codigo: string;
+  titulo: string;
+  proceso: string;
+  version: string;
+  fecha_version: string;
+  esquema: Json;
+}): FormatoDefinicion | null {
+  const esquema = EsquemaFormatoSchema.safeParse(data.esquema);
+  if (!esquema.success) {
+    console.error(`[db] formatos ${data.codigo}: esquema inválido`, esquema.error.issues[0]);
+    return null;
+  }
+  return {
+    id: data.id,
+    empresaId: data.empresa_id,
+    codigo: data.codigo,
+    titulo: data.titulo,
+    proceso: data.proceso,
+    version: data.version,
+    fechaVersion: data.fecha_version,
+    esquema: esquema.data,
+  };
+}
+
 function toRespuestaFormato(row: {
   id: string;
   trabajador_id: string;
   formato_id: string;
   datos: Json;
-  firma_path: string;
+  firma_path: string | null;
   pdf_path: string;
   enviado_at: string;
   hash_sha256: string;
 }): RespuestaFormato {
-  const datos = DatosFormatoRowSchema.safeParse(row.datos);
-  if (!datos.success) console.error(`[db] formatos_respuestas ${row.id}: datos con forma inesperada`);
   return {
     id: row.id,
     trabajadorId: row.trabajador_id,
     formatoId: row.formato_id,
-    datos: datos.success ? (datos.data as DatosFormato) : {},
+    datos: datosDeFila(`formatos_respuestas ${row.id}`, row.datos),
     firmaPath: row.firma_path,
     pdfPath: row.pdf_path,
     enviadoAt: row.enviado_at,
@@ -1526,22 +1604,18 @@ function formatosRepository(db: Db): FormatosRepository {
         .eq('activo', true)
         .maybeSingle();
       if (error) fallo('formatos.findFormato', error);
-      if (!data) return null;
-      const esquema = EsquemaFormatoSchema.safeParse(data.esquema);
-      if (!esquema.success) {
-        console.error(`[db] formatos ${data.codigo}: esquema inválido`, esquema.error.issues[0]);
-        return null;
-      }
-      return {
-        id: data.id,
-        empresaId: data.empresa_id,
-        codigo: data.codigo,
-        titulo: data.titulo,
-        proceso: data.proceso,
-        version: data.version,
-        fechaVersion: data.fecha_version,
-        esquema: esquema.data,
-      };
+      return data ? toFormatoDefinicion(data) : null;
+    },
+    async findFormatoPorCodigo(empresaId, codigo) {
+      const { data, error } = await db
+        .from('formatos')
+        .select(FORMATO_COLUMNAS)
+        .eq('empresa_id', empresaId)
+        .eq('codigo', codigo)
+        .eq('activo', true)
+        .maybeSingle();
+      if (error) fallo('formatos.findFormatoPorCodigo', error);
+      return data ? toFormatoDefinicion(data) : null;
     },
     async findRespuesta(trabajadorId, formatoId) {
       const { data, error } = await db
@@ -1583,22 +1657,56 @@ function formatosRepository(db: Db): FormatosRepository {
       }
       return toRespuestaFormato(data);
     },
-    async findModalidad(trabajadorId) {
-      const { data, error } = await db
-        .from('trabajadores')
-        .select('modalidad_vinculacion')
-        .eq('id', trabajadorId)
-        .maybeSingle();
-      if (error) fallo('formatos.findModalidad', error);
-      return MODALIDADES_VINCULACION.find((m) => m === data?.modalidad_vinculacion) ?? null;
+    async findPerfilLaboral(trabajadorId) {
+      const { data, error } = await db.from('trabajadores').select(PERFIL_COLUMNAS).eq('id', trabajadorId).maybeSingle();
+      if (error) fallo('formatos.findPerfilLaboral', error);
+      return data ? toPerfilLaboral(data) : PERFIL_LABORAL_VACIO;
     },
-    async guardarModalidadSiVacia(trabajadorId, modalidad) {
-      const { error } = await db
-        .from('trabajadores')
-        .update({ modalidad_vinculacion: modalidad })
-        .eq('id', trabajadorId)
-        .is('modalidad_vinculacion', null);
-      if (error) fallo('formatos.guardarModalidadSiVacia', error);
+    async completarPerfilLaboral(trabajadorId, datos) {
+      // Una actualización por dato, cada una solo si la columna sigue vacía (nunca sobrescribe el perfil).
+      for (const clave of Object.keys(COLUMNA_PERFIL) as (keyof PerfilLaboral)[]) {
+        const valor = datos[clave];
+        if (valor === undefined || valor === null) continue;
+        const columna = COLUMNA_PERFIL[clave];
+        const cambio: Partial<Record<(typeof COLUMNA_PERFIL)[keyof PerfilLaboral], string>> = {};
+        cambio[columna] = valor;
+        const { error } = await db.from('trabajadores').update(cambio).eq('id', trabajadorId).is(columna, null);
+        if (error) fallo('formatos.completarPerfilLaboral', error);
+      }
+    },
+    async respuestasPorCodigo(trabajadorId, empresaId) {
+      const { data, error } = await db
+        .from('formatos_respuestas')
+        .select('id, datos, formatos!inner(codigo, empresa_id)')
+        .eq('trabajador_id', trabajadorId)
+        .eq('formatos.empresa_id', empresaId);
+      if (error) fallo('formatos.respuestasPorCodigo', error);
+      return new Map(data.map((r) => [r.formatos.codigo, datosDeFila(`formatos_respuestas ${r.id}`, r.datos)]));
+    },
+    async listRespuestasDeFormato(formatoId) {
+      return todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('formatos_respuestas')
+          .select('id, trabajador_id, datos')
+          .eq('formato_id', formatoId)
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('formatos.listRespuestasDeFormato', error);
+        return data.map((r) => ({ trabajadorId: r.trabajador_id, datos: datosDeFila(`formatos_respuestas ${r.id}`, r.datos) }));
+      });
+    },
+    async listTrabajadoresConPerfil(empresaId) {
+      return todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('trabajadores')
+          .select(`id, cedula, nombre, cargo, ${PERFIL_COLUMNAS}`)
+          .eq('empresa_id', empresaId)
+          .order('nombre')
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('formatos.listTrabajadoresConPerfil', error);
+        return data.map((r) => ({ id: r.id, cedula: r.cedula, nombre: r.nombre, cargo: r.cargo, perfil: toPerfilLaboral(r) }));
+      });
     },
     async subirArchivo(path, contenido, tipo) {
       const { error } = await db.storage.from(BUCKET_FORMATOS).upload(path, contenido, { contentType: tipo, upsert: false });

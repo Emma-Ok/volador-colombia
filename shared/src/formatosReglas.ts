@@ -14,11 +14,31 @@ export const TIPOS_CAMPO = [
   'si_no_cual',
   'textarea',
   'texto_legal',
+  /** Lista de fechas (hasta `max`), p. ej. la fecha de nacimiento de cada hijo. */
+  'fechas',
+  /** Lo calcula la app (edad, IMC, antigüedad…): no se pregunta y el servidor lo reescribe. */
+  'calculado',
 ] as const;
 export type TipoCampo = (typeof TIPOS_CAMPO)[number];
 
 /** Datos que el servidor prellena (y bloquea) desde el perfil del trabajador. */
-export const PRELLENAR_DESDE = ['nombre', 'cedula', 'empresa', 'cargo', 'fecha_hoy', 'modalidad_vinculacion'] as const;
+export const PRELLENAR_DESDE = [
+  'nombre',
+  'cedula',
+  'empresa',
+  'cargo',
+  'fecha_hoy',
+  'modalidad_vinculacion',
+  // Perfil laboral (0011): se bloquean si el perfil los tiene; si no, el trabajador los diligencia y quedan en él.
+  'tipo_documento',
+  'nombres',
+  'apellidos',
+  'relacion_laboral',
+  'forma_vinculacion',
+  'fecha_ingreso',
+  'sede',
+  'area',
+] as const;
 export type PrellenarDesde = (typeof PRELLENAR_DESDE)[number];
 
 /** Modalidad de vinculación del trabajador (se guarda en su perfil la primera vez que la diligencia). */
@@ -45,6 +65,29 @@ export const LIMITES_FORMATO = {
   firmaBytes: 300_000,
 } as const;
 
+/** Cálculos de los campos `calculado` (desde otros campos del mismo formato y la fecha de hoy). */
+export const TIPOS_CALCULO = ['edad', 'antiguedad', 'imc', 'imc_redondeado', 'clasificacion_oms'] as const;
+export type TipoCalculo = (typeof TIPOS_CALCULO)[number];
+
+export interface CalculoCampo {
+  readonly tipo: TipoCalculo;
+  /** `edad` y `antiguedad`: campo `fecha` de origen. */
+  readonly desde?: string | undefined;
+  /** IMC: campos de peso (kg) y talla (m). */
+  readonly peso?: string | undefined;
+  readonly talla?: string | undefined;
+}
+
+/**
+ * Respuesta equivalente en otro formato del trabajador: si ya lo envió, prellena este campo (editable). `mapa`
+ * traduce valores (`{"si": "Sí"}`); sin él, se copia el valor (si/no ↔ Sí/No y opciones por texto).
+ */
+export interface EquivalenteCampo {
+  readonly formato: string;
+  readonly campo: string;
+  readonly mapa?: Readonly<Record<string, string>> | undefined;
+}
+
 export interface OpcionCampo {
   readonly valor: string;
   readonly etiqueta: string;
@@ -66,9 +109,18 @@ export interface CampoFormato {
   readonly texto?: string | undefined;
   /** `si_no_cual`: etiqueta del detalle que se pide al responder SÍ. */
   readonly etiquetaCual?: string | undefined;
-  /** `numero`: rango. */
+  /** `numero`: rango. `fechas`: `max` = cuántas como máximo. */
   readonly min?: number | undefined;
   readonly max?: number | undefined;
+  /** `numero`: decimales admitidos (sin él, solo enteros). */
+  readonly decimales?: number | undefined;
+  /** `calculado`: cómo se obtiene. */
+  readonly calculo?: CalculoCampo | undefined;
+  /** Unidad que acompaña al valor al mostrarlo (`años`, `kg/m²`). */
+  readonly unidad?: string | undefined;
+  readonly equivalente?: EquivalenteCampo | undefined;
+  /** Columna de la matriz de Excel (`A`…`BS`); en `fechas`, la primera de `max` consecutivas. */
+  readonly columna?: string | undefined;
 }
 
 export interface SeccionFormato {
@@ -80,7 +132,8 @@ export interface SeccionFormato {
 
 export interface EsquemaFormato {
   readonly secciones: readonly SeccionFormato[];
-  readonly firma: { readonly etiqueta: string };
+  /** Sin firma, el formato se envía sin firmar (p. ej. la encuesta sociodemográfica). */
+  readonly firma?: { readonly etiqueta: string } | undefined;
 }
 
 /** `seleccion` y `si_no_cual`: la opción y, si la pide, el detalle. */
@@ -91,7 +144,7 @@ export interface ValorConCual {
 
 /**
  * Valor de un campo: texto/textarea/fecha (`aaaa-mm-dd`) y si_no (`si` | `no`) → string; numero → number;
- * casillas → string[]; seleccion y si_no_cual → {valor, cual}. En un campo sensible, también `NO_RESPONDE`.
+ * casillas y fechas → string[]; calculado → number | string; seleccion y si_no_cual → {valor, cual}. En un campo sensible, también `NO_RESPONDE`.
  */
 export type ValorCampo = string | number | readonly string[] | ValorConCual;
 export type DatosFormato = Readonly<Record<string, ValorCampo>>;
@@ -129,9 +182,19 @@ const vacio = (v: unknown) =>
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
+function fechaValida(valor: unknown): valor is string {
+  if (typeof valor !== 'string' || !FECHA.test(valor)) return false;
+  const d = new Date(`${valor}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === valor;
+}
+
+/** Máximo de fechas de un campo `fechas`. */
+export const maxFechas = (campo: CampoFormato) => campo.max ?? 5;
+
 /** Valida un campo y devuelve su valor normalizado (`undefined` = opcional sin responder). */
 export function validarCampo(campo: CampoFormato, valor: unknown): { readonly valor?: ValorCampo; readonly error?: ErrorCampo } {
-  if (campo.tipo === 'texto_legal') return {};
+  // Los calculados los pone el servidor (lo que mande el navegador se ignora).
+  if (campo.tipo === 'texto_legal' || campo.tipo === 'calculado') return {};
   if (campo.sensible && valor === NO_RESPONDE) return { valor: NO_RESPONDE };
   if (vacio(valor) || (esValorConCual(valor) && valor.valor === '')) {
     return campo.obligatorio ? { error: 'obligatorio' } : {};
@@ -147,17 +210,25 @@ export function validarCampo(campo: CampoFormato, valor: unknown): { readonly va
         : { valor: texto };
     }
     case 'numero': {
-      const n = typeof valor === 'number' ? valor : typeof valor === 'string' ? Number(valor.trim()) : Number.NaN;
-      if (!Number.isFinite(n) || !Number.isInteger(n)) return { error: 'invalido' };
+      // Acepta coma decimal ("1,70"): así se escribe en Colombia.
+      const n = typeof valor === 'number' ? valor : typeof valor === 'string' ? Number(valor.trim().replace(',', '.')) : Number.NaN;
+      if (!Number.isFinite(n)) return { error: 'invalido' };
+      const factor = 10 ** (campo.decimales ?? 0);
+      if (Math.abs(Math.round(n * factor) - n * factor) > 1e-6) return { error: 'invalido' };
       if ((campo.min !== undefined && n < campo.min) || (campo.max !== undefined && n > campo.max)) {
         return { error: 'fuera_de_rango' };
       }
       return { valor: n };
     }
-    case 'fecha': {
-      if (typeof valor !== 'string' || !FECHA.test(valor)) return { error: 'invalido' };
-      const d = new Date(`${valor}T00:00:00Z`);
-      return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== valor ? { error: 'invalido' } : { valor };
+    case 'fecha':
+      return fechaValida(valor) ? { valor } : { error: 'invalido' };
+    case 'fechas': {
+      if (!Array.isArray(valor)) return { error: 'invalido' };
+      const fechas = valor.filter((v) => !(typeof v === 'string' && v.trim() === ''));
+      if (fechas.length > maxFechas(campo)) return { error: 'fuera_de_rango' };
+      if (!fechas.every(fechaValida)) return { error: 'invalido' };
+      if (fechas.length === 0) return campo.obligatorio ? { error: 'obligatorio' } : {};
+      return { valor: fechas };
     }
     case 'si_no':
       return valor === 'si' || valor === 'no' ? { valor } : { error: 'invalido' };
@@ -202,13 +273,82 @@ export function textoValor(campo: CampoFormato, valor: ValorCampo | undefined, t
   if (valor === undefined) return textos.vacio;
   if (valor === NO_RESPONDE) return textos.noResponde;
   const etiqueta = (v: string) => campo.opciones?.find((o) => o.valor === v)?.etiqueta ?? v;
-  if (typeof valor === 'number') return String(valor);
   if (typeof valor === 'string') {
     if (campo.tipo === 'si_no') return valor === 'si' ? textos.si : textos.no;
     return valor;
   }
+  if (typeof valor === 'number') return campo.unidad ? `${valor} ${campo.unidad}` : String(valor);
   if (Array.isArray(valor)) return valor.map(etiqueta).join(', ');
   const conCual = valor as ValorConCual;
   const base = campo.tipo === 'si_no_cual' ? (conCual.valor === 'si' ? textos.si : textos.no) : etiqueta(conCual.valor);
   return conCual.cual ? `${base}: ${conCual.cual}` : base;
+}
+
+// ── Campos calculados ────────────────────────────────────────────────────────────────────────────────────────
+
+/** Años cumplidos entre dos fechas `aaaa-mm-dd` (`null` si falta una o `desde` es posterior). */
+export function aniosCumplidos(desde: string, hasta: string): number | null {
+  if (!fechaValida(desde) || !fechaValida(hasta) || desde > hasta) return null;
+  const [a1, m1, d1] = desde.split('-').map(Number) as [number, number, number];
+  const [a2, m2, d2] = hasta.split('-').map(Number) as [number, number, number];
+  return a2 - a1 - (m2 < m1 || (m2 === m1 && d2 < d1) ? 1 : 0);
+}
+
+const redondear = (n: number, decimales: number) => Math.round(n * 10 ** decimales) / 10 ** decimales;
+
+/** IMC = peso (kg) / talla² (m), con dos decimales. */
+export function calcularImc(peso: number, talla: number): number | null {
+  if (!(peso > 0) || !(talla > 0)) return null;
+  return redondear(peso / (talla * talla), 2);
+}
+
+/** IMC redondeado a un decimal (el que clasifica). */
+export const imcRedondeado = (imc: number) => redondear(imc, 1);
+
+/** Clasificación de la OMS para adultos (mismas etiquetas que la matriz SST-FOR-011). */
+export function clasificacionOms(imc: number): 'Bajo peso' | 'Normal' | 'Sobrepeso' | 'Obesidad' {
+  const r = imcRedondeado(imc);
+  if (r < 18.5) return 'Bajo peso';
+  if (r < 25) return 'Normal';
+  if (r < 30) return 'Sobrepeso';
+  return 'Obesidad';
+}
+
+/**
+ * Valores de los campos `calculado` a partir de las respuestas y la fecha de hoy (`aaaa-mm-dd`, Colombia). Un
+ * cálculo sin datos (o con "Prefiero no responder") queda sin valor.
+ */
+export function calcularCampos(esquema: EsquemaFormato, datos: Readonly<Record<string, unknown>>, hoy: string): Record<string, number | string> {
+  const salida: Record<string, number | string> = {};
+  const numero = (id: string | undefined) => {
+    const v = id === undefined ? undefined : datos[id];
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : Number.NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+  for (const campo of camposConValor(esquema)) {
+    const calculo = campo.calculo;
+    if (campo.tipo !== 'calculado' || !calculo) continue;
+    let valor: number | string | null = null;
+    switch (calculo.tipo) {
+      case 'edad':
+      case 'antiguedad': {
+        const desde = calculo.desde === undefined ? undefined : datos[calculo.desde];
+        valor = typeof desde === 'string' ? aniosCumplidos(desde, hoy) : null;
+        break;
+      }
+      case 'imc':
+      case 'imc_redondeado':
+      case 'clasificacion_oms': {
+        const peso = numero(calculo.peso);
+        const talla = numero(calculo.talla);
+        const imc = peso === null || talla === null ? null : calcularImc(peso, talla);
+        if (imc !== null) {
+          valor = calculo.tipo === 'imc' ? imc : calculo.tipo === 'imc_redondeado' ? imcRedondeado(imc) : clasificacionOms(imc);
+        }
+        break;
+      }
+    }
+    if (valor !== null) salida[campo.id] = valor;
+  }
+  return salida;
 }

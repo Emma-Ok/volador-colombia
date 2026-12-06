@@ -362,7 +362,11 @@ export interface DatosTrabajador {
 }
 
 /** Fila de una importación CSV: sin `fechaExpedicion` (columna vacía o ausente) no se toca la que ya estaba. */
-export type FilaImportacion = Omit<DatosTrabajador, 'fechaExpedicion'> & { readonly fechaExpedicion?: string | undefined };
+export type FilaImportacion = Omit<DatosTrabajador, 'fechaExpedicion'> & {
+  readonly fechaExpedicion?: string | undefined;
+  /** Perfil laboral (0011), opcional: una columna vacía no cambia el dato registrado. */
+  readonly perfil?: Partial<Omit<PerfilLaboral, 'modalidad'>> | undefined;
+};
 
 export interface EmpresasRepository {
   findByCodigoAcceso(codigo: string): Promise<Empresa | null>;
@@ -565,7 +569,8 @@ export interface RespuestaFormato {
   readonly trabajadorId: string;
   readonly formatoId: string;
   readonly datos: DatosFormato;
-  readonly firmaPath: string;
+  /** `null` en los formatos sin firma (la encuesta sociodemográfica). */
+  readonly firmaPath: string | null;
   readonly pdfPath: string;
   readonly enviadoAt: string;
   /** SHA-256 (hex) del PDF guardado. */
@@ -576,7 +581,7 @@ export interface NuevaRespuestaFormato {
   readonly trabajadorId: string;
   readonly formatoId: string;
   readonly datos: DatosFormato;
-  readonly firmaPath: string;
+  readonly firmaPath: string | null;
   readonly pdfPath: string;
   readonly enviadoAt: string;
   /** HMAC-SHA256 (hex) de la IP: trazabilidad sin guardar la IP. */
@@ -587,6 +592,39 @@ export interface NuevaRespuestaFormato {
 
 export type TipoArchivoFormato = 'application/pdf' | 'image/png';
 
+/**
+ * Perfil laboral (0010–0011): prellena y bloquea los formatos. Lo que falta lo diligencia el trabajador y queda
+ * guardado la primera vez (nunca se sobrescribe desde un formato).
+ */
+export interface PerfilLaboral {
+  readonly modalidad: ModalidadVinculacion | null;
+  readonly tipoDocumento: string | null;
+  readonly area: string | null;
+  readonly sede: string | null;
+  /** `aaaa-mm-dd`. */
+  readonly fechaIngreso: string | null;
+  readonly relacionLaboral: string | null;
+  readonly formaVinculacion: string | null;
+}
+
+export const PERFIL_LABORAL_VACIO: PerfilLaboral = {
+  modalidad: null,
+  tipoDocumento: null,
+  area: null,
+  sede: null,
+  fechaIngreso: null,
+  relacionLaboral: null,
+  formaVinculacion: null,
+};
+
+export interface TrabajadorConPerfil {
+  readonly id: string;
+  readonly cedula: string;
+  readonly nombre: string;
+  readonly cargo: string | null;
+  readonly perfil: PerfilLaboral;
+}
+
 export interface FormatosRepository {
   /** Formato de la empresa (`null` si no existe, es de otra empresa o su esquema no es válido). */
   findFormato(id: string, empresaId: string): Promise<FormatoDefinicion | null>;
@@ -595,10 +633,18 @@ export interface FormatosRepository {
   listEnviados(trabajadorId: string): Promise<readonly { readonly formatoId: string; readonly enviadoAt: string }[]>;
   /** `duplicada` si ya había una (`unique (trabajador_id, formato_id)`). */
   crearRespuesta(nueva: NuevaRespuestaFormato): Promise<RespuestaFormato | 'duplicada'>;
-  /** Modalidad de vinculación guardada en el perfil del trabajador (`null` si aún no la diligenció). */
-  findModalidad(trabajadorId: string): Promise<ModalidadVinculacion | null>;
-  /** Guarda la modalidad solo si el perfil no la tenía (la primera vez que la diligencia). */
-  guardarModalidadSiVacia(trabajadorId: string, modalidad: ModalidadVinculacion): Promise<void>;
+  /** Perfil laboral del trabajador (lo que aún no tiene, `null`). */
+  findPerfilLaboral(trabajadorId: string): Promise<PerfilLaboral>;
+  /** Guarda solo los datos que el perfil aún no tenía (la primera vez que el trabajador los diligencia). */
+  completarPerfilLaboral(trabajadorId: string, datos: Partial<PerfilLaboral>): Promise<void>;
+  /** Respuestas del trabajador a los formatos de su empresa, por código (prellenado cruzado). */
+  respuestasPorCodigo(trabajadorId: string, empresaId: string): Promise<ReadonlyMap<string, DatosFormato>>;
+  /** Formato activo de la empresa por código (`null` si no existe o su esquema no es válido). */
+  findFormatoPorCodigo(empresaId: string, codigo: string): Promise<FormatoDefinicion | null>;
+  /** Respuestas de un formato (la matriz sociodemográfica). */
+  listRespuestasDeFormato(formatoId: string): Promise<readonly { readonly trabajadorId: string; readonly datos: DatosFormato }[]>;
+  /** Trabajadores de la empresa con su perfil laboral, por nombre (una fila de la matriz cada uno). */
+  listTrabajadoresConPerfil(empresaId: string): Promise<readonly TrabajadorConPerfil[]>;
   /** Bucket privado `formatos` (sin sobrescribir: cada envío usa un path nuevo). */
   subirArchivo(path: string, contenido: Uint8Array, tipo: TipoArchivoFormato): Promise<void>;
   descargarArchivo(path: string): Promise<Uint8Array | null>;

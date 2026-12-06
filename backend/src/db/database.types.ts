@@ -486,7 +486,7 @@ export type Database = {
         Row: {
           datos: NonNullable<Json>
           enviado_at: string
-          firma_path: string
+          firma_path: string | null
           formato_id: string
           hash_sha256: string
           id: string
@@ -499,7 +499,7 @@ export type Database = {
         Insert: {
           datos: NonNullable<Json>
           enviado_at?: string
-          firma_path: string
+          firma_path?: string | null
           formato_id: string
           hash_sha256: string
           id?: string
@@ -511,7 +511,7 @@ export type Database = {
         Update: {
           datos?: NonNullable<Json>
           enviado_at?: string
-          firma_path?: string
+          firma_path?: string | null
           formato_id?: string
           hash_sha256?: string
           id?: string
@@ -1073,38 +1073,56 @@ export type Database = {
       }
       trabajadores: {
         Row: {
+          area: string | null
           cargo: string | null
           cedula: string
           created_at: string
           empresa_id: string
           fecha_expedicion: string | null
+          fecha_ingreso: string | null
+          forma_vinculacion: string | null
           id: string
           modalidad_vinculacion: string | null
           nombre: string
+          relacion_laboral: string | null
+          sede: string | null
           tipo: string | null
+          tipo_documento: string | null
         }
         ComputedFields: never
         Insert: {
+          area?: string | null
           cargo?: string | null
           cedula: string
           created_at?: string
           empresa_id: string
           fecha_expedicion?: string | null
+          fecha_ingreso?: string | null
+          forma_vinculacion?: string | null
           id?: string
           modalidad_vinculacion?: string | null
           nombre: string
+          relacion_laboral?: string | null
+          sede?: string | null
           tipo?: string | null
+          tipo_documento?: string | null
         }
         Update: {
+          area?: string | null
           cargo?: string | null
           cedula?: string
           created_at?: string
           empresa_id?: string
           fecha_expedicion?: string | null
+          fecha_ingreso?: string | null
+          forma_vinculacion?: string | null
           id?: string
           modalidad_vinculacion?: string | null
           nombre?: string
+          relacion_laboral?: string | null
+          sede?: string | null
           tipo?: string | null
+          tipo_documento?: string | null
         }
         Relationships: [
           {

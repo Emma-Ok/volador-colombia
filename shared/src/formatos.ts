@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   LIMITES_FORMATO,
   PRELLENAR_DESDE,
+  TIPOS_CALCULO,
   TIPOS_CAMPO,
   type CampoFormato,
   type DatosFormato,
@@ -31,8 +32,22 @@ export const CampoFormatoSchema = z.object({
   ayuda: z.string().optional(),
   texto: z.string().optional(),
   etiquetaCual: z.string().optional(),
-  min: z.number().int().optional(),
-  max: z.number().int().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  decimales: z.number().int().min(0).max(4).optional(),
+  calculo: z
+    .object({
+      tipo: z.enum(TIPOS_CALCULO),
+      desde: z.string().optional(),
+      peso: z.string().optional(),
+      talla: z.string().optional(),
+    })
+    .optional(),
+  unidad: z.string().max(20).optional(),
+  equivalente: z
+    .object({ formato: z.string().min(1), campo: z.string().min(1), mapa: z.record(z.string(), z.string()).optional() })
+    .optional(),
+  columna: z.string().regex(/^[A-Z]{1,3}$/).optional(),
 }) satisfies z.ZodType<CampoFormato>;
 
 export const EsquemaFormatoSchema = z
@@ -47,7 +62,7 @@ export const EsquemaFormatoSchema = z
         }),
       )
       .min(1),
-    firma: z.object({ etiqueta: z.string().min(1) }),
+    firma: z.object({ etiqueta: z.string().min(1) }).optional(),
   })
   .refine((e) => {
     const ids = e.secciones.flatMap((s) => s.campos.map((c) => c.id));
@@ -59,6 +74,10 @@ export const EsquemaFormatoSchema = z
         s.campos.every((c) => (c.tipo === 'seleccion' || c.tipo === 'casillas' ? (c.opciones?.length ?? 0) > 0 : true)),
       ),
     'Selección o casillas sin opciones',
+  )
+  .refine(
+    (e) => e.secciones.every((s) => s.campos.every((c) => (c.tipo === 'calculado' ? c.calculo !== undefined : true))),
+    'Campo calculado sin cálculo',
   ) satisfies z.ZodType<EsquemaFormato>;
 
 export const ValorCampoSchema = z.union([
@@ -119,7 +138,8 @@ const FirmaSchema = z
 /** `POST …/vista-previa` (PDF sin guardar) y `POST …/enviar`. */
 export const EnviarFormatoPayloadSchema = z.object({
   datos: z.record(z.string().max(60), z.unknown()),
-  firma: FirmaSchema,
+  /** `null` solo si el formato no lleva firma (el servidor lo decide con el esquema). */
+  firma: FirmaSchema.nullable(),
 });
 export type EnviarFormatoPayload = z.infer<typeof EnviarFormatoPayloadSchema>;
 export const VistaPreviaFormatoPayloadSchema = z.object({

@@ -71,6 +71,7 @@ export const adminContent = {
     revocados: '{n} revocados',
     exportCumplimiento: 'Exportar cumplimiento',
     exportPeligros: 'Exportar peligros',
+    exportMatriz: 'Descargar matriz sociodemográfica',
     sinFechaUno: '1 trabajador no tiene fecha de expedición registrada y no puede ingresar. Regístrala en su ficha (Editar datos).',
     sinFechaVarios:
       '{n} trabajadores no tienen fecha de expedición registrada y no pueden ingresar. Regístrala en su ficha (Editar datos) o importa un CSV con la columna fecha_expedicion.',

@@ -1,4 +1,4 @@
-import type { IntentoActivo, ModalidadVinculacion, PreguntaPublica, RolAdmin } from '@volador/shared';
+import type { DatosFormato, IntentoActivo, PreguntaPublica, RolAdmin } from '@volador/shared';
 import type {
   AdminCuenta,
   ProgramaEmpresa,
@@ -20,7 +20,9 @@ import type {
   Repositories,
   TipoEventoOtp,
   TrabajadorCertificado,
+  PerfilLaboral,
 } from '../src/repositories/types.ts';
+import { PERFIL_LABORAL_VACIO } from '../src/repositories/types.ts';
 import { estadoTrabajador } from '../src/services/adminService.ts';
 import { actividadesEnOrden } from '../src/services/programaService.ts';
 
@@ -380,11 +382,11 @@ export function crearRepositoriosEnMemoria(
   const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA];
   const identificaciones: IdentificacionGuardada[] = [];
   const admins: (AdminCuenta & { rol?: RolAdmin })[] = [ADMIN, ADMIN_OTRA_EMPRESA];
-  /** Formatos digitales (las pruebas agregan los suyos), respuestas, archivos del bucket y modalidades. */
+  /** Formatos digitales (las pruebas agregan los suyos), respuestas, archivos del bucket y perfiles laborales. */
   const formatos: FormatoDefinicion[] = [];
   const formatosRespuestas: RespuestaFormato[] = [];
   const archivosFormatos = new Map<string, { contenido: Uint8Array; tipo: string }>();
-  const modalidades = new Map<string, ModalidadVinculacion>();
+  const perfiles = new Map<string, PerfilLaboral>();
   const adminSesiones = new Map<string, { adminId: string; expiresAt: string }>();
   const otpEventos: { email: string; tipo: TipoEventoOtp; createdAt: string }[] = [];
   const loginFallos: (FalloLogin & { createdAt: string })[] = [];
@@ -493,8 +495,14 @@ export function crearRepositoriosEnMemoria(
           const i = trabajadores.findIndex((t) => t.empresaId === empresaId && t.cedula === fila.cedula);
           const actual = trabajadores[i];
           const fechaExpedicion = fila.fechaExpedicion ?? actual?.fechaExpedicion ?? null;
-          if (actual) trabajadores[i] = { ...actual, ...fila, fechaExpedicion };
-          else trabajadores.push({ id: uuid(5000 + trabajadores.length), empresaId, ...fila, fechaExpedicion });
+          const { perfil, ...datos } = fila;
+          const id = actual?.id ?? uuid(5000 + trabajadores.length);
+          if (actual) trabajadores[i] = { ...actual, ...datos, fechaExpedicion };
+          else trabajadores.push({ id, empresaId, ...datos, fechaExpedicion });
+          if (perfil) {
+            const limpio = Object.fromEntries(Object.entries(perfil).filter(([, v]) => v !== undefined));
+            perfiles.set(id, { ...(perfiles.get(id) ?? PERFIL_LABORAL_VACIO), ...limpio });
+          }
         }
       },
       async idsSinFechaExpedicion(empresaId, ids) {
@@ -861,11 +869,34 @@ export function crearRepositoriosEnMemoria(
         formatosRespuestas.push(creada);
         return creada;
       },
-      async findModalidad(trabajadorId) {
-        return modalidades.get(trabajadorId) ?? null;
+      async findPerfilLaboral(trabajadorId) {
+        return perfiles.get(trabajadorId) ?? PERFIL_LABORAL_VACIO;
       },
-      async guardarModalidadSiVacia(trabajadorId, modalidad) {
-        if (!modalidades.has(trabajadorId)) modalidades.set(trabajadorId, modalidad);
+      async completarPerfilLaboral(trabajadorId, datos) {
+        // Igual que la base: solo llena lo que estaba vacío.
+        const actual: Record<string, unknown> = { ...(perfiles.get(trabajadorId) ?? PERFIL_LABORAL_VACIO) };
+        for (const [clave, valor] of Object.entries(datos)) if (actual[clave] === null && valor !== undefined) actual[clave] = valor;
+        perfiles.set(trabajadorId, actual as unknown as PerfilLaboral);
+      },
+      async respuestasPorCodigo(trabajadorId, empresaId) {
+        const mapa = new Map<string, DatosFormato>();
+        for (const r of formatosRespuestas) {
+          const f = formatos.find((x) => x.id === r.formatoId);
+          if (r.trabajadorId === trabajadorId && f?.empresaId === empresaId) mapa.set(f.codigo, r.datos);
+        }
+        return mapa;
+      },
+      async findFormatoPorCodigo(empresaId, codigo) {
+        return formatos.find((f) => f.empresaId === empresaId && f.codigo === codigo) ?? null;
+      },
+      async listRespuestasDeFormato(formatoId) {
+        return formatosRespuestas.filter((r) => r.formatoId === formatoId).map((r) => ({ trabajadorId: r.trabajadorId, datos: r.datos }));
+      },
+      async listTrabajadoresConPerfil(empresaId) {
+        return trabajadores
+          .filter((t) => t.empresaId === empresaId)
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+          .map((t) => ({ id: t.id, cedula: t.cedula, nombre: t.nombre, cargo: t.cargo, perfil: perfiles.get(t.id) ?? PERFIL_LABORAL_VACIO }));
       },
       async subirArchivo(path, contenido, tipo) {
         // Igual que el bucket con `upsert: false`: no sobrescribe.
@@ -927,7 +958,7 @@ export function crearRepositoriosEnMemoria(
     formatos,
     formatosRespuestas,
     archivosFormatos,
-    modalidades,
+    perfiles,
     registrosActividad,
     sesiones,
     progresos,

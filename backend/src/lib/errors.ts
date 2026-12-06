@@ -68,6 +68,8 @@ export const errores = {
     new AppError(400, 'formato_invalido', `Revisa el campo «${campo}» antes de enviar.`),
   firmaInvalida: () => new AppError(400, 'firma_invalida', 'Firma de nuevo en el recuadro antes de enviar.'),
   /** Respuestas con datos de salud: solo el rol SST (403, y queda en la auditoría el intento). */
+  matrizNoDisponible: () =>
+    new AppError(404, 'matriz_no_disponible', 'La empresa no tiene la encuesta sociodemográfica (SST-FOR-011) configurada.'),
   datosSensibles: () =>
     new AppError(403, 'datos_sensibles', 'Solo el responsable SST puede consultar los datos de salud de este formato.'),
   actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no existe en tu inducción.'),

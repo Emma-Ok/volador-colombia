@@ -59,7 +59,10 @@ import type {
 } from '../repositories/types.ts';
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
 import { enmascararCedula, fechaBogota } from './certificadoService.ts';
+import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
+import { base64ABytes } from './formatoPdf.ts';
 import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
+import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
 import { aIdentificacionResumen } from './peligrosService.ts';
 import { actividadDeEvaluacion, actividadesEnOrden, type ProgramaService } from './programaService.ts';
 
@@ -93,13 +96,46 @@ function tipoValido(valor: string | null): TipoTrabajador | null {
 }
 
 /** Encabezados aceptados (sin tildes ni mayúsculas): `cedula,nombre,cargo,tipo`. */
-const COLUMNAS_IMPORTACION = ['cedula', 'nombre', 'cargo', 'tipo', 'fecha_expedicion'] as const;
+const COLUMNAS_IMPORTACION = [
+  'cedula',
+  'nombre',
+  'cargo',
+  'tipo',
+  'fecha_expedicion',
+  // Perfil laboral (opcional): prellena y bloquea la encuesta sociodemográfica.
+  'tipo_documento',
+  'area',
+  'sede',
+  'fecha_ingreso',
+  'relacion_laboral',
+  'forma_vinculacion',
+] as const;
+
+/** Columnas de texto del perfil laboral → clave de `FilaImportacion.perfil`. */
+const PERFIL_CSV = {
+  tipo_documento: 'tipoDocumento',
+  area: 'area',
+  sede: 'sede',
+  relacion_laboral: 'relacionLaboral',
+  forma_vinculacion: 'formaVinculacion',
+} as const;
+
+const fechaCalendarioValida = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 type ColumnaImportacion = (typeof COLUMNAS_IMPORTACION)[number];
 
 /** `Fecha de expedición` / `fecha_expedicion` / `FECHA EXPEDICION` → `fecha_expedicion`. */
 function normalizarEncabezado(valor: string): string {
   const base = valor.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s-]+/g, '_');
-  return base === 'fecha_de_expedicion' ? 'fecha_expedicion' : base;
+  const alias: Record<string, string> = {
+    fecha_de_expedicion: 'fecha_expedicion',
+    tipo_de_documento: 'tipo_documento',
+    tipo_de_identificacion: 'tipo_documento',
+    fecha_de_ingreso: 'fecha_ingreso',
+    fecha_inicio_contrato: 'fecha_ingreso',
+    forma_de_vinculacion: 'forma_vinculacion',
+    sede_de_trabajo: 'sede',
+  };
+  return alias[base] ?? base;
 }
 
 /** `aaaa-mm-dd` o `dd/mm/aaaa` (como la muestra Excel en español) → `aaaa-mm-dd`; otro formato queda igual. */
@@ -174,13 +210,35 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
       });
       continue;
     }
+    // Perfil laboral (opcional): texto de hasta 120 caracteres; la fecha de ingreso, una fecha válida.
+    const perfil: { -readonly [K in keyof NonNullable<FilaImportacion['perfil']>]?: string } = {};
+    let errorPerfil: string | null = null;
+    for (const [columna, clave] of Object.entries(PERFIL_CSV) as [keyof typeof PERFIL_CSV, (typeof PERFIL_CSV)[keyof typeof PERFIL_CSV]][]) {
+      const texto = valor(campos, columna);
+      if (texto.length > 120) errorPerfil = `El campo ${columna} es muy largo (máx. 120 caracteres).`;
+      else if (texto) perfil[clave] = texto;
+    }
+    const ingresoTexto = valor(campos, 'fecha_ingreso');
+    if (ingresoTexto) {
+      const ingreso = normalizarFechaCsv(ingresoTexto);
+      if (fechaCalendarioValida(ingreso)) perfil.fechaIngreso = ingreso;
+      else errorPerfil = 'Fecha de ingreso inválida (usa aaaa-mm-dd o dd/mm/aaaa).';
+    }
+    if (errorPerfil) {
+      erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: errorPerfil });
+      continue;
+    }
     const repetida = vistas.get(parsed.data.cedula);
     if (repetida !== undefined) {
       erroresFila.push({ fila: linea, cedula: parsed.data.cedula, mensaje: `Cédula repetida (ya está en la fila ${repetida}).` });
       continue;
     }
     vistas.set(parsed.data.cedula, linea);
-    validas.push(fecha?.success ? { ...parsed.data, fechaExpedicion: fecha.data } : parsed.data);
+    validas.push({
+      ...parsed.data,
+      ...(fecha?.success ? { fechaExpedicion: fecha.data } : {}),
+      ...(Object.keys(perfil).length > 0 ? { perfil } : {}),
+    });
   }
   return { validas, errores: erroresFila };
 }
@@ -382,6 +440,14 @@ export interface AdminServiceDeps {
   readonly claveEnlaces: string;
 }
 
+/** Código del formato de la encuesta cuya matriz descarga el panel. */
+export const CODIGO_MATRIZ_SOCIODEMOGRAFICA = 'SST-FOR-011';
+
+export interface ArchivoXlsx {
+  readonly contenido: Uint8Array;
+  readonly nombreArchivo: string;
+}
+
 export interface ArchivoCsv {
   readonly contenido: string;
   readonly nombreArchivo: string;
@@ -404,6 +470,11 @@ export interface AdminService {
   pdf(admin: AdminSesionActiva, codigo: string): Promise<PdfCertificado>;
   exportarCumplimiento(admin: AdminSesionActiva): Promise<ArchivoCsv>;
   exportarPeligros(admin: AdminSesionActiva): Promise<ArchivoCsv>;
+  /**
+   * Matriz SST-FOR-011 (.xlsx sobre la plantilla oficial), una fila por trabajador de la empresa. Lleva datos
+   * sensibles: solo el rol `sst` (la negación también queda en audit_log).
+   */
+  matrizSociodemografica(admin: AdminSesionActiva): Promise<ArchivoXlsx>;
   consolidadoPeligros(admin: AdminSesionActiva): Promise<ConsolidadoPeligros>;
   qrAcceso(admin: AdminSesionActiva): string;
   /**
@@ -775,6 +846,34 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         detalle: { reportes: identificaciones.length },
       });
       return { contenido: csvPeligros(identificaciones), nombreArchivo: `peligros-${sufijoArchivo(admin)}.csv` };
+    },
+
+    async matrizSociodemografica(admin) {
+      if (admin.rol !== 'sst') {
+        await auditar(admin, { accion: 'matriz_denegada', entidad: 'exportacion', entidadId: null, detalle: { rol: admin.rol } });
+        throw errores.datosSensibles();
+      }
+      const formato = await formatos.findFormatoPorCodigo(admin.empresaId, CODIGO_MATRIZ_SOCIODEMOGRAFICA);
+      if (!formato) throw errores.matrizNoDisponible();
+      const [trabajadoresEmpresa, respuestas] = await Promise.all([
+        formatos.listTrabajadoresConPerfil(admin.empresaId),
+        formatos.listRespuestasDeFormato(formato.id),
+      ]);
+      const filas = filasMatriz(
+        formato.esquema,
+        trabajadoresEmpresa,
+        new Map(respuestas.map((r) => [r.trabajadorId, r.datos])),
+        admin.empresaNombre,
+        fechaBogota(ahora()),
+      );
+      const contenido = generarMatrizXlsx(base64ABytes(PLANTILLA_SST011_XLSX_BASE64), formato.esquema, filas);
+      await auditar(admin, {
+        accion: 'exportar_matriz_sociodemografica',
+        entidad: 'exportacion',
+        entidadId: null,
+        detalle: { filas: filas.length, respondidas: respuestas.length },
+      });
+      return { contenido, nombreArchivo: `SST-FOR-011-matriz-sociodemografica-${sufijoArchivo(admin)}.xlsx` };
     },
 
     async consolidadoPeligros(admin) {

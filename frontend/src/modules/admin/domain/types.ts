@@ -92,6 +92,8 @@ export interface AdminResumenTexts {
   readonly revocados: string;
   readonly exportCumplimiento: string;
   readonly exportPeligros: string;
+  /** SST-FOR-011 en .xlsx (solo el rol SST). */
+  readonly exportMatriz: string;
   /** Aviso de transición: "{n} trabajadores sin fecha de expedición…". */
   readonly sinFechaUno: string;
   readonly sinFechaVarios: string;
