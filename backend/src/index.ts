@@ -9,8 +9,9 @@ import { createServices } from './services/index.ts';
  * Service Binding `API`, que le reenvía `/api/*` con método, headers, cookies y cuerpo.
  */
 const app = createApp((env) =>
-  createServices(createSupabaseRepositories(getSupabase(env), () => crearClienteAuth(env)), {
+  createServices(createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)), {
     publicSiteUrl: env.PUBLIC_SITE_URL,
+    claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
     cargarImagen: cargarImagenRemota,
   }),
 );

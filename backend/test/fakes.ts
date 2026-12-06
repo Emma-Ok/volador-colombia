@@ -7,6 +7,7 @@ import type {
   Curso,
   EmpresaCertificado,
   EntradaAuditoria,
+  FalloLogin,
   FilaCumplimiento,
   IdentificacionGuardada,
   Intento,
@@ -34,6 +35,9 @@ export const OTRA_EMPRESA_ID = '99999999-9999-4999-8999-999999999999';
 export const CODIGO = 'VOLADOR';
 export const CEDULA = '123456789';
 export const CEDULA_OTRO = '1020300777';
+/** Fechas de expedición (ficticias, las mismas del seed de dev). */
+export const FECHA = '2010-03-15';
+export const FECHA_OTRO = '2015-07-22';
 export const TRABAJADOR: TrabajadorCertificado = {
   id: '22222222-2222-4222-8222-222222222222',
   empresaId: EMPRESA.id,
@@ -41,6 +45,7 @@ export const TRABAJADOR: TrabajadorCertificado = {
   cedula: CEDULA,
   cargo: 'Auxiliar de Gestión SST',
   tipo: 'Trabajador',
+  fechaExpedicion: FECHA,
 };
 export const OTRO_TRABAJADOR: TrabajadorCertificado = {
   id: '44444444-4444-4444-8444-444444444444',
@@ -49,6 +54,7 @@ export const OTRO_TRABAJADOR: TrabajadorCertificado = {
   cedula: CEDULA_OTRO,
   cargo: 'Auxiliar de obra',
   tipo: 'Contratista',
+  fechaExpedicion: FECHA_OTRO,
 };
 /** Otra empresa, para probar el aislamiento del panel admin. */
 export const OTRA_EMPRESA = { id: '99999999-9999-4999-8999-999999999999', nombre: 'Otra Empresa SAS', codigo: 'OTRA' } as const;
@@ -59,6 +65,7 @@ export const TRABAJADOR_OTRA_EMPRESA: TrabajadorCertificado = {
   cedula: '5550001',
   cargo: 'Operario',
   tipo: 'Trabajador',
+  fechaExpedicion: '2001-01-01',
 };
 
 export const ADMIN: AdminCuenta = {
@@ -73,8 +80,16 @@ export const ADMIN_OTRA_EMPRESA: AdminCuenta = {
   email: 'sst@otra.test',
   nombre: 'Responsable Otra',
 };
+/** Fecha de expedición de una cédula de los datos de prueba (`2000-01-01` si no es de nadie). */
+export function fechaDe(cedula: string): string {
+  const limpia = cedula.replace(/\D/g, '');
+  return [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA].find((t) => t.cedula === limpia)?.fechaExpedicion ?? '2000-01-01';
+}
+
 /** Código que acepta el doble de Supabase Auth. */
 export const CODIGO_OTP_VALIDO = '123456';
+/** `code` del enlace que acepta el doble de Supabase Auth (con el verificador que entregó al enviar). */
+export const CODE_ENLACE_VALIDO = 'a1b2c3d4-0000-4000-8000-00000000c0de';
 
 export const CURSO: Curso = {
   id: '33333333-3333-4333-8333-333333333333',
@@ -287,8 +302,11 @@ export function crearRepositoriosEnMemoria(
   const admins = [ADMIN, ADMIN_OTRA_EMPRESA];
   const adminSesiones = new Map<string, { adminId: string; expiresAt: string }>();
   const otpEventos: { email: string; tipo: TipoEventoOtp; createdAt: string }[] = [];
-  const loginFallos: { claveHash: string; createdAt: string }[] = [];
+  const loginFallos: (FalloLogin & { createdAt: string })[] = [];
   const correosEnviados: string[] = [];
+  /** Cada envío con su URL de retorno y el verificador PKCE que "generó" Supabase. */
+  const enlacesEnviados: { email: string; redirectTo: string; codeVerifier: string }[] = [];
+  const enlacesAdmin = new Map<string, { email: string; codeVerifier: string; expiresAt: string }>();
   const auditoria: EntradaAuditoria[] = [];
   const empresas = [
     { id: EMPRESA.id, nombre: EMPRESA.nombre, codigo: CODIGO },
@@ -351,7 +369,7 @@ export function crearRepositoriosEnMemoria(
     trabajadores: {
       async findByEmpresaYCedula(empresaId, cedula) {
         const t = trabajadores.find((x) => x.empresaId === empresaId && x.cedula === cedula);
-        return t ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre } : null;
+        return t ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre, fechaExpedicion: t.fechaExpedicion } : null;
       },
       async findParaCertificado(trabajadorId) {
         return trabajadores.find((t) => t.id === trabajadorId) ?? null;
@@ -383,9 +401,18 @@ export function crearRepositoriosEnMemoria(
         for (const fila of filas) {
           const i = trabajadores.findIndex((t) => t.empresaId === empresaId && t.cedula === fila.cedula);
           const actual = trabajadores[i];
-          if (actual) trabajadores[i] = { ...actual, ...fila };
-          else trabajadores.push({ id: uuid(5000 + trabajadores.length), empresaId, ...fila });
+          const fechaExpedicion = fila.fechaExpedicion ?? actual?.fechaExpedicion ?? null;
+          if (actual) trabajadores[i] = { ...actual, ...fila, fechaExpedicion };
+          else trabajadores.push({ id: uuid(5000 + trabajadores.length), empresaId, ...fila, fechaExpedicion });
         }
+      },
+      async idsSinFechaExpedicion(empresaId, ids) {
+        return new Set(
+          trabajadores.filter((t) => t.empresaId === empresaId && ids.includes(t.id) && t.fechaExpedicion === null).map((t) => t.id),
+        );
+      },
+      async contarSinFechaExpedicion(empresaId) {
+        return trabajadores.filter((t) => t.empresaId === empresaId && t.fechaExpedicion === null).length;
       },
     },
     sesiones: {
@@ -626,19 +653,41 @@ export function crearRepositoriosEnMemoria(
       },
     },
     loginEventos: {
-      async registrarFallo(claveHash, momento) {
-        loginFallos.push({ claveHash, createdAt: momento });
+      async registrarFallo(fallo, momento) {
+        loginFallos.push({ ...fallo, createdAt: momento });
       },
       async contarFallosDesde(claveHash, desde) {
         return loginFallos.filter((e) => e.claveHash === claveHash && e.createdAt >= desde).length;
       },
+      async contarFallosCedulaDesde(cedulaHash, desde) {
+        return loginFallos.filter((e) => e.cedulaHash === cedulaHash && e.createdAt >= desde).length;
+      },
     },
     codigoCorreo: {
-      async enviar(email) {
+      async enviar(email, redirectTo) {
         correosEnviados.push(email);
+        const codeVerifier = `verificador-${String(enlacesEnviados.length).padStart(4, '0')}-${'x'.repeat(40)}`;
+        enlacesEnviados.push({ email, redirectTo, codeVerifier });
+        return { codeVerifier };
       },
       async verificar(_email, codigo) {
         return codigo === CODIGO_OTP_VALIDO;
+      },
+      async canjearEnlace(code, codeVerifier) {
+        // Como Supabase: el code solo sirve con el verificador de su solicitud.
+        if (code !== CODE_ENLACE_VALIDO) return null;
+        return enlacesEnviados.find((e) => e.codeVerifier === codeVerifier)?.email ?? null;
+      },
+    },
+    enlacesAdmin: {
+      async crear({ id, email, codeVerifier, expiresAt }, momento) {
+        enlacesAdmin.set(id, { email, codeVerifier, expiresAt });
+        for (const [clave, e] of enlacesAdmin) if (e.expiresAt < momento) enlacesAdmin.delete(clave);
+      },
+      async consumir(id, momento) {
+        const e = enlacesAdmin.get(id);
+        enlacesAdmin.delete(id);
+        return e && e.expiresAt > momento ? { email: e.email, codeVerifier: e.codeVerifier } : null;
       },
     },
     auditoria: {
@@ -732,7 +781,10 @@ export function crearRepositoriosEnMemoria(
     identificaciones,
     adminSesiones,
     otpEventos,
+    loginFallos,
     correosEnviados,
+    enlacesEnviados,
+    enlacesAdmin,
     auditoria,
     completarVideo,
     aprobarEvaluacion,
@@ -742,5 +794,6 @@ export function crearRepositoriosEnMemoria(
 /** Configuración de servicios para pruebas: sin red (las imágenes no se descargan). */
 export const CONFIG_PRUEBAS = {
   publicSiteUrl: 'http://localhost:4321',
+  claveHmacLogin: 'clave-de-pruebas',
   cargarImagen: async () => null,
 } as const;

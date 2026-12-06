@@ -19,6 +19,7 @@ import {
   TRABAJADOR_OTRA_EMPRESA,
   crearRepositoriosEnMemoria,
   relojEn,
+  FECHA,
 } from './fakes.ts';
 
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
@@ -50,7 +51,7 @@ function montar() {
   async function certificadoDelTrabajador(): Promise<string> {
     await memoria.aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
     await memoria.completarVideo(TRABAJADOR.id, CURSO_POLITICAS.id);
-    const login = await request('/api/sst/login', json({ cedula: CEDULA, codigoEmpresa: 'VOLADOR' }));
+    const login = await request('/api/sst/login', json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: 'VOLADOR' }));
     const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     for (const id of [ACT.formato1, ACT.formato2]) await request(`/api/sst/actividades/${id}/completar`, json({}, cookie));
     const res = await request(
@@ -137,7 +138,7 @@ describe('login del admin por código al correo', () => {
 describe('API /api/admin', () => {
   it('un trabajador (cookie sst_sesion) no entra a /api/admin/*; sin sesión → 401', async () => {
     const { request } = montar();
-    const login = await request('/api/sst/login', json({ cedula: CEDULA, codigoEmpresa: 'VOLADOR' }));
+    const login = await request('/api/sst/login', json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: 'VOLADOR' }));
     const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     const rutas = [
       '/api/admin/me',
@@ -225,18 +226,39 @@ describe('API /api/admin', () => {
   it('crear y editar: cédula única por empresa (409); la misma cédula sí existe en otra empresa', async () => {
     const { request, loginAdmin, auditoria } = montar();
     const { cookie } = await loginAdmin();
-    const nuevo = await request('/api/admin/trabajadores', json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista' }, cookie));
+    // La fecha de expedición es obligatoria al crear.
+    const sinFecha = await request('/api/admin/trabajadores', json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista' }, cookie));
+    expect(sinFecha.status).toBe(400);
+    const futura = await request(
+      '/api/admin/trabajadores',
+      json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista', fechaExpedicion: '2999-01-01' }, cookie),
+    );
+    expect(futura.status).toBe(400);
+    const nuevo = await request(
+      '/api/admin/trabajadores',
+      json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista', fechaExpedicion: '2011-04-30' }, cookie),
+    );
     expect(nuevo.status).toBe(201);
-    expect(await nuevo.json()).toMatchObject({ cedula: '1111222', nombre: 'Ana Ruiz', cargo: null, tipo: 'Contratista' });
-    // La bitácora no guarda la cédula completa.
+    expect(await nuevo.json()).toMatchObject({
+      cedula: '1111222',
+      nombre: 'Ana Ruiz',
+      cargo: null,
+      tipo: 'Contratista',
+      fechaExpedicion: '2011-04-30',
+    });
+    // La bitácora no guarda la cédula completa ni la fecha de expedición.
     expect(auditoria.at(-1)).toMatchObject({ accion: 'crear_trabajador', detalle: { cedula: '****1222' } });
     expect(JSON.stringify(auditoria)).not.toContain('1111222');
+    expect(JSON.stringify(auditoria)).not.toContain('2011-04-30');
 
-    const duplicado = await request('/api/admin/trabajadores', json({ cedula: CEDULA, nombre: 'Otro', tipo: 'Trabajador' }, cookie));
+    const duplicado = await request(
+      '/api/admin/trabajadores',
+      json({ cedula: CEDULA, nombre: 'Otro', tipo: 'Trabajador', fechaExpedicion: '2011-04-30' }, cookie),
+    );
     expect(duplicado.status).toBe(409);
     const otraEmpresa = await request(
       '/api/admin/trabajadores',
-      json({ cedula: TRABAJADOR_OTRA_EMPRESA.cedula, nombre: 'Mismo número', tipo: 'Trabajador' }, cookie),
+      json({ cedula: TRABAJADOR_OTRA_EMPRESA.cedula, nombre: 'Mismo número', tipo: 'Trabajador', fechaExpedicion: '2011-04-30' }, cookie),
     );
     expect(otraEmpresa.status).toBe(201);
 

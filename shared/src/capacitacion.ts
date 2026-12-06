@@ -19,8 +19,32 @@ export const CedulaSchema = z
   .transform((value) => value.replace(/[\s.,-]/g, ''))
   .pipe(z.string().regex(/^\d{5,15}$/, 'Escribe el número de cédula, solo números (5 a 15 dígitos).'));
 
+/** `aaaa-mm-dd` de un día que existe en el calendario (rechaza 2023-02-30). */
+export function esFechaIso(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  return fecha.getUTCFullYear() === anio && fecha.getUTCMonth() === mes - 1 && fecha.getUTCDate() === dia;
+}
+
+/**
+ * Fecha de expedición de la cédula (`aaaa-mm-dd`): segundo factor del login del trabajador. Desde 1900 y nunca
+ * futura (se tolera un día por la zona horaria).
+ */
+export const FechaExpedicionSchema = z
+  .string('Elige el día, el mes y el año de expedición.')
+  .trim()
+  .refine(esFechaIso, 'Elige el día, el mes y el año de expedición.')
+  .refine((value) => value >= '1900-01-01', 'La fecha de expedición no es válida.')
+  .refine(
+    (value) => Date.parse(`${value}T00:00:00Z`) <= Date.now() + 24 * 60 * 60 * 1000,
+    'La fecha de expedición no puede ser futura.',
+  );
+
 export const LoginPayloadSchema = z.object({
   cedula: CedulaSchema,
+  fechaExpedicion: FechaExpedicionSchema,
   codigoEmpresa: z
     .string()
     .trim()

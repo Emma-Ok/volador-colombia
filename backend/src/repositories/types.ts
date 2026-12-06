@@ -21,6 +21,8 @@ export interface Trabajador {
   readonly id: string;
   readonly empresaId: string;
   readonly nombre: string;
+  /** `aaaa-mm-dd` o `null` si no está registrada (no puede ingresar). */
+  readonly fechaExpedicion: string | null;
 }
 
 export interface SesionActiva {
@@ -128,6 +130,8 @@ export interface TrabajadorCertificado {
   readonly cedula: string;
   readonly cargo: string | null;
   readonly tipo: string | null;
+  /** `aaaa-mm-dd` o `null`. Nunca entra al snapshot del certificado ni a las exportaciones. */
+  readonly fechaExpedicion: string | null;
 }
 
 /**
@@ -308,7 +312,12 @@ export interface DatosTrabajador {
   readonly nombre: string;
   readonly cargo: string | null;
   readonly tipo: TipoTrabajador;
+  /** `aaaa-mm-dd`. Obligatoria al crear desde el formulario; en la importación, opcional. */
+  readonly fechaExpedicion: string | null;
 }
+
+/** Fila de una importación CSV: sin `fechaExpedicion` (columna vacía o ausente) no se toca la que ya estaba. */
+export type FilaImportacion = Omit<DatosTrabajador, 'fechaExpedicion'> & { readonly fechaExpedicion?: string | undefined };
 
 export interface EmpresasRepository {
   findByCodigoAcceso(codigo: string): Promise<Empresa | null>;
@@ -329,8 +338,11 @@ export interface TrabajadoresRepository {
   ): Promise<TrabajadorCertificado | 'cedula_duplicada' | null>;
   /** Cédulas existentes de la empresa (para clasificar una importación en creados/actualizados). */
   listCedulas(empresaId: string): Promise<ReadonlySet<string>>;
-  /** Inserta o actualiza por cédula (importación CSV). */
-  upsertMuchos(empresaId: string, filas: readonly DatosTrabajador[]): Promise<void>;
+  /** Inserta o actualiza por cédula (importación CSV). Una fila sin fecha no borra la fecha guardada. */
+  upsertMuchos(empresaId: string, filas: readonly FilaImportacion[]): Promise<void>;
+  /** De esos ids (de la empresa), los que no tienen fecha de expedición (marca de la lista del panel). */
+  idsSinFechaExpedicion(empresaId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+  contarSinFechaExpedicion(empresaId: string): Promise<number>;
 }
 
 export interface SesionesRepository {
@@ -342,11 +354,27 @@ export interface SesionesRepository {
   deleteVencidas(trabajadorId: string, ahora: string): Promise<void>;
 }
 
-/** Logins fallidos del trabajador por SHA-256 de la IP (límite anti fuerza bruta). */
+export type MotivoFalloLogin = 'no_coincide' | 'fecha_incorrecta' | 'sin_fecha';
+
+/** Un login fallido: sin la cédula ni la IP en claro. */
+export interface FalloLogin {
+  /** SHA-256 de la IP. */
+  readonly claveHash: string;
+  /** HMAC-SHA256 de la cédula probada (clave del backend). */
+  readonly cedulaHash: string;
+  /** `****0777`. */
+  readonly cedulaMascara: string;
+  readonly motivo: MotivoFalloLogin;
+}
+
+/** Logins fallidos del trabajador (límites anti fuerza bruta por IP y por cédula). */
 export interface LoginEventosRepository {
   /** Registra un fallo y purga los de más de 24 h. */
-  registrarFallo(claveHash: string, momento: string): Promise<void>;
+  registrarFallo(fallo: FalloLogin, momento: string): Promise<void>;
+  /** Fallos desde esa IP (SHA-256). */
   contarFallosDesde(claveHash: string, desde: string): Promise<number>;
+  /** Fallos con esa cédula (HMAC), desde cualquier IP. */
+  contarFallosCedulaDesde(cedulaHash: string, desde: string): Promise<number>;
 }
 
 export interface CursosRepository {
@@ -437,12 +465,30 @@ export interface OtpEventosRepository {
   contarDesde(email: string, tipo: TipoEventoOtp, desde: string): Promise<number>;
 }
 
-/** Código de un solo uso al correo (Supabase Auth). */
+/** Código de un solo uso y enlace al correo (Supabase Auth, flujo PKCE). */
 export interface CodigoCorreoRepository {
-  /** Envía el código. Los fallos se registran en el log y no se propagan (la respuesta no revela nada). */
-  enviar(email: string): Promise<void>;
+  /**
+   * Envía el correo (enlace a `redirectTo` y, si la plantilla lo trae, el código). Devuelve el verificador PKCE de
+   * esta solicitud, o `null` si el envío falló (se registra en el log y no se propaga: la respuesta no revela nada).
+   */
+  enviar(email: string, redirectTo: string): Promise<{ readonly codeVerifier: string } | null>;
   /** `true` si el código es válido para ese correo. */
   verificar(email: string, codigo: string): Promise<boolean>;
+  /** Canjea el `code` del enlace con su verificador. Devuelve el correo de la cuenta, o `null` si no sirve. */
+  canjearEnlace(code: string, codeVerifier: string): Promise<string | null>;
+}
+
+/** Solicitud pendiente de un enlace al correo (`admin_enlaces`). */
+export interface EnlaceAdmin {
+  readonly email: string;
+  readonly codeVerifier: string;
+}
+
+export interface EnlacesAdminRepository {
+  /** Guarda la solicitud y purga las vencidas. */
+  crear(input: { id: string; email: string; codeVerifier: string; expiresAt: string }, ahora: string): Promise<void>;
+  /** La BORRA y la devuelve si existe y no ha vencido (un solo uso, también con peticiones simultáneas). */
+  consumir(id: string, ahora: string): Promise<EnlaceAdmin | null>;
 }
 
 export interface AuditoriaRepository {
@@ -494,6 +540,7 @@ export interface Repositories {
   readonly otpEventos: OtpEventosRepository;
   readonly loginEventos: LoginEventosRepository;
   readonly codigoCorreo: CodigoCorreoRepository;
+  readonly enlacesAdmin: EnlacesAdminRepository;
   readonly auditoria: AuditoriaRepository;
   readonly consultasAdmin: ConsultasAdminRepository;
   readonly programas: ProgramasRepository;

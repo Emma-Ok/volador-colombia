@@ -20,7 +20,19 @@ export class AppError extends Error {
 
 export const errores = {
   noAutenticado: () => new AppError(401, 'no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu cédula.'),
-  noRegistrado: () => new AppError(404, 'no_registrado', 'No estás registrado, contacta al responsable SST'),
+  /**
+   * Cédula inexistente, código de empresa equivocado o fecha de expedición incorrecta: MISMO código HTTP, código y
+   * mensaje (no permite averiguar qué cédulas están registradas).
+   */
+  datosNoCoinciden: () =>
+    new AppError(401, 'datos_no_coinciden', 'Los datos no coinciden. Revisa tu cédula y la fecha de expedición.'),
+  /** Trabajador sin fecha de expedición cargada: no entra (sin puerta trasera) hasta que el responsable SST la registre. */
+  fechaExpedicionPendiente: () =>
+    new AppError(
+      403,
+      'fecha_expedicion_pendiente',
+      'Aún no tenemos registrada la fecha de expedición de tu cédula. Contacta al responsable SST para que la registre.',
+    ),
   demasiadosIngresos: () =>
     new AppError(429, 'demasiados_intentos', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
@@ -60,6 +72,8 @@ export const errores = {
   // ── Panel admin (F3) ──
   adminNoAutenticado: () => new AppError(401, 'admin_no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu correo.'),
   codigoInvalido: () => new AppError(401, 'codigo_invalido', 'El código no es válido o ya venció. Pide uno nuevo.'),
+  enlaceInvalido: () =>
+    new AppError(401, 'enlace_invalido', 'El enlace venció o ya se usó. Pide un nuevo enlace para ingresar.'),
   demasiadasSolicitudes: () =>
     new AppError(429, 'demasiadas_solicitudes', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   trabajadorNoEncontrado: () => new AppError(404, 'trabajador_no_encontrado', 'Este trabajador no existe en tu empresa.'),

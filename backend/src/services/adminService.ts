@@ -1,5 +1,6 @@
 import {
   CATEGORIAS_PELIGRO,
+  FechaExpedicionSchema,
   NIVELES_PELIGRO,
   REGLAS_ADMIN,
   RUTA_INGRESO_TRABAJADOR,
@@ -38,6 +39,7 @@ import type {
   EntradaAuditoria,
   EvaluacionRepository,
   FilaCumplimiento,
+  FilaImportacion,
   IdentificacionConTrabajador,
   Intento,
   PeligrosRepository,
@@ -84,15 +86,25 @@ function tipoValido(valor: string | null): TipoTrabajador | null {
 }
 
 /** Encabezados aceptados (sin tildes ni mayúsculas): `cedula,nombre,cargo,tipo`. */
-const COLUMNAS_IMPORTACION = ['cedula', 'nombre', 'cargo', 'tipo'] as const;
+const COLUMNAS_IMPORTACION = ['cedula', 'nombre', 'cargo', 'tipo', 'fecha_expedicion'] as const;
 type ColumnaImportacion = (typeof COLUMNAS_IMPORTACION)[number];
 
+/** `Fecha de expedición` / `fecha_expedicion` / `FECHA EXPEDICION` → `fecha_expedicion`. */
 function normalizarEncabezado(valor: string): string {
-  return valor.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const base = valor.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s-]+/g, '_');
+  return base === 'fecha_de_expedicion' ? 'fecha_expedicion' : base;
 }
 
+/** `aaaa-mm-dd` o `dd/mm/aaaa` (como la muestra Excel en español) → `aaaa-mm-dd`; otro formato queda igual. */
+export function normalizarFechaCsv(valor: string): string {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(valor.trim());
+  return m ? `${m[3]}-${(m[2] ?? '').padStart(2, '0')}-${(m[1] ?? '').padStart(2, '0')}` : valor.trim();
+}
+
+const FilaImportacionSchema = TrabajadorPayloadSchema.omit({ fechaExpedicion: true });
+
 export interface ImportacionPreparada {
-  readonly validas: readonly DatosTrabajador[];
+  readonly validas: readonly FilaImportacion[];
   readonly errores: ImportacionResultado['errores'];
 }
 
@@ -127,13 +139,13 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
     return i === undefined ? '' : (fila[i] ?? '').trim();
   };
 
-  const validas: DatosTrabajador[] = [];
+  const validas: FilaImportacion[] = [];
   const erroresFila: { fila: number; cedula: string | null; mensaje: string }[] = [];
   const vistas = new Map<string, number>();
   for (const { linea, campos } of datos) {
     const tipoTexto = valor(campos, 'tipo');
     const tipo = TIPOS_TRABAJADOR.find((t) => t.toLowerCase() === tipoTexto.toLowerCase()) ?? tipoTexto;
-    const parsed = TrabajadorPayloadSchema.safeParse({
+    const parsed = FilaImportacionSchema.safeParse({
       cedula: valor(campos, 'cedula'),
       nombre: valor(campos, 'nombre'),
       cargo: valor(campos, 'cargo'),
@@ -144,13 +156,24 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
       erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: parsed.error.issues[0]?.message ?? 'Fila inválida.' });
       continue;
     }
+    // Fecha opcional: vacía no cambia la registrada; con valor, debe ser válida.
+    const fechaTexto = valor(campos, 'fecha_expedicion');
+    const fecha = fechaTexto ? FechaExpedicionSchema.safeParse(normalizarFechaCsv(fechaTexto)) : null;
+    if (fecha && !fecha.success) {
+      erroresFila.push({
+        fila: linea,
+        cedula: cedulaTexto,
+        mensaje: `Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa). ${fecha.error.issues[0]?.message ?? ''}`.trim(),
+      });
+      continue;
+    }
     const repetida = vistas.get(parsed.data.cedula);
     if (repetida !== undefined) {
       erroresFila.push({ fila: linea, cedula: parsed.data.cedula, mensaje: `Cédula repetida (ya está en la fila ${repetida}).` });
       continue;
     }
     vistas.set(parsed.data.cedula, linea);
-    validas.push(parsed.data);
+    validas.push(fecha?.success ? { ...parsed.data, fechaExpedicion: fecha.data } : parsed.data);
   }
   return { validas, errores: erroresFila };
 }
@@ -400,7 +423,14 @@ function aProgramaAdmin(programa: ProgramaEmpresa | null): ProgramaAdmin | null 
 }
 
 function aBasico(t: TrabajadorCertificado): TrabajadorBasico {
-  return { id: t.id, cedula: t.cedula, nombre: t.nombre, cargo: t.cargo, tipo: tipoValido(t.tipo) };
+  return {
+    id: t.id,
+    cedula: t.cedula,
+    nombre: t.nombre,
+    cargo: t.cargo,
+    tipo: tipoValido(t.tipo),
+    fechaExpedicion: t.fechaExpedicion,
+  };
 }
 
 export function createAdminService(deps: AdminServiceDeps): AdminService {
@@ -520,12 +550,16 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
 
     async resumen(admin) {
       const { programa: activo, curso } = await contexto(admin.empresaId);
-      const conteos = await consultas.resumen(admin.empresaId, activo?.id ?? null);
+      const [conteos, sinFechaExpedicion] = await Promise.all([
+        consultas.resumen(admin.empresaId, activo?.id ?? null),
+        trabajadores.contarSinFechaExpedicion(admin.empresaId),
+      ]);
       return {
         programa: aProgramaAdmin(activo),
         curso: aCursoAdmin(curso),
         ...conteos,
         porcentajeCumplimiento: porcentajeCumplimiento(conteos.completados, conteos.trabajadores),
+        sinFechaExpedicion,
       };
     },
 
@@ -541,6 +575,10 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         limite: porPagina,
         offset: (filtros.pagina - 1) * porPagina,
       });
+      const sinFecha = await trabajadores.idsSinFechaExpedicion(
+        admin.empresaId,
+        filas.map((f) => f.trabajadorId),
+      );
       return {
         filas: filas.map((f) => ({
           id: f.trabajadorId,
@@ -560,6 +598,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
           certificadoCodigo: f.certificadoCodigo,
           certificadoFecha: f.certificadoFecha,
           certificadoRevocado: f.certificadoRevocado,
+          sinFechaExpedicion: sinFecha.has(f.trabajadorId),
         })),
         total,
         pagina: filtros.pagina,

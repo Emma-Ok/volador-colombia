@@ -9,8 +9,8 @@ import {
   type Actividad,
 } from '@volador/shared';
 import { z } from 'zod';
-import type { Db } from '../db/supabase.ts';
-import type { Tables } from '../db/database.types.ts';
+import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from '../db/supabase.ts';
+import type { Tables, TablesUpdate } from '../db/database.types.ts';
 import { errores } from '../lib/errors.ts';
 import type {
   AdminSesionesRepository,
@@ -19,6 +19,9 @@ import type {
   AuditoriaRepository,
   CodigoCorreoRepository,
   ConsultasAdminRepository,
+  DatosTrabajador,
+  EnlacesAdminRepository,
+  FilaImportacion,
   FilaCumplimiento,
   IdentificacionConTrabajador,
   IdentificacionGuardada,
@@ -68,10 +71,31 @@ async function todasLasPaginas<T>(leer: (desde: number, hasta: number) => Promis
   }
 }
 
-const TRABAJADOR_COLUMNAS = 'id, empresa_id, nombre, cedula, cargo, tipo' as const;
+const TRABAJADOR_COLUMNAS = 'id, empresa_id, nombre, cedula, cargo, tipo, fecha_expedicion' as const;
 
-function toTrabajador(row: Pick<Tables<'trabajadores'>, 'id' | 'empresa_id' | 'nombre' | 'cedula' | 'cargo' | 'tipo'>): TrabajadorCertificado {
-  return { id: row.id, empresaId: row.empresa_id, nombre: row.nombre, cedula: row.cedula, cargo: row.cargo, tipo: row.tipo };
+function toTrabajador(
+  row: Pick<Tables<'trabajadores'>, 'id' | 'empresa_id' | 'nombre' | 'cedula' | 'cargo' | 'tipo' | 'fecha_expedicion'>,
+): TrabajadorCertificado {
+  return {
+    id: row.id,
+    empresaId: row.empresa_id,
+    nombre: row.nombre,
+    cedula: row.cedula,
+    cargo: row.cargo,
+    tipo: row.tipo,
+    fechaExpedicion: row.fecha_expedicion,
+  };
+}
+
+/** Campos del dominio → columnas de `trabajadores` (solo los presentes). */
+function aColumnasTrabajador(datos: Partial<DatosTrabajador>): TablesUpdate<'trabajadores'> {
+  const fila: TablesUpdate<'trabajadores'> = {};
+  if (datos.cedula !== undefined) fila.cedula = datos.cedula;
+  if (datos.nombre !== undefined) fila.nombre = datos.nombre;
+  if (datos.cargo !== undefined) fila.cargo = datos.cargo;
+  if (datos.tipo !== undefined) fila.tipo = datos.tipo;
+  if (datos.fechaExpedicion !== undefined) fila.fecha_expedicion = datos.fechaExpedicion;
+  return fila;
 }
 
 const CURSO_COLUMNAS =
@@ -163,17 +187,17 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
     async findByEmpresaYCedula(empresaId, cedula) {
       const { data, error } = await db
         .from('trabajadores')
-        .select('id, empresa_id, nombre')
+        .select('id, empresa_id, nombre, fecha_expedicion')
         .eq('empresa_id', empresaId)
         .eq('cedula', cedula)
         .maybeSingle();
       if (error) fallo('trabajadores.findByEmpresaYCedula', error);
-      return data && { id: data.id, empresaId: data.empresa_id, nombre: data.nombre };
+      return data && { id: data.id, empresaId: data.empresa_id, nombre: data.nombre, fechaExpedicion: data.fecha_expedicion };
     },
     async findParaCertificado(trabajadorId) {
       const { data, error } = await db
         .from('trabajadores')
-        .select('id, empresa_id, nombre, cedula, cargo, tipo')
+        .select(TRABAJADOR_COLUMNAS)
         .eq('id', trabajadorId)
         .maybeSingle();
       if (error) fallo('trabajadores.findParaCertificado', error);
@@ -192,7 +216,14 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
     async crear(empresaId, datos) {
       const { data, error } = await db
         .from('trabajadores')
-        .insert({ empresa_id: empresaId, ...datos })
+        .insert({
+          empresa_id: empresaId,
+          cedula: datos.cedula,
+          nombre: datos.nombre,
+          cargo: datos.cargo,
+          tipo: datos.tipo,
+          fecha_expedicion: datos.fechaExpedicion,
+        })
         .select(TRABAJADOR_COLUMNAS)
         .single();
       if (error?.code === UNIQUE_VIOLATION) return 'cedula_duplicada';
@@ -202,7 +233,7 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
     async actualizar(id, empresaId, cambios) {
       const { data, error } = await db
         .from('trabajadores')
-        .update(cambios)
+        .update(aColumnasTrabajador(cambios))
         .eq('id', id)
         .eq('empresa_id', empresaId)
         .select(TRABAJADOR_COLUMNAS)
@@ -225,11 +256,37 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
       return new Set(filas.map((f) => f.cedula));
     },
     async upsertMuchos(empresaId, filas) {
-      for (let i = 0; i < filas.length; i += 500) {
-        const lote = filas.slice(i, i + 500).map((f) => ({ empresa_id: empresaId, ...f }));
-        const { error } = await db.from('trabajadores').upsert(lote, { onConflict: 'empresa_id,cedula' });
-        if (error) fallo('trabajadores.upsertMuchos', error);
+      // Dos grupos: un upsert en bloque pone en NULL las columnas que faltan en una fila, y una fila sin fecha
+      // no debe borrar la fecha que ya estaba.
+      const base = (f: FilaImportacion) => ({ empresa_id: empresaId, cedula: f.cedula, nombre: f.nombre, cargo: f.cargo, tipo: f.tipo });
+      const conFecha = filas.flatMap((f) => (f.fechaExpedicion ? [{ ...base(f), fecha_expedicion: f.fechaExpedicion }] : []));
+      const sinFecha = filas.filter((f) => !f.fechaExpedicion).map(base);
+      for (const grupo of [conFecha, sinFecha]) {
+        for (let i = 0; i < grupo.length; i += 500) {
+          const { error } = await db.from('trabajadores').upsert(grupo.slice(i, i + 500), { onConflict: 'empresa_id,cedula' });
+          if (error) fallo('trabajadores.upsertMuchos', error);
+        }
       }
+    },
+    async idsSinFechaExpedicion(empresaId, ids) {
+      if (ids.length === 0) return new Set<string>();
+      const { data, error } = await db
+        .from('trabajadores')
+        .select('id')
+        .eq('empresa_id', empresaId)
+        .in('id', [...ids])
+        .is('fecha_expedicion', null);
+      if (error) fallo('trabajadores.idsSinFechaExpedicion', error);
+      return new Set(data.map((f) => f.id));
+    },
+    async contarSinFechaExpedicion(empresaId) {
+      const { count, error } = await db
+        .from('trabajadores')
+        .select('id', { count: 'exact', head: true })
+        .eq('empresa_id', empresaId)
+        .is('fecha_expedicion', null);
+      if (error) fallo('trabajadores.contarSinFechaExpedicion', error);
+      return count ?? 0;
     },
   };
 }
@@ -835,8 +892,14 @@ function adminSesionesRepository(db: Db): AdminSesionesRepository {
 
 function loginEventosRepository(db: Db): LoginEventosRepository {
   return {
-    async registrarFallo(claveHash, momento) {
-      const { error } = await db.from('login_eventos').insert({ clave_hash: claveHash, created_at: momento });
+    async registrarFallo({ claveHash, cedulaHash, cedulaMascara, motivo }, momento) {
+      const { error } = await db.from('login_eventos').insert({
+        clave_hash: claveHash,
+        cedula_hash: cedulaHash,
+        cedula_mascara: cedulaMascara,
+        motivo,
+        created_at: momento,
+      });
       if (error) fallo('loginEventos.registrarFallo', error);
       const limite = new Date(new Date(momento).getTime() - 24 * 60 * 60 * 1000).toISOString();
       const purga = await db.from('login_eventos').delete().lt('created_at', limite);
@@ -849,6 +912,15 @@ function loginEventosRepository(db: Db): LoginEventosRepository {
         .eq('clave_hash', claveHash)
         .gte('created_at', desde);
       if (error) fallo('loginEventos.contarFallosDesde', error);
+      return count ?? 0;
+    },
+    async contarFallosCedulaDesde(cedulaHash, desde) {
+      const { count, error } = await db
+        .from('login_eventos')
+        .select('id', { count: 'exact', head: true })
+        .eq('cedula_hash', cedulaHash)
+        .gte('created_at', desde);
+      if (error) fallo('loginEventos.contarFallosCedulaDesde', error);
       return count ?? 0;
     },
   };
@@ -873,17 +945,65 @@ function otpEventosRepository(db: Db): OtpEventosRepository {
   };
 }
 
-/**
- * Código al correo con Supabase Auth (OTP por email). Cada llamada usa un cliente propio (`clienteAuth`): la
- * sesión que crea `verifyOtp` no debe quedar en el cliente de la service role. Después se revoca: la identidad
- * del admin es la cookie `sst_admin`, no una sesión de Supabase.
- */
-function codigoCorreoRepository(db: Db, clienteAuth: () => Db): CodigoCorreoRepository {
+type ClienteAuth = (almacen?: AlmacenAuth) => Db;
+
+/** Almacén en memoria para una sola llamada PKCE. */
+function almacenEnMemoria(inicial: Readonly<Record<string, string>> = {}): AlmacenAuth & { valores: Map<string, string> } {
+  const valores = new Map(Object.entries(inicial));
   return {
-    async enviar(email) {
-      const { error } = await clienteAuth().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-      // Sin el correo en el log (dato personal).
-      if (error) console.error(`[auth] signInWithOtp: ${error.status ?? ''} ${error.code ?? ''} ${error.message}`);
+    valores,
+    getItem: (key) => valores.get(key) ?? null,
+    setItem: (key, value) => {
+      valores.set(key, value);
+    },
+    removeItem: (key) => {
+      valores.delete(key);
+    },
+  };
+}
+
+/** supabase-js guarda cada valor como JSON (`"<verificador>"`). */
+function leerVerificador(crudo: string | null | undefined): string | null {
+  if (!crudo) return null;
+  try {
+    const valor: unknown = JSON.parse(crudo);
+    return typeof valor === 'string' && valor.length >= 43 ? valor : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Código y enlace al correo con Supabase Auth (OTP por email, flujo PKCE). Cada llamada usa un cliente propio
+ * (`clienteAuth`): la sesión que crea Supabase no debe quedar en el cliente de la service role. Después se revoca:
+ * la identidad del admin es la cookie `sst_admin`, no una sesión de Supabase. Nada de esto se escribe en el log
+ * (ni el correo, ni el código, ni el verificador).
+ */
+function codigoCorreoRepository(db: Db, clienteAuth: ClienteAuth): CodigoCorreoRepository {
+  const cerrarSesionSupabase = async (accessToken: string, origen: string) => {
+    const salida = await db.auth.admin.signOut(accessToken, 'local');
+    if (salida.error) console.error(`[auth] signOut tras ${origen}: ${salida.error.message}`);
+  };
+
+  return {
+    async enviar(email, redirectTo) {
+      const almacen = almacenEnMemoria();
+      const { error } = await clienteAuth(almacen).auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true, emailRedirectTo: redirectTo },
+      });
+      if (error) {
+        // Sin el correo en el log (dato personal).
+        console.error(`[auth] signInWithOtp: ${error.status ?? ''} ${error.code ?? ''} ${error.message}`);
+        return null;
+      }
+      // supabase-js deja el verificador en `<storageKey>-code-verifier` (y en una ranura por flujo).
+      const codeVerifier = leerVerificador(almacen.valores.get(`${CLAVE_ALMACEN_AUTH}-code-verifier`));
+      if (!codeVerifier) {
+        console.error('[auth] signInWithOtp sin verificador PKCE: el enlace del correo no se podrá canjear');
+        return null;
+      }
+      return { codeVerifier };
     },
     async verificar(email, codigo) {
       const { data, error } = await clienteAuth().auth.verifyOtp({ email, token: codigo, type: 'email' });
@@ -891,9 +1011,41 @@ function codigoCorreoRepository(db: Db, clienteAuth: () => Db): CodigoCorreoRepo
         if (error && (error.status ?? 0) >= 500) console.error(`[auth] verifyOtp: ${error.status} ${error.message}`);
         return false;
       }
-      const salida = await db.auth.admin.signOut(data.session.access_token, 'local');
-      if (salida.error) console.error(`[auth] signOut tras verifyOtp: ${salida.error.message}`);
+      await cerrarSesionSupabase(data.session.access_token, 'verifyOtp');
       return true;
+    },
+    async canjearEnlace(code, codeVerifier) {
+      const almacen = almacenEnMemoria({ [`${CLAVE_ALMACEN_AUTH}-code-verifier`]: JSON.stringify(codeVerifier) });
+      const { data, error } = await clienteAuth(almacen).auth.exchangeCodeForSession(code);
+      if (error || !data.session) {
+        if (error && (error.status ?? 0) >= 500) console.error(`[auth] exchangeCodeForSession: ${error.status} ${error.message}`);
+        return null;
+      }
+      await cerrarSesionSupabase(data.session.access_token, 'exchangeCodeForSession');
+      return data.user.email?.toLowerCase() ?? null;
+    },
+  };
+}
+
+function enlacesAdminRepository(db: Db): EnlacesAdminRepository {
+  return {
+    async crear({ id, email, codeVerifier, expiresAt }, ahora) {
+      const { error } = await db.from('admin_enlaces').insert({ id, email, code_verifier: codeVerifier, expires_at: expiresAt });
+      if (error) fallo('enlacesAdmin.crear', error);
+      const purga = await db.from('admin_enlaces').delete().lt('expires_at', ahora);
+      if (purga.error) console.error(`[db] enlacesAdmin.purga: ${purga.error.code} ${purga.error.message}`);
+    },
+    async consumir(id, ahora) {
+      // DELETE … RETURNING: si dos peticiones llegan a la vez, solo una recibe la fila.
+      const { data, error } = await db
+        .from('admin_enlaces')
+        .delete()
+        .eq('id', id)
+        .gt('expires_at', ahora)
+        .select('email, code_verifier')
+        .maybeSingle();
+      if (error) fallo('enlacesAdmin.consumir', error);
+      return data && { email: data.email, codeVerifier: data.code_verifier };
     },
   };
 }
@@ -1208,7 +1360,7 @@ function programasRepository(db: Db, ahora: () => Date = () => new Date()): Prog
   };
 }
 
-export function createSupabaseRepositories(db: Db, clienteAuth: () => Db): Repositories {
+export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Repositories {
   return {
     empresas: empresasRepository(db),
     trabajadores: trabajadoresRepository(db),
@@ -1224,6 +1376,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: () => Db): Repos
     otpEventos: otpEventosRepository(db),
     loginEventos: loginEventosRepository(db),
     codigoCorreo: codigoCorreoRepository(db, clienteAuth),
+    enlacesAdmin: enlacesAdminRepository(db),
     auditoria: auditoriaRepository(db),
     consultasAdmin: consultasAdminRepository(db),
     programas: programasRepository(db),

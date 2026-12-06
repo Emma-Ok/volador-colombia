@@ -24,6 +24,11 @@ export interface Services {
 export interface ServicesConfig {
   /** URL pública del portal (QR de verificación del certificado). */
   readonly publicSiteUrl: string;
+  /**
+   * Clave del HMAC de la cédula en `login_eventos` (límite de fallos por cédula sin guardarla). En el Worker, la
+   * service role: secreta y ya configurada en cada ambiente (si rota, los contadores de 15 min empiezan de cero).
+   */
+  readonly claveHmacLogin: string;
   /** Descarga de imágenes del certificado (logo y firmas). */
   readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
   readonly ahora?: () => Date;
@@ -61,6 +66,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       trabajadores: repos.trabajadores,
       sesiones: repos.sesiones,
       loginEventos: repos.loginEventos,
+      claveHmacLogin: config.claveHmacLogin,
       ahora,
     }),
     cursos: createCursosService({ cursos: repos.cursos, progreso }),
@@ -86,8 +92,10 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       adminSesiones: repos.adminSesiones,
       otpEventos: repos.otpEventos,
       codigoCorreo: repos.codigoCorreo,
+      enlacesAdmin: repos.enlacesAdmin,
       auditoria: repos.auditoria,
       ahora,
+      publicSiteUrl: config.publicSiteUrl,
     }),
     admin: createAdminService({
       cursos: repos.cursos,

@@ -5,7 +5,7 @@
  * En el navegador: `import type` de estos tipos (sin cargar zod).
  */
 import { z } from 'zod';
-import { CedulaSchema } from './capacitacion.ts';
+import { CedulaSchema, FechaExpedicionSchema } from './capacitacion.ts';
 import { IdentificacionResumenSchema } from './peligros.ts';
 import {
   CATEGORIAS_PELIGRO,
@@ -25,7 +25,7 @@ export const EmailAdminSchema = z
   .max(254, 'El correo no es válido.')
   .pipe(z.email('Escribe un correo válido.'));
 
-export const SolicitarCodigoPayloadSchema = z.object({ email: EmailAdminSchema });
+export const SolicitarCodigoPayloadSchema = z.object({ email: EmailAdminSchema }).strict();
 export type SolicitarCodigoPayload = z.input<typeof SolicitarCodigoPayloadSchema>;
 
 export const VerificarCodigoPayloadSchema = z.object({
@@ -34,8 +34,20 @@ export const VerificarCodigoPayloadSchema = z.object({
     .string()
     .transform((value) => value.replace(/\s/g, ''))
     .pipe(z.string().regex(/^\d{6,10}$/, 'Escribe el código de 6 dígitos que te llegó al correo.')),
-});
+}).strict();
 export type VerificarCodigoPayload = z.input<typeof VerificarCodigoPayloadSchema>;
+
+/**
+ * Canje del enlace del correo (PKCE). `solicitud`: id que viaja en la URL de retorno; `code`: código de
+ * autorización que agrega Supabase Auth. Sin más campos (ningún destino de redirección viaja aquí).
+ */
+export const ConfirmarEnlacePayloadSchema = z
+  .object({
+    solicitud: z.uuid(),
+    code: z.string().regex(/^[A-Za-z0-9-]{8,128}$/),
+  })
+  .strict();
+export type ConfirmarEnlacePayload = z.infer<typeof ConfirmarEnlacePayloadSchema>;
 
 /** Respuesta de "solicitar código": la misma exista o no el correo (no revela quién es admin). */
 export const SolicitudCodigoSchema = z.object({ enviado: z.literal(true) });
@@ -88,6 +100,8 @@ export const ResumenAdminSchema = z.object({
   certificadosRevocados: z.number().int().min(0),
   /** Completados / trabajadores × 100 (0 si no hay trabajadores), con un decimal. */
   porcentajeCumplimiento: z.number().min(0).max(100),
+  /** Trabajadores sin fecha de expedición registrada: no pueden ingresar hasta que se cargue. */
+  sinFechaExpedicion: z.number().int().min(0),
 });
 export type ResumenAdmin = z.infer<typeof ResumenAdminSchema>;
 
@@ -128,6 +142,8 @@ export const TrabajadorFilaSchema = z.object({
   /** `aaaa-mm-dd` (Bogotá). */
   certificadoFecha: z.string().nullable(),
   certificadoRevocado: z.boolean(),
+  /** Sin fecha de expedición: no puede ingresar (la lista lo marca). La fecha nunca viaja en la lista. */
+  sinFechaExpedicion: z.boolean(),
 });
 export type TrabajadorFila = z.infer<typeof TrabajadorFilaSchema>;
 
@@ -147,6 +163,8 @@ export const TrabajadorBasicoSchema = z.object({
   nombre: z.string(),
   cargo: z.string().nullable(),
   tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+  /** `aaaa-mm-dd`; `null` = no registrada (el trabajador no puede ingresar). Solo en el detalle y el formulario. */
+  fechaExpedicion: z.string().nullable(),
 });
 export type TrabajadorBasico = z.infer<typeof TrabajadorBasicoSchema>;
 
@@ -226,19 +244,24 @@ export const TrabajadorPayloadSchema = z.object({
   nombre: NombreSchema,
   cargo: CargoSchema,
   tipo: TipoSchema,
+  /** Obligatoria: sin ella el trabajador no puede ingresar. */
+  fechaExpedicion: FechaExpedicionSchema,
 });
 export type TrabajadorPayload = z.input<typeof TrabajadorPayloadSchema>;
 export type TrabajadorPayloadValidado = z.output<typeof TrabajadorPayloadSchema>;
 
 /** PATCH: solo los campos que cambian (al menos uno). */
 export const TrabajadorCambiosSchema = z
-  .object({ cedula: CedulaSchema, nombre: NombreSchema, cargo: CargoSchema, tipo: TipoSchema })
+  .object({ cedula: CedulaSchema, nombre: NombreSchema, cargo: CargoSchema, tipo: TipoSchema, fechaExpedicion: FechaExpedicionSchema })
   .partial()
   .refine((cambios) => Object.values(cambios).some((value) => value !== undefined), 'No hay cambios para guardar.');
 export type TrabajadorCambios = z.input<typeof TrabajadorCambiosSchema>;
 
 export const ImportarPayloadSchema = z.object({
-  /** Contenido del CSV (UTF-8): encabezado `cedula,nombre,cargo,tipo` (separador `,` o `;`). */
+  /**
+   * Contenido del CSV (UTF-8): encabezado `cedula,nombre,cargo,tipo[,fecha_expedicion]` (separador `,` o `;`).
+   * `fecha_expedicion` (`aaaa-mm-dd` o `dd/mm/aaaa`) es opcional: vacía no borra la que ya estaba.
+   */
   csv: z.string().min(1, 'El archivo está vacío.').max(1_000_000, 'El archivo es demasiado grande (máx. 1 MB).'),
 });
 export type ImportarPayload = z.infer<typeof ImportarPayloadSchema>;

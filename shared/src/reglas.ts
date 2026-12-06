@@ -15,6 +15,8 @@ export const REGLAS_PROGRESO = {
   sesionHoras: 12,
   /** Logins fallidos por IP dentro de la ventana antes de responder 429 (anti enumeración de cédulas). */
   maxFallosLogin: 10,
+  /** Logins fallidos por cédula dentro de la ventana (cualquier IP) antes de responder 429. */
+  maxFallosLoginCedula: 5,
   ventanaLoginMinutos: 15,
 } as const;
 
@@ -111,6 +113,8 @@ export const REGLAS_ADMIN = {
   /** Códigos equivocados por correo dentro de la ventana. */
   maxFallosCodigo: 5,
   ventanaMinutos: 15,
+  /** Vigencia de una solicitud de enlace al correo (la misma del enlace en Supabase Auth: 1 h). */
+  enlaceMinutos: 60,
   porPagina: 20,
   /** Filas por importación CSV. */
   maxFilasCsv: 2000,
@@ -119,6 +123,12 @@ export const REGLAS_ADMIN = {
 /** Ruta de ingreso del trabajador (destino del QR de acceso: `?empresa=CODIGO`). Los QR antiguos
  * (`/sst/capacitacion/ingresar`) llegan aquí por una redirección 301. */
 export const RUTA_INGRESO_TRABAJADOR = '/sst/ingresar';
+
+/**
+ * Destino del enlace del correo del admin (Supabase Auth redirige aquí con `?solicitud=<id>&code=<auth_code>`).
+ * Es fijo: `emailRedirectTo = ${PUBLIC_SITE_URL}${RUTA_CONFIRMAR_ENLACE_ADMIN}?solicitud=<id>`.
+ */
+export const RUTA_CONFIRMAR_ENLACE_ADMIN = '/admin/auth/confirmar';
 
 export const ESTADOS_TRABAJADOR = ['sin_iniciar', 'en_progreso', 'completado'] as const;
 export type EstadoTrabajador = (typeof ESTADOS_TRABAJADOR)[number];
@@ -149,6 +159,8 @@ function conQuery(path: string, filtros: FiltrosTrabajadoresQuery): string {
 export const API_ADMIN = {
   solicitarCodigo: '/api/admin/login/solicitar',
   verificarCodigo: '/api/admin/login/verificar',
+  /** POST `{solicitud, code}`: canjea el enlace del correo (lo llama la página `/admin/auth/confirmar`). */
+  confirmarEnlace: '/api/admin/login/enlace',
   logout: '/api/admin/logout',
   me: '/api/admin/me',
   resumen: '/api/admin/resumen',

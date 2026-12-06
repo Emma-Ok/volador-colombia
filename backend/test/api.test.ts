@@ -16,6 +16,7 @@ import {
   crearRepositoriosEnMemoria,
   relojEn,
   respuestasPara,
+  fechaDe,
 } from './fakes.ts';
 
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
@@ -35,7 +36,7 @@ function montar() {
 }
 
 async function login(request: ReturnType<typeof montar>['request'], cedula = '123.456.789') {
-  const res = await request('/api/sst/login', json({ cedula, codigoEmpresa: ' volador ' }));
+  const res = await request('/api/sst/login', json({ cedula, fechaExpedicion: fechaDe(cedula), codigoEmpresa: ' volador ' }));
   const setCookie = res.headers.get('set-cookie') ?? '';
   return { res, setCookie, cookie: setCookie.split(';')[0] ?? '' };
 }
@@ -55,21 +56,12 @@ describe('API /api/sst', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('login: 404 con el mensaje para quien no está registrado', async () => {
-    const { request } = montar();
-    const res = await request('/api/sst/login', json({ cedula: '987654321', codigoEmpresa: CODIGO }));
-    expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({
-      error: { code: 'no_registrado', message: 'No estás registrado, contacta al responsable SST' },
-    });
-  });
-
   it('login: 415 si no es JSON (sin CSRF por formularios de otro sitio)', async () => {
     const { request } = montar();
     const res = await request('/api/sst/login', {
       method: 'POST',
       headers: { 'content-type': 'text/plain' },
-      body: JSON.stringify({ cedula: CEDULA, codigoEmpresa: CODIGO }),
+      body: JSON.stringify({ cedula: CEDULA, fechaExpedicion: fechaDe(CEDULA), codigoEmpresa: CODIGO }),
     });
     expect(res.status).toBe(415);
   });

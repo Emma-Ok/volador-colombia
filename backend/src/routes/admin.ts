@@ -1,4 +1,5 @@
 import {
+  ConfirmarEnlacePayloadSchema,
   FiltrosTrabajadoresSchema,
   ImportarPayloadSchema,
   RevocarPayloadSchema,
@@ -32,6 +33,7 @@ function soloDefinidos(cambios: { [K in keyof DatosTrabajador]?: DatosTrabajador
   if (cambios.nombre !== undefined) limpio.nombre = cambios.nombre;
   if (cambios.cargo !== undefined) limpio.cargo = cambios.cargo;
   if (cambios.tipo !== undefined) limpio.tipo = cambios.tipo;
+  if (cambios.fechaExpedicion !== undefined) limpio.fechaExpedicion = cambios.fechaExpedicion;
   return limpio;
 }
 
@@ -50,6 +52,17 @@ export const adminRoutes = new Hono<AppEnv>()
   .post('/login/verificar', async (c) => {
     const { email, codigo } = await leerJson(c, VerificarCodigoPayloadSchema);
     const { token, expiresAt, sesion } = await c.var.services.adminAuth.verificarCodigo(email, codigo);
+    escribirCookieAdmin(c, token, expiresAt);
+    return c.json(c.var.services.admin.me(sesion));
+  })
+
+  /**
+   * Canje del enlace del correo (lo llama la página `/admin/auth/confirmar` por el Service Binding). Misma cookie
+   * que el código. La respuesta no lleva ningún destino: la página siempre lleva a `/admin`.
+   */
+  .post('/login/enlace', async (c) => {
+    const { solicitud, code } = await leerJson(c, ConfirmarEnlacePayloadSchema);
+    const { token, expiresAt, sesion } = await c.var.services.adminAuth.confirmarEnlace(solicitud, code);
     escribirCookieAdmin(c, token, expiresAt);
     return c.json(c.var.services.admin.me(sesion));
   })

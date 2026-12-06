@@ -22,6 +22,8 @@ import {
   crearRepositoriosEnMemoria,
   relojEn,
   respuestasPara,
+  FECHA,
+  fechaDe,
 } from './fakes.ts';
 
 /**
@@ -48,7 +50,7 @@ function montar() {
   const cookieDe = (res: Response) => (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
   async function loginTrabajador(cedula: string, codigoEmpresa: string) {
-    return cookieDe(await request('/api/sst/login', json({ cedula, codigoEmpresa })));
+    return cookieDe(await request('/api/sst/login', json({ cedula, fechaExpedicion: fechaDe(cedula), codigoEmpresa })));
   }
   async function loginAdmin(email: string) {
     await request('/api/admin/login/solicitar', json({ email }));
@@ -216,14 +218,20 @@ describe('Endurecimiento de entradas', () => {
     const m = montar();
     const ip = { 'cf-connecting-ip': '203.0.113.7' };
     for (let i = 0; i < REGLAS_PROGRESO.maxFallosLogin; i++) {
-      const res = await m.request('/api/sst/login', json({ cedula: String(900000 + i), codigoEmpresa: CODIGO }, undefined, 'POST', ip));
-      expect(res.status).toBe(404);
+      const res = await m.request(
+        '/api/sst/login',
+        json({ cedula: String(900000 + i), fechaExpedicion: FECHA, codigoEmpresa: CODIGO }, undefined, 'POST', ip),
+      );
+      expect(res.status).toBe(401);
     }
-    const bloqueado = await m.request('/api/sst/login', json({ cedula: CEDULA, codigoEmpresa: CODIGO }, undefined, 'POST', ip));
+    const bloqueado = await m.request('/api/sst/login', json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: CODIGO }, undefined, 'POST', ip));
     expect(bloqueado.status).toBe(429);
     expect(bloqueado.headers.get('set-cookie')).toBeNull();
     // Otra IP no queda bloqueada.
-    const otraIp = await m.request('/api/sst/login', json({ cedula: CEDULA, codigoEmpresa: CODIGO }, undefined, 'POST', { 'cf-connecting-ip': '198.51.100.2' }));
+    const otraIp = await m.request(
+      '/api/sst/login',
+      json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: CODIGO }, undefined, 'POST', { 'cf-connecting-ip': '198.51.100.2' }),
+    );
     expect(otraIp.status).toBe(200);
   });
 
