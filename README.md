@@ -14,19 +14,23 @@ navegador ──► volador-colombia (Astro)  ── /api/* ──► Service Bi
               páginas estáticas + SSR                                         service role (solo aquí)
 ```
 
-## Capacitación del trabajador (Fase 1)
+## Capacitación del trabajador (Fases 1 y 2)
 
 1. El trabajador escanea el QR → `/sst/capacitacion/ingresar?empresa=VOLADOR` e ingresa su cédula.
 2. Ve el video del curso: no puede adelantar ni cambiar la velocidad; puede retroceder y reanuda donde quedó.
 3. Cada 10 s de reproducción real (y al pausar, terminar u ocultar la página) el reproductor reporta los segundos
    vistos; el servidor valida (anti-trampa) y calcula el %.
-4. Al alcanzar el mínimo (95 %) se habilita el paso 2 (Evaluación: "Próximamente").
+4. Al alcanzar el mínimo (95 %) se habilita el paso 2: evaluación de 10 preguntas elegidas al azar (aprueba con 8,
+   máx. 3 intentos; al agotarlos debe volver a ver el video y recibe 3 intentos nuevos). Califica el servidor.
+5. Paso 3 (identificación de peligros) "No aplica / Próximamente" (Fase 3; `cursos.requiere_peligros = false`).
+6. Paso 4: certificado PDF automático (A4 horizontal) con QR a `/verificar/<codigo>`, página pública sin login.
 
 ## Requisitos
 
 - Node ≥ 22.23.4 y pnpm (versión fijada en `packageManager`; `corepack enable` la activa. Desde Node 25 Corepack
   no viene incluido: `npm install -g corepack` una vez).
-- `backend/.dev.vars` con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (copia `backend/.dev.vars.example`).
+- `backend/.dev.vars` con `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `PUBLIC_SITE_URL=http://localhost:4321`
+  (copia `backend/.dev.vars.example`).
   La clave es la **secret key** del proyecto (`sb_secret_…`) o la `service_role` (JWT `eyJ…`), de
   Supabase → Project Settings → API Keys. No es la contraseña de la base de datos.
 
