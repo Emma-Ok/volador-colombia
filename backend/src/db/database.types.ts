@@ -23,6 +23,7 @@ export type Database = {
           curso_id: string | null
           depende_de: string | null
           descripcion: string | null
+          formato_id: string | null
           id: string
           obligatoria: boolean
           orden: number
@@ -37,6 +38,7 @@ export type Database = {
           curso_id?: string | null
           depende_de?: string | null
           descripcion?: string | null
+          formato_id?: string | null
           id?: string
           obligatoria?: boolean
           orden: number
@@ -50,6 +52,7 @@ export type Database = {
           curso_id?: string | null
           depende_de?: string | null
           descripcion?: string | null
+          formato_id?: string | null
           id?: string
           obligatoria?: boolean
           orden?: number
@@ -58,6 +61,13 @@ export type Database = {
           titulo?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "actividades_formato_id_fkey"
+            columns: ["formato_id"]
+            isOneToOne: false
+            referencedRelation: "formatos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "actividades_curso_id_fkey"
             columns: ["curso_id"]
@@ -169,6 +179,7 @@ export type Database = {
           empresa_id: string
           id: string
           nombre: string | null
+          rol: string
         }
         ComputedFields: never
         Insert: {
@@ -178,6 +189,7 @@ export type Database = {
           empresa_id: string
           id?: string
           nombre?: string | null
+          rol?: string
         }
         Update: {
           activo?: boolean
@@ -186,6 +198,7 @@ export type Database = {
           empresa_id?: string
           id?: string
           nombre?: string | null
+          rol?: string
         }
         Relationships: [
           {
@@ -420,6 +433,109 @@ export type Database = {
           responsable_sst?: string | null
         }
         Relationships: []
+      }
+      formatos: {
+        Row: {
+          activo: boolean
+          codigo: string
+          created_at: string
+          empresa_id: string
+          esquema: NonNullable<Json>
+          fecha_version: string
+          id: string
+          proceso: string
+          titulo: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          codigo: string
+          created_at?: string
+          empresa_id: string
+          esquema: NonNullable<Json>
+          fecha_version: string
+          id?: string
+          proceso: string
+          titulo: string
+          version: string
+        }
+        Update: {
+          activo?: boolean
+          codigo?: string
+          created_at?: string
+          empresa_id?: string
+          esquema?: NonNullable<Json>
+          fecha_version?: string
+          id?: string
+          proceso?: string
+          titulo?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "formatos_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      formatos_respuestas: {
+        Row: {
+          datos: NonNullable<Json>
+          enviado_at: string
+          firma_path: string
+          formato_id: string
+          hash_sha256: string
+          id: string
+          ip_hash: string
+          pdf_path: string
+          trabajador_id: string
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          datos: NonNullable<Json>
+          enviado_at?: string
+          firma_path: string
+          formato_id: string
+          hash_sha256: string
+          id?: string
+          ip_hash: string
+          pdf_path: string
+          trabajador_id: string
+          user_agent?: string | null
+        }
+        Update: {
+          datos?: NonNullable<Json>
+          enviado_at?: string
+          firma_path?: string
+          formato_id?: string
+          hash_sha256?: string
+          id?: string
+          ip_hash?: string
+          pdf_path?: string
+          trabajador_id?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "formatos_respuestas_formato_id_fkey"
+            columns: ["formato_id"]
+            isOneToOne: false
+            referencedRelation: "formatos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "formatos_respuestas_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       identificacion_items: {
         Row: {
@@ -963,6 +1079,7 @@ export type Database = {
           empresa_id: string
           fecha_expedicion: string | null
           id: string
+          modalidad_vinculacion: string | null
           nombre: string
           tipo: string | null
         }
@@ -974,6 +1091,7 @@ export type Database = {
           empresa_id: string
           fecha_expedicion?: string | null
           id?: string
+          modalidad_vinculacion?: string | null
           nombre: string
           tipo?: string | null
         }
@@ -984,6 +1102,7 @@ export type Database = {
           empresa_id?: string
           fecha_expedicion?: string | null
           id?: string
+          modalidad_vinculacion?: string | null
           nombre?: string
           tipo?: string | null
         }
@@ -1029,6 +1148,7 @@ export type Database = {
           p_buscar?: string
           p_empresa_id: string
           p_estado?: string
+          p_formatos_pendientes?: boolean
           p_limite?: number
           p_offset?: number
           p_programa_id: string

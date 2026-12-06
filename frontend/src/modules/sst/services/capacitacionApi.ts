@@ -1,4 +1,5 @@
 import type {
+  EnviarFormatoPayload,
   EnviarRespuestasPayload,
   HeartbeatPayload,
   IdentificacionPayload,
@@ -7,8 +8,10 @@ import type {
   ProgramaTrabajador,
   ProgresoVideo,
   RegistroPeligrosResultado,
+  ResultadoEnvioFormato,
   ResultadoIntento,
   SesionTrabajador,
+  VistaPreviaFormatoPayload,
 } from '@volador/shared';
 import { API_SST } from '@volador/shared/reglas';
 import {
@@ -17,6 +20,7 @@ import {
   isProgramaTrabajador,
   isProgresoVideo,
   isRegistroPeligrosResultado,
+  isResultadoEnvioFormato,
   isResultadoIntento,
   isSesionTrabajador,
 } from '@modules/sst/lib/capacitacion';
@@ -91,4 +95,26 @@ export function enviarRespuestas(payload: EnviarRespuestasPayload): Promise<ApiR
 /** Se guarda una sola vez; si con ella el programa queda completo, el servidor emite el certificado. */
 export function registrarPeligros(payload: IdentificacionPayload): Promise<ApiResult<RegistroPeligrosResultado>> {
   return send(API_SST.peligros(payload.cursoId), postJson(payload), isRegistroPeligrosResultado);
+}
+
+/** Envía el formato firmado (queda inmutable). Si con él el programa queda completo, trae el certificado. */
+export function enviarFormato(actividadId: string, payload: EnviarFormatoPayload): Promise<ApiResult<ResultadoEnvioFormato>> {
+  return send(API_SST.formatoEnviar(actividadId), postJson(payload), isResultadoEnvioFormato);
+}
+
+/** PDF de vista previa (no se guarda). */
+export async function vistaPreviaFormato(actividadId: string, payload: VistaPreviaFormatoPayload): Promise<ApiResult<Blob>> {
+  let response: Response;
+  try {
+    response = await fetch(API_SST.formatoVistaPrevia(actividadId), { credentials: 'same-origin', ...postJson(payload) });
+  } catch {
+    return { ok: false, status: 0, code: 'sin_red', message: '' };
+  }
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    return isApiError(body)
+      ? { ok: false, status: response.status, code: body.error.code, message: body.error.message }
+      : { ok: false, status: response.status, code: 'respuesta_invalida', message: '' };
+  }
+  return { ok: true, data: await response.blob() };
 }

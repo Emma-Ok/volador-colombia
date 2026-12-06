@@ -39,7 +39,15 @@ export const FormatoConfigSchema = z.object({
 });
 export type FormatoConfig = z.infer<typeof FormatoConfigSchema>;
 
-export const ActividadFormatoSchema = ActividadBaseSchema.extend({ tipo: z.literal('formato'), config: FormatoConfigSchema });
+export const ActividadFormatoSchema = ActividadBaseSchema.extend({
+  tipo: z.literal('formato'),
+  config: FormatoConfigSchema,
+  /**
+   * Formato digital (0010): se diligencia y firma en la app y se completa solo al enviarlo (la descarga en blanco
+   * no cuenta). `null` = formato de descarga que el trabajador marca como hecho (p. ej. la matriz de perfil).
+   */
+  formatoId: z.uuid().nullable(),
+});
 export const ActividadEnlaceSchema = ActividadBaseSchema.extend({
   tipo: z.literal('enlace'),
   config: z.object({ url: z.url() }),

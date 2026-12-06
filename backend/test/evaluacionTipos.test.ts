@@ -203,6 +203,7 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
       empresaId: EMPRESA.id,
       empresaNombre: EMPRESA.nombre,
       codigoEmpresa: 'VOLADOR',
+      rol: 'sst' as const,
     };
     const detalle = await services.admin.detalle(admin, TRABAJADOR.id);
     expect(detalle.revision.map((r) => r.enunciado)).toEqual(['SST-FOR-093 pregunta 1', 'SST-FOR-093 pregunta 7']);

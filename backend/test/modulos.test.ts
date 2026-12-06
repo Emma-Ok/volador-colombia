@@ -55,7 +55,7 @@ function intento(parcial: Partial<Intento>): Intento {
 }
 
 function fuentes(parcial: Partial<FuentesLogros>): FuentesLogros {
-  return { videos: new Map(), intentos: new Map(), peligros: new Map(), registros: new Map(), ...parcial };
+  return { videos: new Map(), intentos: new Map(), peligros: new Map(), registros: new Map(), formatos: new Map(), ...parcial };
 }
 
 describe('pasos de un módulo (lógica pura)', () => {

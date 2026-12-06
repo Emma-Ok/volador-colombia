@@ -1,9 +1,11 @@
 import {
   CompletarActividadPayloadSchema,
+  EnviarFormatoPayloadSchema,
   EnviarRespuestasPayloadSchema,
   HeartbeatPayloadSchema,
   IdentificacionPayloadSchema,
   LoginPayloadSchema,
+  VistaPreviaFormatoPayloadSchema,
 } from '@volador/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -17,6 +19,12 @@ import { borrarCookieSesion, escribirCookieSesion, leerTokenSesion, requireSesio
 const IdSchema = z.uuid();
 /** Abrir un intento no lleva datos, pero se exige un cuerpo JSON (`{}`): misma defensa CSRF que el resto. */
 const SinDatosSchema = z.object({}).strict();
+
+function actividadId(raw: string | undefined): string {
+  const id = IdSchema.safeParse(raw);
+  if (!id.success) throw errores.actividadNoEncontrada();
+  return id.data;
+}
 
 /** Controladores delgados: validan la entrada, llaman al servicio y responden. Montados en `/api/sst`. */
 export const sstRoutes = new Hono<AppEnv>()
@@ -101,5 +109,31 @@ export const sstRoutes = new Hono<AppEnv>()
 
   .get('/certificados/:codigo/pdf', requireSesion, async (c) => {
     const pdf = await c.var.services.certificado.pdfDelDueno(c.var.sesion, codigoCertificado(c.req.param('codigo')));
+    return responderPdf(c, pdf, c.req.query('vista') === '1');
+  })
+
+  // ── Formatos digitales (TH-FOR-011, SST-FOR-057) ──
+  .get('/formatos/:actividadId', requireSesion, async (c) =>
+    c.json(await c.var.services.formatos.obtener(c.var.sesion, actividadId(c.req.param('actividadId')))),
+  )
+
+  .post('/formatos/:actividadId/vista-previa', requireSesion, async (c) => {
+    const id = actividadId(c.req.param('actividadId'));
+    const payload = await leerJson(c, VistaPreviaFormatoPayloadSchema);
+    const pdf = await c.var.services.formatos.vistaPrevia(c.var.sesion, id, payload);
+    c.header('Cache-Control', 'no-store');
+    return responderPdf(c, pdf, true);
+  })
+
+  .post('/formatos/:actividadId/enviar', requireSesion, async (c) => {
+    const id = actividadId(c.req.param('actividadId'));
+    const payload = await leerJson(c, EnviarFormatoPayloadSchema);
+    const origen = { ip: origenDe(c), userAgent: c.req.header('user-agent') ?? null };
+    return c.json(await c.var.services.formatos.enviar(c.var.sesion, id, payload, origen), 201);
+  })
+
+  .get('/formatos/:actividadId/pdf', requireSesion, async (c) => {
+    const pdf = await c.var.services.formatos.pdf(c.var.sesion, actividadId(c.req.param('actividadId')));
+    c.header('Cache-Control', 'private, no-store');
     return responderPdf(c, pdf, c.req.query('vista') === '1');
   });

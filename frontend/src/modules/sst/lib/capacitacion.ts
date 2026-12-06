@@ -6,6 +6,7 @@ import type {
   ProgramaTrabajador,
   RegistroPeligrosResultado,
   ProgresoVideo,
+  ResultadoEnvioFormato,
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
@@ -190,6 +191,15 @@ export function isRegistroPeligrosResultado(value: unknown): value is RegistroPe
     isRecord(value) &&
     isRecord(value['identificacion']) &&
     Array.isArray(value['identificacion']['items']) &&
+    (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string')
+  );
+}
+
+export function isResultadoEnvioFormato(value: unknown): value is ResultadoEnvioFormato {
+  return (
+    isRecord(value) &&
+    typeof value['enviadoAt'] === 'string' &&
+    typeof value['hash'] === 'string' &&
     (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string')
   );
 }

@@ -12,7 +12,9 @@
   // Variables públicas (no secretas). En local, backend/.dev.vars las reemplaza (PUBLIC_SITE_URL=http://localhost:4321).
   "vars": {
     // Portal público: el QR del certificado apunta a `${PUBLIC_SITE_URL}/verificar/<codigo>`.
-    "PUBLIC_SITE_URL": "https://volador-colombia.emmanuel-bustamante.workers.dev"
+    "PUBLIC_SITE_URL": "https://volador-colombia.emmanuel-bustamante.workers.dev",
+    // Aviso por correo al responsable SST al recibir un formato: preparado y apagado (no envía nada).
+    "EMAIL_ENABLED": "false"
   },
   "env": {
     // QA: la llama el Worker `volador-qa` por su Service Binding. Secretos propios del ambiente:
@@ -23,7 +25,8 @@
       "workers_dev": false,
       "preview_urls": false,
       "vars": {
-        "PUBLIC_SITE_URL": "https://volador-qa.emmanuel-bustamante.workers.dev"
+        "PUBLIC_SITE_URL": "https://volador-qa.emmanuel-bustamante.workers.dev",
+        "EMAIL_ENABLED": "false"
       }
     }
   }

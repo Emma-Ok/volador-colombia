@@ -22,7 +22,7 @@ const desde = lista.total === 0 ? 0 : (lista.pagina - 1) * lista.porPagina + 1;
 const hasta = Math.min(lista.total, lista.pagina * lista.porPagina);
 const hayAnterior = lista.pagina > 1;
 const haySiguiente = hasta < lista.total;
-const conFiltros = Boolean(filtros.buscar || filtros.estado || filtros.tipo);
+const conFiltros = Boolean(filtros.buscar || filtros.estado || filtros.tipo || filtros.formatosPendientes);
 
 const controlClass = cn('h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 desk:h-9 desk:text-sm', focusRing);
 const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
@@ -36,7 +36,7 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
   </div>
 
   <!-- Filtros por GET: funcionan sin JavaScript y la URL se puede compartir. -->
-  <form method="get" action={routes.inicio} class={cn(cardSurface, 'grid grid-cols-1 gap-3 p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end')}>
+  <form method="get" action={routes.inicio} class={cn(cardSurface, 'grid grid-cols-1 gap-3 p-3 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end')}>
     <div class="flex flex-col gap-1">
       <label for="f-buscar" class="text-xs font-medium text-zinc-600">{texts.buscarLabel}</label>
       <div class="relative">
@@ -60,6 +60,10 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
         </select>
       </div>
     </div>
+    <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-zinc-700 desk:min-h-9" data-filtro-formatos>
+      <input type="checkbox" name="formatosPendientes" value="1" checked={filtros.formatosPendientes} class="size-4 accent-zinc-900" />
+      {texts.formatosPendientes}
+    </label>
     <div class="flex gap-2">
       <Button type="submit" icon="search">{texts.filtrar}</Button>
       {conFiltros && <Button href={routes.inicio} variant="ghost">{texts.limpiar}</Button>}

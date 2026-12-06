@@ -48,6 +48,15 @@ export const API_SST = {
   peligrosCatalogo: '/api/sst/peligros/catalogo',
   /** POST: registra la identificación de peligros (`RegistroPeligrosResultado`). */
   peligros: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/peligros`,
+  /** GET: formato digital de la actividad (`FormatoTrabajador`). */
+  formato: (actividadId: string) => `/api/sst/formatos/${encodeURIComponent(actividadId)}`,
+  /** POST `{datos, firma}`: PDF de vista previa (no se guarda). */
+  formatoVistaPrevia: (actividadId: string) => `/api/sst/formatos/${encodeURIComponent(actividadId)}/vista-previa`,
+  /** POST `{datos, firma}`: envía el formato al responsable SST (`ResultadoEnvioFormato`); después es inmutable. */
+  formatoEnviar: (actividadId: string) => `/api/sst/formatos/${encodeURIComponent(actividadId)}/enviar`,
+  /** GET: PDF enviado (solo su dueño). `vista=1` lo sirve `inline`. */
+  formatoPdf: (actividadId: string, vista = false) =>
+    `/api/sst/formatos/${encodeURIComponent(actividadId)}/pdf${vista ? '?vista=1' : ''}`,
 } as const;
 
 // ── Programa (inducción unificada en `/sst`) ─────────────────────────────────────────────────────────────────
@@ -147,6 +156,8 @@ export const REGLAS_ADMIN = {
   porPagina: 20,
   /** Filas por importación CSV. */
   maxFilasCsv: 2000,
+  /** Vida del enlace firmado a un formato enviado. */
+  segundosEnlaceFormato: 60,
 } as const;
 
 /** Ruta de ingreso del trabajador (destino del QR de acceso: `?empresa=CODIGO`). Los QR antiguos
@@ -170,6 +181,7 @@ export interface FiltrosTrabajadoresQuery {
   readonly buscar?: string | undefined;
   readonly estado?: EstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
+  readonly formatosPendientes?: boolean | undefined;
   readonly pagina?: number | undefined;
 }
 
@@ -179,6 +191,7 @@ function conQuery(path: string, filtros: FiltrosTrabajadoresQuery): string {
   if (filtros.buscar) pares.push(['buscar', filtros.buscar]);
   if (filtros.estado) pares.push(['estado', filtros.estado]);
   if (filtros.tipo) pares.push(['tipo', filtros.tipo]);
+  if (filtros.formatosPendientes) pares.push(['formatosPendientes', '1']);
   if (filtros.pagina && filtros.pagina > 1) pares.push(['pagina', String(filtros.pagina)]);
   const qs = pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   return qs ? `${path}?${qs}` : path;
@@ -205,4 +218,13 @@ export const API_ADMIN = {
   peligros: '/api/admin/peligros',
   /** SVG del QR de acceso de los trabajadores (`/sst/ingresar?empresa=CODIGO`). */
   qrAcceso: '/api/admin/qr-acceso.svg',
+  /** POST `{}`: enlace firmado de vida corta al PDF de un formato enviado (`EnlaceFormato`; auditado). */
+  formatoEnlace: (trabajadorId: string, formatoId: string) =>
+    `/api/admin/trabajadores/${encodeURIComponent(trabajadorId)}/formatos/${encodeURIComponent(formatoId)}/enlace`,
+  /** GET: el PDF de un enlace firmado (vence en `REGLAS_ADMIN.segundosEnlaceFormato`; exige además la sesión). */
+  formatoArchivo: (token: string) => `/api/admin/formatos/archivo?t=${encodeURIComponent(token)}`,
 } as const;
+
+/** Roles del panel: `sst` ve los datos sensibles (SST-FOR-057); `consulta`, solo el cumplimiento. */
+export const ROLES_ADMIN = ['sst', 'consulta'] as const;
+export type RolAdmin = (typeof ROLES_ADMIN)[number];

@@ -1,0 +1,645 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { ActividadFormato, FormatoEnviado, FormatoTrabajador } from '@volador/shared';
+import { API_SST } from '@volador/shared/reglas';
+import {
+  LIMITES_FORMATO,
+  NO_RESPONDE,
+  camposConValor,
+  textoValor,
+  validarCampo,
+  validarDatosFormato,
+  type CampoFormato,
+  type ErrorCampo,
+  type SeccionFormato,
+  type ValorCampo,
+} from '@volador/shared/formatos-reglas';
+import { toast } from 'sonner';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { Icon } from '@core/ui/icons/Icon';
+import { CollapseContent } from '@core/ui/motion/CollapseContent';
+import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible';
+import { Progress } from '@core/ui/primitives/progress';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
+import { fechaCorta } from '@modules/sst/lib/programa';
+import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
+import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
+import { formatTemplate } from '@modules/sst/services/progress';
+import { FirmaCanvas, type FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
+
+export interface FormatoDigitalProps {
+  readonly actividad: ActividadFormato;
+  readonly formato: FormatoTrabajador;
+  readonly texts: CapacitacionFormatoTexts;
+  readonly loginHref: string;
+  /** Tras enviarlo: el servidor ya completó la actividad; se vuelve a pedir el programa. */
+  readonly onEnviado: () => void;
+  /** "Continuar: …" (siguiente actividad o certificado). */
+  readonly accion?: ReactNode;
+}
+
+type Valores = Readonly<Record<string, unknown>>;
+
+/**
+ * Formato digital (TH-FOR-011, SST-FOR-057): un paso por sección y uno final de firma. Los datos del registro
+ * llegan bloqueados (el servidor los reescribe igual), la validación es la misma de `shared` en el navegador y en
+ * el servidor, y al enviarlo queda de solo lectura con su PDF. La descarga en blanco es secundaria y no cuenta.
+ */
+export function FormatoDigital({ actividad, formato, texts, loginHref, onEnviado, accion }: FormatoDigitalProps) {
+  const [respuesta, setRespuesta] = useState<FormatoEnviado | null>(formato.respuesta);
+  const blanco = (
+    <BlankDownload href={actividad.config.archivoUrl} nombre={actividad.config.nombreArchivo} texts={texts} />
+  );
+  return (
+    <section aria-label={formato.formato.titulo} className={cn(cardSurface, 'flex flex-col gap-6 p-4 sm:p-6 desk:p-8')}>
+      {respuesta ? (
+        <Enviado actividadId={actividad.id} formato={formato} respuesta={respuesta} texts={texts} accion={accion} />
+      ) : (
+        <Diligenciar
+          actividadId={actividad.id}
+          formato={formato}
+          texts={texts}
+          loginHref={loginHref}
+          onEnviado={(enviado) => {
+            setRespuesta(enviado);
+            onEnviado();
+          }}
+        />
+      )}
+      {blanco}
+    </section>
+  );
+}
+
+// ── Diligenciar ──────────────────────────────────────────────────────────────────────────────────────────────
+
+interface DiligenciarProps {
+  readonly actividadId: string;
+  readonly formato: FormatoTrabajador;
+  readonly texts: CapacitacionFormatoTexts;
+  readonly loginHref: string;
+  readonly onEnviado: (respuesta: FormatoEnviado) => void;
+}
+
+function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: DiligenciarProps) {
+  const { esquema } = formato.formato;
+  const bloqueados = new Set(formato.bloqueados);
+  const secciones = esquema.secciones;
+  const totalPasos = secciones.length + 1;
+
+  const [valores, setValores] = useState<Valores>(formato.prellenado);
+  const [paso, setPaso] = useState(0);
+  const [errores, setErrores] = useState<Readonly<Record<string, ErrorCampo>>>({});
+  const [firmaError, setFirmaError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [previsualizando, setPrevisualizando] = useState(false);
+  const firmaRef = useRef<FirmaCanvasHandle | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const navegado = useRef(false);
+  const cargado = useRef(false);
+
+  // Borrador (después de hidratar: el primer render es idéntico al del servidor). Lo bloqueado manda.
+  useEffect(() => {
+    const draft = leerBorradorFormato(actividadId);
+    cargado.current = true;
+    if (!draft) return;
+    setValores({ ...draft.datos, ...formato.prellenado });
+    setPaso(Math.min(draft.paso, totalPasos - 1));
+    toast(texts.draftRestored, { id: `formato-borrador-${actividadId}` });
+  }, [actividadId, formato.prellenado, totalPasos, texts.draftRestored]);
+
+  useEffect(() => {
+    if (cargado.current) guardarBorradorFormato(actividadId, { datos: valores, paso });
+  }, [actividadId, valores, paso]);
+
+  useEffect(() => {
+    if (navegado.current) headingRef.current?.focus();
+  }, [paso]);
+
+  const cambiar = (id: string, valor: unknown) => {
+    setValores((v) => ({ ...v, [id]: valor }));
+    setErrores(({ [id]: _quitado, ...resto }) => resto);
+  };
+
+  const erroresDe = (seccion: SeccionFormato) => {
+    const encontrados: Record<string, ErrorCampo> = {};
+    for (const campo of seccion.campos) {
+      if (campo.tipo === 'texto_legal' || bloqueados.has(campo.id)) continue;
+      const { error } = validarCampo(campo, valores[campo.id]);
+      if (error) encontrados[campo.id] = error;
+    }
+    return encontrados;
+  };
+
+  const irA = (destino: number) => {
+    navegado.current = true;
+    setPaso(destino);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const siguiente = () => {
+    const seccion = secciones[paso];
+    const encontrados = seccion ? erroresDe(seccion) : {};
+    setErrores(encontrados);
+    const [primero] = Object.keys(encontrados);
+    if (primero) {
+      document.getElementById(`campo-${primero}`)?.focus();
+      return;
+    }
+    irA(paso + 1);
+  };
+
+  /** Todo el formato contra el esquema (por si cambió algo en otro paso). Lleva al primer paso con errores. */
+  const validarTodo = (): boolean => {
+    const resultado = validarDatosFormato(esquema, valores);
+    if (resultado.ok) return true;
+    const indice = secciones.findIndex((s) => s.campos.some((c) => c.id in resultado.errores));
+    setErrores(resultado.errores);
+    if (indice >= 0) irA(indice);
+    toast.error(texts.fixErrors);
+    return false;
+  };
+
+  const manejarFallo = (status: number, message: string, porDefecto: string) => {
+    if (status === 401) return window.location.assign(loginHref);
+    // Ya enviado (otra pestaña): se recarga para mostrarlo de solo lectura.
+    if (status === 409) return window.location.reload();
+    toast.error(status === 0 ? texts.networkError : message || porDefecto);
+  };
+
+  const verPdf = async () => {
+    if (previsualizando || !validarTodo()) return;
+    setPrevisualizando(true);
+    // La ventana se abre en el clic (antes de esperar la red) para que el navegador no la bloquee.
+    const ventana = window.open('', '_blank');
+    const result = await vistaPreviaFormato(actividadId, { datos: valores, firma: firmaRef.current?.png() ?? null });
+    setPrevisualizando(false);
+    if (!result.ok) {
+      ventana?.close();
+      return manejarFallo(result.status, result.message, texts.previewError);
+    }
+    const url = URL.createObjectURL(result.data);
+    if (ventana) ventana.location.href = url;
+    else {
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = `vista-previa-${formato.formato.codigo}.pdf`;
+      enlace.click();
+    }
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  const enviar = async () => {
+    if (enviando || !validarTodo()) return;
+    const firma = firmaRef.current?.png() ?? null;
+    if (!firma) {
+      setFirmaError(texts.signatureRequired);
+      return;
+    }
+    setEnviando(true);
+    const result = await enviarFormato(actividadId, { datos: valores, firma });
+    setEnviando(false);
+    if (!result.ok) return manejarFallo(result.status, result.message, texts.sendError);
+    borrarBorradorFormato(actividadId);
+    const validados = validarDatosFormato(esquema, valores);
+    toast.success(texts.sentToast, { id: `formato-enviado-${actividadId}` });
+    onEnviado({ enviadoAt: result.data.enviadoAt, hash: result.data.hash, datos: validados.ok ? validados.datos : {} });
+  };
+
+  const seccion = secciones[paso];
+  const enFirma = paso === secciones.length;
+  const id = useId();
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <p id={`${id}-paso`} className="font-mono text-xs text-zinc-600 tabular-nums">
+          {formatTemplate(texts.stepCounter, { n: paso + 1, total: totalPasos })}
+        </p>
+        <Progress
+          value={((paso + 1) / totalPasos) * 100}
+          aria-labelledby={`${id}-paso`}
+          className="h-1.5 bg-zinc-100 [&>*]:bg-zinc-900 [&>*]:duration-250 motion-reduce:[&>*]:transition-none"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-zinc-900 focus:outline-none">
+          {enFirma ? texts.signatureStep : seccion?.titulo}
+        </h2>
+        {enFirma ? (
+          <p className="text-sm text-pretty text-zinc-600">{texts.signatureIntro}</p>
+        ) : (
+          seccion?.descripcion && <p className="text-sm text-pretty text-zinc-600">{seccion.descripcion}</p>
+        )}
+      </div>
+
+      {seccion && !enFirma && (
+        <div className="flex flex-col gap-5" data-formato-seccion={seccion.id}>
+          {seccion.campos.map((campo) => (
+            <Campo
+              key={campo.id}
+              campo={campo}
+              valor={valores[campo.id]}
+              bloqueado={bloqueados.has(campo.id)}
+              error={errores[campo.id]}
+              texts={texts}
+              onChange={(valor) => cambiar(campo.id, valor)}
+            />
+          ))}
+        </div>
+      )}
+
+      {enFirma && (
+        <div className="flex flex-col gap-4">
+          <FirmaCanvas
+            ref={firmaRef}
+            label={esquema.firma.etiqueta}
+            hint={texts.signatureHint}
+            clearLabel={texts.clearSignature}
+            error={firmaError ?? undefined}
+            disabled={enviando}
+            onChange={(firmado) => firmado && setFirmaError(null)}
+          />
+          <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-pretty text-amber-800">
+            <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
+            {texts.sendNotice}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+        <Button variant="outline" icon="arrow-left" onClick={() => irA(paso - 1)} disabled={paso === 0 || enviando}>
+          {texts.previous}
+        </Button>
+        {enFirma ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" icon="eye" onClick={() => void verPdf()} disabled={previsualizando || enviando}>
+              {previsualizando ? texts.previewing : texts.preview}
+            </Button>
+            <Button icon="send" onClick={() => void enviar()} disabled={enviando} data-formato-enviar>
+              {enviando ? texts.sending : texts.send}
+            </Button>
+          </div>
+        ) : (
+          <Button icon="arrow-right" iconPosition="end" onClick={siguiente}>
+            {texts.next}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Campos ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+interface CampoProps {
+  readonly campo: CampoFormato;
+  readonly valor: unknown;
+  readonly bloqueado: boolean;
+  readonly error: ErrorCampo | undefined;
+  readonly texts: CapacitacionFormatoTexts;
+  readonly onChange: (valor: unknown) => void;
+}
+
+const inputClass = cn(
+  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 sm:text-sm',
+  'disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-500',
+  focusRing,
+);
+
+const opcionClass = (checked: boolean, disabled = false) =>
+  cn(
+    'flex min-h-11 items-start gap-3 rounded-lg border bg-white px-3 py-2.5 text-sm text-zinc-900',
+    'transition-colors duration-150 motion-reduce:transition-none',
+    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900/20 has-[:focus-visible]:ring-offset-2',
+    checked ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200',
+    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-zinc-400',
+  );
+
+/** `aaaa-mm-dd` (fecha de calendario, sin zona horaria) → `dd/mm/aaaa`. */
+function fechaCalendario(valor: string): string {
+  const [anio, mes, dia] = valor.split('-');
+  return anio && mes && dia ? `${dia}/${mes}/${anio}` : valor;
+}
+
+function esConCual(v: unknown): v is { valor: string; cual?: string } {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && 'valor' in v && typeof v.valor === 'string';
+}
+
+function mensajeError(campo: CampoFormato, error: ErrorCampo, texts: CapacitacionFormatoTexts): string {
+  return error === 'fuera_de_rango'
+    ? formatTemplate(texts.errors.fuera_de_rango, { min: campo.min ?? 0, max: campo.max ?? 0 })
+    : texts.errors[error];
+}
+
+function Campo({ campo, valor, bloqueado, error, texts, onChange }: CampoProps) {
+  const domId = `campo-${campo.id}`;
+  const errorId = `${domId}-error`;
+  const noResponde = campo.sensible === true && valor === NO_RESPONDE;
+  const describedBy = error ? errorId : undefined;
+
+  if (campo.tipo === 'texto_legal') return <TextoLegal campo={campo} texts={texts} />;
+
+  const errorNode = error && (
+    <p id={errorId} role="alert" className="text-xs text-red-600">
+      {mensajeError(campo, error, texts)}
+    </p>
+  );
+
+  if (bloqueado) {
+    const mostrado = textoValor(campo, valor as ValorCampo | undefined, { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.empty });
+    return (
+      <div className="flex flex-col gap-1.5" data-campo={campo.id} data-bloqueado>
+        <label htmlFor={domId} className="text-sm font-medium text-zinc-900">
+          {campo.etiqueta}
+        </label>
+        <div className="relative">
+          <input id={domId} value={campo.tipo === 'fecha' && typeof valor === 'string' ? fechaCalendario(valor) : mostrado} readOnly className={cn(inputClass, 'bg-zinc-50 pr-9 text-zinc-700')} />
+          <Icon name="lock" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-zinc-400" />
+        </div>
+        <p className="text-xs text-zinc-500">{texts.locked}</p>
+      </div>
+    );
+  }
+
+  // Texto, número, fecha y área de texto (con "Prefiero no responder" si es sensible).
+  if (campo.tipo === 'texto' || campo.tipo === 'textarea' || campo.tipo === 'numero' || campo.tipo === 'fecha') {
+    const texto = typeof valor === 'string' || typeof valor === 'number' ? String(valor) : '';
+    const comun = {
+      id: domId,
+      value: noResponde ? '' : texto,
+      disabled: noResponde,
+      'aria-invalid': error ? true : undefined,
+      'aria-describedby': describedBy,
+      className: cn(inputClass, error && 'border-red-600'),
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value),
+    } as const;
+    return (
+      <div className="flex flex-col gap-1.5" data-campo={campo.id}>
+        <Etiqueta campo={campo} htmlFor={domId} />
+        {campo.tipo === 'textarea' ? (
+          <textarea {...comun} rows={3} maxLength={LIMITES_FORMATO.textarea} />
+        ) : campo.tipo === 'numero' ? (
+          <input {...comun} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} className={cn(comun.className, 'max-w-32')} />
+        ) : campo.tipo === 'fecha' ? (
+          <input {...comun} type="date" className={cn(comun.className, 'max-w-48')} />
+        ) : (
+          <input {...comun} type="text" maxLength={LIMITES_FORMATO.texto} />
+        )}
+        {campo.sensible && (
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600">
+            <input
+              type="checkbox"
+              checked={noResponde}
+              onChange={(e) => onChange(e.target.checked ? NO_RESPONDE : '')}
+              className="size-4 accent-zinc-900"
+            />
+            {texts.noAnswer}
+          </label>
+        )}
+        {errorNode}
+      </div>
+    );
+  }
+
+  // Casillas (p. ej. la declaración de aceptación).
+  if (campo.tipo === 'casillas') {
+    const marcadas = Array.isArray(valor) ? valor.filter((v): v is string => typeof v === 'string') : [];
+    return (
+      <fieldset id={domId} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none" aria-describedby={describedBy} data-campo={campo.id}>
+        <legend className="mb-1.5">
+          <Etiqueta campo={campo} />
+        </legend>
+        {(campo.opciones ?? []).map((opcion) => {
+          const checked = marcadas.includes(opcion.valor);
+          return (
+            <label key={opcion.valor} className={opcionClass(checked)}>
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => onChange(checked ? marcadas.filter((v) => v !== opcion.valor) : [...marcadas, opcion.valor])}
+                className="mt-0.5 size-4 shrink-0 accent-zinc-900"
+              />
+              <span className="text-pretty">{opcion.etiqueta}</span>
+            </label>
+          );
+        })}
+        {errorNode}
+      </fieldset>
+    );
+  }
+
+  // Selección, Sí/No y Sí/No + ¿cuál? (condicional).
+  const opciones =
+    campo.tipo === 'seleccion'
+      ? (campo.opciones ?? [])
+      : [
+          { valor: 'si', etiqueta: texts.yes },
+          { valor: 'no', etiqueta: texts.no },
+        ];
+  const elegido = noResponde ? NO_RESPONDE : esConCual(valor) ? valor.valor : typeof valor === 'string' ? valor : '';
+  const cual = esConCual(valor) ? (valor.cual ?? '') : '';
+  const pideCual =
+    campo.tipo === 'si_no_cual' ? elegido === 'si' : (campo.opciones ?? []).some((o) => o.valor === elegido && o.pideCual === true);
+  const elegir = (nuevo: string) => {
+    if (nuevo === NO_RESPONDE) return onChange(NO_RESPONDE);
+    if (campo.tipo === 'si_no') return onChange(nuevo);
+    onChange({ valor: nuevo, ...(cual ? { cual } : {}) });
+  };
+  const enFila = campo.tipo !== 'seleccion' || opciones.length <= 3;
+  const lista = campo.sensible ? [...opciones, { valor: NO_RESPONDE, etiqueta: texts.noAnswer }] : opciones;
+
+  return (
+    <fieldset id={domId} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none" aria-describedby={describedBy} data-campo={campo.id}>
+      <legend className="mb-1.5">
+        <Etiqueta campo={campo} />
+      </legend>
+      <div className={cn('grid gap-2', enFila ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2')}>
+        {lista.map((opcion) => (
+          <label key={opcion.valor} className={opcionClass(elegido === opcion.valor)}>
+            <input
+              type="radio"
+              name={domId}
+              value={opcion.valor}
+              checked={elegido === opcion.valor}
+              onChange={() => elegir(opcion.valor)}
+              className="mt-0.5 size-4 shrink-0 accent-zinc-900"
+            />
+            <span className="text-pretty">{opcion.etiqueta}</span>
+          </label>
+        ))}
+      </div>
+      {pideCual && (
+        <div className="flex flex-col gap-1.5 border-l-2 border-zinc-200 pl-3" data-campo-cual={campo.id}>
+          <label htmlFor={`${domId}-cual`} className="text-sm font-medium text-zinc-900">
+            {campo.etiquetaCual ?? texts.cualFallback}
+          </label>
+          <textarea
+            id={`${domId}-cual`}
+            rows={2}
+            maxLength={LIMITES_FORMATO.cual}
+            value={cual}
+            aria-invalid={error === 'cual_obligatorio' ? true : undefined}
+            className={cn(inputClass, error === 'cual_obligatorio' && 'border-red-600')}
+            onChange={(e) => onChange({ valor: elegido, cual: e.target.value })}
+          />
+        </div>
+      )}
+      {errorNode}
+    </fieldset>
+  );
+}
+
+function Etiqueta({ campo, htmlFor }: { readonly campo: CampoFormato; readonly htmlFor?: string }) {
+  const contenido = (
+    <>
+      {campo.etiqueta}
+      {campo.obligatorio && (
+        <span aria-hidden="true" className="ml-0.5 text-zinc-400">
+          *
+        </span>
+      )}
+    </>
+  );
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className="text-sm font-medium text-pretty text-zinc-900">
+      {contenido}
+    </label>
+  ) : (
+    <span className="text-sm font-medium text-pretty text-zinc-900">{contenido}</span>
+  );
+}
+
+/** Texto legal completo en un bloque plegable con su propio scroll. */
+function TextoLegal({ campo, texts }: { readonly campo: CampoFormato; readonly texts: CapacitacionFormatoTexts }) {
+  const [open, setOpen] = useState(false);
+  const lineas = (campo.texto ?? '').split('\n').filter((l) => l.trim() !== '');
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-zinc-200" data-texto-legal={campo.id}>
+      <CollapsibleTrigger className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left', focusRing)}>
+        <span className="flex items-center gap-2 text-sm font-medium text-zinc-900">
+          <Icon name="file-text" className="size-4 shrink-0 text-zinc-500" />
+          {campo.etiqueta}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-500">
+          {open ? texts.hideLegal : texts.readLegal}
+          <Icon name="chevron-down" className={cn('size-4 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+        </span>
+      </CollapsibleTrigger>
+      <CollapseContent open={open}>
+        <div tabIndex={0} className={cn('max-h-80 overflow-y-auto border-t border-zinc-100 px-3 py-3 text-sm text-pretty text-zinc-700', focusRing)}>
+          {lineas.map((linea, i) =>
+            linea.startsWith('## ') ? (
+              <h3 key={i} className="mt-3 mb-1 text-sm font-semibold text-zinc-900 first:mt-0">
+                {linea.slice(3)}
+              </h3>
+            ) : linea.startsWith('- ') ? (
+              <p key={i} className="flex gap-2 pl-2">
+                <span aria-hidden="true">•</span>
+                <span>{linea.slice(2)}</span>
+              </p>
+            ) : (
+              <p key={i} className="mb-2">
+                {linea}
+              </p>
+            ),
+          )}
+        </div>
+      </CollapseContent>
+    </Collapsible>
+  );
+}
+
+// ── Enviado (solo lectura) ───────────────────────────────────────────────────────────────────────────────────
+
+interface EnviadoProps {
+  readonly actividadId: string;
+  readonly formato: FormatoTrabajador;
+  readonly respuesta: FormatoEnviado;
+  readonly texts: CapacitacionFormatoTexts;
+  readonly accion?: ReactNode;
+}
+
+function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProps) {
+  const [open, setOpen] = useState(false);
+  const textos = { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.empty };
+  const conValor = new Set(camposConValor(formato.formato.esquema).map((c) => c.id));
+  return (
+    <div className="flex flex-col gap-5" data-formato-enviado>
+      <div className="flex flex-col items-start gap-4">
+        <span className="flex size-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+          <Icon name="circle-check" className="size-5" />
+        </span>
+        <div className="flex flex-col gap-1.5">
+          <h2 className="text-lg font-semibold text-zinc-900">{texts.sentTitle}</h2>
+          <p className="text-sm text-pretty text-zinc-600">{formatTemplate(texts.sentMessage, { fecha: fechaCorta(respuesta.enviadoAt) })}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button href={API_SST.formatoPdf(actividadId, true)} external variant="outline" icon="file-pdf">
+            {texts.viewSent}
+          </Button>
+          {accion}
+        </div>
+        <p className="flex max-w-full flex-col gap-1 text-xs text-zinc-500">
+          {texts.hashLabel}
+          <Badge variant="mono" className="max-w-full truncate">
+            {respuesta.hash}
+          </Badge>
+        </p>
+      </div>
+
+      <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-zinc-200">
+        <CollapsibleTrigger className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left', focusRing)}>
+          <span className="text-sm font-medium text-zinc-900">{texts.answersTitle}</span>
+          <Icon name="chevron-down" className={cn('size-4 text-zinc-500 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+        </CollapsibleTrigger>
+        <CollapseContent open={open}>
+          <div className="flex flex-col gap-4 border-t border-zinc-100 px-3 py-3">
+            {formato.formato.esquema.secciones.map((seccion) => {
+              const campos = seccion.campos.filter((c) => conValor.has(c.id));
+              if (campos.length === 0) return null;
+              return (
+                <div key={seccion.id} className="flex flex-col gap-2">
+                  <h3 className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">{seccion.titulo}</h3>
+                  <dl className="flex flex-col divide-y divide-zinc-100">
+                    {campos.map((campo) => (
+                      <div key={campo.id} className="flex flex-col gap-0.5 py-2">
+                        <dt className="text-xs text-pretty text-zinc-500">{campo.etiqueta}</dt>
+                        <dd className="text-sm text-pretty text-zinc-900">
+                          {campo.tipo === 'fecha' && typeof respuesta.datos[campo.id] === 'string'
+                            ? fechaCalendario(String(respuesta.datos[campo.id]))
+                            : textoValor(campo, respuesta.datos[campo.id], textos)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              );
+            })}
+          </div>
+        </CollapseContent>
+      </Collapsible>
+    </div>
+  );
+}
+
+/** "Descargar formato en blanco": enlace secundario de consulta (no completa la actividad). */
+function BlankDownload({ href, nombre, texts }: { readonly href: string; readonly nombre: string | null; readonly texts: CapacitacionFormatoTexts }) {
+  return (
+    <div className="flex flex-col gap-1 border-t border-zinc-100 pt-4">
+      <a
+        href={href}
+        download={nombre ?? true}
+        className={cn('inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-zinc-600 underline-offset-4 hover:text-zinc-900 hover:underline', focusRing)}
+        data-formato-blanco
+      >
+        <Icon name="download" className="size-4" />
+        {texts.blankDownload}
+      </a>
+      <p className="text-xs text-zinc-500">{texts.blankHint}</p>
+    </div>
+  );
+}

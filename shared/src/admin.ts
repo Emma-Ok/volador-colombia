@@ -8,11 +8,13 @@ import { z } from 'zod';
 import { CedulaSchema, FechaExpedicionSchema } from './capacitacion.ts';
 import { IdentificacionResumenSchema } from './peligros.ts';
 import { EstadoPasoSchema } from './programa.ts';
+import { FormatoAdminSchema } from './formatos.ts';
 import {
   CATEGORIAS_PELIGRO,
   ESTADOS_ACTIVIDAD,
   ESTADOS_TRABAJADOR,
   NIVELES_PELIGRO,
+  ROLES_ADMIN,
   TIPOS_ACTIVIDAD,
   TIPOS_TRABAJADOR,
 } from './reglas.ts';
@@ -61,6 +63,8 @@ export const AdminSesionSchema = z.object({
   empresaId: z.uuid(),
   empresaNombre: z.string(),
   codigoEmpresa: z.string(),
+  /** `sst` ve las respuestas con datos sensibles (SST-FOR-057); `consulta`, solo el cumplimiento. */
+  rol: z.enum(ROLES_ADMIN),
   /** URL del QR de acceso de los trabajadores: `${PUBLIC_SITE_URL}/sst/ingresar?empresa=CODIGO`. */
   urlAcceso: z.string(),
 });
@@ -116,6 +120,12 @@ export const FiltrosTrabajadoresSchema = z.object({
     .transform((value) => (value ? value : undefined)),
   estado: z.enum(ESTADOS_TRABAJADOR).optional().catch(undefined),
   tipo: z.enum(TIPOS_TRABAJADOR).optional().catch(undefined),
+  /** Solo los que tienen algún formato digital sin enviar. */
+  formatosPendientes: z
+    .enum(['1'])
+    .optional()
+    .catch(undefined)
+    .transform((v) => v === '1'),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
 });
 export type FiltrosTrabajadores = z.output<typeof FiltrosTrabajadoresSchema>;
@@ -243,6 +253,8 @@ export const TrabajadorDetalleSchema = z.object({
   intentos: z.array(IntentoAdminSchema),
   /** Respuestas para revisión del responsable (último intento cerrado). */
   revision: z.array(RespuestaRevisionSchema),
+  /** Formatos digitales del programa (enviados o pendientes). */
+  formatos: z.array(FormatoAdminSchema),
   identificacion: IdentificacionResumenSchema.nullable(),
   certificado: CertificadoAdminSchema.nullable(),
 });

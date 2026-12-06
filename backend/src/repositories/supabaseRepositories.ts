@@ -2,6 +2,10 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import {
   ActividadSchema,
   CATEGORIAS_PELIGRO,
+  EsquemaFormatoSchema,
+  MODALIDADES_VINCULACION,
+  ROLES_ADMIN,
+  ValorCampoSchema,
   ESTADOS_ACTIVIDAD,
   ESTADOS_TRABAJADOR,
   GrupoPreguntaSchema,
@@ -9,6 +13,8 @@ import {
   TIPOS_PREGUNTA,
   TIPOS_TRABAJADOR,
   type Actividad,
+  type DatosFormato,
+  type ValorCampo,
 } from '@volador/shared';
 import { z } from 'zod';
 import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from '../db/supabase.ts';
@@ -46,6 +52,8 @@ import type {
   Intento,
   PreguntaConOpciones,
   RespuestaCalificada,
+  FormatosRepository,
+  RespuestaFormato,
   ProgresoRepository,
   RegistroProgreso,
   Repositories,
@@ -948,7 +956,7 @@ function adminSesionesRepository(db: Db): AdminSesionesRepository {
     async findActivaPorHash(tokenHash, ahora) {
       const { data, error } = await db
         .from('admin_sesiones')
-        .select('admin_id, admins!inner(email, nombre, activo, empresa_id, empresas!inner(nombre, codigo_acceso))')
+        .select('admin_id, admins!inner(email, nombre, activo, rol, empresa_id, empresas!inner(nombre, codigo_acceso))')
         .eq('token_hash', tokenHash)
         .gt('expires_at', ahora)
         // Desactivar al admin corta sus sesiones abiertas.
@@ -963,6 +971,8 @@ function adminSesionesRepository(db: Db): AdminSesionesRepository {
         empresaId: data.admins.empresa_id,
         empresaNombre: data.admins.empresas.nombre,
         codigoEmpresa: data.admins.empresas.codigo_acceso,
+        // Un rol desconocido no da acceso a datos sensibles.
+        rol: ROLES_ADMIN.find((r) => r === data.admins.rol) ?? 'consulta',
       };
     },
     async deleteByHash(tokenHash) {
@@ -1220,6 +1230,7 @@ function consultasAdminRepository(db: Db): ConsultasAdminRepository {
       ...(consulta.buscar ? { p_buscar: consulta.buscar } : {}),
       ...(consulta.estado ? { p_estado: consulta.estado } : {}),
       ...(consulta.tipo ? { p_tipo: consulta.tipo } : {}),
+      ...(consulta.formatosPendientes ? { p_formatos_pendientes: true } : {}),
       p_limite: limite,
       p_offset: offset,
     });
@@ -1294,6 +1305,7 @@ const ProgramaRowSchema = z.object({
           config: z.record(z.string(), z.unknown()),
           curso_id: z.string().nullable(),
           depende_de: z.string().nullable(),
+          formato_id: z.string().nullable(),
         }),
       ),
     }),
@@ -1328,6 +1340,7 @@ function toActividad(row: ActividadRow): Actividad {
             duracion: c['duracion'] ?? null,
             nombreArchivo: c['nombre_archivo'] ?? null,
           },
+          formatoId: row.formato_id,
         }
       : row.tipo === 'asistencia'
         ? { ...base, config: { actividadOrigenId: c['actividad_origen_id'] } }
@@ -1374,7 +1387,7 @@ function programasRepository(db: Db, ahora: () => Date = () => new Date()): Prog
       const { data, error } = await db
         .from('programas')
         .select(
-          'id, empresa_id, nombre, proyecto, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de))',
+          'id, empresa_id, nombre, proyecto, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id))',
         )
         .eq('empresa_id', empresaId)
         .eq('activo', true)
@@ -1448,6 +1461,165 @@ function programasRepository(db: Db, ahora: () => Date = () => new Date()): Prog
   };
 }
 
+// ── Formatos digitales (0010) ────────────────────────────────────────────────────────────────────────────────
+
+const BUCKET_FORMATOS = 'formatos';
+const FORMATO_COLUMNAS = 'id, empresa_id, codigo, titulo, proceso, version, fecha_version, esquema' as const;
+const RESPUESTA_FORMATO_COLUMNAS =
+  'id, trabajador_id, formato_id, datos, firma_path, pdf_path, enviado_at, hash_sha256' as const;
+const DatosFormatoRowSchema = z.record(z.string(), ValorCampoSchema);
+
+function toRespuestaFormato(row: {
+  id: string;
+  trabajador_id: string;
+  formato_id: string;
+  datos: Json;
+  firma_path: string;
+  pdf_path: string;
+  enviado_at: string;
+  hash_sha256: string;
+}): RespuestaFormato {
+  const datos = DatosFormatoRowSchema.safeParse(row.datos);
+  if (!datos.success) console.error(`[db] formatos_respuestas ${row.id}: datos con forma inesperada`);
+  return {
+    id: row.id,
+    trabajadorId: row.trabajador_id,
+    formatoId: row.formato_id,
+    datos: datos.success ? (datos.data as DatosFormato) : {},
+    firmaPath: row.firma_path,
+    pdfPath: row.pdf_path,
+    enviadoAt: row.enviado_at,
+    hashSha256: row.hash_sha256,
+  };
+}
+
+const esLista = (v: ValorCampo): v is readonly string[] => Array.isArray(v);
+
+/** `DatosFormato` (strings, números, listas y {valor, cual}) → jsonb. */
+function datosJson(datos: DatosFormato): { [clave: string]: Json } {
+  const salida: { [clave: string]: Json } = {};
+  for (const [clave, valor] of Object.entries(datos)) {
+    salida[clave] =
+      typeof valor === 'string' || typeof valor === 'number'
+        ? valor
+        : esLista(valor)
+          ? [...valor]
+          : valor.cual === undefined
+            ? { valor: valor.valor }
+            : { valor: valor.valor, cual: valor.cual };
+  }
+  return salida;
+}
+
+function statusDe(error: { message: string }): number | undefined {
+  return 'status' in error && typeof error.status === 'number' ? error.status : undefined;
+}
+
+function formatosRepository(db: Db): FormatosRepository {
+  return {
+    async findFormato(id, empresaId) {
+      const { data, error } = await db
+        .from('formatos')
+        .select(FORMATO_COLUMNAS)
+        .eq('id', id)
+        .eq('empresa_id', empresaId)
+        .eq('activo', true)
+        .maybeSingle();
+      if (error) fallo('formatos.findFormato', error);
+      if (!data) return null;
+      const esquema = EsquemaFormatoSchema.safeParse(data.esquema);
+      if (!esquema.success) {
+        console.error(`[db] formatos ${data.codigo}: esquema inválido`, esquema.error.issues[0]);
+        return null;
+      }
+      return {
+        id: data.id,
+        empresaId: data.empresa_id,
+        codigo: data.codigo,
+        titulo: data.titulo,
+        proceso: data.proceso,
+        version: data.version,
+        fechaVersion: data.fecha_version,
+        esquema: esquema.data,
+      };
+    },
+    async findRespuesta(trabajadorId, formatoId) {
+      const { data, error } = await db
+        .from('formatos_respuestas')
+        .select(RESPUESTA_FORMATO_COLUMNAS)
+        .eq('trabajador_id', trabajadorId)
+        .eq('formato_id', formatoId)
+        .maybeSingle();
+      if (error) fallo('formatos.findRespuesta', error);
+      return data ? toRespuestaFormato(data) : null;
+    },
+    async listEnviados(trabajadorId) {
+      const { data, error } = await db
+        .from('formatos_respuestas')
+        .select('formato_id, enviado_at')
+        .eq('trabajador_id', trabajadorId);
+      if (error) fallo('formatos.listEnviados', error);
+      return data.map((r) => ({ formatoId: r.formato_id, enviadoAt: r.enviado_at }));
+    },
+    async crearRespuesta(nueva) {
+      const { data, error } = await db
+        .from('formatos_respuestas')
+        .insert({
+          trabajador_id: nueva.trabajadorId,
+          formato_id: nueva.formatoId,
+          datos: datosJson(nueva.datos),
+          firma_path: nueva.firmaPath,
+          pdf_path: nueva.pdfPath,
+          enviado_at: nueva.enviadoAt,
+          ip_hash: nueva.ipHash,
+          user_agent: nueva.userAgent,
+          hash_sha256: nueva.hashSha256,
+        })
+        .select(RESPUESTA_FORMATO_COLUMNAS)
+        .single();
+      if (error) {
+        if (error.code === UNIQUE_VIOLATION) return 'duplicada';
+        fallo('formatos.crearRespuesta', error);
+      }
+      return toRespuestaFormato(data);
+    },
+    async findModalidad(trabajadorId) {
+      const { data, error } = await db
+        .from('trabajadores')
+        .select('modalidad_vinculacion')
+        .eq('id', trabajadorId)
+        .maybeSingle();
+      if (error) fallo('formatos.findModalidad', error);
+      return MODALIDADES_VINCULACION.find((m) => m === data?.modalidad_vinculacion) ?? null;
+    },
+    async guardarModalidadSiVacia(trabajadorId, modalidad) {
+      const { error } = await db
+        .from('trabajadores')
+        .update({ modalidad_vinculacion: modalidad })
+        .eq('id', trabajadorId)
+        .is('modalidad_vinculacion', null);
+      if (error) fallo('formatos.guardarModalidadSiVacia', error);
+    },
+    async subirArchivo(path, contenido, tipo) {
+      const { error } = await db.storage.from(BUCKET_FORMATOS).upload(path, contenido, { contentType: tipo, upsert: false });
+      if (error) {
+        console.error(`[storage] formatos.subirArchivo: ${error.message}`);
+        throw errores.baseDeDatos();
+      }
+    },
+    async descargarArchivo(path) {
+      const { data, error } = await db.storage.from(BUCKET_FORMATOS).download(path);
+      if (error) {
+        const status = statusDe(error);
+        if (status === 404 || status === 400) return null;
+        console.error(`[storage] formatos.descargarArchivo: ${error.message}`);
+        throw errores.baseDeDatos();
+      }
+      return new Uint8Array(await data.arrayBuffer());
+    },
+  };
+}
+
 export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Repositories {
   return {
     empresas: empresasRepository(db),
@@ -1468,5 +1640,6 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     auditoria: auditoriaRepository(db),
     consultasAdmin: consultasAdminRepository(db),
     programas: programasRepository(db),
+    formatos: formatosRepository(db),
   };
 }

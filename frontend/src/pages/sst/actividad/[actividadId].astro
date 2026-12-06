@@ -7,7 +7,7 @@ import { sstQuickLinks } from '@modules/sst/data/navigation.data';
 import { sstManifest } from '@modules/sst/manifest';
 import { actividadHref, ingresarHref } from '@modules/sst/lib/capacitacion';
 import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
-import { loadCatalogoPeligros, loadCurso, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { loadCatalogoPeligros, loadCurso, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
@@ -31,9 +31,13 @@ const conVideo = actividad?.tipo === 'video' || actividad?.tipo === 'modulo';
 const conPeligros = actividad?.tipo === 'peligros' || (actividad?.tipo === 'modulo' && actividad.config.peligros);
 const curso = actividad && conVideo && 'cursoId' in actividad && !bloqueada ? await loadCurso(Astro.request, actividad.cursoId) : undefined;
 const catalogo = conPeligros && !bloqueada ? await loadCatalogoPeligros(Astro.request) : undefined;
-if (curso?.kind === 'unauthenticated' || catalogo?.kind === 'unauthenticated') return Astro.redirect(loginHref);
+const conFormato = actividad?.tipo === 'formato' && actividad.formatoId !== null && !bloqueada;
+const formato = conFormato ? await loadFormato(Astro.request, actividadId) : undefined;
+if (curso?.kind === 'unauthenticated' || catalogo?.kind === 'unauthenticated' || formato?.kind === 'unauthenticated') {
+  return Astro.redirect(loginHref);
+}
 
-const fallo = (curso && curso.kind !== 'ok') || (catalogo && catalogo.kind !== 'ok');
+const fallo = (curso && curso.kind !== 'ok') || (catalogo && catalogo.kind !== 'ok') || (formato && formato.kind !== 'ok');
 const notice =
   programa.kind === 'not-found'
     ? capacitacionContent.noProgram
@@ -63,6 +67,7 @@ if (notice) Astro.response.status = notice === capacitacionContent.apiUnavailabl
           actividadId: actividad.id,
           curso: curso?.kind === 'ok' ? curso.data : undefined,
           catalogo: catalogo?.kind === 'ok' ? catalogo.data : undefined,
+          formato: formato?.kind === 'ok' ? formato.data : undefined,
         }}
         content={induccionContent}
         capacitacion={capacitacionContent}

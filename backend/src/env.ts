@@ -8,6 +8,8 @@ export interface Env {
   readonly SUPABASE_SERVICE_ROLE_KEY: string;
   /** URL pública del portal (sin barra final): el QR del certificado apunta a `${PUBLIC_SITE_URL}/verificar/<codigo>`. */
   readonly PUBLIC_SITE_URL: string;
+  /** `"true"` activa el aviso por correo al responsable SST cuando llega un formato (por defecto apagado). */
+  readonly EMAIL_ENABLED?: string;
 }
 
 export interface AppVariables {

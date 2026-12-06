@@ -1,4 +1,4 @@
-import type { IntentoActivo, PreguntaPublica } from '@volador/shared';
+import type { IntentoActivo, ModalidadVinculacion, PreguntaPublica, RolAdmin } from '@volador/shared';
 import type {
   AdminCuenta,
   ProgramaEmpresa,
@@ -9,11 +9,13 @@ import type {
   EntradaAuditoria,
   FalloLogin,
   FilaCumplimiento,
+  FormatoDefinicion,
   IdentificacionGuardada,
   Intento,
   PeligroCatalogo,
   PreguntaConOpciones,
   RespuestaCalificada,
+  RespuestaFormato,
   RegistroProgreso,
   Repositories,
   TipoEventoOtp,
@@ -155,6 +157,7 @@ export const PROGRAMA: ProgramaEmpresa = {
         titulo: `Formato ${n}`,
         orden: n,
         tipo: 'formato' as const,
+        formatoId: null,
         config: {
           archivoUrl: `/docs/sst/formato-${n}.docx`,
           formato: 'docx' as const,
@@ -273,6 +276,7 @@ export const PROGRAMA_MODULOS: ProgramaEmpresa = {
         titulo: `Formato ${i + 1}`,
         orden: i + 1,
         tipo: 'formato' as const,
+        formatoId: null,
         config: {
           archivoUrl: `/docs/sst/formato-${i + 1}.docx`,
           formato: 'docx' as const,
@@ -375,7 +379,12 @@ export function crearRepositoriosEnMemoria(
   const archivos = new Map<string, Uint8Array>();
   const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA];
   const identificaciones: IdentificacionGuardada[] = [];
-  const admins = [ADMIN, ADMIN_OTRA_EMPRESA];
+  const admins: (AdminCuenta & { rol?: RolAdmin })[] = [ADMIN, ADMIN_OTRA_EMPRESA];
+  /** Formatos digitales (las pruebas agregan los suyos), respuestas, archivos del bucket y modalidades. */
+  const formatos: FormatoDefinicion[] = [];
+  const formatosRespuestas: RespuestaFormato[] = [];
+  const archivosFormatos = new Map<string, { contenido: Uint8Array; tipo: string }>();
+  const modalidades = new Map<string, ModalidadVinculacion>();
   const adminSesiones = new Map<string, { adminId: string; expiresAt: string }>();
   const otpEventos: { email: string; tipo: TipoEventoOtp; createdAt: string }[] = [];
   const loginFallos: (FalloLogin & { createdAt: string })[] = [];
@@ -389,6 +398,12 @@ export function crearRepositoriosEnMemoria(
     { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre, codigo: OTRA_EMPRESA.codigo },
   ];
   let secuencia = 0;
+
+  /** Misma condición que `p_formatos_pendientes` de `admin_listar_trabajadores`. */
+  function formatosPendientesDe(trabajadorId: string): boolean {
+    const ids = programa ? actividadesEnOrden(programa).flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])) : [];
+    return ids.some((id) => !formatosRespuestas.some((r) => r.trabajadorId === trabajadorId && r.formatoId === id));
+  }
 
   /** Misma lógica que la función SQL `admin_estado_trabajadores` (para el panel en memoria). */
   function filaCumplimiento(t: TrabajadorCertificado, programaId: string | null): FilaCumplimiento {
@@ -731,6 +746,7 @@ export function crearRepositoriosEnMemoria(
           empresaId: empresa.id,
           empresaNombre: empresa.nombre,
           codigoEmpresa: empresa.codigo,
+          rol: admin.rol ?? 'sst',
         };
       },
       async deleteByHash(tokenHash) {
@@ -811,12 +827,53 @@ export function crearRepositoriosEnMemoria(
             (f) =>
               (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
               (!consulta.estado || f.estado === consulta.estado) &&
-              (!consulta.tipo || f.tipo === consulta.tipo),
+              (!consulta.tipo || f.tipo === consulta.tipo) &&
+              (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId)),
           )
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
         const desde = consulta.offset ?? 0;
         const pagina = consulta.limite === undefined ? filas.slice(desde) : filas.slice(desde, desde + consulta.limite);
         return { filas: pagina, total: filas.length };
+      },
+    },
+    formatos: {
+      async findFormato(id, empresaId) {
+        return formatos.find((f) => f.id === id && f.empresaId === empresaId) ?? null;
+      },
+      async findRespuesta(trabajadorId, formatoId) {
+        return formatosRespuestas.find((r) => r.trabajadorId === trabajadorId && r.formatoId === formatoId) ?? null;
+      },
+      async listEnviados(trabajadorId) {
+        return formatosRespuestas.filter((r) => r.trabajadorId === trabajadorId).map((r) => ({ formatoId: r.formatoId, enviadoAt: r.enviadoAt }));
+      },
+      async crearRespuesta(nueva) {
+        if (formatosRespuestas.some((r) => r.trabajadorId === nueva.trabajadorId && r.formatoId === nueva.formatoId)) return 'duplicada';
+        const creada: RespuestaFormato = {
+          id: uuid(9700 + formatosRespuestas.length),
+          trabajadorId: nueva.trabajadorId,
+          formatoId: nueva.formatoId,
+          datos: nueva.datos,
+          firmaPath: nueva.firmaPath,
+          pdfPath: nueva.pdfPath,
+          enviadoAt: nueva.enviadoAt,
+          hashSha256: nueva.hashSha256,
+        };
+        formatosRespuestas.push(creada);
+        return creada;
+      },
+      async findModalidad(trabajadorId) {
+        return modalidades.get(trabajadorId) ?? null;
+      },
+      async guardarModalidadSiVacia(trabajadorId, modalidad) {
+        if (!modalidades.has(trabajadorId)) modalidades.set(trabajadorId, modalidad);
+      },
+      async subirArchivo(path, contenido, tipo) {
+        // Igual que el bucket con `upsert: false`: no sobrescribe.
+        if (archivosFormatos.has(path)) throw new Error(`ya existe ${path}`);
+        archivosFormatos.set(path, { contenido, tipo });
+      },
+      async descargarArchivo(path) {
+        return archivosFormatos.get(path)?.contenido ?? null;
       },
     },
     programas: {
@@ -866,6 +923,11 @@ export function crearRepositoriosEnMemoria(
 
   return {
     repos,
+    admins,
+    formatos,
+    formatosRespuestas,
+    archivosFormatos,
+    modalidades,
     registrosActividad,
     sesiones,
     progresos,

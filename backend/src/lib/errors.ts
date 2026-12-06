@@ -60,6 +60,16 @@ export const errores = {
   // ── Programa unificado (/sst) ──
   programaNoEncontrado: () =>
     new AppError(404, 'programa_no_encontrado', 'Tu empresa aún no tiene una inducción activa. Contacta al responsable SST.'),
+  formatoEnviado: () =>
+    new AppError(409, 'formato_enviado', 'Este formato ya fue enviado al responsable SST y no se puede modificar.'),
+  enlaceVencido: () => new AppError(410, 'enlace_vencido', 'El enlace venció. Vuelve a pedir la descarga desde el panel.'),
+  formatoNoEnviado: () => new AppError(404, 'formato_no_enviado', 'Todavía no has enviado este formato.'),
+  formatoInvalido: (campo: string) =>
+    new AppError(400, 'formato_invalido', `Revisa el campo «${campo}» antes de enviar.`),
+  firmaInvalida: () => new AppError(400, 'firma_invalida', 'Firma de nuevo en el recuadro antes de enviar.'),
+  /** Respuestas con datos de salud: solo el rol SST (403, y queda en la auditoría el intento). */
+  datosSensibles: () =>
+    new AppError(403, 'datos_sensibles', 'Solo el responsable SST puede consultar los datos de salud de este formato.'),
   actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no existe en tu inducción.'),
   actividadAutomatica: () =>
     new AppError(409, 'actividad_automatica', 'Esta actividad se marca sola cuando la terminas en la app.'),

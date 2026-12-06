@@ -5,6 +5,12 @@ import { createAuthService, type AuthService } from './authService.ts';
 import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
 import { createCursosService, type CursosService } from './cursosService.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
+import {
+  createFormatosService,
+  crearNotificadorCorreo,
+  type FormatosService,
+  type NotificadorFormatos,
+} from './formatosService.ts';
 import { createPeligrosService, type PeligrosService } from './peligrosService.ts';
 import { createProgramaService, type ProgramaService } from './programaService.ts';
 import { createProgresoService, type ProgresoService } from './progresoService.ts';
@@ -17,6 +23,7 @@ export interface Services {
   readonly certificado: CertificadoService;
   readonly peligros: PeligrosService;
   readonly programa: ProgramaService;
+  readonly formatos: FormatosService;
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
 }
@@ -31,6 +38,8 @@ export interface ServicesConfig {
   readonly claveHmacLogin: string;
   /** Descarga de imágenes del certificado (logo y firmas). */
   readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
+  /** Aviso al responsable SST cuando llega un formato (EMAIL_ENABLED; apagado por defecto). */
+  readonly notificador?: NotificadorFormatos;
   readonly ahora?: () => Date;
   readonly aleatorio?: () => number;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
@@ -55,6 +64,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     progreso: repos.progreso,
     evaluacion: repos.evaluacion,
     peligros: repos.peligros,
+    formatos: repos.formatos,
     certificados: repos.certificados,
     certificado,
     ahora,
@@ -87,6 +97,16 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       programa,
     }),
     programa,
+    formatos: createFormatosService({
+      formatos: repos.formatos,
+      trabajadores: repos.trabajadores,
+      empresas: repos.empresas,
+      programa,
+      notificador: config.notificador ?? crearNotificadorCorreo(false),
+      claveHmac: config.claveHmacLogin,
+      ahora,
+      ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
+    }),
     adminAuth: createAdminAuthService({
       admins: repos.admins,
       adminSesiones: repos.adminSesiones,
@@ -108,8 +128,10 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       certificado,
       programas: repos.programas,
       programa,
+      formatos: repos.formatos,
       ahora,
       publicSiteUrl: config.publicSiteUrl,
+      claveEnlaces: config.claveHmacLogin,
     }),
   };
 }

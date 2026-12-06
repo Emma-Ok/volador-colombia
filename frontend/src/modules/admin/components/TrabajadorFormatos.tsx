@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import type { FormatoAdmin } from '@volador/shared';
+import type { RolAdmin } from '@volador/shared/reglas';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { Icon } from '@core/ui/icons/Icon';
+import { cardSurface } from '@core/ui/tokens';
+import type { AdminDetalleTexts } from '@modules/admin/domain/types';
+import { formatFechaHora, formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
+import { enlaceFormato } from '@modules/admin/services/adminApi';
+
+export interface TrabajadorFormatosProps {
+  readonly trabajadorId: string;
+  readonly formatos: readonly FormatoAdmin[];
+  readonly rol: RolAdmin;
+  readonly texts: AdminDetalleTexts['formatos'];
+  readonly networkError: string;
+}
+
+/**
+ * Formatos digitales del trabajador (enviados o pendientes). "Descargar PDF" pide al backend un enlace firmado de
+ * 60 s (la consulta queda en la auditoría) y lo abre; los formatos con datos de salud solo los abre el rol SST.
+ */
+export function TrabajadorFormatos({ trabajadorId, formatos, rol, texts, networkError }: TrabajadorFormatosProps) {
+  const [cargando, setCargando] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const descargar = async (formatoId: string) => {
+    if (cargando) return;
+    setCargando(formatoId);
+    setError(null);
+    const result = await enlaceFormato(trabajadorId, formatoId);
+    setCargando(null);
+    if (result.ok) return window.location.assign(result.data.url);
+    if (result.status === 401) return window.location.assign(ingresarAdminHref(window.location.pathname));
+    setError(result.status === 0 || !result.message ? networkError : result.message);
+  };
+
+  return (
+    <section aria-labelledby="formatos-titulo" className={cn(cardSurface, 'p-4 sm:p-5')} data-admin-formatos>
+      <h2 id="formatos-titulo" className="text-sm font-semibold text-zinc-900">
+        {texts.title}
+      </h2>
+      <p className="mt-1 text-sm text-zinc-600">{texts.intro}</p>
+      <ul className="mt-3 flex flex-col">
+        {formatos.map((f) => {
+          const restringido = f.sensible && rol !== 'sst';
+          return (
+            <li key={f.formatoId} className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 py-3" data-formato={f.codigo}>
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="mono">{f.codigo}</Badge>
+                  {f.sensible && (
+                    <Badge variant="warning">
+                      <Icon name="lock" className="size-3" />
+                      {texts.sensible}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-sm text-pretty text-zinc-900">{f.titulo}</p>
+                {f.enviadoAt ? (
+                  <p className="text-xs text-zinc-600">
+                    {formatTemplate(texts.enviado, { fecha: formatFechaHora(f.enviadoAt) })}
+                    {f.hash && (
+                      <span className="ml-2 font-mono text-zinc-500" title={f.hash}>
+                        {texts.hash} {f.hash.slice(0, 12)}…
+                      </span>
+                    )}
+                  </p>
+                ) : (
+                  <p className="text-xs font-medium text-amber-800">{texts.pendiente}</p>
+                )}
+                {f.enviadoAt && restringido && <p className="text-xs text-zinc-500">{texts.soloSst}</p>}
+              </div>
+              {f.enviadoAt && !restringido && (
+                <Button variant="outline" size="sm" icon="download" disabled={cargando !== null} onClick={() => void descargar(f.formatoId)}>
+                  {cargando === f.formatoId ? texts.descargando : texts.descargar}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

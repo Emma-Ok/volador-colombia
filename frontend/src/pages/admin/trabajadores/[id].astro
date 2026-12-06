@@ -12,6 +12,7 @@ import TrabajadorActividades from '@modules/admin/components/TrabajadorActividad
 import TrabajadorRevision from '@modules/admin/components/TrabajadorRevision.astro';
 import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
 import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones';
+import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
 
 /** Detalle del trabajador: datos, línea de tiempo (video → evaluación → peligros → certificado) y acciones. */
 export const prerender = false;
@@ -58,6 +59,16 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div class="flex min-w-0 flex-col gap-5">
             {d.actividades.length > 0 && <TrabajadorActividades detalle={d} />}
+            {d.formatos.length > 0 && admin && (
+              <TrabajadorFormatos
+                client:load
+                trabajadorId={d.trabajador.id}
+                formatos={d.formatos}
+                rol={admin.rol}
+                texts={texts.formatos}
+                networkError={errores.network}
+              />
+            )}
             {d.revision.length > 0 && <TrabajadorRevision detalle={d} />}
             <TrabajadorTimeline detalle={d} />
           </div>

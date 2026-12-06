@@ -496,6 +496,7 @@ export interface CapacitacionContent {
   readonly player: CapacitacionPlayerTexts;
   readonly evaluacion: CapacitacionEvaluacionTexts;
   readonly peligros: CapacitacionPeligrosTexts;
+  readonly formato: CapacitacionFormatoTexts;
   readonly certificado: CapacitacionCertificadoTexts;
   readonly verificacion: CapacitacionVerificacionTexts;
   readonly notFound: {
@@ -576,6 +577,56 @@ export interface CapacitacionEvaluacionTexts {
 }
 
 /** Paso 3: identificación de peligros (GTC 45). */
+/** Formato digital (TH-FOR-011, SST-FOR-057): diligenciar por pasos, firmar y enviar. */
+export interface CapacitacionFormatoTexts {
+  /** "Paso {n} de {total}". */
+  readonly stepCounter: string;
+  readonly signatureStep: string;
+  readonly signatureIntro: string;
+  /** Aviso de los campos tomados del registro (bloqueados). */
+  readonly locked: string;
+  readonly noAnswer: string;
+  readonly yes: string;
+  readonly no: string;
+  readonly readLegal: string;
+  readonly hideLegal: string;
+  readonly next: string;
+  readonly previous: string;
+  readonly fixErrors: string;
+  readonly errors: {
+    readonly obligatorio: string;
+    readonly invalido: string;
+    readonly cual_obligatorio: string;
+    readonly muy_largo: string;
+    /** "{min}" y "{max}". */
+    readonly fuera_de_rango: string;
+  };
+  readonly cualFallback: string;
+  readonly signatureLabel: string;
+  readonly signatureHint: string;
+  readonly clearSignature: string;
+  readonly signatureRequired: string;
+  readonly preview: string;
+  readonly previewing: string;
+  readonly previewError: string;
+  readonly send: string;
+  readonly sending: string;
+  readonly sendNotice: string;
+  readonly sendError: string;
+  readonly sentTitle: string;
+  /** "{fecha}". */
+  readonly sentMessage: string;
+  readonly sentToast: string;
+  readonly viewSent: string;
+  readonly hashLabel: string;
+  readonly answersTitle: string;
+  readonly empty: string;
+  readonly blankDownload: string;
+  readonly blankHint: string;
+  readonly draftRestored: string;
+  readonly networkError: string;
+}
+
 export interface CapacitacionPeligrosTexts {
   readonly title: string;
   readonly intro: string;

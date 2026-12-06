@@ -4,6 +4,7 @@ import {
   API_SST,
   CertificadoPublicoSchema,
   CursoDetalleSchema,
+  FormatoTrabajadorSchema,
   PeligroCatalogoSchema,
   ProgramaTrabajadorSchema,
   SesionTrabajadorSchema,
@@ -56,6 +57,10 @@ export const loadCurso = (request: Request, cursoId: string) =>
 /** Catálogo GTC 45 activo (identificación de peligros), cargado con la página: la isla no espera otra petición. */
 export const loadCatalogoPeligros = (request: Request) =>
   load(API_SST.peligrosCatalogo, request, z.array(PeligroCatalogoSchema));
+
+/** Formato digital de la actividad (esquema, prellenado y respuesta enviada). */
+export const loadFormato = (request: Request, actividadId: string) =>
+  load(API_SST.formato(actividadId), request, FormatoTrabajadorSchema);
 
 /** Verificación pública: no reenvía la cookie del visitante. */
 export const loadCertificadoPublico = (request: Request, codigo: string) =>

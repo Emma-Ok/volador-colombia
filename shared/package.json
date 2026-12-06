@@ -11,7 +11,9 @@
     "./peligros": "./src/peligros.ts",
     "./admin": "./src/admin.ts",
     "./programa": "./src/programa.ts",
-    "./reglas": "./src/reglas.ts"
+    "./reglas": "./src/reglas.ts",
+    "./formatos": "./src/formatos.ts",
+    "./formatos-reglas": "./src/formatosReglas.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json"

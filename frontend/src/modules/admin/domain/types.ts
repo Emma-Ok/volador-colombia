@@ -105,6 +105,8 @@ export interface AdminListaTexts {
   readonly buscarPlaceholder: string;
   readonly estadoLabel: string;
   readonly tipoLabel: string;
+  /** Filtro: algún formato digital (TH-FOR-011, SST-FOR-057) sin enviar. */
+  readonly formatosPendientes: string;
   readonly todos: string;
   readonly filtrar: string;
   readonly limpiar: string;
@@ -153,6 +155,20 @@ export interface AdminDetalleTexts {
   /** "Respondida el {fecha}". */
   readonly revisionFecha: string;
   readonly revisionSinRespuesta: string;
+  /** Formatos digitales firmados por el trabajador. */
+  readonly formatos: {
+    readonly title: string;
+    readonly intro: string;
+    /** "Enviado el {fecha}". */
+    readonly enviado: string;
+    readonly pendiente: string;
+    readonly sensible: string;
+    readonly descargar: string;
+    readonly descargando: string;
+    /** El rol `consulta` no ve los formatos con datos de salud. */
+    readonly soloSst: string;
+    readonly hash: string;
+  };
   /** Pasos de un módulo (detalle con su fecha). */
   readonly pasosModulo: { readonly video: string; readonly evaluacion: string; readonly peligros: string; readonly asistencia: string };
   readonly timeline: {

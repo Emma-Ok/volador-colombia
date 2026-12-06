@@ -13,7 +13,9 @@ import {
   type ActividadAdmin,
   type CursoAdmin,
   type EstadoActividad,
+  type EnlaceFormato,
   type EstadoTrabajador,
+  type FormatoAdmin,
   type ProgramaAdmin,
   type FiltrosTrabajadores,
   type ImportacionResultado,
@@ -24,7 +26,10 @@ import {
   type TrabajadorBasico,
   type TrabajadorDetalle,
   type TrabajadorPayloadValidado,
+  API_ADMIN,
+  tieneDatosSensibles,
 } from '@volador/shared';
+import { hmacSha256Hex } from '../lib/crypto.ts';
 import { leerCsv, escribirCsv } from '../lib/csv.ts';
 import { AppError, errores } from '../lib/errors.ts';
 import { qrSvg } from '../lib/qr.ts';
@@ -33,6 +38,7 @@ import type {
   AuditoriaRepository,
   Certificado,
   ConsultasAdminRepository,
+  FormatosRepository,
   Curso,
   CursosRepository,
   DatosTrabajador,
@@ -53,6 +59,7 @@ import type {
 } from '../repositories/types.ts';
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
 import { enmascararCedula, fechaBogota } from './certificadoService.ts';
+import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
 import { aIdentificacionResumen } from './peligrosService.ts';
 import { actividadDeEvaluacion, actividadesEnOrden, type ProgramaService } from './programaService.ts';
 
@@ -368,8 +375,11 @@ export interface AdminServiceDeps {
   readonly certificado: CertificadoService;
   readonly programas: ProgramasRepository;
   readonly programa: ProgramaService;
+  readonly formatos: FormatosRepository;
   readonly ahora: () => Date;
   readonly publicSiteUrl: string;
+  /** Clave de los enlaces firmados a los formatos (secreto del backend). */
+  readonly claveEnlaces: string;
 }
 
 export interface ArchivoCsv {
@@ -396,6 +406,21 @@ export interface AdminService {
   exportarPeligros(admin: AdminSesionActiva): Promise<ArchivoCsv>;
   consolidadoPeligros(admin: AdminSesionActiva): Promise<ConsolidadoPeligros>;
   qrAcceso(admin: AdminSesionActiva): string;
+  /**
+   * Enlace firmado de vida corta al PDF de un formato enviado. Si el formato tiene datos de salud, solo el rol
+   * `sst` (los demás → 403). Toda consulta, permitida o negada, queda en `audit_log`.
+   */
+  enlaceFormato(admin: AdminSesionActiva, trabajadorId: string, formatoId: string): Promise<EnlaceFormato>;
+  /** El PDF de un enlace firmado: vigente, del mismo admin y de su empresa (si no, 404). */
+  archivoFormato(admin: AdminSesionActiva, token: string): Promise<PdfFormato>;
+}
+
+/** Comparación en tiempo constante de dos hex de igual largo. */
+function igualesHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diferencia = 0;
+  for (let i = 0; i < a.length; i++) diferencia |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diferencia === 0;
 }
 
 function aCursoAdmin(curso: Curso | null): CursoAdmin | null {
@@ -434,7 +459,7 @@ function aBasico(t: TrabajadorCertificado): TrabajadorBasico {
 }
 
 export function createAdminService(deps: AdminServiceDeps): AdminService {
-  const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, ahora } = deps;
+  const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora } = deps;
 
   /**
    * El panel mide el programa activo de la empresa. Su "curso principal" es el de la evaluación del programa: de
@@ -476,6 +501,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       curso ? evaluacion.listRespuestasParaRevision(trabajador.id, curso.id) : Promise.resolve([]),
     ]);
     const emitido = calculo?.certificado ?? null;
+    const formatosDelPrograma = await formatosDe(trabajador.id, admin.empresaId, calculo?.actividades ?? []);
     const seccionDe = new Map(calculo?.programa.secciones.flatMap((s) => s.actividades.map((a) => [a.id, s.nombre] as const)));
     const estadoDe = new Map(calculo?.estados.map((e) => [e.actividadId, e]));
     const actividades: ActividadAdmin[] = (calculo?.actividades ?? []).map((a) => {
@@ -529,6 +555,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         respondidaAt,
       })),
       identificacion: identificacion && aIdentificacionResumen(identificacion),
+      formatos: formatosDelPrograma,
       certificado: emitido && {
         codigo: emitido.codigo,
         fecha: emitido.datos.fecha,
@@ -542,6 +569,44 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     };
   }
 
+  /** Formatos digitales del programa con la fecha de envío (nunca las respuestas: esas van solo en el PDF). */
+  async function formatosDe(trabajadorId: string, empresaId: string, actividades: readonly Actividad[]): Promise<FormatoAdmin[]> {
+    const ids = [...new Set(actividades.flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])))];
+    const enviados = new Map((ids.length > 0 ? await formatos.listEnviados(trabajadorId) : []).map((e) => [e.formatoId, e]));
+    const filas = await Promise.all(
+      ids.map(async (id) => {
+        const [definicion, respuesta] = await Promise.all([
+          formatos.findFormato(id, empresaId),
+          enviados.has(id) ? formatos.findRespuesta(trabajadorId, id) : Promise.resolve(null),
+        ]);
+        return definicion && {
+          formatoId: definicion.id,
+          codigo: definicion.codigo,
+          titulo: definicion.titulo,
+          sensible: tieneDatosSensibles(definicion.esquema),
+          enviadoAt: respuesta?.enviadoAt ?? null,
+          hash: respuesta?.hashSha256 ?? null,
+        };
+      }),
+    );
+    return filas.filter((f): f is FormatoAdmin => f !== null);
+  }
+
+  /** Enlace firmado: `<trabajador>.<formato>.<vence (s)>.<HMAC>`; el HMAC incluye al admin (no sirve a otro). */
+  async function firmaEnlace(adminId: string, trabajadorId: string, formatoId: string, vence: number): Promise<string> {
+    return hmacSha256Hex(deps.claveEnlaces, `formato:${adminId}:${trabajadorId}:${formatoId}:${vence}`);
+  }
+
+  /** Respuesta enviada de un trabajador y formato de la empresa del admin (404 si algo no es de su empresa). */
+  async function respuestaDe(admin: AdminSesionActiva, trabajadorId: string, formatoId: string) {
+    const trabajador = await trabajadorDe(admin, trabajadorId);
+    const formato = await formatos.findFormato(formatoId, admin.empresaId);
+    if (!formato) throw errores.formatoNoEnviado();
+    const respuesta = await formatos.findRespuesta(trabajador.id, formato.id);
+    if (!respuesta) throw errores.formatoNoEnviado();
+    return { trabajador, formato, respuesta };
+  }
+
   const sufijoArchivo = (admin: AdminSesionActiva) => `${admin.codigoEmpresa.toLowerCase()}-${fechaBogota(ahora())}`;
 
   return {
@@ -553,6 +618,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         empresaId: admin.empresaId,
         empresaNombre: admin.empresaNombre,
         codigoEmpresa: admin.codigoEmpresa,
+        rol: admin.rol,
         urlAcceso: urlAcceso(admin),
       };
     },
@@ -581,6 +647,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         buscar: filtros.buscar,
         estado: filtros.estado,
         tipo: filtros.tipo,
+        formatosPendientes: filtros.formatosPendientes,
         limite: porPagina,
         offset: (filtros.pagina - 1) * porPagina,
       });
@@ -718,6 +785,40 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
 
     qrAcceso(admin) {
       return qrSvg(urlAcceso(admin), `Acceso a la capacitación de ${admin.empresaNombre}`);
+    },
+
+    async enlaceFormato(admin, trabajadorId, formatoId) {
+      const { trabajador, formato, respuesta } = await respuestaDe(admin, trabajadorId, formatoId);
+      const sensible = tieneDatosSensibles(formato.esquema);
+      const detalle = { codigo: formato.codigo, sensible, rol: admin.rol };
+      if (sensible && admin.rol !== 'sst') {
+        await auditar(admin, { accion: 'formato_denegado', entidad: 'formatos_respuestas', entidadId: respuesta.id, detalle });
+        throw errores.datosSensibles();
+      }
+      const segundos = REGLAS_ADMIN.segundosEnlaceFormato;
+      const vence = Math.floor(ahora().getTime() / 1000) + segundos;
+      const token = `${trabajador.id}.${formato.id}.${vence}.${await firmaEnlace(admin.adminId, trabajador.id, formato.id, vence)}`;
+      await auditar(admin, { accion: 'formato_consultado', entidad: 'formatos_respuestas', entidadId: respuesta.id, detalle });
+      return { url: API_ADMIN.formatoArchivo(token), expiraEnSegundos: segundos };
+    },
+
+    async archivoFormato(admin, token) {
+      const [trabajadorId, formatoId, venceTexto, firma] = token.split('.');
+      const vence = Number(venceTexto);
+      const vigente =
+        trabajadorId !== undefined &&
+        formatoId !== undefined &&
+        firma !== undefined &&
+        Number.isInteger(vence) &&
+        vence >= Math.floor(ahora().getTime() / 1000) &&
+        igualesHex(firma, await firmaEnlace(admin.adminId, trabajadorId, formatoId, vence));
+      if (!vigente) throw errores.enlaceVencido();
+      const { trabajador, formato, respuesta } = await respuestaDe(admin, trabajadorId, formatoId);
+      // El rol se vuelve a comprobar: un enlace no sobrevive a un cambio de rol.
+      if (tieneDatosSensibles(formato.esquema) && admin.rol !== 'sst') throw errores.datosSensibles();
+      const contenido = await formatos.descargarArchivo(respuesta.pdfPath);
+      if (!contenido) throw errores.formatoNoEnviado();
+      return { contenido, nombreArchivo: nombreArchivoFormato(formato.codigo, trabajador.cedula) };
     },
   };
 }

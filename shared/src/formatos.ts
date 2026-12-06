@@ -1,0 +1,155 @@
+/**
+ * Contratos de los formatos digitales (0010): el trabajador diligencia y firma en la app; el backend valida contra
+ * el esquema, genera el PDF (pdf-lib) y lo guarda en Storage privado. Las reglas de cada campo están en
+ * `formatosReglas.ts` (sin zod, para el navegador); aquí la forma del esquema y de la API.
+ */
+import { z } from 'zod';
+import {
+  LIMITES_FORMATO,
+  PRELLENAR_DESDE,
+  TIPOS_CAMPO,
+  type CampoFormato,
+  type DatosFormato,
+  type EsquemaFormato,
+  type ValorCampo,
+} from './formatosReglas.ts';
+
+const OpcionCampoSchema = z.object({
+  valor: z.string().min(1).max(60),
+  etiqueta: z.string().min(1),
+  pideCual: z.boolean().optional(),
+});
+
+export const CampoFormatoSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/),
+  etiqueta: z.string().min(1),
+  tipo: z.enum(TIPOS_CAMPO),
+  obligatorio: z.boolean(),
+  opciones: z.array(OpcionCampoSchema).min(1).optional(),
+  sensible: z.boolean().optional(),
+  prellenarDesde: z.enum(PRELLENAR_DESDE).optional(),
+  ayuda: z.string().optional(),
+  texto: z.string().optional(),
+  etiquetaCual: z.string().optional(),
+  min: z.number().int().optional(),
+  max: z.number().int().optional(),
+}) satisfies z.ZodType<CampoFormato>;
+
+export const EsquemaFormatoSchema = z
+  .object({
+    secciones: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/),
+          titulo: z.string().min(1),
+          descripcion: z.string().optional(),
+          campos: z.array(CampoFormatoSchema).min(1),
+        }),
+      )
+      .min(1),
+    firma: z.object({ etiqueta: z.string().min(1) }),
+  })
+  .refine((e) => {
+    const ids = e.secciones.flatMap((s) => s.campos.map((c) => c.id));
+    return new Set(ids).size === ids.length;
+  }, 'Ids de campo repetidos')
+  .refine(
+    (e) =>
+      e.secciones.every((s) =>
+        s.campos.every((c) => (c.tipo === 'seleccion' || c.tipo === 'casillas' ? (c.opciones?.length ?? 0) > 0 : true)),
+      ),
+    'Selección o casillas sin opciones',
+  ) satisfies z.ZodType<EsquemaFormato>;
+
+export const ValorCampoSchema = z.union([
+  z.string(),
+  z.number(),
+  z.array(z.string()),
+  z.object({ valor: z.string(), cual: z.string().optional() }),
+]) satisfies z.ZodType<ValorCampo>;
+
+/** Encabezado oficial del formato (logo, proceso, código, versión, fecha). */
+export const FormatoEncabezadoSchema = z.object({
+  id: z.uuid(),
+  codigo: z.string(),
+  titulo: z.string(),
+  proceso: z.string(),
+  version: z.string(),
+  fechaVersion: z.string(),
+});
+export type FormatoEncabezado = z.infer<typeof FormatoEncabezadoSchema>;
+
+/** Respuesta ya enviada (inmutable): el formato queda de solo lectura. */
+export const FormatoEnviadoSchema = z.object({
+  enviadoAt: z.string(),
+  /** SHA-256 del PDF guardado. */
+  hash: z.string(),
+  datos: z.record(z.string(), ValorCampoSchema),
+});
+export interface FormatoEnviado {
+  readonly enviadoAt: string;
+  readonly hash: string;
+  readonly datos: DatosFormato;
+}
+
+/** `GET /api/sst/formatos/:actividadId`: esquema, datos prellenados (bloqueados) y la respuesta si ya lo envió. */
+export const FormatoTrabajadorSchema = z.object({
+  actividadId: z.uuid(),
+  formato: FormatoEncabezadoSchema.extend({ esquema: EsquemaFormatoSchema }),
+  /** Valores del perfil del trabajador para los campos con `prellenarDesde`. */
+  prellenado: z.record(z.string(), ValorCampoSchema),
+  /** Campos que no se pueden cambiar (los prellenados; la modalidad solo si ya está en el perfil). */
+  bloqueados: z.array(z.string()),
+  respuesta: FormatoEnviadoSchema.nullable(),
+});
+export interface FormatoTrabajador {
+  readonly actividadId: string;
+  readonly formato: FormatoEncabezado & { readonly esquema: EsquemaFormato };
+  readonly prellenado: Readonly<Record<string, ValorCampo>>;
+  readonly bloqueados: readonly string[];
+  readonly respuesta: FormatoEnviado | null;
+}
+
+/** Firma: PNG en data URL (`data:image/png;base64,…`). */
+const FirmaSchema = z
+  .string()
+  .max(Math.ceil((LIMITES_FORMATO.firmaBytes * 4) / 3) + 64, 'La firma es muy grande.')
+  .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, 'Firma inválida.');
+
+/** `POST …/vista-previa` (PDF sin guardar) y `POST …/enviar`. */
+export const EnviarFormatoPayloadSchema = z.object({
+  datos: z.record(z.string().max(60), z.unknown()),
+  firma: FirmaSchema,
+});
+export type EnviarFormatoPayload = z.infer<typeof EnviarFormatoPayloadSchema>;
+export const VistaPreviaFormatoPayloadSchema = z.object({
+  datos: z.record(z.string().max(60), z.unknown()),
+  firma: FirmaSchema.nullable(),
+});
+export type VistaPreviaFormatoPayload = z.infer<typeof VistaPreviaFormatoPayloadSchema>;
+
+export const ResultadoEnvioFormatoSchema = z.object({
+  enviadoAt: z.string(),
+  hash: z.string(),
+  /** Código del certificado si con este formato el programa quedó completo. */
+  certificadoCodigo: z.string().nullable(),
+});
+export type ResultadoEnvioFormato = z.infer<typeof ResultadoEnvioFormatoSchema>;
+
+// ── Panel admin ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Un formato digital del programa para un trabajador: enviado (con fecha y hash) o pendiente. */
+export const FormatoAdminSchema = z.object({
+  formatoId: z.uuid(),
+  codigo: z.string(),
+  titulo: z.string(),
+  /** Tiene datos sensibles: solo el rol SST ve sus respuestas y su PDF. */
+  sensible: z.boolean(),
+  enviadoAt: z.string().nullable(),
+  hash: z.string().nullable(),
+});
+export type FormatoAdmin = z.infer<typeof FormatoAdminSchema>;
+
+/** Enlace firmado y de vida corta al PDF guardado. */
+export const EnlaceFormatoSchema = z.object({ url: z.string(), expiraEnSegundos: z.number().int().positive() });
+export type EnlaceFormato = z.infer<typeof EnlaceFormatoSchema>;

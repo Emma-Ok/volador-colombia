@@ -27,7 +27,7 @@ import {
 const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
 const ACTIVIDADES = actividadesEnOrden(PROGRAMA);
 const T = '2026-12-05T15:00:00.000Z';
-const SIN_LOGROS: FuentesLogros = { videos: new Map(), intentos: new Map(), peligros: new Map(), registros: new Map() };
+const SIN_LOGROS: FuentesLogros = { videos: new Map(), intentos: new Map(), peligros: new Map(), registros: new Map(), formatos: new Map() };
 
 function montar() {
   const reloj = relojEn(T);
@@ -125,6 +125,7 @@ describe('reglas puras del programa', () => {
           { trabajadorId: TRABAJADOR.id, actividadId: id, estado: 'completada' as const, completadaAt: T },
         ]),
       ),
+      formatos: new Map(),
     };
     const estados = calcularEstados(ACTIVIDADES, fuentes);
     expect(programaCompleto(ACTIVIDADES, estados)).toBe(true);

@@ -1,10 +1,14 @@
 import type {
   CategoriaPeligro,
+  DatosFormato,
+  EsquemaFormato,
   EstadoActividadValor,
   EstadoTrabajador,
   GrupoPregunta,
+  ModalidadVinculacion,
   NivelPeligro,
   Programa,
+  RolAdmin,
   TipoPregunta,
   TipoTrabajador,
 } from '@volador/shared';
@@ -290,6 +294,8 @@ export interface AdminSesionActiva {
   readonly empresaId: string;
   readonly empresaNombre: string;
   readonly codigoEmpresa: string;
+  /** `sst` ve los datos sensibles de los formatos; `consulta`, solo el cumplimiento. */
+  readonly rol: RolAdmin;
 }
 
 export type TipoEventoOtp = 'solicitud' | 'fallo';
@@ -339,6 +345,8 @@ export interface ConsultaTrabajadores {
   readonly buscar?: string | undefined;
   readonly estado?: EstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
+  /** Solo los que tienen algún formato digital del programa sin enviar. */
+  readonly formatosPendientes?: boolean | undefined;
   /** `undefined` = todas (exportación). */
   readonly limite?: number | undefined;
   readonly offset?: number | undefined;
@@ -537,6 +545,65 @@ export interface AuditoriaRepository {
   registrar(entrada: EntradaAuditoria): Promise<void>;
 }
 
+// ── Formatos digitales (0010) ────────────────────────────────────────────────────────────────────────────────
+
+/** Formato de la empresa con su esquema (validado al leerlo). */
+export interface FormatoDefinicion {
+  readonly id: string;
+  readonly empresaId: string;
+  readonly codigo: string;
+  readonly titulo: string;
+  readonly proceso: string;
+  readonly version: string;
+  readonly fechaVersion: string;
+  readonly esquema: EsquemaFormato;
+}
+
+/** Respuesta enviada (inmutable: un trigger impide editarla o borrarla). */
+export interface RespuestaFormato {
+  readonly id: string;
+  readonly trabajadorId: string;
+  readonly formatoId: string;
+  readonly datos: DatosFormato;
+  readonly firmaPath: string;
+  readonly pdfPath: string;
+  readonly enviadoAt: string;
+  /** SHA-256 (hex) del PDF guardado. */
+  readonly hashSha256: string;
+}
+
+export interface NuevaRespuestaFormato {
+  readonly trabajadorId: string;
+  readonly formatoId: string;
+  readonly datos: DatosFormato;
+  readonly firmaPath: string;
+  readonly pdfPath: string;
+  readonly enviadoAt: string;
+  /** HMAC-SHA256 (hex) de la IP: trazabilidad sin guardar la IP. */
+  readonly ipHash: string;
+  readonly userAgent: string | null;
+  readonly hashSha256: string;
+}
+
+export type TipoArchivoFormato = 'application/pdf' | 'image/png';
+
+export interface FormatosRepository {
+  /** Formato de la empresa (`null` si no existe, es de otra empresa o su esquema no es válido). */
+  findFormato(id: string, empresaId: string): Promise<FormatoDefinicion | null>;
+  findRespuesta(trabajadorId: string, formatoId: string): Promise<RespuestaFormato | null>;
+  /** Formatos enviados por el trabajador (para el estado del programa). */
+  listEnviados(trabajadorId: string): Promise<readonly { readonly formatoId: string; readonly enviadoAt: string }[]>;
+  /** `duplicada` si ya había una (`unique (trabajador_id, formato_id)`). */
+  crearRespuesta(nueva: NuevaRespuestaFormato): Promise<RespuestaFormato | 'duplicada'>;
+  /** Modalidad de vinculación guardada en el perfil del trabajador (`null` si aún no la diligenció). */
+  findModalidad(trabajadorId: string): Promise<ModalidadVinculacion | null>;
+  /** Guarda la modalidad solo si el perfil no la tenía (la primera vez que la diligencia). */
+  guardarModalidadSiVacia(trabajadorId: string, modalidad: ModalidadVinculacion): Promise<void>;
+  /** Bucket privado `formatos` (sin sobrescribir: cada envío usa un path nuevo). */
+  subirArchivo(path: string, contenido: Uint8Array, tipo: TipoArchivoFormato): Promise<void>;
+  descargarArchivo(path: string): Promise<Uint8Array | null>;
+}
+
 // ── Programa unificado (`/sst`) ──────────────────────────────────────────────────────────────────────────────
 
 /** Programa activo de la empresa con sus secciones y actividades (orden de la base). */
@@ -586,4 +653,5 @@ export interface Repositories {
   readonly auditoria: AuditoriaRepository;
   readonly consultasAdmin: ConsultasAdminRepository;
   readonly programas: ProgramasRepository;
+  readonly formatos: FormatosRepository;
 }

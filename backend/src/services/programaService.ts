@@ -17,6 +17,7 @@ import type {
   Certificado,
   CertificadosRepository,
   EvaluacionRepository,
+  FormatosRepository,
   Intento,
   PeligrosRepository,
   ProgramaEmpresa,
@@ -43,8 +44,21 @@ export interface FuentesLogros {
   readonly intentos: ReadonlyMap<string, readonly Intento[]>;
   /** Por curso: fecha de la identificación de peligros. */
   readonly peligros: ReadonlyMap<string, string>;
-  /** Por actividad: `progreso_actividad` (verdad de los formatos y enlaces). */
+  /** Por actividad: `progreso_actividad` (verdad de los formatos de descarga y los enlaces). */
   readonly registros: ReadonlyMap<string, RegistroActividad>;
+  /** Por formato digital: fecha de envío (`formatos_respuestas`). */
+  readonly formatos: ReadonlyMap<string, string>;
+}
+
+/** Formato que se diligencia y firma en la app: se completa solo al enviarlo (no se marca a mano). */
+export function esFormatoDigital(actividad: Actividad): boolean {
+  return actividad.tipo === 'formato' && actividad.formatoId !== null;
+}
+
+/** Se marca a mano (`POST …/completar`): enlaces y formatos de descarga. */
+export function esManual(actividad: Actividad): boolean {
+  const manuales: readonly TipoActividad[] = TIPOS_ACTIVIDAD_MANUAL;
+  return manuales.includes(actividad.tipo) && !esFormatoDigital(actividad);
 }
 
 interface Estado {
@@ -136,10 +150,13 @@ export function intentoAprobado(intentos: readonly Intento[] | undefined): Inten
 function estadoPropio(actividad: Actividad, fuentes: FuentesLogros): Estado {
   switch (actividad.tipo) {
     case 'formato':
-    case 'enlace': {
-      const registro = fuentes.registros.get(actividad.id);
-      return registro ? { estado: registro.estado, completadaAt: registro.completadaAt } : PENDIENTE;
-    }
+      if (actividad.formatoId !== null) {
+        const enviado = fuentes.formatos.get(actividad.formatoId);
+        return enviado ? { estado: 'completada', completadaAt: enviado } : PENDIENTE;
+      }
+      return estadoManual(actividad, fuentes);
+    case 'enlace':
+      return estadoManual(actividad, fuentes);
     case 'video':
       return estadoVideo(actividad.cursoId, fuentes);
     case 'evaluacion':
@@ -151,6 +168,12 @@ function estadoPropio(actividad: Actividad, fuentes: FuentesLogros): Estado {
     case 'asistencia':
       return PENDIENTE; // se resuelve con su origen
   }
+}
+
+/** Formato de descarga o enlace: lo que marcó el trabajador (`progreso_actividad`). */
+function estadoManual(actividad: Actividad, fuentes: FuentesLogros): Estado {
+  const registro = fuentes.registros.get(actividad.id);
+  return registro ? { estado: registro.estado, completadaAt: registro.completadaAt } : PENDIENTE;
 }
 
 /**
@@ -214,11 +237,10 @@ export function cambiosPorPersistir(
   estados: readonly EstadoActividad[],
   registros: ReadonlyMap<string, RegistroActividad>,
 ): RegistroActividad[] {
-  const manuales: readonly TipoActividad[] = TIPOS_ACTIVIDAD_MANUAL;
   const porId = new Map(estados.map((e) => [e.actividadId, e]));
   return actividades.flatMap((a) => {
     const e = porId.get(a.id);
-    if (!e || manuales.includes(a.tipo)) return [];
+    if (!e || esManual(a)) return [];
     const r = registros.get(a.id);
     const igual = r ? r.estado === e.estado && r.completadaAt === e.completadaAt : e.estado === 'pendiente';
     return igual ? [] : [{ trabajadorId, actividadId: a.id, estado: e.estado, completadaAt: e.completadaAt }];
@@ -232,6 +254,7 @@ export interface ProgramaServiceDeps {
   readonly progreso: ProgresoRepository;
   readonly evaluacion: EvaluacionRepository;
   readonly peligros: PeligrosRepository;
+  readonly formatos: FormatosRepository;
   readonly certificados: CertificadosRepository;
   readonly certificado: CertificadoService;
   readonly ahora: () => Date;
@@ -276,16 +299,22 @@ export interface ProgramaService {
    * dependencia no está completa.
    */
   verificarDisponible(sesion: SesionTrabajador, tipo: TipoAutomatico, cursoId: string): Promise<Actividad | null>;
+  /**
+   * Formato digital del programa del trabajador por id de actividad. 404 si no existe en su programa (u otra
+   * empresa) o no es digital; 409 `actividad_bloqueada` si su dependencia no está completa.
+   */
+  formatoDisponible(sesion: SesionTrabajador, actividadId: string): Promise<{ readonly actividadId: string; readonly formatoId: string }>;
   /** Solo lectura (panel admin). `null` si la empresa no tiene programa activo. */
   consultar(trabajadorId: string, empresaId: string): Promise<CalculoPrograma | null>;
 }
 
 export function createProgramaService(deps: ProgramaServiceDeps): ProgramaService {
-  const { programas, progreso, evaluacion, peligros, certificados, certificado, ahora } = deps;
+  const { programas, progreso, evaluacion, peligros, formatos, certificados, certificado, ahora } = deps;
 
   async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
     const cursosDe = (tipo: TipoAutomatico) => cursosCon(actividades, tipo);
-    const [registros, videos, intentos, identificaciones] = await Promise.all([
+    const digitales = actividades.some(esFormatoDigital);
+    const [registros, videos, intentos, identificaciones, enviados] = await Promise.all([
       programas.listProgreso(
         trabajadorId,
         actividades.map((a) => a.id),
@@ -293,12 +322,14 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       cursosDe('video').length > 0 ? progreso.listDeTrabajador(trabajadorId, cursosDe('video')) : Promise.resolve([]),
       Promise.all(cursosDe('evaluacion').map(async (c) => [c, await evaluacion.listIntentosVigentes(trabajadorId, c)] as const)),
       Promise.all(cursosDe('peligros').map(async (c) => [c, await peligros.findIdentificacion(trabajadorId, c)] as const)),
+      digitales ? formatos.listEnviados(trabajadorId) : Promise.resolve([]),
     ]);
     return {
       registros: new Map(registros.map((r) => [r.actividadId, r])),
       videos: new Map(videos.map((v) => [v.cursoId, { segundosVistos: v.segundosVistos, completadoAt: v.completadoAt }])),
       intentos: new Map(intentos),
       peligros: new Map(identificaciones.flatMap(([c, i]) => (i ? [[c, i.createdAt] as const] : []))),
+      formatos: new Map(enviados.map((e) => [e.formatoId, e.enviadoAt])),
     };
   }
 
@@ -362,8 +393,8 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       const actividad = actividades.find((a) => a.id === actividadId);
       // Una actividad de otro programa (u otra empresa) responde igual que una inexistente.
       if (!actividad) throw errores.actividadNoEncontrada();
-      const manuales: readonly TipoActividad[] = TIPOS_ACTIVIDAD_MANUAL;
-      if (!manuales.includes(actividad.tipo)) throw errores.actividadAutomatica();
+      // Un formato digital se completa al enviarlo firmado (la descarga en blanco no cuenta).
+      if (!esManual(actividad)) throw errores.actividadAutomatica();
       const estado = estados.find((e) => e.actividadId === actividad.id);
       if (estado?.bloqueada) throw bloqueada(actividades, actividad);
       if (estado?.estado !== 'completada') {
@@ -391,6 +422,15 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       if (!actividad) return null;
       if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
       return actividad;
+    },
+
+    async formatoDisponible(sesion, actividadId) {
+      const programa = await programaDe(sesion.empresaId);
+      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+      const actividad = actividades.find((a) => a.id === actividadId);
+      if (!actividad || actividad.tipo !== 'formato' || actividad.formatoId === null) throw errores.actividadNoEncontrada();
+      if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
+      return { actividadId: actividad.id, formatoId: actividad.formatoId };
     },
 
     async consultar(trabajadorId, empresaId) {

@@ -3,6 +3,7 @@ import type {
   ApiError,
   ImportacionResultado,
   TrabajadorBasico,
+  EnlaceFormato,
 } from '@volador/shared';
 import { ESTADOS_TRABAJADOR, TIPOS_TRABAJADOR, type EstadoTrabajador, type TipoTrabajador } from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
@@ -39,6 +40,8 @@ export interface FiltrosLista {
   readonly estado: EstadoTrabajador | undefined;
   readonly tipo: TipoTrabajador | undefined;
   readonly pagina: number;
+  /** Solo quienes tienen algún formato digital sin enviar. */
+  readonly formatosPendientes: boolean;
 }
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
@@ -54,6 +57,7 @@ export function filtrosDesdeUrl(url: URL): FiltrosLista {
     buscar: (url.searchParams.get('buscar') ?? '').trim().slice(0, 100),
     estado: isOneOf(estado, ESTADOS_TRABAJADOR) ? estado : undefined,
     tipo: isOneOf(tipo, TIPOS_TRABAJADOR) ? tipo : undefined,
+    formatosPendientes: url.searchParams.get('formatosPendientes') === '1',
     pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 10_000 ? pagina : 1,
   };
 }
@@ -64,6 +68,7 @@ export function listaHref(filtros: FiltrosLista, pagina: number): string {
   if (filtros.buscar) query.set('buscar', filtros.buscar);
   if (filtros.estado) query.set('estado', filtros.estado);
   if (filtros.tipo) query.set('tipo', filtros.tipo);
+  if (filtros.formatosPendientes) query.set('formatosPendientes', '1');
   if (pagina > 1) query.set('pagina', String(pagina));
   const qs = query.toString();
   return qs ? `${routes.inicio}?${qs}` : routes.inicio;
@@ -132,8 +137,13 @@ export function isAdminSesion(value: unknown): value is AdminSesion {
     typeof value['empresaId'] === 'string' &&
     typeof value['empresaNombre'] === 'string' &&
     typeof value['codigoEmpresa'] === 'string' &&
+    (value['rol'] === 'sst' || value['rol'] === 'consulta') &&
     typeof value['urlAcceso'] === 'string'
   );
+}
+
+export function isEnlaceFormato(value: unknown): value is EnlaceFormato {
+  return isRecord(value) && typeof value['url'] === 'string' && typeof value['expiraEnSegundos'] === 'number';
 }
 
 export function isSolicitudCodigo(value: unknown): value is { readonly enviado: true } {

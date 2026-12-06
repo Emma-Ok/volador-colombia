@@ -7,3 +7,5 @@ PUBLIC_SITE_URL=http://localhost:4321
 # Correo del admin de prueba del panel /admin (dev). Se da de alta con `pnpm admin:crear` (empresa VOLADOR).
 # El ingreso es por código al correo (Supabase Auth): usa un correo que puedas leer.
 ADMIN_SEED_EMAIL=sst@tu-empresa.co
+# Aviso por correo al responsable SST cuando llega un formato firmado: preparado y apagado (no envía nada).
+EMAIL_ENABLED=false

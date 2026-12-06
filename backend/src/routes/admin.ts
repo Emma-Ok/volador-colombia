@@ -134,6 +134,25 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .get('/peligros', requireAdmin, async (c) => c.json(await c.var.services.admin.consolidadoPeligros(c.var.admin)))
 
+  // Formatos digitales: enlace firmado de 60 s (auditado; los de salud, solo el rol SST) y su descarga.
+  .post('/trabajadores/:id/formatos/:formatoId/enlace', requireAdmin, async (c) => {
+    const id = trabajadorId(c.req.param('id'));
+    const formatoId = IdSchema.safeParse(c.req.param('formatoId'));
+    if (!formatoId.success) throw errores.formatoNoEnviado();
+    await leerJson(c, SinDatosPayloadSchema);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.admin.enlaceFormato(c.var.admin, id, formatoId.data));
+  })
+
+  .get('/formatos/archivo', requireAdmin, async (c) => {
+    const token = c.req.query('t') ?? '';
+    if (token.length > 300) throw errores.enlaceVencido();
+    const pdf = await c.var.services.admin.archivoFormato(c.var.admin, token);
+    c.header('Cache-Control', 'private, no-store');
+    c.header('Referrer-Policy', 'no-referrer');
+    return responderPdf(c, pdf, c.req.query('vista') === '1');
+  })
+
   .get('/qr-acceso.svg', requireAdmin, (c) => {
     const nombre = `qr-acceso-${c.var.admin.codigoEmpresa.toLowerCase()}.svg`;
     return responderDescarga(c, c.var.services.admin.qrAcceso(c.var.admin), 'image/svg+xml', nombre, c.req.query('descargar') !== '1');

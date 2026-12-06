@@ -1,4 +1,4 @@
-import type { Actividad, CursoDetalle, PeligroCatalogo, ProgramaTrabajador } from '@volador/shared';
+import type { Actividad, CursoDetalle, FormatoTrabajador, PeligroCatalogo, ProgramaTrabajador } from '@volador/shared';
 import { API_SST } from '@volador/shared/reglas';
 import { LayoutGroup, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,6 +24,7 @@ import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
 import { EnlacePanel, EstadoCard, FormatoPanel } from '@modules/sst/components/programa/ActividadPaneles';
+import { FormatoDigital } from '@modules/sst/components/programa/FormatoDigital';
 import { ModuloPanel } from '@modules/sst/components/programa/ModuloPanel';
 import { ProgramaSidebar, tipoIcon } from '@modules/sst/components/programa/ProgramaSidebar';
 import { actividadHref, certificadoHref, verificarHref } from '@modules/sst/lib/capacitacion';
@@ -49,6 +50,8 @@ export type ProgramaVista =
       readonly curso?: CursoDetalle | undefined;
       /** Identificación de peligros (suelta o paso de un módulo): catálogo GTC 45 activo. */
       readonly catalogo?: readonly PeligroCatalogo[] | undefined;
+      /** Formato digital: esquema, datos prellenados y la respuesta si ya lo envió. */
+      readonly formato?: FormatoTrabajador | undefined;
     }
   | { readonly kind: 'certificado' };
 
@@ -235,6 +238,18 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
     const completadaAt = estado.estado === 'completada' ? estado.completadaAt : null;
     switch (actividad.tipo) {
       case 'formato':
+        if (actividad.formatoId !== null && vista.kind === 'actividad' && vista.formato) {
+          return (
+            <FormatoDigital
+              actividad={actividad}
+              formato={vista.formato}
+              texts={capacitacion.formato}
+              loginHref={loginHref}
+              onEnviado={() => void refrescar()}
+              accion={accionContinuar}
+            />
+          );
+        }
         return (
           <FormatoPanel
             actividad={actividad}
