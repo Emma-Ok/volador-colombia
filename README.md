@@ -92,6 +92,8 @@ pnpm docs:capturas    # regenera las capturas de docs/img (app corriendo; deja l
 pnpm docs:verificar   # revisa enlaces, imágenes y diagramas Mermaid de docs/
 pnpm deploy:api       # despliega volador-api
 pnpm deploy:web       # despliega volador-colombia (después de la API)
+pnpm deploy:qa        # despliega el ambiente QA: volador-api-qa y luego volador-qa (no toca producción)
+pnpm qa:demo reiniciar  # deja la demo de QA en cero (lee backend/.dev.vars.qa)
 ```
 
 Prueba rápida de la API (mismo origen, a través del frontend):
@@ -117,6 +119,43 @@ Despliegue continuo desde Git (Workers Builds, un proyecto por Worker):
 - `volador-colombia`: build `pnpm install --frozen-lockfile && pnpm --filter frontend build`,
   deploy `cd frontend && pnpm exec wrangler deploy`.
 - `volador-api`: build `pnpm install --frozen-lockfile`, deploy `cd backend && pnpm exec wrangler deploy`.
+
+## Ambiente QA
+
+Un segundo par de Workers, separado de producción: `volador-qa` (portal) → Service Binding → `volador-api-qa`.
+Se configura con `env.qa` en `frontend/wrangler.jsonc` y `backend/wrangler.jsonc`; el ambiente se elige **al
+compilar** el portal (`CLOUDFLARE_ENV=qa astro build`, que hace `pnpm deploy:qa`).
+
+- `PUBLIC_SITE_URL` = `https://volador-qa.emmanuel-bustamante.workers.dev`: el QR del certificado apunta a QA.
+- Fuera de los buscadores: `<meta name="robots" content="noindex">`, `X-Robots-Tag: noindex, nofollow` y
+  `robots.txt` con `Disallow: /`.
+- Base de datos propia de QA (otro proyecto de Supabase) con las migraciones `0001`–`0006` y la demo
+  `supabase/seed-qa.sql`: empresa ficticia `DEMO` y trabajadores `1000000001`, `1000000002` y `1000000003`
+  (sin datos reales). El seed se genera desde `supabase/seed.sql` con `pnpm qa:demo sql > supabase/seed-qa.sql`.
+- Scripts locales contra QA: copia `backend/.dev.vars.qa.example` como `backend/.dev.vars.qa` (ignorado por git).
+  `pnpm qa:demo reiniciar` borra el avance, los certificados y los trabajadores creados por los testers, y restaura
+  los 3 de la demo. Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
+
+```sh
+cd backend
+pnpm exec wrangler secret put SUPABASE_URL --env qa
+pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env qa
+cd ..
+pnpm deploy:qa
+```
+
+## Seguridad
+
+- Cabeceras en todas las respuestas (`frontend/src/core/security/cabeceras.ts`): CSP, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, HSTS y `nosniff`. Los estáticos las reciben por `_headers`, que se
+  **genera al compilar** (no se edita a mano).
+- Ingreso del trabajador: máximo 10 intentos fallidos por IP cada 15 minutos (429), contados en `login_eventos`
+  con un hash de la IP que se borra a las 24 h (migración `0006`).
+- `audit_log` guarda la cédula enmascarada (`****1234`) y nunca el código del certificado.
+- Cuerpos de más de 2 MB → 413; códigos de certificado mal formados → 404.
+- Pruebas de acceso entre empresas y trabajadores (IDOR) en `backend/test/idor.test.ts`.
+- Aviso de privacidad (Ley 1581) en el ingreso y en `/privacidad`: **texto base pendiente de revisión legal**
+  (`frontend/src/core/config/privacidad.ts`).
 
 ## Docker
 

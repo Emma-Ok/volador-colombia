@@ -224,6 +224,10 @@ Ten en cuenta:
 - Mientras el túnel esté abierto, cualquiera con el enlace ve tu entorno de desarrollo. Ciérralo al terminar.
 - El correo del código de admin lo recibes tú: haz el login del panel antes de la reunión.
 
+Para una demo estable (o para que otras personas prueben sin tu PC) está el **ambiente QA**: una dirección fija
+`https://volador-qa.emmanuel-bustamante.workers.dev`, con su propia base de datos y la empresa ficticia `DEMO`
+(cédulas `1000000001`, `1000000002` y `1000000003`). Cómo publicarlo y reiniciarlo: README, sección "Ambiente QA".
+
 ## 7. Problemas comunes
 
 | Síntoma | Causa | Solución |
@@ -234,7 +238,8 @@ Ten en cuenta:
 | "Tu sesión terminó. Vuelve a ingresar…" | La sesión del trabajador dura 12 h y la del admin 8 h; o reiniciaste al trabajador. | Vuelve a ingresar. |
 | "Blocked request. This host is not allowed." | Entraste por un túnel sin `--http-host-header`. | Relanza el túnel con esa opción (sección 6). |
 | No llega el código del admin | Correo no deseado; límite de correos de Supabase; o el correo no está en `admins`. | Revisa spam; espera; confirma con el SQL de la sección 3 o ejecuta `pnpm admin:crear`. |
-| "Hiciste demasiados intentos. Espera 15 minutos…" | 5 códigos pedidos o 5 fallidos en 15 min. | Espera 15 minutos. |
+| "Hiciste demasiados intentos. Espera 15 minutos…" (panel) | 5 códigos pedidos o 5 fallidos en 15 min. | Espera 15 minutos. |
+| "Hiciste demasiados intentos. Espera 15 minutos…" (ingreso del trabajador) | 10 ingresos fallidos (cédula o código de empresa que no existen) desde la misma conexión en 15 min. | Espera 15 minutos o, en dev, vacía la tabla: `delete from public.login_eventos;` (SQL Editor). |
 | El correo del código no trae números | La plantilla de Supabase no incluye `{{ .Token }}`. | Supabase → Authentication → Email Templates: agrega `{{ .Token }}` en **Magic Link** y **Confirm signup**. |
 | "La evaluación de esta capacitación aún no está publicada" | Hay menos preguntas válidas activas que `preguntas_por_intento`. | Activa más preguntas (ver la guía del administrador). |
 | "Ya registraste tu identificación de peligros" | Solo se registra una vez. | Reinicia al trabajador (sección 4). |

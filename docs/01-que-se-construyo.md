@@ -136,12 +136,31 @@ flowchart LR
   puede llamarla.
 - **Supabase:** la base de datos, el almacén de los PDF y el envío de los códigos al correo del responsable SST.
 
+### Endurecimiento y ambiente QA
+
+**Qué se hizo**
+
+- Revisión de seguridad completa (secretos, sesiones, acceso entre empresas, cabeceras, base de datos y datos
+  personales). Lo encontrado se corrigió: límite de 10 ingresos fallidos cada 15 minutos por conexión, cabeceras de
+  seguridad en todas las páginas, cédulas enmascaradas en el registro de auditoría y validación más estricta de los
+  datos que llegan a la API.
+- Pruebas automáticas que intentan leer datos de otra empresa o de otro trabajador y verifican que se rechazan.
+- Aviso de privacidad (Ley 1581) en el ingreso y página `/privacidad`. **El texto es una base: debe revisarlo el
+  área jurídica** antes de usarlo con trabajadores reales.
+- Un **ambiente QA** separado de producción, con dirección fija, base de datos propia, una empresa de demostración
+  con 3 trabajadores ficticios y un comando para dejarla en cero. No aparece en los buscadores.
+
+**Para qué sirve**
+
+Probar y mostrar la aplicación completa en internet sin tocar producción ni usar datos reales.
+
 ## Qué queda pendiente
 
 | Pendiente | Por qué importa | Quién / cómo |
 | --- | --- | --- |
 | Desplegar el recorrido a producción | Hoy el recorrido con sesión (F1–F3 y la unificación) solo corre en el PC de desarrollo. En internet está solo el portal informativo. | Publicar la rama, poner los secretos en Cloudflare (`wrangler secret put`) y desplegar `volador-api` y luego el portal. |
-| Base de datos de producción | Hoy se usa un proyecto Supabase de desarrollo con datos de prueba. | Crear el proyecto de producción y aplicar las migraciones `0001` a `0005`. |
+| Base de datos de producción | Hoy se usa un proyecto Supabase de desarrollo con datos de prueba. | Crear el proyecto de producción y aplicar las migraciones `0001` a `0006`. |
+| Revisión legal del aviso de privacidad | `/privacidad` es un texto base (faltan NIT, domicilio, canal de atención y plazos). | Área jurídica y responsable del tratamiento; se edita en `frontend/src/core/config/privacidad.ts`. |
 | Preguntas reales de la evaluación | Las 20 preguntas actuales son de ejemplo. | El responsable SST las redacta; se cargan en la base de datos (ver la guía del administrador). |
 | Videos reales | Los 3 videos del programa reproducen un video de muestra de 52 segundos. | Subir los videos definitivos y actualizar `video_url` y `duracion_seg` de cada curso. |
 | Firmas en el certificado | Hoy el PDF muestra solo los nombres sobre la línea de firma. | Subir las imágenes (PNG o JPG) y llenar `firma_sst_url` y `firma_representante_url` de la empresa. |
