@@ -9,3 +9,13 @@ export function formatFileSize(bytes: number, locale = 'es-CO'): string {
   const mb = bytes / 1_000_000;
   return `${mb.toLocaleString(locale, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
 }
+
+/** Reloj de reproducción `mm:ss` (o `h:mm:ss` desde una hora): `83.6` → `"01:23"`. Valores no válidos → `"00:00"`. */
+export function formatClock(totalSeconds: number): string {
+  const safe = Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  const mmss = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  return hours > 0 ? `${hours}:${mmss}` : mmss;
+}

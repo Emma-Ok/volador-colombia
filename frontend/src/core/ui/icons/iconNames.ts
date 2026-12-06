@@ -43,6 +43,9 @@ export const ICON_NAMES = [
   'chevron-left',
   'file-spreadsheet',
   'file-pdf',
+  'pause',
+  'log-out',
+  'id-card',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

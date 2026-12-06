@@ -423,3 +423,90 @@ export interface SafetyConceptsSection {
   readonly examplesLabel: string;
   readonly items: readonly SafetyConcept[];
 }
+
+/* ------------------------------------------------------------------ */
+/* Capacitación obligatoria (video → evaluación → peligros → certificado) */
+/* ------------------------------------------------------------------ */
+
+/** Pasos del flujo. Fase 1 implementa `video`; los demás se muestran bloqueados. */
+export type CapacitacionStepId = 'video' | 'evaluacion' | 'peligros' | 'certificado';
+
+export interface CapacitacionStep {
+  readonly id: CapacitacionStepId;
+  readonly title: string;
+}
+
+/** Estado visual de un paso en el stepper. */
+export type CapacitacionStepState = 'done' | 'current' | 'available' | 'locked';
+
+export interface CapacitacionLoginTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly cedulaLabel: string;
+  readonly cedulaHint: string;
+  readonly codigoLabel: string;
+  readonly codigoHint: string;
+  /** Aviso cuando el código llegó por QR (`?empresa=`). `{codigo}` = código. */
+  readonly codigoFromQr: string;
+  readonly submit: string;
+  readonly submitting: string;
+  readonly networkError: string;
+  readonly help: string;
+}
+
+export interface CapacitacionPlayerTexts {
+  readonly stepperLabel: string;
+  /** "Paso {n} de {total}" (lectores de pantalla). */
+  readonly stepCounter: string;
+  readonly stepStates: Readonly<Record<CapacitacionStepState, string>>;
+  readonly play: string;
+  readonly pause: string;
+  readonly fullscreen: string;
+  readonly exitFullscreen: string;
+  /** Overlay inferior izquierdo: "{porcentaje}% visto". */
+  readonly watchedOverlay: string;
+  readonly progressLabel: string;
+  /** "Mínimo {minimo}% para continuar". */
+  readonly minimumHint: string;
+  readonly completedHint: string;
+  /** "Continuar: {paso}". */
+  readonly continueCta: string;
+  readonly seekBlocked: string;
+  readonly videoError: string;
+  readonly sessionExpired: string;
+  readonly syncError: string;
+  /** Saludo con el nombre del trabajador: "Hola, {nombre}". */
+  readonly greeting: string;
+  readonly logout: string;
+}
+
+export interface CapacitacionContent {
+  readonly routes: {
+    readonly ingresar: string;
+    /** Entrada sin curso: lleva al primer curso activo de la empresa. */
+    readonly inicio: string;
+    /** Prefijo de `/sst/capacitacion/<cursoId>`. */
+    readonly cursoBase: string;
+  };
+  readonly steps: readonly CapacitacionStep[];
+  readonly login: CapacitacionLoginTexts;
+  readonly player: CapacitacionPlayerTexts;
+  readonly evaluacionPlaceholder: {
+    readonly title: string;
+    readonly message: string;
+    readonly back: string;
+  };
+  readonly notFound: {
+    readonly title: string;
+    readonly message: string;
+  };
+  readonly noCourses: {
+    readonly title: string;
+    readonly message: string;
+  };
+  readonly apiUnavailable: {
+    readonly title: string;
+    readonly message: string;
+    readonly retry: string;
+  };
+}

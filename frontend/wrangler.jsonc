@@ -1,0 +1,13 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Mismo nombre del Worker que ya sirve el sitio (volador-colombia.<cuenta>.workers.dev).
+  "name": "volador-colombia",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // El adapter genera el directorio de assets y la config final en `dist/` al compilar.
+  "assets": { "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  // `/api/*` se reenvía a este Worker (llamada interna, sin pasar por internet ni CORS).
+  "services": [{ "binding": "API", "service": "volador-api" }]
+}

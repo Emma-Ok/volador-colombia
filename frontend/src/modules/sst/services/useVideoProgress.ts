@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import type { CursoDetalle, ProgresoVideo } from '@volador/shared';
+import { REGLAS_PROGRESO } from '@volador/shared/reglas';
+import { sendHeartbeat } from '@modules/sst/services/capacitacionApi';
+
+/** Estado de la sincronización con el servidor (para el aviso discreto bajo el video). */
+export type SyncState = 'ok' | 'offline' | 'unauthenticated';
+
+/** Un salto de `currentTime` mayor que esto entre dos `timeupdate` no es reproducción continua (fue un salto). */
+const MAX_CONTINUOUS_STEP_SEG = 1.5;
+
+interface UseVideoProgressOptions {
+  readonly curso: CursoDetalle;
+  /** La sesión venció: la página lleva a ingresar de nuevo. */
+  readonly onUnauthenticated: () => void;
+}
+
+/**
+ * Reproductor con seguimiento del % visto. La verdad la calcula el servidor: aquí solo se mide la reproducción
+ * real y se reporta.
+ *
+ * - Reanuda desde `maxPosicion` (o desde el inicio si ya lo vio completo).
+ * - No deja adelantar: si un salto supera lo ya visto + 2 s, vuelve a ese punto. Retroceder sí se puede.
+ * - Velocidad fija 1×.
+ * - Heartbeat cada 10 s de reproducción real y al pausar, terminar u ocultar la página. Se envían segundos
+ *   enteros; el resto se acumula. Un solo envío a la vez: lo que no se aceptó (sin red, carrera, latencia) se
+ *   reintenta en el siguiente.
+ * - Pausa al perder la visibilidad.
+ */
+export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressOptions) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [progreso, setProgreso] = useState<ProgresoVideo>(curso.progreso);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(curso.progreso.maxPosicion);
+  const [duration, setDuration] = useState(curso.duracionSeg);
+  const [syncState, setSyncState] = useState<SyncState>('ok');
+  const [seekBlocked, setSeekBlocked] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+
+  /** Punto más lejano visto (servidor o reproducción continua local). Hasta aquí (+2 s) se puede saltar. */
+  const allowedMaxRef = useRef(curso.progreso.maxPosicion);
+  const lastTimeRef = useRef(0);
+  /** Segundos de reproducción real aún no aceptados por el servidor. */
+  const pendingRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const onUnauthenticatedRef = useRef(onUnauthenticated);
+  onUnauthenticatedRef.current = onUnauthenticated;
+
+  const flush = useCallback(async function flushPending(keepalive = false): Promise<void> {
+    const video = videoRef.current;
+    if (!video || inFlightRef.current) return;
+    const delta = Math.min(Math.floor(pendingRef.current), REGLAS_PROGRESO.deltaMaximoSeg);
+    if (delta < 1) return;
+
+    pendingRef.current -= delta;
+    inFlightRef.current = true;
+    const result = await sendHeartbeat({ cursoId: curso.id, posicion: video.currentTime, delta }, keepalive);
+    inFlightRef.current = false;
+
+    if (result.ok) {
+      setProgreso(result.data);
+      setSyncState('ok');
+      allowedMaxRef.current = Math.max(allowedMaxRef.current, result.data.maxPosicion);
+    } else if (result.status === 401) {
+      setSyncState('unauthenticated');
+      video.pause();
+      onUnauthenticatedRef.current();
+      return;
+    } else {
+      // Sin red, carrera con otro envío (409) o latencia (400 por tiempo transcurrido): se reintenta después.
+      // Otros 400 (dato inválido) se descartan.
+      const retry = result.status === 0 || result.status === 409 || result.code === 'delta_excede_tiempo_transcurrido';
+      if (retry) pendingRef.current += delta;
+      if (result.status === 0) setSyncState('offline');
+    }
+
+    // Lo acumulado mientras este envío estaba en curso: completa otro intervalo o se pausó.
+    if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg || (video.paused && pendingRef.current >= 1 && result.ok)) {
+      void flushPending(keepalive);
+    }
+  }, [curso.id]);
+
+  // Al ocultar la página: pausa (lo que dispara un heartbeat) y envío que sobrevive al cierre de la pestaña.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'hidden') return;
+      videoRef.current?.pause();
+      void flush(true);
+    };
+    const onPageHide = () => void flush(true);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [flush]);
+
+  // El aviso de "no se puede adelantar" se oculta solo.
+  useEffect(() => {
+    if (!seekBlocked) return;
+    const id = window.setTimeout(() => setSeekBlocked(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [seekBlocked]);
+
+  const onLoadedMetadata = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const video = event.currentTarget;
+    const real = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : curso.duracionSeg;
+    setDuration(real);
+    const resumeAt = allowedMaxRef.current >= real - 1 ? 0 : allowedMaxRef.current;
+    video.currentTime = resumeAt;
+    lastTimeRef.current = resumeAt;
+    setCurrentTime(resumeAt);
+  }, [curso.duracionSeg]);
+
+  const onTimeUpdate = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const video = event.currentTarget;
+    const t = video.currentTime;
+    if (!video.seeking && !video.paused) {
+      const step = t - lastTimeRef.current;
+      if (step > 0 && step < MAX_CONTINUOUS_STEP_SEG) {
+        pendingRef.current += step;
+        // Reproducción continua desde una zona permitida: amplía lo que se puede volver a saltar.
+        if (lastTimeRef.current <= allowedMaxRef.current + REGLAS_PROGRESO.toleranciaAdelantarSeg) {
+          allowedMaxRef.current = Math.max(allowedMaxRef.current, t);
+        }
+      }
+    }
+    lastTimeRef.current = t;
+    setCurrentTime(t);
+    if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg) void flush();
+  }, [flush]);
+
+  const onSeeking = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const video = event.currentTarget;
+    const limit = allowedMaxRef.current;
+    if (video.currentTime > limit + REGLAS_PROGRESO.toleranciaAdelantarSeg) {
+      video.currentTime = limit;
+      setSeekBlocked(true);
+    }
+    lastTimeRef.current = video.currentTime;
+  }, []);
+
+  const onSeeked = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    lastTimeRef.current = event.currentTarget.currentTime;
+  }, []);
+
+  const onRateChange = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const video = event.currentTarget;
+    if (video.playbackRate !== 1) video.playbackRate = 1;
+    if (video.defaultPlaybackRate !== 1) video.defaultPlaybackRate = 1;
+  }, []);
+
+  const onPlay = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    lastTimeRef.current = event.currentTarget.currentTime;
+    setVideoError(false);
+    setPlaying(true);
+  }, []);
+
+  const onPause = useCallback(() => {
+    setPlaying(false);
+    void flush();
+  }, [flush]);
+
+  const onEnded = useCallback(() => {
+    setPlaying(false);
+    void flush();
+  }, [flush]);
+
+  const onError = useCallback(() => {
+    setPlaying(false);
+    setVideoError(true);
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused || video.ended) {
+      video.playbackRate = 1;
+      void video.play().catch(() => setPlaying(false));
+    } else {
+      video.pause();
+    }
+  }, []);
+
+  return {
+    videoRef,
+    progreso,
+    playing,
+    currentTime,
+    duration,
+    syncState,
+    seekBlocked,
+    videoError,
+    togglePlay,
+    videoHandlers: { onLoadedMetadata, onTimeUpdate, onSeeking, onSeeked, onRateChange, onPlay, onPause, onEnded, onError },
+  } as const;
+}

@@ -1,0 +1,23 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { cursoHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { loadCursos, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+/** Entrada sin curso: lleva al primer curso activo de la empresa del trabajador. */
+export const prerender = false;
+
+const result = await loadCursos(Astro.request);
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+if (result.kind === 'unauthenticated') return Astro.redirect(ingresarHref());
+const first = result.kind === 'ok' ? result.data[0] : undefined;
+if (first) return Astro.redirect(cursoHref(first.id));
+if (result.kind !== 'ok') Astro.response.status = 503;
+const notice = result.kind === 'ok' ? capacitacionContent.noCourses : capacitacionContent.apiUnavailable;
+---
+
+<BaseLayout title={notice.title} navItems={navItems}>
+  <CapacitacionNotice title={notice.title} message={notice.message} icon={result.kind === 'ok' ? 'inbox' : 'alert'} />
+</BaseLayout>

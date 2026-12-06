@@ -1,0 +1,21 @@
+---
+import Container from '@core/ui/layout/Container.astro';
+import { SectionHeader } from '@core/ui/molecules/SectionHeader';
+import { Button } from '@core/ui/atoms/Button';
+import type { IconName } from '@core/ui/icons/Icon';
+
+interface Props {
+  readonly title: string;
+  readonly message: string;
+  readonly icon?: IconName;
+  readonly action?: { readonly label: string; readonly href: string; readonly icon?: IconName } | undefined;
+}
+
+const { title, message, icon = 'alert', action } = Astro.props;
+---
+
+<!-- Pantalla de un solo mensaje (sin curso, curso no encontrado, servicio caído, evaluación próximamente). -->
+<Container class="flex max-w-xl flex-col items-start gap-6 py-12 sm:py-16">
+  <SectionHeader as="h1" size="page" icon={icon} title={title} description={message} />
+  {action && <Button href={action.href} variant="outline" icon={action.icon ?? 'arrow-left'}>{action.label}</Button>}
+</Container>
