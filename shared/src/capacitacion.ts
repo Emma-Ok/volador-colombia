@@ -1,0 +1,79 @@
+/**
+ * Contratos de la capacitación obligatoria: sesión del trabajador y video con seguimiento de % visto (paso 1).
+ *
+ * Única fuente de verdad de la forma de los datos entre `frontend/` y `backend/`: el backend valida con los
+ * esquemas zod; las islas del navegador importan solo los tipos (`import type`) y las constantes de
+ * `@volador/shared/reglas` (sin zod), para no cargar zod en el navegador.
+ */
+import { z } from 'zod';
+
+export * from './reglas.ts';
+
+// ── Entradas ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const LoginPayloadSchema = z.object({
+  /** Se aceptan puntos y espacios ("1.234.567"); se guarda y se busca solo con dígitos. */
+  cedula: z
+    .string()
+    .transform((value) => value.replace(/[\s.,-]/g, ''))
+    .pipe(z.string().regex(/^\d{5,15}$/, 'Escribe tu número de cédula, solo números.')),
+  codigoEmpresa: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(1, 'Escribe el código de tu empresa.')
+    .max(40, 'El código de empresa no es válido.'),
+});
+export type LoginPayload = z.infer<typeof LoginPayloadSchema>;
+
+export const HeartbeatPayloadSchema = z.object({
+  cursoId: z.uuid(),
+  /** Posición actual del video (s). */
+  posicion: z.number().finite().min(0),
+  /** Segundos de reproducción real desde el último heartbeat aceptado (entero; el resto lo acumula el cliente). */
+  delta: z.number().int(),
+});
+export type HeartbeatPayload = z.infer<typeof HeartbeatPayloadSchema>;
+
+// ── Salidas ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const SesionTrabajadorSchema = z.object({
+  trabajadorId: z.uuid(),
+  empresaId: z.uuid(),
+  nombre: z.string(),
+});
+export type SesionTrabajador = z.infer<typeof SesionTrabajadorSchema>;
+
+export const ProgresoVideoSchema = z.object({
+  cursoId: z.uuid(),
+  segundosVistos: z.number().int().min(0),
+  maxPosicion: z.number().int().min(0),
+  /** 0–100 con dos decimales. */
+  porcentaje: z.number().min(0).max(100),
+  completado: z.boolean(),
+});
+export type ProgresoVideo = z.infer<typeof ProgresoVideoSchema>;
+
+export const CursoResumenSchema = z.object({
+  id: z.uuid(),
+  titulo: z.string(),
+  subtitulo: z.string().nullable(),
+});
+export type CursoResumen = z.infer<typeof CursoResumenSchema>;
+
+export const CursoDetalleSchema = CursoResumenSchema.extend({
+  videoUrl: z.url(),
+  duracionSeg: z.number().int().positive(),
+  porcentajeMinimo: z.number().int().min(1).max(100),
+  progreso: ProgresoVideoSchema,
+});
+export type CursoDetalle = z.infer<typeof CursoDetalleSchema>;
+
+/** Cuerpo de toda respuesta de error de la API. `message` está en español y se puede mostrar tal cual. */
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

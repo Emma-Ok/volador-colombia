@@ -1,0 +1,21 @@
+{
+  "name": "@volador/shared",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Contratos y esquemas compartidos entre frontend y backend (solo TypeScript).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./capacitacion": "./src/capacitacion.ts",
+    "./reglas": "./src/reglas.ts"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
