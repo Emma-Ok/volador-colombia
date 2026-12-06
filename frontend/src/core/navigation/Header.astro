@@ -22,7 +22,7 @@ const { siteName, identity, homeHref = '/', items, navLabel, section, account } 
 const pathname = Astro.url.pathname;
 ---
 
-<header class="relative z-40 border-b border-zinc-200 bg-white">
+<header class="relative z-40 border-b border-line bg-surface">
   <Container class="flex h-14 items-center justify-between gap-3">
     <a href={homeHref} data-align="header" class:list={['flex min-h-11 shrink-0 items-center rounded-lg', focusRing]}>
       <BrandMark name={siteName} identity={identity} />
@@ -43,8 +43,8 @@ const pathname = Astro.url.pathname;
                     'relative flex h-full items-center px-3 text-sm font-medium transition-colors',
                     focusRing,
                     active
-                      ? 'text-zinc-900 after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-brand'
-                      : 'text-zinc-500 hover:text-zinc-900',
+                      ? 'text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-brand'
+                      : 'text-ink-subtle hover:text-ink',
                   ]}
                 >
                   {item.label}
@@ -60,7 +60,7 @@ const pathname = Astro.url.pathname;
   {
     section && (
       <Container as="nav" aria-label={section.label}>
-        <ul class="-ml-3 flex overflow-x-auto border-t border-zinc-100 [scrollbar-width:none]">
+        <ul class="-ml-3 flex overflow-x-auto border-t border-line-soft [scrollbar-width:none]">
           {section.items.map((item) => {
             const active = isActivePath(pathname, item.href, item.exact);
             return (
@@ -72,8 +72,8 @@ const pathname = Astro.url.pathname;
                     'relative flex h-11 items-center px-3 text-sm font-medium transition-colors',
                     focusRing,
                     active
-                      ? 'text-zinc-900 after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-brand'
-                      : 'text-zinc-500 hover:text-zinc-900',
+                      ? 'text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-brand'
+                      : 'text-ink-subtle hover:text-ink',
                   ]}
                 >
                   {item.label}

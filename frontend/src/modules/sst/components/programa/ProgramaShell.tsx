@@ -4,6 +4,7 @@ import { LayoutGroup, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@core/lib/cn';
+import { progressDone, progressFill, progressTrack } from '@core/ui/tokens';
 import { hasModifier, hasOpenModal, isTypingTarget } from '@core/lib/keyboard';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
@@ -189,8 +190,8 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
       }
       return (
         <div className="flex flex-col gap-5">
-          <p className="text-sm text-pretty text-zinc-600">{capacitacion.certificado.intro}</p>
-          <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          <p className="text-sm text-pretty text-ink-secondary">{capacitacion.certificado.intro}</p>
+          <p className="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
             {capacitacion.certificado.codeLabel}
             <span data-certificado-codigo>
               <Badge variant="mono">{codigo}</Badge>
@@ -372,7 +373,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
             {texts.certificateEntry}
           </Badge>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{capacitacion.certificado.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{capacitacion.certificado.title}</h1>
       </header>
     ) : actividad ? (
       <header className="flex flex-col gap-2">
@@ -387,9 +388,9 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
           )}
           {!actividad.obligatoria && <Badge variant="warning">{texts.optional}</Badge>}
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{actividad.titulo}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{actividad.titulo}</h1>
         {actividad.descripcion && actividad.tipo !== 'formato' && actividad.tipo !== 'enlace' && (
-          <p className="text-sm text-pretty text-zinc-600">{actividad.descripcion}</p>
+          <p className="text-sm text-pretty text-ink-secondary">{actividad.descripcion}</p>
         )}
       </header>
     ) : null;
@@ -440,14 +441,14 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
       <TooltipProvider delayDuration={400}>
         <div data-programa data-completadas={summary.completed} data-total={summary.total} className="desk:h-full">
           {/* Móvil: barra fija con el progreso siempre visible y el acceso al panel lateral (drawer). */}
-          <div className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur desk:hidden" data-mobile-progress>
+          <div className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur desk:hidden" data-mobile-progress>
             <Container className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2 font-mono text-xs tabular-nums">
-                  <span className="truncate font-sans font-medium text-zinc-900">{titulo}</span>
-                  <span className="shrink-0 text-zinc-900">
+                  <span className="truncate font-sans font-medium text-ink">{titulo}</span>
+                  <span className="shrink-0 text-ink">
                     {formatTemplate(labels.stepProgressTemplate, { completed: summary.completed, total: summary.total })}
-                    <span className="text-zinc-500">{` · ${formatTemplate(labels.percentTemplate, { percent: summary.percent })}`}</span>
+                    <span className="text-ink-subtle">{` · ${formatTemplate(labels.percentTemplate, { percent: summary.percent })}`}</span>
                   </span>
                 </div>
                 <Progress
@@ -455,8 +456,9 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
                   aria-label={labels.progressAriaLabel}
                   aria-valuetext={progressText}
                   className={cn(
-                    'mt-1.5 h-1.5 bg-zinc-200 [&>*]:duration-250 [&>*]:ease-out motion-reduce:[&>*]:transition-none',
-                    summary.isComplete ? '[&>*]:bg-emerald-600' : '[&>*]:bg-zinc-900',
+                    'mt-1.5',
+                    progressTrack,
+                    summary.isComplete ? progressDone : progressFill,
                   )}
                 />
               </div>
@@ -471,14 +473,14 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
             {/* Escritorio: panel lateral de 24rem; el blanco llega al borde izquierdo. */}
             <aside
               aria-labelledby="induccion-titulo"
-              className="relative hidden min-w-0 desk:flex desk:h-full desk:w-[24rem] desk:shrink-0 desk:flex-col desk:border-r desk:border-zinc-200 desk:bg-white desk:before:absolute desk:before:inset-y-0 desk:before:right-full desk:before:w-[50vw] desk:before:bg-white"
+              className="relative hidden min-w-0 desk:flex desk:h-full desk:w-[24rem] desk:shrink-0 desk:flex-col desk:border-r desk:border-line desk:bg-surface desk:before:absolute desk:before:inset-y-0 desk:before:right-full desk:before:w-[50vw] desk:before:bg-surface"
             >
               <div className="pr-4">{cabecera(false)}</div>
               <div data-sidebar-scroll className="-ml-3 min-h-0 flex-1 pr-3 pl-3 scroll-zone">
                 {lista(false)}
               </div>
               {continuar && (
-                <ActionDock className="desk:border-t desk:border-zinc-200 desk:py-4 desk:pr-4">
+                <ActionDock className="desk:border-t desk:border-line desk:py-4 desk:pr-4">
                   <Button href={continuar.href} size="md" icon={continuar.icon} iconPosition="end" className="max-w-full min-w-0 justify-start" data-dock-desktop>
                     <span className="truncate">{continuar.label}</span>
                   </Button>
@@ -498,7 +500,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
           {/* Móvil: "Continuar" en la zona del pulgar. */}
           {continuar && (
             <ActionDock className="desk:hidden">
-              <span className="font-mono text-xs text-zinc-500 tabular-nums">
+              <span className="font-mono text-xs text-ink-subtle tabular-nums">
                 {formatTemplate(labels.stepProgressTemplate, { completed: summary.completed, total: summary.total })}
               </span>
               <Button id={DOCK_CTA_DOM_ID} href={continuar.href} size="md" icon={continuar.icon} iconPosition="end" className="min-w-0 flex-1 justify-between">

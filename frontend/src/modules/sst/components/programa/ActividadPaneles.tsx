@@ -35,7 +35,7 @@ export function FormatoPanel({ actividad, content, completadaAt, busy, onConfirm
   return (
     <section aria-label={labels.detailRegionLabel} className={cn(cardSurface, 'p-4 sm:p-6 desk:p-8')}>
       <TaskDetailBody activity={doc} labels={labels} formReturned={false} />
-      <div className="mt-6 border-t border-zinc-100 pt-6">
+      <div className="mt-6 border-t border-line-soft pt-6">
         {/* Móvil: acciones apiladas (descargar y confirmar); escritorio: en fila con la vista previa. */}
         <div className="desk:hidden">
           <TaskActions
@@ -65,7 +65,7 @@ export function FormatoPanel({ actividad, content, completadaAt, busy, onConfirm
         </div>
       </div>
       <DocumentPreviewPanel activity={doc} labels={labels} viewer={content.documentViewer} open={previewOpen} />
-      <ActivityFacts activity={doc} defaults={content.metaDefaults} labels={labels.meta} className="mt-6 border-t border-zinc-100 pt-5" />
+      <ActivityFacts activity={doc} defaults={content.metaDefaults} labels={labels.meta} className="mt-6 border-t border-line-soft pt-5" />
     </section>
   );
 }
@@ -83,7 +83,7 @@ export function EnlacePanel({ actividad, content, completadaAt, busy, onConfirm 
   const texts = content.programa;
   return (
     <section aria-label={content.labels.detailRegionLabel} className={cn(cardSurface, 'flex flex-col gap-5 p-4 sm:p-6 desk:p-8')}>
-      {actividad.descripcion && <p className="text-sm text-zinc-600">{actividad.descripcion}</p>}
+      {actividad.descripcion && <p className="text-sm text-ink-secondary">{actividad.descripcion}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button href={actividad.config.url} external icon="external" iconPosition="end" size="lg">
           {texts.enlaceOpen}
@@ -114,9 +114,9 @@ export interface EstadoCardProps {
 }
 
 const toneClass: Readonly<Record<EstadoCardProps['tone'], string>> = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  neutral: 'border-zinc-200 bg-zinc-50 text-zinc-600',
-  locked: 'border-zinc-200 bg-zinc-50 text-zinc-500',
+  success: 'border-success-line bg-success-soft text-success',
+  neutral: 'border-line bg-surface-subtle text-ink-secondary',
+  locked: 'border-line bg-surface-subtle text-ink-subtle',
 };
 
 /** Tarjeta de un solo mensaje: asistencias, actividades bloqueadas o ya completas, certificado pendiente. */
@@ -127,8 +127,8 @@ export function EstadoCard({ icon, tone, title, message, children }: EstadoCardP
         <Icon name={icon} className="size-5" />
       </span>
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-lg font-semibold text-balance text-zinc-900">{title}</h2>
-        {message && <p className="text-sm text-pretty text-zinc-600">{message}</p>}
+        <h2 className="text-lg font-semibold text-balance text-ink">{title}</h2>
+        {message && <p className="text-sm text-pretty text-ink-secondary">{message}</p>}
       </div>
       {children && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{children}</div>}
     </section>

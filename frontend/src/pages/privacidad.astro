@@ -11,13 +11,13 @@ import { accountMenu, navItems } from '@app/modules.config';
 <BaseLayout title={privacidad.title} description={privacidad.description} navItems={navItems} account={accountMenu}>
   <Container class="flex max-w-3xl flex-col gap-8 py-12">
     <SectionHeader as="h1" size="page" title={privacidad.title} />
-    <p role="note" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" data-pendiente-legal>
+    <p role="note" class="rounded-lg border border-amber-300 bg-warning-soft px-4 py-3 text-sm font-medium text-amber-900" data-pendiente-legal>
       {privacidad.pendiente}
     </p>
     {
       privacidad.secciones.map((seccion) => (
         <section class="flex flex-col gap-3">
-          <h2 class="text-lg font-semibold text-zinc-900">{seccion.titulo}</h2>
+          <h2 class="text-lg font-semibold text-ink">{seccion.titulo}</h2>
           {'parrafos' in seccion && seccion.parrafos.map((p) => <p class="text-sm leading-relaxed text-zinc-700">{p}</p>)}
           {'items' in seccion && (
             <ul class="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-zinc-700">

@@ -18,12 +18,12 @@ const { title, message, back = false } = Astro.props;
 
 <Container class="max-w-xl py-10 sm:py-16">
   <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role="alert">
-    <span class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600">
+    <span class="flex size-9 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-secondary">
       <Icon name="alert" className="size-5" />
     </span>
     <div>
-      <h1 class="text-lg font-semibold text-zinc-900">{title}</h1>
-      <p class="mt-1 text-sm text-pretty text-zinc-600">{message}</p>
+      <h1 class="text-lg font-semibold text-ink">{title}</h1>
+      <p class="mt-1 text-sm text-pretty text-ink-secondary">{message}</p>
     </div>
     {back && <Button href={adminContent.routes.inicio} variant="outline" icon="arrow-left">{adminContent.errores.back}</Button>}
   </section>

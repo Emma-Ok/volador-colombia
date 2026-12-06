@@ -15,7 +15,7 @@ export function ActionDock({ children, className }: ActionDockProps) {
   return (
     <div
       className={cn(
-        'fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur',
+        'fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur',
         'desk:static desk:border-0 desk:bg-transparent desk:p-0 desk:backdrop-blur-none',
         className,
       )}

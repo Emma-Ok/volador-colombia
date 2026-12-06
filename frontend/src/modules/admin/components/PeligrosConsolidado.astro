@@ -4,7 +4,7 @@ import { API_ADMIN } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { cardSurface, focusRing } from '@core/ui/tokens';
+import { cardSurface, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { NivelBadge } from '@modules/admin/components/EstadoBadge';
 import { formatDiaBogota, formatTemplate, trabajadorHref } from '@modules/admin/lib/admin';
@@ -20,11 +20,11 @@ const { peligros: texts, niveles, resumen } = adminContent;
 <div class="flex flex-col gap-6">
   <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div class="min-w-0">
-      <h1 class="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{texts.title}</h1>
-      <p class="mt-1 max-w-2xl text-sm text-pretty text-zinc-600">{texts.intro}</p>
-      <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+      <h1 class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
+      <p class="mt-1 max-w-2xl text-sm text-pretty text-ink-secondary">{texts.intro}</p>
+      <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
         {consolidado.curso ? consolidado.curso.titulo : resumen.sinCurso}
-        <span class="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-mono text-zinc-700 tabular-nums">
+        <span class="rounded-md border border-line bg-surface-muted px-2 py-0.5 font-mono text-zinc-700 tabular-nums">
           {formatTemplate(texts.totalReportes, { n: consolidado.totalReportes })}
         </span>
       </p>
@@ -34,36 +34,36 @@ const { peligros: texts, niveles, resumen } = adminContent;
 
   {
     consolidado.totalReportes === 0 ? (
-      <p class={cn(cardSurface, 'p-6 text-center text-sm text-zinc-600')}>{texts.vacio}</p>
+      <p class={cn(cardSurface, 'p-6 text-center text-sm text-ink-secondary')}>{texts.vacio}</p>
     ) : (
       <>
         <section aria-labelledby="consolidado-titulo" class="flex flex-col gap-3">
-          <h2 id="consolidado-titulo" class="text-lg font-semibold text-zinc-900">{texts.consolidadoTitle}</h2>
+          <h2 id="consolidado-titulo" class="text-lg font-semibold text-ink">{texts.consolidadoTitle}</h2>
           <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {consolidado.categorias.map((categoria) => (
               <section class={cn(cardSurface, 'overflow-hidden')} aria-label={categoria.categoria}>
-                <div class="flex items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5">
-                  <h3 class="text-sm font-semibold text-zinc-900">{categoria.categoria}</h3>
-                  <span class="font-mono text-xs text-zinc-500 tabular-nums">{categoria.total}</span>
+                <div class="flex items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
+                  <h3 class="text-sm font-semibold text-ink">{categoria.categoria}</h3>
+                  <span class="font-mono text-xs text-ink-subtle tabular-nums">{categoria.total}</span>
                 </div>
-                <table class="w-full text-left text-sm">
-                  <thead class="text-xs text-zinc-500">
+                <table class={tableRoot}>
+                  <thead class={tableHead}>
                     <tr>
-                      <th scope="col" class="px-4 py-2 font-medium">{texts.columnas.peligro}</th>
-                      <th scope="col" class="px-2 py-2 text-right font-medium">{texts.columnas.conteo}</th>
-                      <th scope="col" class="hidden px-2 py-2 text-right font-medium sm:table-cell">{texts.columnas.niveles}</th>
-                      <th scope="col" class="px-4 py-2 text-right font-medium">{texts.columnas.predominante}</th>
+                      <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.peligro}</th>
+                      <th scope="col" class="px-2 py-3 text-right font-medium">{texts.columnas.conteo}</th>
+                      <th scope="col" class="hidden px-2 py-3 text-right font-medium sm:table-cell">{texts.columnas.niveles}</th>
+                      <th scope="col" class="px-4 py-3 text-right font-medium">{texts.columnas.predominante}</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-zinc-100">
+                  <tbody class={tableBody}>
                     {categoria.peligros.map((p) => (
-                      <tr>
-                        <td class="px-4 py-2 text-zinc-900">{p.nombre}</td>
-                        <td class="px-2 py-2 text-right font-mono tabular-nums">{p.conteo}</td>
-                        <td class="hidden px-2 py-2 text-right font-mono text-xs text-zinc-500 tabular-nums sm:table-cell">
+                      <tr class={tableRow}>
+                        <td class="px-4 py-3 text-ink">{p.nombre}</td>
+                        <td class="px-2 py-3 text-right font-mono tabular-nums">{p.conteo}</td>
+                        <td class="hidden px-2 py-3 text-right font-mono text-xs text-ink-subtle tabular-nums sm:table-cell">
                           {p.niveles.bajo} / {p.niveles.medio} / {p.niveles.alto}
                         </td>
-                        <td class="px-4 py-2 text-right"><NivelBadge nivel={p.nivelPredominante} labels={niveles} /></td>
+                        <td class="px-4 py-3 text-right"><NivelBadge nivel={p.nivelPredominante} labels={niveles} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -74,23 +74,23 @@ const { peligros: texts, niveles, resumen } = adminContent;
         </section>
 
         <section aria-labelledby="reportes-titulo" class="flex flex-col gap-3">
-          <h2 id="reportes-titulo" class="text-lg font-semibold text-zinc-900">{texts.reportesTitle}</h2>
-          <ul class={cn(cardSurface, 'divide-y divide-zinc-100 overflow-hidden')}>
+          <h2 id="reportes-titulo" class="text-lg font-semibold text-ink">{texts.reportesTitle}</h2>
+          <ul class={cn(cardSurface, 'divide-y divide-line-soft overflow-hidden')}>
             {consolidado.reportes.map((r) => (
               <li>
-                <a href={trabajadorHref(r.trabajadorId)} class={cn('grid grid-cols-1 gap-1 px-4 py-3 hover:bg-zinc-50 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto_auto_auto] sm:items-center sm:gap-4', focusRing)}>
+                <a href={trabajadorHref(r.trabajadorId)} class={cn('grid grid-cols-1 gap-1 px-4 py-3 hover:bg-surface-subtle sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_auto_auto_auto] sm:items-center sm:gap-4', focusRing)}>
                   <span class="min-w-0">
-                    <span class="block truncate text-sm font-medium text-zinc-900">{r.nombre}</span>
-                    <span class="block font-mono text-xs text-zinc-500 tabular-nums">{r.cedula}{r.cargo ? ` · ${r.cargo}` : ''}</span>
+                    <span class="block truncate text-sm font-medium text-ink">{r.nombre}</span>
+                    <span class="block font-mono text-xs text-ink-subtle tabular-nums">{r.cedula}{r.cargo ? ` · ${r.cargo}` : ''}</span>
                   </span>
-                  <span class="min-w-0 text-sm text-pretty text-zinc-600">
+                  <span class="min-w-0 text-sm text-pretty text-ink-secondary">
                     <span class="sr-only">{texts.reportesColumnas.area}: </span>{r.area} · {r.actividad}
                   </span>
-                  <span class="font-mono text-xs text-zinc-600 tabular-nums">
+                  <span class="font-mono text-xs text-ink-secondary tabular-nums">
                     <span class="sr-only">{texts.reportesColumnas.peligros}: </span><span class="inline-flex items-center gap-1"><Icon name="hazard" className="size-3.5" />{r.peligros}</span>
                   </span>
                   <span><span class="sr-only">{texts.reportesColumnas.nivelMaximo}: </span><NivelBadge nivel={r.nivelMaximo} labels={niveles} /></span>
-                  <span class="font-mono text-xs text-zinc-500 tabular-nums">{formatDiaBogota(r.fecha)}</span>
+                  <span class="font-mono text-xs text-ink-subtle tabular-nums">{formatDiaBogota(r.fecha)}</span>
                 </a>
               </li>
             ))}

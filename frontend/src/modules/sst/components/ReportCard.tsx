@@ -69,7 +69,7 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
       variant="ghost"
       size="sm"
       icon="download"
-      className="text-zinc-600"
+      className="text-ink-secondary"
     >
       {channel.downloadQrLabel}
     </Button>
@@ -80,17 +80,17 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
       <section
         aria-labelledby={titleId}
         data-report-card
-        className="relative overflow-hidden rounded-lg border border-zinc-200 bg-white"
+        className="relative overflow-hidden rounded-lg border border-line bg-surface"
       >
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-destructive" />
 
         <header className="flex items-center gap-3 px-4 pt-5 md:px-5">
           <IconBadge icon="alert" tone="danger" />
           <div className="min-w-0">
-            <h2 id={titleId} className="text-sm leading-tight font-medium text-zinc-900">
+            <h2 id={titleId} className="text-sm leading-tight font-medium text-ink">
               {channel.credentialTitle}
             </h2>
-            <p className="mt-0.5 text-xs leading-tight text-zinc-500">{organization}</p>
+            <p className="mt-0.5 text-xs leading-tight text-ink-subtle">{organization}</p>
           </div>
         </header>
 
@@ -99,7 +99,7 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
           <div ref={ctaRef} data-report-cta data-full-width className="lg:order-3">
             {cta()}
             {channel.reportUrlPending && (
-              <p id={HINT_ID} className="mt-2 text-xs text-zinc-500">
+              <p id={HINT_ID} className="mt-2 text-xs text-ink-subtle">
                 {channel.ctaPendingHint}
               </p>
             )}
@@ -115,16 +115,16 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
           {/* Escritorio: separador "o" entre el QR y la acción. */}
           <div aria-hidden="true" className="my-4 hidden items-center gap-3 lg:order-2 lg:flex">
             <span className="h-px flex-1 bg-zinc-200" />
-            <span className="text-xs text-zinc-400">{channel.qrSeparatorLabel}</span>
+            <span className="text-xs text-ink-subtle">{channel.qrSeparatorLabel}</span>
             <span className="h-px flex-1 bg-zinc-200" />
           </div>
 
           {/* Escritorio: el QR visible en la tarjeta. En móvil está oculto y, por ser diferido, no se descarga. */}
           <figure data-report-card-qr className="hidden flex-col items-center lg:order-1 lg:flex">
-            <div className="rounded-lg border border-zinc-200 bg-white p-2">
+            <div className="rounded-lg border border-line bg-surface p-2">
               <QrPicture channel={channel} loading="lazy" className="block size-60" />
             </div>
-            <figcaption className="mt-2 text-xs text-zinc-500">{channel.qrHint}</figcaption>
+            <figcaption className="mt-2 text-xs text-ink-subtle">{channel.qrHint}</figcaption>
           </figure>
 
           <div className="mt-1 hidden justify-center lg:order-5 lg:flex">{download}</div>
@@ -140,7 +140,7 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
         closeLabel={channel.close}
         contentClassName={
           wide
-            ? 'bg-white sm:max-w-xl'
+            ? 'bg-surface sm:max-w-xl'
             : 'data-[vaul-drawer-direction=bottom]:h-[94dvh] data-[vaul-drawer-direction=bottom]:max-h-[94dvh]'
         }
         // Un solo cierre, como en los demás modales del portal: la X de la cabecera (más Esc, gesto y fondo).
@@ -148,10 +148,10 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
       >
         <div data-qr-modal className="flex min-h-full flex-col items-center justify-center gap-3 py-2">
           {/* Zona de silencio: fondo blanco puro y margen amplio, sin bordes ni sombras que invadan el código. */}
-          <div className="bg-white p-4">
+          <div className="bg-surface p-4">
             <QrPicture channel={channel} loading="eager" className="block size-[min(80vw,60vh)]" />
           </div>
-          <p className="text-center text-xs text-zinc-500">{channel.qrBrightnessHint}</p>
+          <p className="text-center text-xs text-ink-subtle">{channel.qrBrightnessHint}</p>
         </div>
       </DetailSheet>
 
@@ -213,7 +213,7 @@ function StickyReportBar({ show, children }: { readonly show: boolean; readonly 
           animate={{ y: 0, opacity: 1 }}
           exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { y: MOTION.travel, opacity: 0 }}
           transition={{ duration: reduced ? 0 : MOTION.duration, ease: MOTION.ease }}
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
         >
           <Container>{children}</Container>
         </motion.div>

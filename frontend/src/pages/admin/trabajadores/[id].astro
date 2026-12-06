@@ -38,23 +38,23 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
         </div>
         <header class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-3">
-            <h1 class="text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{d.trabajador.nombre}</h1>
+            <h1 class="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{d.trabajador.nombre}</h1>
             <EstadoBadge estado={d.estado} labels={estados} />
           </div>
           <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <div><dt class="text-xs text-zinc-500">{texts.cedula}</dt><dd class="font-mono text-zinc-900 tabular-nums">{d.trabajador.cedula}</dd></div>
-            <div><dt class="text-xs text-zinc-500">{texts.cargo}</dt><dd class="text-zinc-900">{d.trabajador.cargo ?? texts.sinDato}</dd></div>
-            <div><dt class="text-xs text-zinc-500">{texts.tipo}</dt><dd class="text-zinc-900">{d.trabajador.tipo ? tipos[d.trabajador.tipo] : texts.sinDato}</dd></div>
+            <div><dt class="text-xs text-ink-subtle">{texts.cedula}</dt><dd class="font-mono text-ink tabular-nums">{d.trabajador.cedula}</dd></div>
+            <div><dt class="text-xs text-ink-subtle">{texts.cargo}</dt><dd class="text-ink">{d.trabajador.cargo ?? texts.sinDato}</dd></div>
+            <div><dt class="text-xs text-ink-subtle">{texts.tipo}</dt><dd class="text-ink">{d.trabajador.tipo ? tipos[d.trabajador.tipo] : texts.sinDato}</dd></div>
             <div>
-              <dt class="text-xs text-zinc-500">{texts.fechaExpedicion}</dt>
+              <dt class="text-xs text-ink-subtle">{texts.fechaExpedicion}</dt>
               {d.trabajador.fechaExpedicion ? (
-                <dd class="font-mono text-zinc-900 tabular-nums">{formatFecha(d.trabajador.fechaExpedicion)}</dd>
+                <dd class="font-mono text-ink tabular-nums">{formatFecha(d.trabajador.fechaExpedicion)}</dd>
               ) : (
-                <dd class="font-medium text-amber-800" data-sin-fecha>{texts.sinFecha}</dd>
+                <dd class="font-medium text-warning" data-sin-fecha>{texts.sinFecha}</dd>
               )}
             </div>
           </dl>
-          {!d.curso && <p class="text-sm text-zinc-600">{texts.sinCurso}</p>}
+          {!d.curso && <p class="text-sm text-ink-secondary">{texts.sinCurso}</p>}
         </header>
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div class="flex min-w-0 flex-col gap-5">

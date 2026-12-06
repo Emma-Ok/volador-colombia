@@ -3,7 +3,7 @@ import { privacidad } from '@core/config/privacidad';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { DateSelects, isRealDate } from '@core/ui/molecules/DateSelects';
-import { focusRing } from '@core/ui/tokens';
+import { focusRing, fieldControl } from '@core/ui/tokens';
 import type { CapacitacionLoginTexts } from '@modules/sst/domain/types';
 import { login } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
@@ -18,12 +18,8 @@ export interface LoginFormProps {
   readonly maxYear: number;
 }
 
-const inputClass = cn(
-  // text-base (16px): el iPhone no hace zoom al enfocar.
-  'h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 shadow-none',
-  'placeholder:text-zinc-400 aria-invalid:border-red-600',
-  focusRing,
-);
+// Control del sistema de diseño: 44px y 16px (el iPhone no hace zoom al enfocar).
+const inputClass = cn(fieldControl, 'h-11');
 
 /**
  * Ingreso del trabajador: cédula + fecha de expedición + código de empresa. Sin contraseña; la sesión es una
@@ -60,7 +56,7 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-cedula`} className="text-sm font-medium text-zinc-900">
+        <label htmlFor={`${id}-cedula`} className="text-sm font-medium text-ink">
           {texts.cedulaLabel}
         </label>
         <input
@@ -79,7 +75,7 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
           aria-invalid={error ? true : undefined}
           className={cn(inputClass, 'font-mono tracking-wide')}
         />
-        <p id={`${id}-cedula-hint`} className="text-xs text-zinc-500">
+        <p id={`${id}-cedula-hint`} className="text-xs text-ink-subtle">
           {texts.cedulaHint}
         </p>
       </div>
@@ -100,14 +96,14 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
           errorId={fechaError ? `${id}-fecha-error` : errorId}
         />
         {fechaError && (
-          <p id={`${id}-fecha-error`} className="text-xs font-medium text-red-700">
+          <p id={`${id}-fecha-error`} className="text-xs font-medium text-danger">
             {fechaError}
           </p>
         )}
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-codigo`} className="text-sm font-medium text-zinc-900">
+        <label htmlFor={`${id}-codigo`} className="text-sm font-medium text-ink">
           {texts.codigoLabel}
         </label>
         <input
@@ -127,12 +123,12 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
           aria-invalid={error ? true : undefined}
           className={cn(inputClass, 'font-mono tracking-wide uppercase')}
         />
-        <p id={`${id}-codigo-hint`} className="text-xs text-zinc-500">
+        <p id={`${id}-codigo-hint`} className="text-xs text-ink-subtle">
           {fromQr ? formatTemplate(texts.codigoFromQr, { codigo: initialCodigo }) : texts.codigoHint}
         </p>
       </div>
 
-      <p id={errorId} role="alert" className={cn('min-h-5 text-sm text-red-700', !error && 'sr-only')}>
+      <p id={errorId} role="alert" className={cn('min-h-5 text-sm text-danger', !error && 'sr-only')}>
         {error}
       </p>
 
@@ -143,7 +139,7 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
       </div>
 
       {/* Aviso de tratamiento de datos (Ley 1581 de 2012). */}
-      <p className="text-xs leading-relaxed text-zinc-500" data-aviso-privacidad>
+      <p className="text-xs leading-relaxed text-ink-subtle" data-aviso-privacidad>
         {privacidad.avisoCorto.texto}{' '}
         <a href={privacidad.href} className={cn('font-medium text-zinc-700 underline underline-offset-2', focusRing)}>
           {privacidad.avisoCorto.enlace}

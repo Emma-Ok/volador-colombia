@@ -6,7 +6,7 @@ import { Button } from '@core/ui/atoms/Button';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import { Progress } from '@core/ui/primitives/progress';
-import { cardSurface, focusRing } from '@core/ui/tokens';
+import { cardSurface, choiceChecked, choiceIdle, fieldControl, focusRing, progressFill, progressTrack } from '@core/ui/tokens';
 import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useEvaluacion } from '@modules/sst/services/useEvaluacion';
@@ -116,10 +116,10 @@ export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion, a
       </section>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-white sm:max-w-md">
+        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-zinc-900">{texts.confirmTitle}</DialogTitle>
-            <DialogDescription className="text-zinc-600">{texts.confirmMessage}</DialogDescription>
+            <DialogTitle className="text-ink">{texts.confirmTitle}</DialogTitle>
+            <DialogDescription className="text-ink-secondary">{texts.confirmMessage}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>
@@ -143,16 +143,16 @@ export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion, a
 
 // ── Pantallas ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const headingClass = cn('text-lg font-semibold text-balance text-zinc-900 outline-none', focusRing, 'rounded-md');
+const headingClass = cn('text-lg font-semibold text-balance text-ink outline-none', focusRing, 'rounded-md');
 
 function LoadingSkeleton({ label }: { readonly label: string }) {
   return (
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">{label}</span>
-      <div className="h-2 w-full rounded-full bg-zinc-100" />
-      <div className="h-6 w-3/4 rounded-md bg-zinc-100 motion-safe:animate-pulse" />
+      <div className="h-2 w-full rounded-full bg-surface-muted" />
+      <div className="h-6 w-3/4 rounded-md bg-surface-muted motion-safe:animate-pulse" />
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-12 w-full rounded-lg border border-zinc-200 bg-zinc-50" />
+        <div key={i} className="h-12 w-full rounded-lg border border-line bg-surface-subtle" />
       ))}
     </div>
   );
@@ -168,9 +168,9 @@ interface StatusScreenProps {
 }
 
 const toneClass: Record<StatusScreenProps['tone'], string> = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  danger: 'border-red-200 bg-red-50 text-red-700',
-  neutral: 'border-zinc-200 bg-zinc-50 text-zinc-600',
+  success: 'border-success-line bg-success-soft text-success',
+  danger: 'border-danger-line bg-danger-soft text-danger',
+  neutral: 'border-line bg-surface-subtle text-ink-secondary',
 };
 
 function StatusScreen({ headingRef, icon, tone, title, message, children }: StatusScreenProps) {
@@ -183,7 +183,7 @@ function StatusScreen({ headingRef, icon, tone, title, message, children }: Stat
         <h2 ref={headingRef} tabIndex={-1} className={headingClass}>
           {title}
         </h2>
-        {message && <p className="text-sm text-pretty text-zinc-600">{message}</p>}
+        {message && <p className="text-sm text-pretty text-ink-secondary">{message}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -204,27 +204,27 @@ function ResultScreen({ headingRef, resultado, videoHref, texts, accion, accionF
   const notaTexto = resultado.nota.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const score = (
     <div className="flex flex-col gap-1.5" data-resultado-desempeno={resultado.desempeno}>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-sm text-zinc-900 tabular-nums">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-sm text-ink tabular-nums">
         <span>{formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}</span>
         <span>{formatTemplate(texts.grade, { nota: notaTexto })}</span>
       </p>
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-ink-secondary">
         {texts.desempenoLabel}:{' '}
         <span
           className={cn(
             'rounded-md border px-2 py-0.5 text-xs font-medium',
             resultado.desempeno === 'alto'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              ? 'border-success-line bg-success-soft text-emerald-800'
               : resultado.desempeno === 'bueno'
-                ? 'border-zinc-200 bg-zinc-50 text-zinc-700'
-                : 'border-red-200 bg-red-50 text-red-700',
+                ? 'border-line bg-surface-subtle text-zinc-700'
+                : 'border-danger-line bg-danger-soft text-danger',
           )}
         >
           {texts.desempenos[resultado.desempeno]}
         </span>
       </p>
       {resultado.pendientesRevision > 0 && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-ink-subtle">
           {resultado.pendientesRevision === 1
             ? texts.pendingReviewOne
             : formatTemplate(texts.pendingReview, { n: resultado.pendientesRevision })}
@@ -316,22 +316,22 @@ function QuestionScreen({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
-          <p id={`${id}-counter`} className="font-mono text-xs text-zinc-600 tabular-nums">
+          <p id={`${id}-counter`} className="font-mono text-xs text-ink-secondary tabular-nums">
             {counter}
           </p>
-          <p className="font-mono text-xs text-zinc-500 tabular-nums">
+          <p className="font-mono text-xs text-ink-subtle tabular-nums">
             {formatTemplate(texts.attemptNotice, { n: intento.intentoNumero, max: intento.maxIntentos })}
           </p>
         </div>
         <Progress
           value={((indice + 1) / total) * 100}
           aria-labelledby={`${id}-counter`}
-          className="h-1.5 bg-zinc-100 [&>*]:bg-zinc-900 [&>*]:duration-250 motion-reduce:[&>*]:transition-none"
+          className={cn(progressTrack, progressFill)}
         />
       </div>
 
       {restored && (
-        <p role="status" className="flex items-center gap-1.5 text-xs text-zinc-500">
+        <p role="status" className="flex items-center gap-1.5 text-xs text-ink-subtle">
           <Icon name="undo" className="size-3.5" />
           {texts.draftRestored}
         </p>
@@ -343,14 +343,14 @@ function QuestionScreen({
             {pregunta.enunciado}
           </h2>
         </legend>
-        <div id={`${id}-ayuda`} className="-mt-2 flex flex-col gap-1 text-sm text-pretty text-zinc-600">
+        <div id={`${id}-ayuda`} className="-mt-2 flex flex-col gap-1 text-sm text-pretty text-ink-secondary">
           {pregunta.ayuda && <p>{pregunta.ayuda}</p>}
           {pregunta.tipo === 'multiple_n' && pregunta.seleccionar !== null && (
             <p className="font-medium text-zinc-700">{formatTemplate(texts.selectN, { n: pregunta.seleccionar })}</p>
           )}
           {pregunta.tipo === 'multiple_exacta' && <p className="font-medium text-zinc-700">{texts.selectMany}</p>}
           {!pregunta.califica && (
-            <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+            <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
               <Icon name="eye" className="size-3.5" />
               {texts.notGraded}
             </p>
@@ -359,12 +359,12 @@ function QuestionScreen({
         <RespuestaCampo pregunta={pregunta} respuesta={respuesta} texts={texts} onChoose={onChoose} onWrite={onWrite} />
       </fieldset>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
         <Button variant="outline" icon="arrow-left" onClick={onPrevious} disabled={indice === 0}>
           {texts.previous}
         </Button>
         <div className="flex items-center gap-3">
-          {!completa && <p className="hidden text-xs text-zinc-500 sm:block">{falta}</p>}
+          {!completa && <p className="hidden text-xs text-ink-subtle sm:block">{falta}</p>}
           <Button
             icon={ultima ? 'clipboard' : 'arrow-right'}
             iconPosition={ultima ? 'start' : 'end'}
@@ -403,24 +403,24 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
           <h2 ref={headingRef} tabIndex={-1} className={headingClass}>
             {texts.summaryTitle}
           </h2>
-          <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-xs text-amber-800 tabular-nums">
+          <span className="rounded-md border border-warning-line bg-warning-soft px-2 py-0.5 font-mono text-xs text-warning tabular-nums">
             {formatTemplate(texts.attemptNotice, { n: intento.intentoNumero, max: intento.maxIntentos })}
           </span>
         </div>
-        <p className="text-sm text-pretty text-zinc-600">{texts.summaryIntro}</p>
+        <p className="text-sm text-pretty text-ink-secondary">{texts.summaryIntro}</p>
       </div>
 
-      <ol className="flex flex-col divide-y divide-zinc-100 rounded-lg border border-zinc-200">
+      <ol className="flex flex-col divide-y divide-line-soft rounded-lg border border-line">
         {intento.preguntas.map((pregunta, i) => {
           const resumen = resumenRespuesta(pregunta, respuestas[pregunta.id]);
           return (
             <li key={pregunta.id} className="flex items-start justify-between gap-3 px-3 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-pretty text-zinc-900">
-                  <span className="font-mono text-zinc-500 tabular-nums">{i + 1}. </span>
+                <p className="text-sm font-medium text-pretty text-ink">
+                  <span className="font-mono text-ink-subtle tabular-nums">{i + 1}. </span>
                   {pregunta.enunciado}
                 </p>
-                <p className={cn('mt-1 line-clamp-3 text-xs text-pretty', resumen ? 'text-zinc-600' : 'font-medium text-red-700')}>
+                <p className={cn('mt-1 line-clamp-3 text-xs text-pretty', resumen ? 'text-ink-secondary' : 'font-medium text-danger')}>
                   {resumen ?? texts.unanswered}
                 </p>
               </div>
@@ -432,11 +432,11 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
         })}
       </ol>
 
-      <p role="alert" className={cn('text-sm text-red-700', !submitError && 'sr-only')}>
+      <p role="alert" className={cn('text-sm text-danger', !submitError && 'sr-only')}>
         {submitError}
       </p>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
         <Button variant="outline" icon="arrow-left" onClick={() => onChange(intento.preguntas.length - 1)} disabled={submitting}>
           {texts.previous}
         </Button>
@@ -452,11 +452,11 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
 
 const opcionClass = (checked: boolean, disabled = false) =>
   cn(
-    'flex min-h-12 items-start gap-3 rounded-lg border bg-white px-3 py-3 text-sm text-zinc-900',
+    'flex min-h-12 items-start gap-3 rounded-lg border bg-surface px-3 py-3 text-sm text-ink',
     'transition-colors duration-150 motion-reduce:transition-none',
-    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900/20 has-[:focus-visible]:ring-offset-2',
-    checked ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200',
-    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-zinc-400',
+    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
+    checked ? choiceChecked : choiceIdle,
+    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
   );
 
 interface RespuestaCampoProps {
@@ -472,7 +472,7 @@ function RespuestaCampo({ pregunta, respuesta, texts, onChoose, onWrite }: Respu
   if (pregunta.tipo === 'abierta') {
     return (
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-texto`} className="text-sm font-medium text-zinc-900">
+        <label htmlFor={`${id}-texto`} className="text-sm font-medium text-ink">
           {texts.openLabel}
         </label>
         <textarea
@@ -482,7 +482,7 @@ function RespuestaCampo({ pregunta, respuesta, texts, onChoose, onWrite }: Respu
           value={respuesta?.texto ?? ''}
           placeholder={texts.openPlaceholder}
           onChange={(e) => onWrite(pregunta.id, e.target.value)}
-          className={cn('w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 sm:text-sm', focusRing)}
+          className={cn(fieldControl, 'py-2')}
         />
       </div>
     );
@@ -496,10 +496,10 @@ function RespuestaCampo({ pregunta, respuesta, texts, onChoose, onWrite }: Respu
           const unica = grupo.seleccionar === 1;
           return (
             <fieldset key={grupo.id} className="flex flex-col gap-2" data-grupo={grupo.id}>
-              <legend className="mb-1 flex w-full items-baseline justify-between gap-2 text-sm font-medium text-zinc-900">
+              <legend className="mb-1 flex w-full items-baseline justify-between gap-2 text-sm font-medium text-ink">
                 <span>{grupo.titulo}</span>
                 {!unica && (
-                  <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                  <span className="font-mono text-xs text-ink-subtle tabular-nums">
                     {formatTemplate(texts.selectedCount, { n: propias.length, total: grupo.seleccionar })}
                   </span>
                 )}
@@ -534,7 +534,7 @@ function RespuestaCampo({ pregunta, respuesta, texts, onChoose, onWrite }: Respu
   return (
     <div className="flex flex-col gap-2">
       {limite !== null && (
-        <p className="font-mono text-xs text-zinc-500 tabular-nums" aria-live="polite">
+        <p className="font-mono text-xs text-ink-subtle tabular-nums" aria-live="polite">
           {formatTemplate(texts.selectedCount, { n: ids.length, total: limite })}
         </p>
       )}

@@ -63,13 +63,13 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
               className={cn(
                 'inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors md:h-9',
                 pressed
-                  ? 'border-zinc-900 bg-zinc-900 text-white'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900',
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-line bg-surface text-zinc-700 hover:bg-surface-muted hover:text-ink',
                 focusRing,
               )}
             >
               {chip.title}
-              <span className={cn('font-mono text-xs tabular-nums', pressed ? 'text-zinc-200' : 'text-zinc-500')}>
+              <span className={cn('font-mono text-xs tabular-nums', pressed ? 'text-zinc-200' : 'text-ink-subtle')}>
                 {chip.count}
               </span>
             </button>
@@ -84,9 +84,9 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
             <section key={category.id} aria-labelledby={headingId}>
               <SectionHeader id={headingId} title={category.title} description={category.description} />
               {category.resources.length === 0 ? (
-                <div className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-zinc-300 bg-white p-4">
+                <div className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface p-4">
                   <IconBadge icon="inbox" />
-                  <p className="text-sm text-zinc-600">{labels.empty}</p>
+                  <p className="text-sm text-ink-secondary">{labels.empty}</p>
                 </div>
               ) : (
                 <ul className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-4 lg:grid-cols-3">

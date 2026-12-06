@@ -63,15 +63,15 @@ export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
       </Button>
 
       <Dialog open={open} onOpenChange={cerrar}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-white sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-lg">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-zinc-900">{t.title}</DialogTitle>
-            <DialogDescription className="text-zinc-600">{t.intro}</DialogDescription>
+            <DialogTitle className="text-ink">{t.title}</DialogTitle>
+            <DialogDescription className="text-ink-secondary">{t.intro}</DialogDescription>
           </DialogHeader>
 
           {resultado ? (
             <div className="flex flex-col gap-3">
-              <p role="status" className="font-mono text-sm text-zinc-900 tabular-nums">
+              <p role="status" className="font-mono text-sm text-ink tabular-nums">
                 {formatTemplate(t.resultado, {
                   creados: resultado.creados,
                   actualizados: resultado.actualizados,
@@ -80,10 +80,10 @@ export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
               </p>
               {resultado.errores.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <h3 className="text-sm font-semibold text-red-700">{t.erroresTitle}</h3>
-                  <div className="max-h-64 overflow-y-auto rounded-lg border border-red-200">
+                  <h3 className="text-sm font-semibold text-danger">{t.erroresTitle}</h3>
+                  <div className="max-h-64 overflow-y-auto rounded-lg border border-danger-line">
                     <table className="w-full text-left text-xs">
-                      <thead className="sticky top-0 bg-red-50 text-red-800">
+                      <thead className="sticky top-0 bg-danger-soft text-red-800">
                         <tr>
                           <th scope="col" className="px-2 py-1.5 font-medium">{t.fila}</th>
                           <th scope="col" className="px-2 py-1.5 font-medium">{t.cedula}</th>
@@ -117,7 +117,7 @@ export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
                 </Button>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label htmlFor={`${id}-archivo`} className="text-sm font-medium text-zinc-900">
+                <label htmlFor={`${id}-archivo`} className="text-sm font-medium text-ink">
                   {t.archivoLabel}
                 </label>
                 <input
@@ -130,16 +130,16 @@ export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
                   }}
                   aria-describedby={`${id}-hint`}
                   className={cn(
-                    'block w-full rounded-lg border border-zinc-300 bg-white text-sm text-zinc-700',
-                    'file:mr-3 file:h-10 file:border-0 file:border-r file:border-zinc-200 file:bg-zinc-50 file:px-3 file:text-sm file:font-medium file:text-zinc-900',
+                    'block w-full rounded-lg border border-line-strong bg-surface text-sm text-zinc-700',
+                    'file:mr-3 file:h-10 file:border-0 file:border-r file:border-line file:bg-surface-subtle file:px-3 file:text-sm file:font-medium file:text-ink',
                     focusRing,
                   )}
                 />
-                <p id={`${id}-hint`} className="text-xs text-zinc-500">
+                <p id={`${id}-hint`} className="text-xs text-ink-subtle">
                   {t.archivoHint}
                 </p>
               </div>
-              <p role="alert" className={cn('text-sm text-red-700', !error && 'sr-only')}>
+              <p role="alert" className={cn('text-sm text-danger', !error && 'sr-only')}>
                 {error}
               </p>
               <DialogFooter>

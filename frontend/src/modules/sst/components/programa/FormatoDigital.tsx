@@ -24,7 +24,7 @@ import { Icon } from '@core/ui/icons/Icon';
 import { CollapseContent } from '@core/ui/motion/CollapseContent';
 import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible';
 import { Progress } from '@core/ui/primitives/progress';
-import { cardSurface, focusRing } from '@core/ui/tokens';
+import { cardSurface, choiceChecked, choiceIdle, fieldControl, focusRing, progressFill, progressTrack } from '@core/ui/tokens';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { fechaCorta } from '@modules/sst/lib/programa';
 import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
@@ -237,24 +237,24 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <p id={`${id}-paso`} className="font-mono text-xs text-zinc-600 tabular-nums">
+        <p id={`${id}-paso`} className="font-mono text-xs text-ink-secondary tabular-nums">
           {formatTemplate(texts.stepCounter, { n: paso + 1, total: totalPasos })}
         </p>
         <Progress
           value={((paso + 1) / totalPasos) * 100}
           aria-labelledby={`${id}-paso`}
-          className="h-1.5 bg-zinc-100 [&>*]:bg-zinc-900 [&>*]:duration-250 motion-reduce:[&>*]:transition-none"
+          className={cn(progressTrack, progressFill)}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-zinc-900 focus:outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ink focus:outline-none">
           {enFirma ? texts.signatureStep : seccion?.titulo}
         </h2>
         {enFirma ? (
-          <p className="text-sm text-pretty text-zinc-600">{texts.signatureIntro}</p>
+          <p className="text-sm text-pretty text-ink-secondary">{texts.signatureIntro}</p>
         ) : (
-          seccion?.descripcion && <p className="text-sm text-pretty text-zinc-600">{seccion.descripcion}</p>
+          seccion?.descripcion && <p className="text-sm text-pretty text-ink-secondary">{seccion.descripcion}</p>
         )}
       </div>
 
@@ -286,7 +286,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
             disabled={enviando}
             onChange={(firmado) => firmado && setFirmaError(null)}
           />
-          <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-pretty text-amber-800">
+          <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs text-pretty text-warning">
             <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
             {texts.sendNotice}
           </p>
@@ -294,13 +294,13 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
       )}
 
       {!conFirma && ultimo && (
-        <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-pretty text-amber-800">
+        <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs text-pretty text-warning">
           <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
           {texts.sendNoticeUnsigned}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
         <Button variant="outline" icon="arrow-left" onClick={() => irA(paso - 1)} disabled={paso === 0 || enviando}>
           {texts.previous}
         </Button>
@@ -336,19 +336,16 @@ interface CampoProps {
   readonly onChange: (valor: unknown) => void;
 }
 
-const inputClass = cn(
-  'w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 sm:text-sm',
-  'disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-500',
-  focusRing,
-);
+// Control del sistema de diseño; 16px también en escritorio (legibilidad en formularios largos).
+const inputClass = cn(fieldControl, 'min-h-11 py-2');
 
 const opcionClass = (checked: boolean, disabled = false) =>
   cn(
-    'flex min-h-11 items-start gap-3 rounded-lg border bg-white px-3 py-2.5 text-sm text-zinc-900',
+    'flex min-h-11 items-start gap-3 rounded-lg border bg-surface px-3 py-2.5 text-sm text-ink',
     'transition-colors duration-150 motion-reduce:transition-none',
-    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900/20 has-[:focus-visible]:ring-offset-2',
-    checked ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200',
-    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-zinc-400',
+    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
+    checked ? choiceChecked : choiceIdle,
+    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
   );
 
 /** `aaaa-mm-dd` (fecha de calendario, sin zona horaria) → `dd/mm/aaaa`. */
@@ -377,9 +374,9 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
 
   const errorNode = (
     <>
-      {sugerido && <p className="text-xs text-zinc-500">{texts.suggested}</p>}
+      {sugerido && <p className="text-xs text-ink-subtle">{texts.suggested}</p>}
       {error && (
-        <p id={errorId} role="alert" className="text-xs text-red-600">
+        <p id={errorId} role="alert" className="text-xs text-danger">
           {mensajeError(campo, error, texts)}
         </p>
       )}
@@ -391,13 +388,13 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
     const textos = { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.calculatedPending };
     return (
       <div className="flex flex-col gap-1.5" data-campo={campo.id} data-calculado>
-        <span id={`${domId}-label`} className="text-sm font-medium text-zinc-900">
+        <span id={`${domId}-label`} className="text-sm font-medium text-ink">
           {campo.etiqueta}
         </span>
-        <output id={domId} aria-labelledby={`${domId}-label`} className={cn(inputClass, 'min-h-10 bg-zinc-50 text-zinc-700 tabular-nums')}>
+        <output id={domId} aria-labelledby={`${domId}-label`} className={cn(inputClass, 'min-h-10 bg-surface-subtle text-zinc-700 tabular-nums')}>
           {textoValor(campo, valor as ValorCampo | undefined, textos)}
         </output>
-        <p className="text-xs text-zinc-500">{texts.calculated}</p>
+        <p className="text-xs text-ink-subtle">{texts.calculated}</p>
       </div>
     );
   }
@@ -418,7 +415,7 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
               value={fecha}
               aria-label={formatTemplate(texts.dateItem, { n: i + 1 })}
               aria-invalid={error ? true : undefined}
-              className={cn(inputClass, 'max-w-48', error && 'border-red-600')}
+              className={cn(inputClass, 'max-w-48', error && 'border-danger')}
               onChange={(e) => onChange(fechas.map((f, j) => (j === i ? e.target.value : f)))}
             />
             <IconButton icon="x" label={formatTemplate(texts.removeDate, { n: i + 1 })} onClick={() => onChange(fechas.filter((_, j) => j !== i))} />
@@ -436,14 +433,14 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
     const mostrado = textoValor(campo, valor as ValorCampo | undefined, { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.empty });
     return (
       <div className="flex flex-col gap-1.5" data-campo={campo.id} data-bloqueado>
-        <label htmlFor={domId} className="text-sm font-medium text-zinc-900">
+        <label htmlFor={domId} className="text-sm font-medium text-ink">
           {campo.etiqueta}
         </label>
         <div className="relative">
-          <input id={domId} value={campo.tipo === 'fecha' && typeof valor === 'string' ? fechaCalendario(valor) : mostrado} readOnly className={cn(inputClass, 'bg-zinc-50 pr-9 text-zinc-700')} />
-          <Icon name="lock" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-zinc-400" />
+          <input id={domId} value={campo.tipo === 'fecha' && typeof valor === 'string' ? fechaCalendario(valor) : mostrado} readOnly data-locked="" className={cn(inputClass, 'pr-9')} />
+          <Icon name="lock" className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-locked" />
         </div>
-        <p className="text-xs text-zinc-500">{texts.locked}</p>
+        <p className="text-xs text-ink-subtle">{texts.locked}</p>
       </div>
     );
   }
@@ -457,7 +454,7 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
       disabled: noResponde,
       'aria-invalid': error ? true : undefined,
       'aria-describedby': describedBy,
-      className: cn(inputClass, error && 'border-red-600'),
+      className: cn(inputClass, error && 'border-danger'),
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value),
     } as const;
     return (
@@ -477,7 +474,7 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
           <input {...comun} type="text" maxLength={LIMITES_FORMATO.texto} />
         )}
         {campo.sensible && (
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-600">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-ink-secondary">
             <input
               type="checkbox"
               checked={noResponde}
@@ -560,8 +557,8 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
         ))}
       </div>
       {pideCual && (
-        <div className="flex flex-col gap-1.5 border-l-2 border-zinc-200 pl-3" data-campo-cual={campo.id}>
-          <label htmlFor={`${domId}-cual`} className="text-sm font-medium text-zinc-900">
+        <div className="flex flex-col gap-1.5 border-l-2 border-line pl-3" data-campo-cual={campo.id}>
+          <label htmlFor={`${domId}-cual`} className="text-sm font-medium text-ink">
             {campo.etiquetaCual ?? texts.cualFallback}
           </label>
           <textarea
@@ -570,7 +567,7 @@ function Campo({ campo, valor, bloqueado, sugerido = false, error, texts, onChan
             maxLength={LIMITES_FORMATO.cual}
             value={cual}
             aria-invalid={error === 'cual_obligatorio' ? true : undefined}
-            className={cn(inputClass, error === 'cual_obligatorio' && 'border-red-600')}
+            className={cn(inputClass, error === 'cual_obligatorio' && 'border-danger')}
             onChange={(e) => onChange({ valor: elegido, cual: e.target.value })}
           />
         </div>
@@ -585,18 +582,18 @@ function Etiqueta({ campo, htmlFor }: { readonly campo: CampoFormato; readonly h
     <>
       {campo.etiqueta}
       {campo.obligatorio && (
-        <span aria-hidden="true" className="ml-0.5 text-zinc-400">
+        <span aria-hidden="true" className="ml-0.5 text-ink-subtle">
           *
         </span>
       )}
     </>
   );
   return htmlFor ? (
-    <label htmlFor={htmlFor} className="text-sm font-medium text-pretty text-zinc-900">
+    <label htmlFor={htmlFor} className="text-sm font-medium text-pretty text-ink">
       {contenido}
     </label>
   ) : (
-    <span className="text-sm font-medium text-pretty text-zinc-900">{contenido}</span>
+    <span className="text-sm font-medium text-pretty text-ink">{contenido}</span>
   );
 }
 
@@ -605,22 +602,22 @@ function TextoLegal({ campo, texts }: { readonly campo: CampoFormato; readonly t
   const [open, setOpen] = useState(false);
   const lineas = (campo.texto ?? '').split('\n').filter((l) => l.trim() !== '');
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-zinc-200" data-texto-legal={campo.id}>
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-line" data-texto-legal={campo.id}>
       <CollapsibleTrigger className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left', focusRing)}>
-        <span className="flex items-center gap-2 text-sm font-medium text-zinc-900">
-          <Icon name="file-text" className="size-4 shrink-0 text-zinc-500" />
+        <span className="flex items-center gap-2 text-sm font-medium text-ink">
+          <Icon name="file-text" className="size-4 shrink-0 text-ink-subtle" />
           {campo.etiqueta}
         </span>
-        <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-500">
+        <span className="flex shrink-0 items-center gap-1 text-xs text-ink-subtle">
           {open ? texts.hideLegal : texts.readLegal}
           <Icon name="chevron-down" className={cn('size-4 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
         </span>
       </CollapsibleTrigger>
       <CollapseContent open={open}>
-        <div tabIndex={0} className={cn('max-h-80 overflow-y-auto border-t border-zinc-100 px-3 py-3 text-sm text-pretty text-zinc-700', focusRing)}>
+        <div tabIndex={0} className={cn('max-h-80 overflow-y-auto border-t border-line-soft px-3 py-3 text-sm text-pretty text-zinc-700', focusRing)}>
           {lineas.map((linea, i) =>
             linea.startsWith('## ') ? (
-              <h3 key={i} className="mt-3 mb-1 text-sm font-semibold text-zinc-900 first:mt-0">
+              <h3 key={i} className="mt-3 mb-1 text-sm font-semibold text-ink first:mt-0">
                 {linea.slice(3)}
               </h3>
             ) : linea.startsWith('- ') ? (
@@ -657,12 +654,12 @@ function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProp
   return (
     <div className="flex flex-col gap-5" data-formato-enviado>
       <div className="flex flex-col items-start gap-4">
-        <span className="flex size-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+        <span className="flex size-9 items-center justify-center rounded-lg border border-success-line bg-success-soft text-success">
           <Icon name="circle-check" className="size-5" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h2 className="text-lg font-semibold text-zinc-900">{texts.sentTitle}</h2>
-          <p className="text-sm text-pretty text-zinc-600">{formatTemplate(texts.sentMessage, { fecha: fechaCorta(respuesta.enviadoAt) })}</p>
+          <h2 className="text-lg font-semibold text-ink">{texts.sentTitle}</h2>
+          <p className="text-sm text-pretty text-ink-secondary">{formatTemplate(texts.sentMessage, { fecha: fechaCorta(respuesta.enviadoAt) })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button href={API_SST.formatoPdf(actividadId, true)} external variant="outline" icon="file-pdf">
@@ -670,7 +667,7 @@ function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProp
           </Button>
           {accion}
         </div>
-        <p className="flex max-w-full flex-col gap-1 text-xs text-zinc-500">
+        <p className="flex max-w-full flex-col gap-1 text-xs text-ink-subtle">
           {texts.hashLabel}
           <Badge variant="mono" className="max-w-full truncate">
             {respuesta.hash}
@@ -678,24 +675,24 @@ function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProp
         </p>
       </div>
 
-      <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-zinc-200">
+      <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-line">
         <CollapsibleTrigger className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left', focusRing)}>
-          <span className="text-sm font-medium text-zinc-900">{texts.answersTitle}</span>
-          <Icon name="chevron-down" className={cn('size-4 text-zinc-500 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+          <span className="text-sm font-medium text-ink">{texts.answersTitle}</span>
+          <Icon name="chevron-down" className={cn('size-4 text-ink-subtle transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
         </CollapsibleTrigger>
         <CollapseContent open={open}>
-          <div className="flex flex-col gap-4 border-t border-zinc-100 px-3 py-3">
+          <div className="flex flex-col gap-4 border-t border-line-soft px-3 py-3">
             {formato.formato.esquema.secciones.map((seccion) => {
               const campos = seccion.campos.filter((c) => conValor.has(c.id));
               if (campos.length === 0) return null;
               return (
                 <div key={seccion.id} className="flex flex-col gap-2">
-                  <h3 className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">{seccion.titulo}</h3>
-                  <dl className="flex flex-col divide-y divide-zinc-100">
+                  <h3 className="text-xs font-semibold tracking-wide text-ink-subtle uppercase">{seccion.titulo}</h3>
+                  <dl className="flex flex-col divide-y divide-line-soft">
                     {campos.map((campo) => (
                       <div key={campo.id} className="flex flex-col gap-0.5 py-2">
-                        <dt className="text-xs text-pretty text-zinc-500">{campo.etiqueta}</dt>
-                        <dd className="text-sm text-pretty text-zinc-900">
+                        <dt className="text-xs text-pretty text-ink-subtle">{campo.etiqueta}</dt>
+                        <dd className="text-sm text-pretty text-ink">
                           {mostrarValor(campo, respuesta.datos[campo.id], textos)}
                         </dd>
                       </div>
@@ -714,17 +711,17 @@ function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProp
 /** "Descargar formato en blanco": enlace secundario de consulta (no completa la actividad). */
 function BlankDownload({ href, nombre, texts }: { readonly href: string; readonly nombre: string | null; readonly texts: CapacitacionFormatoTexts }) {
   return (
-    <div className="flex flex-col gap-1 border-t border-zinc-100 pt-4">
+    <div className="flex flex-col gap-1 border-t border-line-soft pt-4">
       <a
         href={href}
         download={nombre ?? true}
-        className={cn('inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-zinc-600 underline-offset-4 hover:text-zinc-900 hover:underline', focusRing)}
+        className={cn('inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-ink-secondary underline-offset-4 hover:text-ink hover:underline', focusRing)}
         data-formato-blanco
       >
         <Icon name="download" className="size-4" />
         {texts.blankDownload}
       </a>
-      <p className="text-xs text-zinc-500">{texts.blankHint}</p>
+      <p className="text-xs text-ink-subtle">{texts.blankHint}</p>
     </div>
   );
 }

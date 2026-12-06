@@ -38,9 +38,9 @@ const message = certificado
 
 const icon: Record<Tone, IconName> = { valid: 'badge-check', revoked: 'alert', missing: 'shield' };
 const badgeClass: Record<Tone, string> = {
-  valid: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  revoked: 'border-red-200 bg-red-50 text-red-700',
-  missing: 'border-zinc-200 bg-zinc-50 text-zinc-500',
+  valid: 'border-success-line bg-success-soft text-success',
+  revoked: 'border-danger-line bg-danger-soft text-danger',
+  missing: 'border-line bg-surface-subtle text-ink-subtle',
 };
 
 const campos = certificado
@@ -57,24 +57,24 @@ const campos = certificado
 
 <!-- Verificación pública: sobria, sin datos personales completos (la cédula llega enmascarada del backend). -->
 <Container class="max-w-xl py-10 sm:py-16">
-  <p class="text-xs font-medium text-zinc-500">{texts.title}</p>
+  <p class="text-xs font-medium text-ink-subtle">{texts.title}</p>
   <section class={cn(cardSurface, 'mt-3 p-5 sm:p-6')} aria-labelledby="verificacion-titulo">
     <div class="flex items-start gap-3">
       <span class={cn('flex size-9 shrink-0 items-center justify-center rounded-lg border', badgeClass[tone])}>
         <Icon name={icon[tone]} className="size-5" />
       </span>
       <div class="min-w-0">
-        <h1 id="verificacion-titulo" class="text-2xl font-semibold tracking-tight text-balance text-zinc-900">{title}</h1>
-        <p class="mt-1 text-sm text-pretty text-zinc-600">{message}</p>
+        <h1 id="verificacion-titulo" class="text-2xl font-semibold tracking-tight text-balance text-ink">{title}</h1>
+        <p class="mt-1 text-sm text-pretty text-ink-secondary">{message}</p>
       </div>
     </div>
     {
       campos.length > 0 && (
-        <dl class="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-zinc-100 pt-5 text-sm sm:grid-cols-2">
+        <dl class="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-line-soft pt-5 text-sm sm:grid-cols-2">
           {campos.map((campo) => (
             <div class="min-w-0">
-              <dt class="text-xs text-zinc-500">{campo.label}</dt>
-              <dd class={cn('mt-1 font-medium text-pretty text-zinc-900', campo.mono && 'font-mono tabular-nums')}>{campo.value}</dd>
+              <dt class="text-xs text-ink-subtle">{campo.label}</dt>
+              <dd class={cn('mt-1 font-medium text-pretty text-ink', campo.mono && 'font-mono tabular-nums')}>{campo.value}</dd>
             </div>
           ))}
         </dl>

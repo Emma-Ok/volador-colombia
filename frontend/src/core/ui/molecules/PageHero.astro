@@ -15,7 +15,7 @@ interface Props {
 const { title, intro, icon, iconTone } = Astro.props;
 ---
 
-<section class="bg-grid-pattern border-b border-zinc-200 bg-white">
+<section class="bg-grid-pattern border-b border-line bg-surface">
   <Container class="py-8 md:py-12">
     <div data-align="hero">
       <SectionHeader as="h1" size="page" title={title} description={intro} icon={icon} iconTone={iconTone} />

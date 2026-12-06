@@ -29,9 +29,9 @@ export interface IconButtonAsLink extends IconButtonBase {
 export type IconButtonProps = IconButtonAsButton | IconButtonAsLink;
 
 const tones: Record<IconButtonTone, string> = {
-  neutral: 'border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900',
-  danger: 'border-red-200 bg-red-600/5 text-red-600 hover:border-red-300',
-  primary: 'border-zinc-900 bg-zinc-900 text-white',
+  neutral: 'border-line bg-surface text-ink-secondary hover:text-ink',
+  danger: 'border-danger-line bg-red-600/5 text-danger hover:border-red-300',
+  primary: 'border-ink bg-ink text-white',
 };
 
 /** Botón (o enlace) cuadrado de 40px con icono y tooltip. Requiere `TooltipProvider`. */
@@ -50,7 +50,7 @@ export function IconButton(props: IconButtonProps) {
       {badge && (
         <span
           aria-hidden="true"
-          className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-zinc-900 px-1 font-mono text-[0.625rem] leading-none text-white tabular-nums"
+          className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-ink px-1 font-mono text-[0.625rem] leading-none text-white tabular-nums"
         >
           {badge}
         </span>

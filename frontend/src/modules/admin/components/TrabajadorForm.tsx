@@ -4,7 +4,7 @@ import { TIPOS_TRABAJADOR, type TipoTrabajador } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { DateSelects, isRealDate } from '@core/ui/molecules/DateSelects';
-import { focusRing } from '@core/ui/tokens';
+import { choiceIdle, fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { normalizarCedula, trabajadorHref } from '@modules/admin/lib/admin';
 import { crearTrabajador, editarTrabajador } from '@modules/admin/services/adminApi';
@@ -20,11 +20,7 @@ export interface TrabajadorFormProps {
   readonly onSaved?: (trabajador: TrabajadorBasico) => void;
 }
 
-const inputClass = cn(
-  'h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 shadow-none',
-  'placeholder:text-zinc-400 aria-invalid:border-red-600',
-  focusRing,
-);
+const inputClass = cn(fieldControl, 'h-11');
 
 const CEDULA = /^\d{5,15}$/;
 
@@ -87,18 +83,18 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
 
   const field = (campo: Campo | 'cargo', label: string, control: ReactNode, hint?: string, mensaje?: string) => (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-${campo}`} className="flex items-baseline justify-between gap-2 text-sm font-medium text-zinc-900">
+      <label htmlFor={`${id}-${campo}`} className="flex items-baseline justify-between gap-2 text-sm font-medium text-ink">
         {label}
-        {campo === 'cargo' && <span className="text-xs font-normal text-zinc-500">{texts.optional}</span>}
+        {campo === 'cargo' && <span className="text-xs font-normal text-ink-subtle">{texts.optional}</span>}
       </label>
       {control}
       {hint && (
-        <p id={`${id}-${campo}-hint`} className="text-xs text-zinc-500">
+        <p id={`${id}-${campo}-hint`} className="text-xs text-ink-subtle">
           {hint}
         </p>
       )}
       {campo !== 'cargo' && invalidos.has(campo) && (
-        <p id={`${id}-${campo}-error`} className="text-xs font-medium text-red-700">
+        <p id={`${id}-${campo}-error`} className="text-xs font-medium text-danger">
           {mensaje ?? texts.requerido}
         </p>
       )}
@@ -161,22 +157,22 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
           errorId={`${id}-fecha-error`}
         />
         {invalidos.has('fecha') && (
-          <p id={`${id}-fecha-error`} className="text-xs font-medium text-red-700">
+          <p id={`${id}-fecha-error`} className="text-xs font-medium text-danger">
             {fechaMensaje}
           </p>
         )}
       </div>
       <fieldset className="flex flex-col gap-1.5" aria-describedby={invalidos.has('tipo') ? `${id}-tipo-error` : undefined}>
-        <legend className="mb-1.5 text-sm font-medium text-zinc-900">{texts.tipoLabel}</legend>
+        <legend className="mb-1.5 text-sm font-medium text-ink">{texts.tipoLabel}</legend>
         <div className="grid grid-cols-2 gap-2">
           {TIPOS_TRABAJADOR.map((t) => (
             <label
               key={t}
               className={cn(
-                'flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-white px-3 text-sm font-medium text-zinc-800',
-                'has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50',
-                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900/20 has-[:focus-visible]:ring-offset-2',
-                invalidos.has('tipo') ? 'border-red-300' : 'border-zinc-200',
+                'flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-surface px-3 text-sm font-medium text-zinc-800',
+                'has-[:checked]:border-ink has-[:checked]:bg-surface-subtle has-[:checked]:ring-1 has-[:checked]:ring-ink',
+                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
+                invalidos.has('tipo') ? 'border-danger' : choiceIdle,
               )}
             >
               <input type="radio" name={`${id}-tipo`} value={t} checked={tipo === t} onChange={() => setTipo(t)} className="sr-only" />
@@ -185,15 +181,15 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
           ))}
         </div>
         {invalidos.has('tipo') && (
-          <p id={`${id}-tipo-error`} className="text-xs font-medium text-red-700">
+          <p id={`${id}-tipo-error`} className="text-xs font-medium text-danger">
             {texts.requerido}
           </p>
         )}
       </fieldset>
-      <p role="alert" className={cn('text-sm text-red-700', !error && 'sr-only')}>
+      <p role="alert" className={cn('text-sm text-danger', !error && 'sr-only')}>
         {error}
       </p>
-      <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
         <Button type="submit" icon="check" disabled={guardando} aria-disabled={guardando}>
           {guardando ? texts.guardando : texts.guardar}
         </Button>

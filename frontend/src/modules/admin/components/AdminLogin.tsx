@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { focusRing } from '@core/ui/tokens';
+import { fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { solicitarCodigo, verificarCodigo } from '@modules/admin/services/adminApi';
@@ -13,11 +13,7 @@ export interface AdminLoginProps {
   readonly networkError: string;
 }
 
-const inputClass = cn(
-  'h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 shadow-none',
-  'placeholder:text-zinc-400 aria-invalid:border-red-600',
-  focusRing,
-);
+const inputClass = cn(fieldControl, 'h-11');
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODIGO = /^\d{6,10}$/;
@@ -75,7 +71,7 @@ export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
 
   const errorId = `${id}-error`;
   const errorEl = (
-    <p id={errorId} role="alert" className={cn('min-h-5 text-sm text-red-700', !error && 'sr-only')}>
+    <p id={errorId} role="alert" className={cn('min-h-5 text-sm text-danger', !error && 'sr-only')}>
       {error}
     </p>
   );
@@ -84,7 +80,7 @@ export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
     return (
       <form onSubmit={(e) => void pedir(e)} noValidate className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-email`} className="text-sm font-medium text-zinc-900">
+          <label htmlFor={`${id}-email`} className="text-sm font-medium text-ink">
             {texts.emailLabel}
           </label>
           <input
@@ -105,7 +101,7 @@ export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
             aria-describedby={`${id}-email-hint ${errorId}`}
             className={inputClass}
           />
-          <p id={`${id}-email-hint`} className="text-xs text-zinc-500">
+          <p id={`${id}-email-hint`} className="text-xs text-ink-subtle">
             {texts.emailHint}
           </p>
         </div>
@@ -122,12 +118,12 @@ export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
   return (
     <form onSubmit={(e) => void verificar(e)} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-zinc-900">{texts.codeTitle}</h2>
+        <h2 className="text-lg font-semibold text-ink">{texts.codeTitle}</h2>
         <p className="text-sm text-pretty text-zinc-700">{texts.codeSent}</p>
-        <p className="text-xs text-pretty text-zinc-500">{formatTemplate(texts.codeSentNote, { email })}</p>
+        <p className="text-xs text-pretty text-ink-subtle">{formatTemplate(texts.codeSentNote, { email })}</p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-codigo`} className="text-sm font-medium text-zinc-900">
+        <label htmlFor={`${id}-codigo`} className="text-sm font-medium text-ink">
           {texts.codeLabel}
         </label>
         <input
@@ -148,7 +144,7 @@ export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
           aria-describedby={`${id}-codigo-hint ${errorId}`}
           className={cn(inputClass, 'max-w-56 font-mono text-lg tracking-[0.3em]')}
         />
-        <p id={`${id}-codigo-hint`} className="text-xs text-zinc-500">
+        <p id={`${id}-codigo-hint`} className="text-xs text-ink-subtle">
           {texts.codeHint}
         </p>
       </div>

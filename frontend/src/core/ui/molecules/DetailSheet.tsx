@@ -60,13 +60,13 @@ export function DetailSheet({
     <div data-sheet-handle className="flex shrink-0 items-start justify-between gap-3 px-4 pt-3 pb-3 md:px-6 md:pt-6">
       <div className="min-w-0">
         {eyebrow && <div className="mb-2 flex flex-wrap items-center gap-1.5">{eyebrow}</div>}
-        <Title className="text-lg leading-snug font-semibold tracking-tight text-zinc-900">{title}</Title>
-        {description && <Description className="mt-1 text-sm text-zinc-600">{description}</Description>}
+        <Title className="text-lg leading-snug font-semibold tracking-tight text-ink">{title}</Title>
+        {description && <Description className="mt-1 text-sm text-ink-secondary">{description}</Description>}
       </div>
       <button
         type="button"
         onClick={onClose}
-        className="-mt-1 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 focus-visible:ring-offset-2 focus-visible:outline-none md:size-9"
+        className="-mt-1 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:outline-none md:size-9"
       >
         <Icon name="x" className="size-5" label={closeLabel} />
       </button>
@@ -78,12 +78,12 @@ export function DetailSheet({
       {/* Enfocable: si el contenido desborda, también se desplaza con el teclado (WCAG 2.1.1). */}
       <div
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 focus-visible:ring-2 focus-visible:ring-zinc-900/20 focus-visible:outline-none focus-visible:ring-inset md:px-6"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none focus-visible:ring-inset md:px-6"
       >
         {children}
       </div>
       {footer && (
-        <div className="flex shrink-0 flex-col gap-2 border-t border-zinc-200 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:px-6 md:pb-6">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:px-6 md:pb-6">
           {footer}
         </div>
       )}
@@ -112,7 +112,7 @@ export function DetailSheet({
   // pantalla apuntando a contenido oculto). Así entra en la hoja, igual que en el Dialog de escritorio.
   return (
     <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
-      <DrawerContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} className={cn('bg-white', contentClassName)} {...describedBy}>
+      <DrawerContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} className={cn('bg-surface', contentClassName)} {...describedBy}>
         {header(DrawerTitle, DrawerDescription)}
         {body}
       </DrawerContent>

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { cn } from '@core/lib/cn';
-import { focusRing } from '@core/ui/tokens';
+import { fieldControl } from '@core/ui/tokens';
 
 export interface DateSelectsLabels {
   readonly day: string;
@@ -42,12 +42,8 @@ const DEFAULT_LABELS: DateSelectsLabels = {
   months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
 };
 
-const selectClass = cn(
-  // text-base (16px): el iPhone no hace zoom al enfocar. Select nativo: en el celular abre la rueda del sistema.
-  'h-11 w-full appearance-none rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 shadow-none',
-  'aria-invalid:border-red-600',
-  focusRing,
-);
+// Control del sistema de diseño (16px: sin zoom en iPhone). Select nativo: en el celular abre la rueda del sistema.
+const selectClass = cn(fieldControl, 'h-11 appearance-none');
 
 function partes(value: string): { day: string; month: string; year: string } {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -88,10 +84,10 @@ export function DateSelects({
 
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium text-zinc-900">{legend}</legend>
+      <legend className="mb-1.5 text-sm font-medium text-ink">{legend}</legend>
       <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2">
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-dia`} className="text-xs text-zinc-500">
+          <label htmlFor={`${id}-dia`} className="text-xs text-ink-subtle">
             {labels.day}
           </label>
           <select id={`${id}-dia`} name={name && `${name}-dia`} value={campos.day} onChange={(e) => cambiar('day', e.target.value)} {...comun}>
@@ -104,7 +100,7 @@ export function DateSelects({
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-mes`} className="text-xs text-zinc-500">
+          <label htmlFor={`${id}-mes`} className="text-xs text-ink-subtle">
             {labels.month}
           </label>
           <select id={`${id}-mes`} name={name && `${name}-mes`} value={campos.month} onChange={(e) => cambiar('month', e.target.value)} {...comun}>
@@ -117,7 +113,7 @@ export function DateSelects({
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-anio`} className="text-xs text-zinc-500">
+          <label htmlFor={`${id}-anio`} className="text-xs text-ink-subtle">
             {labels.year}
           </label>
           <select id={`${id}-anio`} name={name && `${name}-anio`} value={campos.year} onChange={(e) => cambiar('year', e.target.value)} {...comun}>
@@ -131,7 +127,7 @@ export function DateSelects({
         </div>
       </div>
       {hint && (
-        <p id={hintId} className="text-xs text-zinc-500">
+        <p id={hintId} className="text-xs text-ink-subtle">
           {hint}
         </p>
       )}

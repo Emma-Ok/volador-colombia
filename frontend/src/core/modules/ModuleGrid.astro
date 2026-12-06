@@ -31,9 +31,9 @@ let comingSoonIndex = 0;
             <article class:list={[cardSurface, 'flex h-full flex-col gap-6 p-5 md:p-8']}>
               <IconBadge icon={m.icon} />
               <div class="flex-1">
-                <h3 class="text-xl font-semibold tracking-tight text-zinc-900 md:text-2xl">{m.title}</h3>
-                <p class="mt-1 text-zinc-600">{m.description}</p>
-                {m.metrics && <p class="mt-4 font-mono text-xs text-zinc-500">{m.metrics}</p>}
+                <h3 class="text-xl font-semibold tracking-tight text-ink md:text-2xl">{m.title}</h3>
+                <p class="mt-1 text-ink-secondary">{m.description}</p>
+                {m.metrics && <p class="mt-4 font-mono text-xs text-ink-subtle">{m.metrics}</p>}
               </div>
               <div>
                 <Button href={m.href} icon="arrow-right" iconPosition="end" aria-label={`${openLabel}: ${m.title}`}>
@@ -54,7 +54,7 @@ let comingSoonIndex = 0;
             </div>
             <div>
               <h3 class="font-medium text-zinc-700">{m.title}</h3>
-              <p class="mt-1 text-sm text-zinc-500">{m.description}</p>
+              <p class="mt-1 text-sm text-ink-subtle">{m.description}</p>
             </div>
           </div>
         </li>

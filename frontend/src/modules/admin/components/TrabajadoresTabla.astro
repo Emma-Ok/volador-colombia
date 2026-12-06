@@ -5,7 +5,7 @@ import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { cardSurface, focusRing } from '@core/ui/tokens';
+import { cardSurface, fieldControl, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
 import { ListaAcciones } from '@modules/admin/components/ListaAcciones';
@@ -24,36 +24,37 @@ const hayAnterior = lista.pagina > 1;
 const haySiguiente = hasta < lista.total;
 const conFiltros = Boolean(filtros.buscar || filtros.estado || filtros.tipo || filtros.formatosPendientes);
 
-const controlClass = cn('h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 desk:h-9 desk:text-sm', focusRing);
+// Filtros: control del sistema de diseño; en escritorio (puntero fino) baja a 36px y 14px.
+const controlClass = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
 const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
   f.mejorPuntaje !== null && f.totalPreguntas !== null ? `${f.mejorPuntaje}/${f.totalPreguntas}` : '—';
 ---
 
 <section aria-labelledby="lista-titulo" class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <h2 id="lista-titulo" class="text-lg font-semibold text-zinc-900">{texts.title}</h2>
+    <h2 id="lista-titulo" class="text-lg font-semibold text-ink">{texts.title}</h2>
     <ListaAcciones client:load nuevoHref={routes.nuevo} texts={{ lista: texts, importar }} />
   </div>
 
   <!-- Filtros por GET: funcionan sin JavaScript y la URL se puede compartir. -->
   <form method="get" action={routes.inicio} class={cn(cardSurface, 'grid grid-cols-1 gap-3 p-3 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end')}>
     <div class="flex flex-col gap-1">
-      <label for="f-buscar" class="text-xs font-medium text-zinc-600">{texts.buscarLabel}</label>
+      <label for="f-buscar" class="text-xs font-medium text-ink-secondary">{texts.buscarLabel}</label>
       <div class="relative">
-        <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
+        <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" />
         <input id="f-buscar" name="buscar" type="search" value={filtros.buscar} placeholder={texts.buscarPlaceholder} maxlength="100" class={cn(controlClass, 'pl-9')} />
       </div>
     </div>
     <div class="grid grid-cols-2 gap-3 sm:contents">
       <div class="flex flex-col gap-1">
-        <label for="f-estado" class="text-xs font-medium text-zinc-600">{texts.estadoLabel}</label>
+        <label for="f-estado" class="text-xs font-medium text-ink-secondary">{texts.estadoLabel}</label>
         <select id="f-estado" name="estado" class={controlClass}>
           <option value="">{texts.todos}</option>
           {ESTADOS_TRABAJADOR.map((e) => <option value={e} selected={filtros.estado === e}>{estados[e]}</option>)}
         </select>
       </div>
       <div class="flex flex-col gap-1">
-        <label for="f-tipo" class="text-xs font-medium text-zinc-600">{texts.tipoLabel}</label>
+        <label for="f-tipo" class="text-xs font-medium text-ink-secondary">{texts.tipoLabel}</label>
         <select id="f-tipo" name="tipo" class={controlClass}>
           <option value="">{texts.todos}</option>
           {TIPOS_TRABAJADOR.map((t) => <option value={t} selected={filtros.tipo === t}>{tipos[t]}</option>)}
@@ -72,18 +73,18 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
 
   {
     lista.filas.length === 0 ? (
-      <p class={cn(cardSurface, 'p-6 text-center text-sm text-zinc-600')}>{conFiltros ? texts.vacioFiltros : texts.vacio}</p>
+      <p class={cn(cardSurface, 'p-6 text-center text-sm text-ink-secondary')}>{conFiltros ? texts.vacioFiltros : texts.vacio}</p>
     ) : (
       <div class={cn(cardSurface, 'overflow-hidden')}>
         <!-- Móvil: filas apiladas. -->
-        <ul class="divide-y divide-zinc-100 md:hidden">
+        <ul class="divide-y divide-line-soft md:hidden">
           {lista.filas.map((f) => (
             <li>
-              <a href={trabajadorHref(f.id)} class={cn('flex items-start justify-between gap-3 px-4 py-3 hover:bg-zinc-50', focusRing)}>
+              <a href={trabajadorHref(f.id)} class={cn('flex items-start justify-between gap-3 px-4 py-3 hover:bg-surface-subtle', focusRing)}>
                 <span class="min-w-0">
-                  <span class="block truncate text-sm font-medium text-zinc-900">{f.nombre}</span>
-                  <span class="block font-mono text-xs text-zinc-500 tabular-nums">{f.cedula}</span>
-                  <span class="mt-1 block text-xs text-zinc-500">
+                  <span class="block truncate text-sm font-medium text-ink">{f.nombre}</span>
+                  <span class="block font-mono text-xs text-ink-subtle tabular-nums">{f.cedula}</span>
+                  <span class="mt-1 block text-xs text-ink-subtle">
                     <span class="font-mono tabular-nums">{f.actividadesCompletadas}/{f.actividadesTotal}</span> · {evaluacion(f)} ·{' '}
                     {f.peligros ? texts.peligrosSi : texts.peligrosNo}
                   </span>
@@ -98,30 +99,30 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
           ))}
         </ul>
         <!-- Escritorio: tabla. -->
-        <table class="hidden w-full text-left text-sm md:table">
-          <thead class="border-b border-zinc-200 bg-zinc-50 text-xs text-zinc-500">
+        <table class={cn(tableRoot, 'hidden md:table')}>
+          <thead class={tableHead}>
             <tr>
-              <th scope="col" class="px-4 py-2.5 font-medium">{texts.columnas.trabajador}</th>
-              <th scope="col" class="px-3 py-2.5 font-medium">{texts.columnas.tipo}</th>
-              <th scope="col" class="px-3 py-2.5 font-medium">{texts.columnas.estado}</th>
-              <th scope="col" class="px-3 py-2.5 text-right font-medium">{texts.columnas.actividades}</th>
-              <th scope="col" class="px-3 py-2.5 text-right font-medium">{texts.columnas.video}</th>
-              <th scope="col" class="px-3 py-2.5 text-right font-medium">{texts.columnas.evaluacion}</th>
-              <th scope="col" class="px-3 py-2.5 font-medium">{texts.columnas.peligros}</th>
-              <th scope="col" class="px-4 py-2.5 font-medium">{texts.columnas.certificado}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.trabajador}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.tipo}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.estado}</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">{texts.columnas.actividades}</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">{texts.columnas.video}</th>
+              <th scope="col" class="px-3 py-3 text-right font-medium">{texts.columnas.evaluacion}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.peligros}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.certificado}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-zinc-100">
+          <tbody class={tableBody}>
             {lista.filas.map((f) => (
-              <tr class="hover:bg-zinc-50">
-                <td class="px-4 py-2.5">
-                  <a href={trabajadorHref(f.id)} class={cn('rounded-md font-medium text-zinc-900 hover:underline', focusRing)} aria-label={`${texts.verDetalle} ${f.nombre}`}>
+              <tr class={tableRow}>
+                <td class="px-4 py-3">
+                  <a href={trabajadorHref(f.id)} class={cn('rounded-md font-medium text-ink hover:underline', focusRing)} aria-label={`${texts.verDetalle} ${f.nombre}`}>
                     {f.nombre}
                   </a>
-                  <span class="block font-mono text-xs text-zinc-500 tabular-nums">{f.cedula}{f.cargo ? ` · ${f.cargo}` : ''}</span>
+                  <span class="block font-mono text-xs text-ink-subtle tabular-nums">{f.cedula}{f.cargo ? ` · ${f.cargo}` : ''}</span>
                 </td>
-                <td class="px-3 py-2.5 text-zinc-600">{f.tipo ? tipos[f.tipo] : '—'}</td>
-                <td class="px-3 py-2.5">
+                <td class="px-3 py-3 text-ink-secondary">{f.tipo ? tipos[f.tipo] : '—'}</td>
+                <td class="px-3 py-3">
                   <span class="flex flex-wrap items-center gap-1.5">
                     <EstadoBadge estado={f.estado} labels={estados} />
                     {f.sinFechaExpedicion && <span title={texts.sinFechaTitulo} data-sin-fecha><Badge variant="warning">{texts.sinFecha}</Badge></span>}
@@ -129,26 +130,26 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
                 </td>
                 <td
                   class={cn(
-                    'px-3 py-2.5 text-right font-mono tabular-nums',
-                    f.actividadesTotal > 0 && f.actividadesCompletadas === f.actividadesTotal ? 'text-emerald-700' : 'text-zinc-700',
+                    'px-3 py-3 text-right font-mono tabular-nums',
+                    f.actividadesTotal > 0 && f.actividadesCompletadas === f.actividadesTotal ? 'text-success' : 'text-zinc-700',
                   )}
                   data-actividades
                 >
                   {f.actividadesCompletadas}/{f.actividadesTotal}
                 </td>
-                <td class={cn('px-3 py-2.5 text-right font-mono tabular-nums', f.videoCompletado ? 'text-emerald-700' : 'text-zinc-700')}>
+                <td class={cn('px-3 py-3 text-right font-mono tabular-nums', f.videoCompletado ? 'text-success' : 'text-zinc-700')}>
                   {formatPercent(f.porcentajeVideo)}%
                 </td>
-                <td class="px-3 py-2.5 text-right font-mono text-zinc-700 tabular-nums">{evaluacion(f)}</td>
-                <td class={cn('px-3 py-2.5', f.peligros ? 'text-zinc-700' : 'text-zinc-400')}>{f.peligros ? texts.peligrosSi : texts.peligrosNo}</td>
-                <td class="px-4 py-2.5">
+                <td class="px-3 py-3 text-right font-mono text-zinc-700 tabular-nums">{evaluacion(f)}</td>
+                <td class={cn('px-3 py-3', f.peligros ? 'text-zinc-700' : 'text-ink-subtle')}>{f.peligros ? texts.peligrosSi : texts.peligrosNo}</td>
+                <td class="px-4 py-3">
                   {f.certificadoCodigo ? (
                     <span class="flex flex-wrap items-center gap-1.5">
                       <span class="font-mono text-xs text-zinc-700">{f.certificadoFecha ? formatFecha(f.certificadoFecha) : ''}</span>
                       {f.certificadoRevocado && <Badge variant="danger">{texts.revocado}</Badge>}
                     </span>
                   ) : (
-                    <span class="text-zinc-400">—</span>
+                    <span class="text-ink-subtle">—</span>
                   )}
                 </td>
               </tr>
@@ -162,7 +163,7 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
   {
     lista.total > 0 && (
       <nav aria-label={texts.paginacion} class="flex flex-wrap items-center justify-between gap-3">
-        <p class="font-mono text-xs text-zinc-600 tabular-nums">{formatTemplate(texts.rango, { desde, hasta, total: lista.total })}</p>
+        <p class="font-mono text-xs text-ink-secondary tabular-nums">{formatTemplate(texts.rango, { desde, hasta, total: lista.total })}</p>
         <div class="flex gap-2">
           {hayAnterior ? (
             <Button href={listaHref(filtros, lista.pagina - 1)} variant="outline" size="sm" icon="chevron-left">{texts.anterior}</Button>

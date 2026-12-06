@@ -48,7 +48,7 @@ export function MediaFrame(props: MediaFrameProps) {
   const { media, fallbackHint, openExternalLabel } = props;
   return (
     <div>
-      <div className="aspect-video overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
+      <div className="aspect-video overflow-hidden rounded-lg border border-line bg-surface-muted">
         <iframe
           key={media.id}
           src={media.embedUrl}
@@ -61,7 +61,7 @@ export function MediaFrame(props: MediaFrameProps) {
         />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-zinc-500">{fallbackHint}</p>
+        <p className="text-xs text-ink-subtle">{fallbackHint}</p>
         {openExternalLabel && (
           <Button href={media.externalUrl} external variant="outline" size="sm" icon="external" iconPosition="end">
             {openExternalLabel}
@@ -94,7 +94,7 @@ function VideoStage({ media, labels }: { readonly media: MediaItem; readonly lab
         className={cn(
           expanded
             ? 'fixed inset-0 z-[70] m-0 flex h-dvh max-h-none w-dvw max-w-none items-center justify-center overscroll-contain border-0 bg-black p-0'
-            : 'relative aspect-video overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100',
+            : 'relative aspect-video overflow-hidden rounded-lg border border-line bg-surface-muted',
         )}
       >
         {/* Guardas de foco: con la capa abierta, Tab recorre solo la X y el video. */}
@@ -144,7 +144,7 @@ function VideoStage({ media, labels }: { readonly media: MediaItem; readonly lab
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
-            'inline-flex min-h-11 items-center gap-1 rounded-md text-xs text-zinc-500 underline-offset-4 hover:text-zinc-900 hover:underline desk:min-h-8',
+            'inline-flex min-h-11 items-center gap-1 rounded-md text-xs text-ink-subtle underline-offset-4 hover:text-ink hover:underline desk:min-h-8',
             focusRing,
           )}
         >
@@ -210,11 +210,11 @@ function PdfFrame({ media, isPlaceholder, loadingLabel, renderFallback }: PdfFra
       data-slot="document-preview"
       data-viewer="pdf"
       data-state={state.kind === 'fallback' ? state.reason : state.kind}
-      className="aspect-[4/3] overflow-hidden rounded-md border border-zinc-200 bg-zinc-50"
+      className="aspect-[4/3] overflow-hidden rounded-md border border-line bg-surface-subtle"
     >
       {state.kind === 'fallback' && renderFallback(state.reason)}
       {state.kind === 'checking' && (
-        <p role="status" className="flex size-full items-center justify-center text-xs text-zinc-500">
+        <p role="status" className="flex size-full items-center justify-center text-xs text-ink-subtle">
           {loadingLabel}
         </p>
       )}
@@ -225,7 +225,7 @@ function PdfFrame({ media, isPlaceholder, loadingLabel, renderFallback }: PdfFra
           title={media.title}
           loading="lazy"
           onError={() => setState({ kind: 'fallback', reason: 'failed' })}
-          className="size-full bg-white"
+          className="size-full bg-surface"
         />
       )}
     </div>

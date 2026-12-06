@@ -19,13 +19,19 @@ export function Toaster({ mobileBottomOffset = 16 }: ToasterProps) {
       offset={isDesktop ? 24 : { bottom: mobileBottomOffset }}
       mobileOffset={{ bottom: mobileBottomOffset, left: 16, right: 16 }}
       visibleToasts={3}
-      icons={{ success: <Icon name="circle-check" className="text-emerald-600" /> }}
+      icons={{
+        success: <Icon name="circle-check" className="text-success-graphic" />,
+        error: <Icon name="alert" className="text-danger" />,
+      }}
       toastOptions={{
         classNames: {
+          // Superficie blanca, borde `line`, sombra `raised` (flota sobre el contenido) y texto 14px en `ink`.
           toast:
-            '!rounded-lg !border !border-zinc-200 !bg-white !font-sans !text-sm !text-zinc-900 !shadow-sm',
-          description: '!text-zinc-600',
-          actionButton: '!bg-zinc-900 !text-white',
+            '!min-h-11 !rounded-lg !border !border-line !bg-surface !font-sans !text-label !text-ink !shadow-raised',
+          title: '!font-medium',
+          description: '!text-ink-secondary',
+          error: '!border-danger-line',
+          actionButton: '!min-h-9 !rounded-md !bg-ink !font-medium !text-white',
         },
       }}
     />

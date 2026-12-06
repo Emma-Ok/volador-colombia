@@ -36,9 +36,9 @@ export function CertificadoViewer({ previewUrl, downloadUrl, texts }: Certificad
         </Button>
       </div>
       {/* A4 horizontal (√2 : 1). */}
-      <div className={cn(cardSurface, 'aspect-[1.414/1] w-full overflow-hidden bg-zinc-50')}>
+      <div className={cn(cardSurface, 'aspect-[1.414/1] w-full overflow-hidden bg-surface-subtle')}>
         {mode === 'embed' ? (
-          <iframe src={previewUrl} title={texts.previewTitle} className="size-full border-0 bg-white" />
+          <iframe src={previewUrl} title={texts.previewTitle} className="size-full border-0 bg-surface" />
         ) : mode === 'fallback' ? (
           <EmptyPreview
             icon="file-pdf"

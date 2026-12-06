@@ -137,10 +137,10 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
     <div className="flex flex-col gap-2">
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <span id={`${id}-label`} className="text-sm font-medium text-zinc-900">
+          <span id={`${id}-label`} className="text-sm font-medium text-ink">
             {label}
           </span>
-          <span id={`${id}-hint`} className="text-xs text-zinc-500">
+          <span id={`${id}-hint`} className="text-xs text-ink-subtle">
             {hint}
           </span>
         </div>
@@ -157,8 +157,8 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
         data-firma={firmado ? 'firmada' : 'vacia'}
         style={{ height: ALTO, touchAction: 'none' }}
         className={cn(
-          'w-full max-w-[560px] cursor-crosshair rounded-lg border border-dashed bg-white',
-          error ? 'border-red-600' : 'border-zinc-300',
+          'w-full max-w-[560px] cursor-crosshair rounded-lg border border-dashed bg-surface',
+          error ? 'border-danger' : 'border-line-strong',
           disabled && 'cursor-not-allowed opacity-60',
           focusRing,
         )}
@@ -169,7 +169,7 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
         onPointerLeave={terminar}
       />
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}

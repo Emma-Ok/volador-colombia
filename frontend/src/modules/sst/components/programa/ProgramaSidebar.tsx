@@ -68,7 +68,7 @@ export function ProgramaSidebar({ programa, content, abierta, tooltips, indicato
           domIds={domIds}
         />
       ))}
-      <ul className="rounded-xl border border-zinc-200 bg-white p-1 desk:-mx-3 desk:border-0 desk:bg-transparent desk:p-0">
+      <ul className="rounded-xl border border-line bg-surface p-1 desk:-mx-3 desk:border-0 desk:bg-transparent desk:p-0">
         <li>
           <TaskRow
             id={domIds ? 'actividad-certificado' : undefined}
@@ -118,9 +118,9 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
               type="button"
               className={cn(
                 'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg py-1 text-left desk:min-h-8',
-                'text-base font-semibold tracking-tight text-zinc-900',
+                'text-base font-semibold tracking-tight text-ink',
                 'desk:text-xs desk:font-medium desk:tracking-wide desk:uppercase',
-                contieneAbierta ? 'desk:text-zinc-900' : 'desk:text-zinc-500 desk:hover:text-zinc-900',
+                contieneAbierta ? 'desk:text-ink' : 'desk:text-ink-subtle desk:hover:text-ink',
                 focusRing,
               )}
             >
@@ -129,7 +129,7 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
                 data-section-counter
                 className={cn(
                   'shrink-0 font-mono text-xs font-normal tabular-nums normal-case',
-                  completa ? 'text-emerald-700' : 'text-zinc-500',
+                  completa ? 'text-success' : 'text-ink-subtle',
                 )}
               >
                 {formatTemplate(content.labels.stepProgressTemplate, { completed: completadas, total })}
@@ -139,7 +139,7 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
                 initial={false}
                 animate={{ rotate: open ? 180 : 0 }}
                 transition={{ duration: reduced ? 0 : MOTION.duration, ease: MOTION.ease }}
-                className="flex shrink-0 text-zinc-500"
+                className="flex shrink-0 text-ink-subtle"
               >
                 <Icon name="chevron-down" />
               </motion.span>
@@ -148,8 +148,8 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
         </h2>
 
         <CollapseContent open={open} animate className="desk:-mx-3">
-          {seccion.descripcion && <p className="mt-0.5 text-sm text-zinc-600 desk:hidden">{seccion.descripcion}</p>}
-          <ul className="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white p-1 desk:mt-1 desk:divide-y-0 desk:border-0 desk:bg-transparent desk:p-0">
+          {seccion.descripcion && <p className="mt-0.5 text-sm text-ink-secondary desk:hidden">{seccion.descripcion}</p>}
+          <ul className="mt-3 divide-y divide-line-soft rounded-xl border border-line bg-surface p-1 desk:mt-1 desk:divide-y-0 desk:border-0 desk:bg-transparent desk:p-0">
             {seccion.actividades.map((actividad) => {
               const e = estadoDe(programa, actividad.id);
               const state = estadoFila(programa, actividad);

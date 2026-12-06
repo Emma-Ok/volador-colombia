@@ -150,10 +150,10 @@ function OfficePreview({
         data-slot="document-preview"
         data-viewer="office"
         data-state={state.kind}
-        className="aspect-[4/3] overflow-hidden rounded-md border border-zinc-200 bg-zinc-50"
+        className="aspect-[4/3] overflow-hidden rounded-md border border-line bg-surface-subtle"
       >
         {state.kind === 'checking' && (
-          <p role="status" className="flex size-full items-center justify-center text-xs text-zinc-500">
+          <p role="status" className="flex size-full items-center justify-center text-xs text-ink-subtle">
             {preview.loading}
           </p>
         )}
@@ -174,7 +174,7 @@ function OfficePreview({
             title={formatTemplate(preview.frameTitle, { title: activity.title })}
             loading="lazy"
             referrerPolicy="strict-origin-when-cross-origin"
-            className="size-full bg-white"
+            className="size-full bg-surface"
           />
         )}
       </div>

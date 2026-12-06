@@ -17,14 +17,14 @@ export interface ActionCardProps {
 /** Sobre el tinte rojo al 5%, zinc-500 baja de 4.5:1: el subtítulo `danger` usa zinc-600 (AA). */
 const tones: Record<ActionCardTone, { readonly card: string; readonly box: string; readonly sub: string }> = {
   danger: {
-    card: 'border-red-200 bg-red-600/5 hover:border-red-300',
-    box: 'border-red-200 bg-white text-red-600',
-    sub: 'text-zinc-600',
+    card: 'border-danger-line bg-red-600/5 hover:border-red-300',
+    box: 'border-danger-line bg-surface text-danger',
+    sub: 'text-ink-secondary',
   },
   neutral: {
-    card: 'border-zinc-200 bg-white hover:border-zinc-300',
-    box: 'border-zinc-200 bg-zinc-50 text-zinc-600',
-    sub: 'text-zinc-500',
+    card: 'border-line bg-surface hover:border-line-strong',
+    box: 'border-line bg-surface-subtle text-ink-secondary',
+    sub: 'text-ink-subtle',
   },
 };
 
@@ -45,7 +45,7 @@ export function ActionCard({ href, title, description, icon, tone = 'neutral', c
       </span>
       {/* Un llamado a la acción no se recorta: título y subtítulo se ajustan (máx. 2 líneas). */}
       <span className="min-w-0">
-        <span className="line-clamp-2 text-sm leading-tight font-medium text-zinc-900">{title}</span>
+        <span className="line-clamp-2 text-sm leading-tight font-medium text-ink">{title}</span>
         <span className={cn('mt-0.5 line-clamp-2 text-xs leading-tight', t.sub)}>{description}</span>
       </span>
     </a>

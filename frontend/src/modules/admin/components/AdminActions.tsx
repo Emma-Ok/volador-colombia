@@ -78,10 +78,10 @@ export function AdminActions({ urlAcceso, codigoEmpresa, texts }: AdminActionsPr
           if (!abierto) setCopiado(false);
         }}
       >
-        <DialogContent className="rounded-xl bg-white sm:max-w-md">
+        <DialogContent className="rounded-xl bg-surface sm:max-w-md">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-zinc-900">{texts.qr.title}</DialogTitle>
-            <DialogDescription className="text-zinc-600">{texts.qr.intro}</DialogDescription>
+            <DialogTitle className="text-ink">{texts.qr.title}</DialogTitle>
+            <DialogDescription className="text-ink-secondary">{texts.qr.intro}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-3">
             <img
@@ -89,12 +89,12 @@ export function AdminActions({ urlAcceso, codigoEmpresa, texts }: AdminActionsPr
               alt={texts.qr.alt}
               width={240}
               height={240}
-              className="size-60 rounded-lg border border-zinc-200 bg-white p-2 [image-rendering:pixelated]"
+              className="size-60 rounded-lg border border-line bg-surface p-2 [image-rendering:pixelated]"
             />
-            <p className="w-full rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1.5 font-mono text-xs break-all text-zinc-700">
+            <p className="w-full rounded-md border border-line bg-surface-subtle px-2 py-1.5 font-mono text-xs break-all text-zinc-700">
               {urlAcceso}
             </p>
-            <p role="status" className="min-h-4 text-xs text-emerald-700">
+            <p role="status" className="min-h-4 text-xs text-success">
               {copiado ? texts.qr.copiado : ''}
             </p>
           </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import type { CursoDetalle } from '@volador/shared';
 import { cn } from '@core/lib/cn';
+import { progressDone, progressFill, progressTrack } from '@core/ui/tokens';
 import { formatClock } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
 import { useFullscreenStage } from '@core/ui/hooks/useFullscreenStage';
@@ -53,7 +54,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
-      {curso.subtitulo && <p className="text-sm text-pretty text-zinc-600">{curso.subtitulo}</p>}
+      {curso.subtitulo && <p className="text-sm text-pretty text-ink-secondary">{curso.subtitulo}</p>}
 
       <section aria-label={curso.titulo} className="flex flex-col gap-2">
         <div
@@ -67,7 +68,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
             'group',
             expanded
               ? 'fixed inset-0 z-[70] m-0 flex h-dvh max-h-none w-dvw max-w-none items-center justify-center overscroll-contain border-0 bg-black p-0'
-              : 'relative overflow-hidden rounded-xl border border-zinc-200/80 bg-black shadow-xs',
+              : 'relative overflow-hidden rounded-xl border border-line bg-black shadow-xs',
           )}
         >
           {expanded && (
@@ -128,7 +129,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
           </Button>
         </div>
 
-        <p role="status" className="min-h-5 text-center text-xs text-zinc-500">
+        <p role="status" className="min-h-5 text-center text-xs text-ink-subtle">
           {videoError
             ? texts.videoError
             : seekBlocked
@@ -141,20 +142,20 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
         </p>
       </section>
 
-      <section aria-labelledby="progreso-video-titulo" className="rounded-xl border border-zinc-200/80 bg-white p-4 shadow-xs">
+      <section aria-labelledby="progreso-video-titulo" className="rounded-xl border border-line bg-surface p-4 shadow-xs">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="progreso-video-titulo" className="text-sm font-medium text-zinc-900">
+          <h2 id="progreso-video-titulo" className="text-sm font-medium text-ink">
             {texts.progressLabel}
           </h2>
-          <span className="font-mono text-sm text-zinc-900 tabular-nums">{percent}%</span>
+          <span className="font-mono text-sm text-ink tabular-nums">{percent}%</span>
         </div>
         <Progress
           value={progreso.porcentaje}
           aria-label={texts.progressLabel}
-          className={cn('mt-3 h-2 bg-zinc-100', progreso.completado ? '[&>*]:bg-emerald-600' : '[&>*]:bg-zinc-900')}
+          className={cn('mt-3', progressTrack, progreso.completado ? progressDone : progressFill)}
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p aria-live="polite" className={cn('text-xs', progreso.completado ? 'text-emerald-700' : 'text-zinc-500')}>
+          <p aria-live="polite" className={cn('text-xs', progreso.completado ? 'text-success' : 'text-ink-subtle')}>
             {progreso.completado ? (
               <span className="inline-flex items-center gap-1">
                 <Icon name="circle-check" className="size-4" />

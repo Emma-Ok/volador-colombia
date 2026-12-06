@@ -28,17 +28,17 @@ export function StepStrip({ items, className, labelledBy }: StepStripProps) {
   return (
     <ol
       aria-labelledby={labelledBy}
-      className={cn('flex flex-col divide-y divide-zinc-100 sm:flex-row sm:items-start sm:gap-3 sm:divide-y-0', className)}
+      className={cn('flex flex-col divide-y divide-line-soft sm:flex-row sm:items-start sm:gap-3 sm:divide-y-0', className)}
     >
       {items.map((item, index) => (
         <li key={item.id} className="flex min-w-0 items-start gap-3 py-2.5 first:pt-0 last:pb-0 sm:flex-1 sm:py-0">
           <div className="flex min-w-0 flex-1 items-baseline gap-3 sm:flex-col sm:items-start sm:gap-1">
-            <span aria-hidden="true" className="w-5 shrink-0 font-mono text-xs text-zinc-500 tabular-nums">
+            <span aria-hidden="true" className="w-5 shrink-0 font-mono text-xs text-ink-subtle tabular-nums">
               {ordinal(index)}
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-pretty text-zinc-900">{item.title}</p>
-              {item.description && <p className="mt-0.5 text-xs text-pretty text-zinc-500">{item.description}</p>}
+              <p className="text-sm font-medium text-pretty text-ink">{item.title}</p>
+              {item.description && <p className="mt-0.5 text-xs text-pretty text-ink-subtle">{item.description}</p>}
             </div>
           </div>
           {index < items.length - 1 && <Icon name="chevron-right" className="mt-5 hidden text-zinc-300 sm:block" />}

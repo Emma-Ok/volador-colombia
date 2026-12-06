@@ -87,12 +87,12 @@ export function ModuloPanel({
                 aria-hidden="true"
                 className={cn(
                   'flex size-5 items-center justify-center rounded-full font-mono text-[11px] tabular-nums',
-                  hecho ? 'bg-emerald-600 text-white' : actual ? 'bg-zinc-900 text-white' : 'border border-zinc-300 text-zinc-500',
+                  hecho ? 'bg-success-graphic text-white' : actual ? 'bg-ink text-white' : 'border border-line-strong text-ink-subtle',
                 )}
               >
                 {hecho ? <Icon name="check" className="size-3" /> : i + 1}
               </span>
-              <span className={cn(actual ? 'font-medium text-zinc-900' : hecho ? 'text-zinc-700' : 'text-zinc-500')}>
+              <span className={cn(actual ? 'font-medium text-ink' : hecho ? 'text-zinc-700' : 'text-ink-subtle')}>
                 {texts.pasos[p.paso]}
               </span>
             </>
@@ -106,7 +106,7 @@ export function ModuloPanel({
                   onClick={() => setVista(p.paso === 'asistencia' ? 'completado' : p.paso)}
                   aria-current={actual ? 'step' : undefined}
                   aria-label={formatTemplate(texts.pasoAria, { n: i + 1, total: pasos.length, paso: texts.pasos[p.paso], estado })}
-                  className="flex min-h-9 items-center gap-1.5 rounded-lg px-1.5 hover:bg-zinc-100"
+                  className="flex min-h-9 items-center gap-1.5 rounded-lg px-1.5 hover:bg-surface-muted"
                 >
                   {contenido}
                 </button>

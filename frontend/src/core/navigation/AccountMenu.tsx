@@ -40,7 +40,7 @@ function isAccountStatus(value: unknown): value is AccountStatus {
 }
 
 const linkClass = cn(
-  'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900',
+  'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-secondary transition-colors hover:text-ink',
   focusRing,
 );
 
@@ -84,7 +84,7 @@ export function AccountMenu({ config }: { readonly config: AccountMenuConfig }) 
       )}
       {status.trabajador && (
         <>
-          <span className="hidden max-w-48 truncate text-sm text-zinc-600 md:inline" data-account-greeting>
+          <span className="hidden max-w-48 truncate text-sm text-ink-secondary md:inline" data-account-greeting>
             {config.labels.greeting.replace('{nombre}', status.trabajador.nombre)}
           </span>
           <span aria-hidden="true" className="hidden text-zinc-300 md:inline">

@@ -57,17 +57,17 @@ export function WizardHeader({
     <header className="pt-4 pb-3 desk:pt-6 desk:pb-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0" data-align="hero">
-          <p id={titleId} className="text-base leading-tight font-semibold tracking-tight text-zinc-900">
+          <p id={titleId} className="text-base leading-tight font-semibold tracking-tight text-ink">
             {title}
           </p>
-          <p className="text-sm text-zinc-500">{subtitle}</p>
+          <p className="text-sm text-ink-subtle">{subtitle}</p>
         </div>
         {action}
       </div>
 
       <div className="mt-3" data-program-progress>
         <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
-          <span className="relative inline-flex overflow-hidden text-zinc-900">
+          <span className="relative inline-flex overflow-hidden text-ink">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={counter}
@@ -80,7 +80,7 @@ export function WizardHeader({
               </motion.span>
             </AnimatePresence>
           </span>
-          <span className="text-zinc-500">{ready ? formatTemplate(labels.percentTemplate, { percent: summary.percent }) : ''}</span>
+          <span className="text-ink-subtle">{ready ? formatTemplate(labels.percentTemplate, { percent: summary.percent }) : ''}</span>
         </div>
         <Progress
           value={ready ? summary.percent : null}
@@ -91,7 +91,7 @@ export function WizardHeader({
           aria-valuetext={ready ? text : labels.loading}
           className={cn(
             'mt-1.5 h-1.5 bg-zinc-200 [&>*]:duration-250 [&>*]:ease-out motion-reduce:[&>*]:transition-none',
-            summary.isComplete && ready ? '[&>*]:bg-emerald-600' : '[&>*]:bg-zinc-900',
+            summary.isComplete && ready ? '[&>*]:bg-success-graphic' : '[&>*]:bg-ink',
           )}
         />
       </div>

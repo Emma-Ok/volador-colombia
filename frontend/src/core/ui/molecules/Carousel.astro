@@ -22,7 +22,7 @@ interface Props {
 const { id, label, items, tone = 'neutral', bleed = 'page', class: className } = Astro.props;
 const total = items.length;
 const arrowClass = cn(
-  'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-40',
+  'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-40',
   focusRing,
 );
 ---
@@ -59,10 +59,10 @@ const arrowClass = cn(
         <li
           data-carousel-item
           class={cn(
-            'flex shrink-0 snap-start items-start gap-2.5 rounded-lg border border-zinc-200 p-3 text-sm text-zinc-700',
+            'flex shrink-0 snap-start items-start gap-2.5 rounded-lg border border-line p-3 text-sm text-zinc-700',
             bleed === 'page'
-              ? 'w-[78%] bg-white sm:w-[45%] lg:w-[30%]'
-              : 'w-[78%] bg-zinc-50 @sm:w-[60%] @lg:w-[45%]',
+              ? 'w-[78%] bg-surface sm:w-[45%] lg:w-[30%]'
+              : 'w-[78%] bg-surface-subtle @sm:w-[60%] @lg:w-[45%]',
           )}
         >
           <span
@@ -75,7 +75,7 @@ const arrowClass = cn(
     }
   </ul>
   <div class="mt-1 flex min-h-8 items-center justify-between gap-2">
-    <p data-carousel-status aria-hidden="true" class="font-mono text-xs text-zinc-500 tabular-nums">
+    <p data-carousel-status aria-hidden="true" class="font-mono text-xs text-ink-subtle tabular-nums">
       1 / {total}
     </p>
     <div class="hidden items-center gap-1 lg:flex">

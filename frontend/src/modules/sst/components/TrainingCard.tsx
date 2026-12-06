@@ -51,18 +51,18 @@ export function TrainingCard({ resource, library, onView }: TrainingCardProps) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3 id={titleId} className={cn('line-clamp-2 text-sm font-medium text-zinc-900 md:text-base md:line-clamp-none', resource.isPlaceholder && 'text-zinc-500')}>
+        <h3 id={titleId} className={cn('line-clamp-2 text-sm font-medium text-ink md:text-base md:line-clamp-none', resource.isPlaceholder && 'text-ink-subtle')}>
           {resource.title}
         </h3>
         {/* Meta (móvil) y resumen accesible del tipo. */}
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-zinc-500 md:sr-only">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-subtle md:sr-only">
           <span>{kind}</span>
           <span aria-hidden="true">·</span>
           <span>{provider}</span>
           {resource.durationLabel && <span className="font-mono">{resource.durationLabel}</span>}
           {resource.isPlaceholder && <span>· {labels.comingSoon}</span>}
         </p>
-        <p className="hidden text-sm text-zinc-600 md:block">{resource.description}</p>
+        <p className="hidden text-sm text-ink-secondary md:block">{resource.description}</p>
         {resource.tags.length > 0 && (
           <ul className="mt-1 hidden flex-wrap gap-1.5 md:flex">
             {resource.tags.map((tag) => (
@@ -126,7 +126,7 @@ export function TrainingCard({ resource, library, onView }: TrainingCardProps) {
               target="_blank"
               rel="noopener noreferrer"
               title={labels.openExternal}
-              className={cn('relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 md:hidden', focusRing)}
+              className={cn('relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink md:hidden', focusRing)}
             >
               <Icon name="external" label={labels.openExternal} />
             </a>

@@ -67,8 +67,9 @@ export function TaskRow({
     'group relative isolate flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
     'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
     selected
-      ? cn('text-zinc-900', !sharedIndicator && 'bg-zinc-100')
-      : cn('text-zinc-700', !disabled && 'hover:bg-zinc-100/70 hover:text-zinc-900'),
+      ? // Actual: fondo `surface-muted` + filete verde Volador a la izquierda (no depende solo del color de fondo).
+        cn('text-ink', !sharedIndicator && 'bg-surface-muted shadow-[inset_3px_0_0_0_var(--color-brand)]')
+      : cn('text-zinc-700', !disabled && 'hover:bg-surface-subtle hover:text-ink'),
     focusRing,
   );
   const content = (
@@ -78,7 +79,7 @@ export function TaskRow({
           aria-hidden="true"
           layoutId={indicatorLayoutId}
           transition={{ duration: MOTION.duration, ease: MOTION.ease }}
-          className="absolute inset-0 -z-10 rounded-lg bg-zinc-100"
+          className="absolute inset-0 -z-10 rounded-lg bg-surface-muted shadow-[inset_3px_0_0_0_var(--color-brand)]"
         />
       )}
       <StatusDot state={state} busy={busy} />
@@ -86,12 +87,12 @@ export function TaskRow({
         <span className={cn('line-clamp-2 desk:block desk:truncate', selected || state === 'next' ? 'font-medium' : '')}>
           {title}
         </span>
-        {meta && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 desk:hidden">{meta}</span>}
-        {hint && <span className="mt-0.5 block text-xs text-zinc-500 desk:truncate">{hint}</span>}
+        {meta && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-subtle desk:hidden">{meta}</span>}
+        {hint && <span className="mt-0.5 block text-xs text-ink-subtle desk:truncate">{hint}</span>}
         <span className="sr-only">{`, ${stateText}`}</span>
       </span>
       {!disabled && (
-        <Icon name="chevron-right" className="text-zinc-400 transition-transform group-hover:translate-x-0.5 desk:hidden" />
+        <Icon name="chevron-right" className="text-ink-subtle transition-transform group-hover:translate-x-0.5 desk:hidden" />
       )}
     </>
   );

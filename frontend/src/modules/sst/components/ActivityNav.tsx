@@ -56,14 +56,14 @@ export function ActivityNav({ labels, index, total, prev, next, finishHref, comp
             {labels.previous}
           </Button>
         )}
-        {!compact && prev && <span className="hidden max-w-full truncate text-xs text-zinc-500 desk:block">{prev.title}</span>}
+        {!compact && prev && <span className="hidden max-w-full truncate text-xs text-ink-subtle desk:block">{prev.title}</span>}
       </div>
-      <span className="flex h-11 items-center font-mono text-xs text-zinc-500 tabular-nums desk:h-8" data-activity-position>
+      <span className="flex h-11 items-center font-mono text-xs text-ink-subtle tabular-nums desk:h-8" data-activity-position>
         {position}
       </span>
       <div className="flex min-w-0 flex-col items-end gap-1">
         {nextButton}
-        {!compact && next && <span className="hidden max-w-full truncate text-right text-xs text-zinc-500 desk:block">{next.title}</span>}
+        {!compact && next && <span className="hidden max-w-full truncate text-right text-xs text-ink-subtle desk:block">{next.title}</span>}
       </div>
     </nav>
   );

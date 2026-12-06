@@ -18,7 +18,7 @@ const { resumen: texts } = adminContent;
 const cards = [
   { id: 'trabajadores', label: texts.cards.trabajadores, value: String(resumen.trabajadores) },
   { id: 'cumplimiento', label: texts.cards.cumplimiento, value: `${formatPercent(resumen.porcentajeCumplimiento)}%`, highlight: true },
-  { id: 'completados', label: texts.cards.completados, value: String(resumen.completados), tone: 'text-emerald-700' },
+  { id: 'completados', label: texts.cards.completados, value: String(resumen.completados), tone: 'text-success' },
   { id: 'en-progreso', label: texts.cards.enProgreso, value: String(resumen.enProgreso), tone: 'text-amber-700' },
   { id: 'sin-iniciar', label: texts.cards.sinIniciar, value: String(resumen.sinIniciar) },
   {
@@ -33,14 +33,14 @@ const cards = [
 <section aria-labelledby="resumen-titulo" class="flex flex-col gap-4">
   <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div class="min-w-0">
-      <h1 id="resumen-titulo" class="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{texts.title}</h1>
-      <p class="mt-1 text-sm text-zinc-600">
+      <h1 id="resumen-titulo" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
+      <p class="mt-1 text-sm text-ink-secondary">
         {
           resumen.programa ? (
             <>
-              <span class="text-zinc-500">{texts.cursoLabel}:</span>{' '}
+              <span class="text-ink-subtle">{texts.cursoLabel}:</span>{' '}
               {[resumen.programa.nombre, resumen.programa.proyecto].filter(Boolean).join(' · ')}
-              <span class="text-zinc-500"> · {formatTemplate(texts.actividades, { n: resumen.programa.actividades })}</span>
+              <span class="text-ink-subtle"> · {formatTemplate(texts.actividades, { n: resumen.programa.actividades })}</span>
             </>
           ) : (
             texts.sinCurso
@@ -63,17 +63,17 @@ const cards = [
   <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
     {
       cards.map((card) => (
-        <div class={cn(cardSurface, 'flex flex-col gap-1 p-4', card.highlight && 'border-zinc-300')}>
-          <dt class="text-xs font-medium text-zinc-500">{card.label}</dt>
-          <dd class={cn('font-mono text-2xl font-semibold tabular-nums', card.tone ?? 'text-zinc-900')}>{card.value}</dd>
-          {card.note && <dd class="text-xs text-red-700">{card.note}</dd>}
+        <div class={cn(cardSurface, 'flex flex-col gap-1 p-4', card.highlight && 'border-line-strong')}>
+          <dt class="text-xs font-medium text-ink-subtle">{card.label}</dt>
+          <dd class={cn('font-mono text-2xl font-semibold tabular-nums', card.tone ?? 'text-ink')}>{card.value}</dd>
+          {card.note && <dd class="text-xs text-danger">{card.note}</dd>}
         </div>
       ))
     }
   </dl>
   {
     resumen.sinFechaExpedicion > 0 && (
-      <p role="status" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" data-aviso-sin-fecha>
+      <p role="status" class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-aviso-sin-fecha>
         {resumen.sinFechaExpedicion === 1 ? texts.sinFechaUno : formatTemplate(texts.sinFechaVarios, { n: resumen.sinFechaExpedicion })}
       </p>
     )

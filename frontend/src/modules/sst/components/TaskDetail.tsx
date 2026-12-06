@@ -70,15 +70,15 @@ export interface TaskDetailBodyProps {
 
 /** Contenido de una tarea según su `kind`: descripción, aviso de firma, visor 16:9 o explicación del formulario. */
 export function TaskDetailBody({ activity, labels, formReturned }: TaskDetailBodyProps) {
-  const description = activity.description && <p className="text-sm text-zinc-600">{activity.description}</p>;
+  const description = activity.description && <p className="text-sm text-ink-secondary">{activity.description}</p>;
   switch (activity.kind) {
     case 'document':
       return (
         <div className="flex flex-col gap-4">
           {description}
           {activity.requiresSignature && (
-            <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-              <Icon name="alert" className="mt-0.5 text-amber-600" />
+            <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2.5 text-sm text-warning">
+              <Icon name="alert" className="mt-0.5 text-warning-graphic" />
               {labels.signatureNotice}
             </p>
           )}
@@ -100,9 +100,9 @@ export function TaskDetailBody({ activity, labels, formReturned }: TaskDetailBod
       return (
         <div className="flex flex-col gap-4">
           {description}
-          <p className="text-sm text-zinc-600">{labels.formExplanation}</p>
+          <p className="text-sm text-ink-secondary">{labels.formExplanation}</p>
           {formReturned && (
-            <p role="status" className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-900">
+            <p role="status" className="rounded-lg border border-line bg-surface-subtle px-3 py-2.5 text-sm font-medium text-ink">
               {labels.formReturnPrompt}
             </p>
           )}
@@ -155,7 +155,7 @@ export function TaskActions({ activity, labels, completed, busy, onConfirm, onOp
             <span
               id={fileMetaId}
               data-file-meta
-              className={cn('inline-flex items-center gap-1.5 text-xs text-zinc-500', stacked && 'self-center')}
+              className={cn('inline-flex items-center gap-1.5 text-xs text-ink-subtle', stacked && 'self-center')}
             >
               <Icon name={fileTypeIcon[activity.fileType]} />
               {documentFileLabel(activity, labels.fileTypes)}
@@ -191,7 +191,7 @@ export function TaskActions({ activity, labels, completed, busy, onConfirm, onOp
             <Icon name="check" className="size-3.5" />
             {labels.completedBadge}
           </Badge>
-          {completedNote && <span className="text-xs text-zinc-500">{completedNote}</span>}
+          {completedNote && <span className="text-xs text-ink-subtle">{completedNote}</span>}
         </div>
       ) : (
         <Button

@@ -36,13 +36,13 @@ export function SectionHeader({
     <header className={cn('min-w-0', className)}>
       {icon && <IconBadge icon={icon} tone={iconTone ?? 'neutral'} className="mb-4" />}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Heading id={id} className={cn('font-semibold tracking-tight text-zinc-900 text-balance', titleSizes[size])}>
+        <Heading id={id} className={cn('font-semibold tracking-tight text-ink text-balance', titleSizes[size])}>
           {title}
         </Heading>
         {aside}
       </div>
       {description && (
-        <p className={cn('mt-2 max-w-prose text-zinc-600', size === 'section' && 'text-sm')}>{description}</p>
+        <p className={cn('mt-2 max-w-prose text-ink-secondary', size === 'section' && 'text-sm')}>{description}</p>
       )}
     </header>
   );

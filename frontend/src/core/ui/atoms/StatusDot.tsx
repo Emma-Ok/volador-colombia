@@ -36,7 +36,7 @@ export function StatusDot({ state, busy = false, className }: StatusDotProps) {
           initial={justCompleted ? { scale: 0.6, opacity: 0.4 } : false}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: MOTION.fast, ease: MOTION.ease }}
-          className="flex size-4 items-center justify-center rounded-full bg-emerald-600 text-white"
+          className="flex size-4 items-center justify-center rounded-full bg-success-graphic text-white"
         >
           <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
             <motion.path
@@ -48,24 +48,25 @@ export function StatusDot({ state, busy = false, className }: StatusDotProps) {
           </svg>
         </motion.span>
       ) : shown === 'locked' ? (
-        <Icon name="lock" className="size-3.5 text-zinc-400" />
+        <Icon name="lock" className="size-3.5 text-locked" />
       ) : (
         <span
           className={cn(
             'size-4 rounded-full border-[1.5px]',
-            shown === 'progress' && 'border-zinc-900 bg-[linear-gradient(90deg,var(--color-zinc-900)_50%,white_50%)]',
-            shown === 'pending' && 'border-zinc-300 bg-white',
-            shown === 'next' && 'border-zinc-900 bg-white',
-            shown === 'unavailable' && 'border-dashed border-zinc-300',
+            shown === 'progress' && 'border-ink bg-[linear-gradient(90deg,var(--color-zinc-900)_50%,white_50%)]',
+            // Contorno `line-control` (3.6:1): el pendiente se distingue del fondo a pleno sol.
+            shown === 'pending' && 'border-line-control bg-surface',
+            shown === 'next' && 'border-ink bg-surface',
+            shown === 'unavailable' && 'border-dashed border-line-control',
           )}
         />
       )}
       {shown === 'next' && (
         <>
-          <span className="absolute size-1.5 rounded-full bg-zinc-900" />
+          <span className="absolute size-1.5 rounded-full bg-ink" />
           {/* Siempre en el DOM (SSR = hidratación); con reduced-motion lo oculta el CSS, no un `if` en JS. */}
           <motion.span
-            className="absolute size-4 rounded-full border border-zinc-900 motion-reduce:hidden"
+            className="absolute size-4 rounded-full border border-ink motion-reduce:hidden"
             initial={{ scale: 1, opacity: 0.5 }}
             animate={{ scale: 1.9, opacity: 0 }}
             transition={{ duration: 1.6, ease: 'easeOut', repeat: Infinity, repeatDelay: 0.8 }}

@@ -28,7 +28,7 @@ export interface SegmentedRailProps {
 export function SegmentedRail({ items, activeId, onSelect, ariaLabel, orderLabel, className }: SegmentedRailProps) {
   return (
     <nav aria-label={ariaLabel} className={cn('sticky top-0 z-20 -mx-5 bg-zinc-50/95 px-5 py-2 backdrop-blur md:-mx-8 md:px-8 desk:hidden', className)}>
-      <ol className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-zinc-200/80 bg-zinc-100 p-1">
+      <ol className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-line bg-surface-muted p-1">
         {items.map((item) => {
           const active = item.id === activeId;
           return (
@@ -39,7 +39,7 @@ export function SegmentedRail({ items, activeId, onSelect, ariaLabel, orderLabel
                 onClick={() => onSelect(item.id)}
                 className={cn(
                   'flex min-h-11 w-full cursor-pointer flex-col items-center justify-center rounded-lg px-1 py-1 text-center transition-colors',
-                  active ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900',
+                  active ? 'bg-surface text-ink shadow-xs' : 'text-ink-secondary hover:text-ink',
                   focusRing,
                 )}
               >
@@ -47,7 +47,7 @@ export function SegmentedRail({ items, activeId, onSelect, ariaLabel, orderLabel
                   <span className="sr-only">{`${orderLabel} ${item.order}: `}</span>
                   {item.label}
                 </span>
-                <span className={cn('font-mono text-[0.6875rem] tabular-nums', item.done ? 'text-emerald-700' : 'text-zinc-600')}>
+                <span className={cn('font-mono text-[0.6875rem] tabular-nums', item.done ? 'text-success' : 'text-ink-secondary')}>
                   {item.meta}
                 </span>
               </button>

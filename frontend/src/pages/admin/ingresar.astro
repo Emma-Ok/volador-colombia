@@ -18,8 +18,8 @@ const { login, meta, errores } = adminContent;
   <Container class="max-w-md py-10 sm:py-16">
     <section class={cn(cardSurface, 'flex flex-col gap-5 p-5 sm:p-6')}>
       <header class="flex flex-col gap-1.5">
-        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{login.title}</h1>
-        <p class="text-sm text-pretty text-zinc-600">{login.intro}</p>
+        <h1 class="text-2xl font-semibold tracking-tight text-ink">{login.title}</h1>
+        <p class="text-sm text-pretty text-ink-secondary">{login.intro}</p>
       </header>
       <AdminLogin client:load next={next} texts={login} networkError={errores.network} />
     </section>

@@ -25,17 +25,17 @@ const aviso =
   {
     resultado.kind === 'ok' ? (
       <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role="status" data-enlace-ok>
-        <h1 class="text-lg font-semibold text-zinc-900">{texts.title}</h1>
+        <h1 class="text-lg font-semibold text-ink">{texts.title}</h1>
         <Button href={routes.inicio} icon="arrow-right" iconPosition="end">{adminContent.meta.title}</Button>
       </section>
     ) : (
       <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role="alert" data-enlace-error={resultado.kind}>
-        <span class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600">
+        <span class="flex size-9 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-secondary">
           <Icon name="alert" className="size-5" />
         </span>
         <div>
-          <h1 class="text-lg font-semibold text-zinc-900">{aviso.title}</h1>
-          <p class="mt-1 text-sm text-pretty text-zinc-600">{aviso.message}</p>
+          <h1 class="text-lg font-semibold text-ink">{aviso.title}</h1>
+          <p class="mt-1 text-sm text-pretty text-ink-secondary">{aviso.message}</p>
         </div>
         <Button href={routes.ingresar} icon="mail">{texts.newLink}</Button>
       </section>

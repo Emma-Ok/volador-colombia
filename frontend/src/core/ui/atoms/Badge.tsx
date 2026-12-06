@@ -11,12 +11,12 @@ export interface BadgeProps {
 }
 
 const variants: Record<BadgeVariant, string> = {
-  default: 'border-zinc-200 bg-zinc-100 text-zinc-700',
+  default: 'border-line bg-surface-muted text-zinc-700',
   /** Código de formato (sistema de diseño): Geist Mono, zinc-100/zinc-700, borde zinc-200. */
-  mono: 'border-zinc-200 bg-zinc-100 font-mono text-zinc-700',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  warning: 'border-amber-200 bg-amber-50 text-amber-800',
-  danger: 'border-red-200 bg-red-50 text-red-700',
+  mono: 'border-line bg-surface-muted font-mono text-zinc-700',
+  success: 'border-success-line bg-success-soft text-success',
+  warning: 'border-warning-line bg-warning-soft text-warning',
+  danger: 'border-danger-line bg-danger-soft text-danger',
 };
 
 /** Badge del portal sobre la primitiva shadcn/ui. */

@@ -10,9 +10,9 @@ export interface IconBadgeProps {
 }
 
 const tones: Record<IconBadgeTone, string> = {
-  neutral: 'border-zinc-200 bg-zinc-50 text-zinc-700',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  danger: 'border-red-200 bg-red-50 text-red-600',
+  neutral: 'border-line bg-surface-subtle text-zinc-700',
+  success: 'border-success-line bg-success-soft text-success',
+  danger: 'border-danger-line bg-danger-soft text-danger',
 };
 
 /** Contenedor de icono 36px (decorativo): acompaña títulos de tarjetas y secciones. */

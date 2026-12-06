@@ -4,7 +4,7 @@ import { API_ADMIN } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
-import { cardSurface, focusRing } from '@core/ui/tokens';
+import { cardSurface, fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
 import { reiniciarTrabajador, revocarCertificado } from '@modules/admin/services/adminApi';
@@ -58,14 +58,14 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
   };
 
   const errorEl = (
-    <p role="alert" className={cn('text-sm text-red-700', !error && 'sr-only')}>
+    <p role="alert" className={cn('text-sm text-danger', !error && 'sr-only')}>
       {error}
     </p>
   );
 
   return (
     <section aria-labelledby={`${id}-titulo`} className={cn(cardSurface, 'flex flex-col gap-4 p-4 sm:p-5')}>
-      <h2 id={`${id}-titulo`} className="text-sm font-semibold text-zinc-900">
+      <h2 id={`${id}-titulo`} className="text-sm font-semibold text-ink">
         {t.acciones.title}
       </h2>
       <div className="flex flex-wrap gap-2">
@@ -78,9 +78,9 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
           </Button>
         )}
       </div>
-      {puedeReiniciar && <p className="-mt-2 text-xs text-pretty text-zinc-500">{t.acciones.reiniciarHint}</p>}
+      {puedeReiniciar && <p className="-mt-2 text-xs text-pretty text-ink-subtle">{t.acciones.reiniciarHint}</p>}
       {certificado && (
-        <div className="flex flex-wrap gap-2 border-t border-zinc-100 pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
           <Button href={API_ADMIN.certificadoPdf(certificado.codigo, true)} variant="outline" icon="eye" external>
             {t.acciones.verPdf}
           </Button>
@@ -96,9 +96,9 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
       )}
 
       <Dialog open={modal === 'editar'} onOpenChange={(o) => !o && setModal(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-white sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-md">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-zinc-900">{t.editarDialog.title}</DialogTitle>
+            <DialogTitle className="text-ink">{t.editarDialog.title}</DialogTitle>
             <DialogDescription className="sr-only">{trabajador.nombre}</DialogDescription>
           </DialogHeader>
           <TrabajadorForm
@@ -113,10 +113,10 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
       </Dialog>
 
       <Dialog open={modal === 'reiniciar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-white sm:max-w-md">
+        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-zinc-900">{t.reiniciarDialog.title}</DialogTitle>
-            <DialogDescription className="text-zinc-600">{t.reiniciarDialog.message}</DialogDescription>
+            <DialogTitle className="text-ink">{t.reiniciarDialog.title}</DialogTitle>
+            <DialogDescription className="text-ink-secondary">{t.reiniciarDialog.message}</DialogDescription>
           </DialogHeader>
           {errorEl}
           <DialogFooter>
@@ -131,13 +131,13 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
       </Dialog>
 
       <Dialog open={modal === 'revocar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-white sm:max-w-md">
+        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-zinc-900">{t.revocarDialog.title}</DialogTitle>
-            <DialogDescription className="text-zinc-600">{t.revocarDialog.message}</DialogDescription>
+            <DialogTitle className="text-ink">{t.revocarDialog.title}</DialogTitle>
+            <DialogDescription className="text-ink-secondary">{t.revocarDialog.message}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-motivo`} className="text-sm font-medium text-zinc-900">
+            <label htmlFor={`${id}-motivo`} className="text-sm font-medium text-ink">
               {t.revocarDialog.motivoLabel}
             </label>
             <textarea
@@ -151,9 +151,9 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
               }}
               aria-describedby={`${id}-motivo-hint`}
               aria-required
-              className={cn('w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900', focusRing)}
+              className={cn(fieldControl, 'py-2')}
             />
-            <p id={`${id}-motivo-hint`} className="text-xs text-zinc-500">
+            <p id={`${id}-motivo-hint`} className="text-xs text-ink-subtle">
               {t.revocarDialog.motivoHint}
             </p>
           </div>

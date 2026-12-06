@@ -19,11 +19,11 @@ export function MetaList({ items, className }: MetaListProps) {
     <dl className={cn('grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-3', className)}>
       {items.map((item) => (
         <div key={item.label} className="min-w-0">
-          <dt className="flex items-center gap-1.5 text-zinc-500 [&_svg]:size-3.5 [&_svg]:shrink-0">
+          <dt className="flex items-center gap-1.5 text-ink-subtle [&_svg]:size-3.5 [&_svg]:shrink-0">
             {item.icon}
             {item.label}
           </dt>
-          <dd className="mt-1 font-medium text-pretty text-zinc-900">{item.value}</dd>
+          <dd className="mt-1 font-medium text-pretty text-ink">{item.value}</dd>
         </div>
       ))}
     </dl>

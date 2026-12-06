@@ -28,9 +28,9 @@ if (Astro.request.headers.has('cookie') && (await loadSesion(Astro.request)).kin
   account={accountMenu} module={sstManifest}>
   <Container class="max-w-md py-10 sm:py-16">
     <SectionHeader as="h1" size="page" icon="id-card" title={login.title} description={login.intro} />
-    <div class="mt-8 rounded-xl border border-zinc-200/80 bg-white p-5 shadow-xs sm:p-6">
+    <div class="mt-8 rounded-xl border border-line bg-surface p-5 shadow-xs sm:p-6">
       <LoginForm client:load texts={login} initialCodigo={initialCodigo} destination={destination} maxYear={maxYear} />
     </div>
-    <p class="mt-4 text-xs text-zinc-500">{login.help}</p>
+    <p class="mt-4 text-xs text-ink-subtle">{login.help}</p>
   </Container>
 </BaseLayout>

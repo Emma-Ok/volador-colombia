@@ -52,13 +52,14 @@ const sizes: Record<ButtonSize, string> = {
 function classesFor({ variant = 'primary', size = 'md', fullWidth = false, className }: ButtonBaseProps): string {
   return cn(
     buttonVariants({ variant: variantMap[variant] }),
-    'cursor-pointer rounded-lg aria-disabled:pointer-events-none aria-disabled:opacity-50',
+    'cursor-pointer rounded-lg font-medium aria-disabled:pointer-events-none aria-disabled:opacity-50',
     pressable,
     focusRing,
-    variant === 'outline' && 'bg-white shadow-none',
+    // Borde `line-strong`: el contorno se distingue a pleno sol sin competir con el primario.
+    variant === 'outline' && 'border-line-strong bg-surface text-ink shadow-none hover:border-zinc-400 hover:bg-surface-subtle',
     variant === 'ghost' && 'hover:shadow-none',
     // Rojo sólido siempre: hover y press un tono más oscuro (sin alfa, que lo lavaba).
-    variant === 'danger' && 'bg-destructive text-white hover:bg-red-700 active:bg-red-800',
+    variant === 'danger' && 'bg-danger-solid text-white hover:bg-red-700 active:bg-red-800',
     sizes[size],
     fullWidth && 'w-full',
     className,
