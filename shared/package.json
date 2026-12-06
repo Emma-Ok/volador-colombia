@@ -10,6 +10,7 @@
     "./evaluacion": "./src/evaluacion.ts",
     "./peligros": "./src/peligros.ts",
     "./admin": "./src/admin.ts",
+    "./programa": "./src/programa.ts",
     "./reglas": "./src/reglas.ts"
   },
   "scripts": {

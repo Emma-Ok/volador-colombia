@@ -26,8 +26,12 @@ export const API_SST = {
   cursos: '/api/sst/cursos',
   curso: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}`,
   progreso: '/api/sst/progreso',
-  /** GET: estado de los 4 pasos (`EstadoCurso`). */
-  estado: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/estado`,
+  /** GET: programa del trabajador con el estado de cada actividad (`ProgramaTrabajador`). */
+  programa: '/api/sst/programa',
+  /** POST `{}`: marca como hecho un formato o un enlace (`ProgramaTrabajador`). */
+  completar: (actividadId: string) => `/api/sst/actividades/${encodeURIComponent(actividadId)}/completar`,
+  /** GET (sin exigir sesión, siempre 200): saludo del header (`Cuenta`). */
+  cuenta: '/api/sst/cuenta',
   /** POST: abre (o retoma) un intento de la evaluación (`IntentoActivo`). */
   intentos: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/intentos`,
   /** POST: califica y cierra el intento (`ResultadoIntento`). */
@@ -40,6 +44,23 @@ export const API_SST = {
   /** POST: registra la identificación de peligros (`RegistroPeligrosResultado`). */
   peligros: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/peligros`,
 } as const;
+
+// ── Programa (inducción unificada en `/sst`) ─────────────────────────────────────────────────────────────────
+
+export const TIPOS_ACTIVIDAD = ['formato', 'video', 'evaluacion', 'peligros', 'asistencia', 'enlace'] as const;
+export type TipoActividad = (typeof TIPOS_ACTIVIDAD)[number];
+
+/** Tipos que marca el trabajador (`POST /api/sst/actividades/:id/completar`); los demás se completan solos. */
+export const TIPOS_ACTIVIDAD_MANUAL = ['formato', 'enlace'] as const satisfies readonly TipoActividad[];
+
+export const ESTADOS_ACTIVIDAD = ['pendiente', 'en_progreso', 'completada'] as const;
+export type EstadoActividadValor = (typeof ESTADOS_ACTIVIDAD)[number];
+
+export const FORMATOS_ARCHIVO = ['pdf', 'docx', 'xlsx'] as const;
+export type FormatoArchivo = (typeof FORMATOS_ARCHIVO)[number];
+
+export const MODALIDADES_ACTIVIDAD = ['download-sign-email', 'watch-required', 'fill-online', 'read'] as const;
+export type ModalidadActividad = (typeof MODALIDADES_ACTIVIDAD)[number];
 
 /** Rutas públicas (sin sesión). */
 export const API_PUBLICO = {
@@ -92,8 +113,9 @@ export const REGLAS_ADMIN = {
   maxFilasCsv: 2000,
 } as const;
 
-/** Ruta de ingreso del trabajador (destino del QR de acceso: `?empresa=CODIGO`). */
-export const RUTA_INGRESO_TRABAJADOR = '/sst/capacitacion/ingresar';
+/** Ruta de ingreso del trabajador (destino del QR de acceso: `?empresa=CODIGO`). Los QR antiguos
+ * (`/sst/capacitacion/ingresar`) llegan aquí por una redirección 301. */
+export const RUTA_INGRESO_TRABAJADOR = '/sst/ingresar';
 
 export const ESTADOS_TRABAJADOR = ['sin_iniciar', 'en_progreso', 'completado'] as const;
 export type EstadoTrabajador = (typeof ESTADOS_TRABAJADOR)[number];
@@ -137,6 +159,6 @@ export const API_ADMIN = {
   exportarCumplimiento: '/api/admin/exportar/cumplimiento.csv',
   exportarPeligros: '/api/admin/exportar/peligros.csv',
   peligros: '/api/admin/peligros',
-  /** SVG del QR de acceso de los trabajadores (`/sst/capacitacion/ingresar?empresa=CODIGO`). */
+  /** SVG del QR de acceso de los trabajadores (`/sst/ingresar?empresa=CODIGO`). */
   qrAcceso: '/api/admin/qr-acceso.svg',
 } as const;

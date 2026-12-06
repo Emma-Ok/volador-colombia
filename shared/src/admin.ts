@@ -7,7 +7,14 @@
 import { z } from 'zod';
 import { CedulaSchema } from './capacitacion.ts';
 import { IdentificacionResumenSchema } from './peligros.ts';
-import { CATEGORIAS_PELIGRO, ESTADOS_TRABAJADOR, NIVELES_PELIGRO, TIPOS_TRABAJADOR } from './reglas.ts';
+import {
+  CATEGORIAS_PELIGRO,
+  ESTADOS_ACTIVIDAD,
+  ESTADOS_TRABAJADOR,
+  NIVELES_PELIGRO,
+  TIPOS_ACTIVIDAD,
+  TIPOS_TRABAJADOR,
+} from './reglas.ts';
 
 // ── Login por código al correo ───────────────────────────────────────────────────────────────────────────────
 
@@ -41,7 +48,7 @@ export const AdminSesionSchema = z.object({
   empresaId: z.uuid(),
   empresaNombre: z.string(),
   codigoEmpresa: z.string(),
-  /** URL del QR de acceso de los trabajadores: `${PUBLIC_SITE_URL}/sst/capacitacion/ingresar?empresa=CODIGO`. */
+  /** URL del QR de acceso de los trabajadores: `${PUBLIC_SITE_URL}/sst/ingresar?empresa=CODIGO`. */
   urlAcceso: z.string(),
 });
 export type AdminSesion = z.infer<typeof AdminSesionSchema>;
@@ -58,8 +65,20 @@ export const CursoAdminSchema = z.object({
 });
 export type CursoAdmin = z.infer<typeof CursoAdminSchema>;
 
+/** Programa que se mide (el activo de la empresa). */
+export const ProgramaAdminSchema = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+  proyecto: z.string().nullable(),
+  /** Número de actividades. */
+  actividades: z.number().int().min(0),
+});
+export type ProgramaAdmin = z.infer<typeof ProgramaAdminSchema>;
+
 export const ResumenAdminSchema = z.object({
-  /** Curso que se mide (F3: el primer curso activo de la empresa); `null` si la empresa no tiene cursos. */
+  /** Programa activo de la empresa; `null` si no tiene. Completado = certificado del programa vigente. */
+  programa: ProgramaAdminSchema.nullable(),
+  /** Curso de la evaluación del programa (reglas de intentos y nota); `null` si no tiene. */
   curso: CursoAdminSchema.nullable(),
   trabajadores: z.number().int().min(0),
   completados: z.number().int().min(0),
@@ -93,6 +112,10 @@ export const TrabajadorFilaSchema = z.object({
   cargo: z.string().nullable(),
   tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
   estado: z.enum(ESTADOS_TRABAJADOR),
+  /** Actividades del programa completadas / total. */
+  actividadesCompletadas: z.number().int().min(0),
+  actividadesTotal: z.number().int().min(0),
+  /** Video del curso de la evaluación. */
   porcentajeVideo: z.number().min(0).max(100),
   videoCompletado: z.boolean(),
   /** Intentos cerrados que cuentan para el límite (no archivados). */
@@ -152,8 +175,25 @@ export const CertificadoAdminSchema = z.object({
 });
 export type CertificadoAdmin = z.infer<typeof CertificadoAdminSchema>;
 
+/** Avance del trabajador en una actividad del programa (línea de tiempo del detalle). */
+export const ActividadAdminSchema = z.object({
+  id: z.uuid(),
+  seccion: z.string(),
+  codigo: z.string().nullable(),
+  titulo: z.string(),
+  tipo: z.enum(TIPOS_ACTIVIDAD),
+  estado: z.enum(ESTADOS_ACTIVIDAD),
+  bloqueada: z.boolean(),
+  /** ISO 8601. */
+  completadaAt: z.string().nullable(),
+});
+export type ActividadAdmin = z.infer<typeof ActividadAdminSchema>;
+
 export const TrabajadorDetalleSchema = z.object({
   trabajador: TrabajadorBasicoSchema,
+  programa: ProgramaAdminSchema.nullable(),
+  /** Una por actividad del programa, en su orden. */
+  actividades: z.array(ActividadAdminSchema),
   curso: CursoAdminSchema.nullable(),
   estado: z.enum(ESTADOS_TRABAJADOR),
   progreso: z

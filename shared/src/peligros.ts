@@ -78,7 +78,7 @@ export type IdentificacionResumen = z.infer<typeof IdentificacionResumenSchema>;
 
 export const RegistroPeligrosResultadoSchema = z.object({
   identificacion: IdentificacionResumenSchema,
-  /** Certificado emitido al guardar (si el curso exige el paso 3); `null` si no aplica. */
+  /** Certificado emitido al guardar (si con esto el programa quedó completo); `null` si no. */
   certificadoCodigo: z.string().nullable(),
 });
 export type RegistroPeligrosResultado = z.infer<typeof RegistroPeligrosResultadoSchema>;

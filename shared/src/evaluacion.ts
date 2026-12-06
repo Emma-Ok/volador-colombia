@@ -1,5 +1,6 @@
 /**
- * Contratos de la Fase 2: evaluación dentro de la app (paso 2) y certificado con QR de verificación (paso 4).
+ * Contratos de la evaluación dentro de la app y del certificado con QR de verificación (el certificado se emite al
+ * completar todas las actividades obligatorias del programa, ver `programa.ts`).
  *
  * Regla: la calificación ocurre SOLO en el backend. Ningún contrato de salida lleva la respuesta correcta
  * (`es_correcta`): `PreguntaPublica` solo tiene enunciado y opciones.
@@ -53,25 +54,12 @@ export const ResultadoIntentoSchema = z.object({
   /** Correctas necesarias para aprobar. */
   notaMinima: z.number().int().min(1),
   intentosRestantes: z.number().int().min(0),
-  /** Código del certificado emitido (si aprobó y el curso no exige identificación de peligros). */
+  /** Código del certificado si con esta aprobación el programa quedó completo (si no, `null`). */
   certificadoCodigo: z.string().nullable(),
-  /** Aprobó, pero falta la identificación de peligros (paso 3) para emitir el certificado. */
-  peligrosPendiente: z.boolean(),
   /** Agotó los intentos sin aprobar: el video se reinició y debe volver a verlo (tendrá intentos nuevos). */
   debeReverVideo: z.boolean(),
 });
 export type ResultadoIntento = z.infer<typeof ResultadoIntentoSchema>;
-
-/** Estado del trabajador en los 4 pasos del curso (lo calcula el servidor; el stepper solo lo pinta). */
-export const EstadoCursoSchema = z.object({
-  video: z.enum(['pendiente', 'completado']),
-  evaluacion: z.enum(['bloqueada', 'disponible', 'aprobada', 'agotada']),
-  /** `no_aplica` si el curso no requiere identificación de peligros (`requiere_peligros = false`). */
-  peligros: z.enum(['no_aplica', 'bloqueada', 'disponible', 'completada']),
-  certificado: z.enum(['bloqueado', 'disponible']),
-  certificadoCodigo: z.string().nullable(),
-});
-export type EstadoCurso = z.infer<typeof EstadoCursoSchema>;
 
 // ── Certificado ──────────────────────────────────────────────────────────────────────────────────────────────
 
