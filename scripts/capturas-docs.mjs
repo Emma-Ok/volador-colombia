@@ -54,6 +54,13 @@ const IMG = join(raiz, 'docs', 'img');
 const TMP = join(raiz, 'tmp', 'docs');
 const EMPRESA = 'VOLADOR';
 const CEDULAS_PRUEBA = ['123456789', '1020300777'];
+// Fecha de expedición (segundo factor del ingreso) de cada cédula que entra por la API o el formulario.
+const FECHAS = {
+  '123456789': '2010-03-15',
+  '1020300777': '2015-07-22',
+  '1100200301': '2009-02-14',
+  '1100200302': '2001-08-23',
+};
 const PREFIJO_DEMO = '11002003'; // trabajadores demo creados por este script (se borran al final)
 const RESTOS_F3 = ['9001001', '9001002']; // trabajadores de las pruebas manuales de la F3 (se borran)
 const ADMIN_DEMO = { email: 'responsable.sst@volador-demo.co', nombre: 'Carolina Muñoz Peña' };
@@ -209,7 +216,7 @@ async function completarPorApi(cedula, { errores = 0, area, actividad, peligros 
     if (!r.ok()) throw new Error(`${r.url()} → ${r.status()} ${await r.text()}`);
     return r.json().catch(() => null);
   };
-  await ok(await api.post('/api/sst/login', { data: { cedula, codigoEmpresa: EMPRESA } }));
+  await ok(await api.post('/api/sst/login', { data: { cedula, fechaExpedicion: FECHAS[cedula], codigoEmpresa: EMPRESA } }));
   for (const f of ACT.formatos) await ok(await api.post(`/api/sst/actividades/${f.id}/completar`, { data: {} }));
   const intento = await ok(await api.post(`/api/sst/cursos/${curso.id}/intentos`, { data: {} }));
   const respuestas = intento.preguntas.map((p, i) => {
@@ -309,6 +316,14 @@ async function enviarEvaluacion(page) {
   await page.waitForTimeout(500);
 }
 
+/** Elige `aaaa-mm-dd` en las listas día / mes / año (`scope`: la página o el grupo de la fecha). */
+async function elegirFecha(scope, fecha) {
+  const [anio, mes, dia] = fecha.split('-');
+  await scope.getByLabel('Día', { exact: true }).selectOption(String(Number(dia)));
+  await scope.getByLabel('Mes', { exact: true }).selectOption(String(Number(mes)));
+  await scope.getByLabel('Año', { exact: true }).selectOption(anio);
+}
+
 /** Espera a que la isla del recorrido (o la del formulario) haya hidratado. */
 async function hidratada(page) {
   await page.waitForFunction(() => document.querySelectorAll('astro-island[ssr]').length === 0, null, { timeout: 30_000 });
@@ -328,11 +343,13 @@ try {
     await go(`/sst?empresa=${EMPRESA}`);
     await page.waitForURL('**/sst/ingresar?**');
     await hidratada(page);
-    await page.getByLabel('Número de cédula').fill('999999999');
-    await page.getByRole('button', { name: 'Ingresar' }).click();
-    await page.getByText('No estás registrado, contacta al responsable SST', { exact: true }).waitFor();
-    await shot('trabajador-no-registrado', { full: false });
+    // Fecha equivocada: mismo mensaje que una cédula que no existe.
     await page.getByLabel('Número de cédula').fill('1020300777');
+    await elegirFecha(page, '2015-07-23');
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+    await page.getByText('Los datos no coinciden. Revisa tu cédula y la fecha de expedición.', { exact: true }).waitFor();
+    await shot('trabajador-datos-no-coinciden', { full: false });
+    await elegirFecha(page, FECHAS['1020300777']);
     await shot('trabajador-ingresar', { full: false });
     await page.getByRole('button', { name: 'Ingresar' }).click();
     await page.waitForURL('**/sst/actividad/**', { timeout: 30_000 });
@@ -455,7 +472,7 @@ try {
   console.log('Recorrido en escritorio (1440 px)…');
   {
     const { ctx, page, go, shot } = await nuevoContexto('escritorio');
-    await page.request.post('/api/sst/login', { data: { cedula: '1020300777', codigoEmpresa: EMPRESA } });
+    await page.request.post('/api/sst/login', { data: { cedula: '1020300777', fechaExpedicion: FECHAS['1020300777'], codigoEmpresa: EMPRESA } });
     await go(actividadHref(ACT.formatos[1]));
     await hidratada(page);
     await shot('escritorio-recorrido', { full: false });
@@ -467,7 +484,7 @@ try {
     const [andres] = await trabajadoresDonde('cedula=eq.123456789');
     await marcarVideoCompleto(andres.id);
     const { ctx, page, go, shot } = await nuevoContexto('movil');
-    await page.request.post('/api/sst/login', { data: { cedula: '123456789', codigoEmpresa: EMPRESA } });
+    await page.request.post('/api/sst/login', { data: { cedula: '123456789', fechaExpedicion: FECHAS['123456789'], codigoEmpresa: EMPRESA } });
     await go(actividadHref(ACT.evaluacion));
     await hidratada(page);
     for (let intento = 1; intento <= 3; intento++) {
@@ -490,9 +507,9 @@ try {
     await go('/admin/ingresar');
     await page.getByLabel('Correo electrónico').fill(EMAIL_NO_ADMIN);
     await shot('admin-ingresar', { full: false });
-    await page.getByRole('button', { name: 'Enviar código' }).click();
+    await page.getByRole('button', { name: 'Enviar enlace' }).click();
     await page.getByText('Revisa tu correo', { exact: true }).waitFor();
-    await page.getByLabel('Código').fill('48213907');
+    await page.getByLabel('Código (si el correo lo trae)').fill('48213907');
     await shot('admin-codigo', { full: false });
     const login = await page.request.post('/api/admin/login/verificar', { data: { email: ADMIN_DEMO.email, codigo: otp } });
     if (!login.ok()) throw new Error(`login admin → ${login.status()}`);
@@ -501,14 +518,15 @@ try {
     await go('/admin');
     await page.getByRole('button', { name: 'Importar CSV' }).click();
     const csv = [
-      'cedula;nombre;cargo;tipo',
-      `${PREFIJO_DEMO}01;Ana María Gómez;Auxiliar de obra;Trabajador`,
-      `${PREFIJO_DEMO}02;Luis Fernando Pérez;Electricista;Contratista`,
-      `${PREFIJO_DEMO}03;Diana Marcela Ríos;Almacenista;Trabajador`,
-      `${PREFIJO_DEMO}04;Jhon Jairo Quintero;Oficial de obra;trabajador`,
-      '12.345.AB;Pedro Gutiérrez;Ayudante;Trabajador',
-      `${PREFIJO_DEMO}06;Marta Lucía Ortiz;Topógrafa;Practicante`,
-      `${PREFIJO_DEMO}01;Ana María Gómez;Auxiliar de obra;Trabajador`,
+      // Diana sin fecha: el panel la marca "Sin fecha" (no puede ingresar).
+      'cedula;nombre;cargo;tipo;fecha_expedicion',
+      `${PREFIJO_DEMO}01;Ana María Gómez;Auxiliar de obra;Trabajador;14/02/2009`,
+      `${PREFIJO_DEMO}02;Luis Fernando Pérez;Electricista;Contratista;2001-08-23`,
+      `${PREFIJO_DEMO}03;Diana Marcela Ríos;Almacenista;Trabajador;`,
+      `${PREFIJO_DEMO}04;Jhon Jairo Quintero;Oficial de obra;trabajador;30/06/2012`,
+      '12.345.AB;Pedro Gutiérrez;Ayudante;Trabajador;01/01/2010',
+      `${PREFIJO_DEMO}06;Marta Lucía Ortiz;Topógrafa;Practicante;05/05/2015`,
+      `${PREFIJO_DEMO}01;Ana María Gómez;Auxiliar de obra;Trabajador;14/02/2009`,
     ].join('\r\n');
     await page.getByLabel('Archivo CSV').setInputFiles({ name: 'trabajadores.csv', mimeType: 'text/csv', buffer: Buffer.from(`﻿${csv}\r\n`) });
     await shot('admin-importar', { full: false });
@@ -545,6 +563,7 @@ try {
     await page.getByLabel('Cédula').fill(`${PREFIJO_DEMO}10`);
     await page.getByLabel('Nombre completo').fill('Carlos Andrés Mejía');
     await page.getByLabel('Cargo').fill('Soldador');
+    await elegirFecha(page.getByRole('group', { name: 'Fecha de expedición de la cédula' }), '2005-11-03');
     await page.getByText('Contratista', { exact: true }).click();
     await shot('admin-nuevo', { full: false });
     await page.getByRole('button', { name: 'Guardar' }).click();

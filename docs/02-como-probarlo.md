@@ -15,6 +15,17 @@
    | `ADMIN_SEED_EMAIL` | Tu correo de admin de prueba. Solo lo usa `pnpm admin:crear`. |
 
    Este archivo **nunca** se sube a Git.
+3. **Supabase → Authentication → URL Configuration** (una vez por proyecto), para que el enlace del correo del
+   panel vuelva al portal y no a `localhost:3000`:
+
+   | Ambiente | Site URL | Redirect URLs |
+   | --- | --- | --- |
+   | Dev (`wvihauylpbipsoggqueu`) | `http://localhost:4321` | `http://localhost:4321/admin/auth/confirmar**` |
+   | QA | `https://volador-qa.emmanuel-bustamante.workers.dev` | `https://volador-qa.emmanuel-bustamante.workers.dev/admin/auth/confirmar**` |
+   | Producción | `https://volador-colombia.emmanuel-bustamante.workers.dev` | `https://volador-colombia.emmanuel-bustamante.workers.dev/admin/auth/confirmar**` |
+
+   El `**` es necesario: la dirección lleva `?solicitud=…`. Si usas un túnel (sección 6), agrega también
+   `https://*.trycloudflare.com/admin/auth/confirmar**`.
 
 ## 2. Arrancar
 
@@ -46,12 +57,15 @@ Prueba siempre por `localhost:4321`. La API (puerto 8787) no se abre directament
 
 Datos actuales de la base de desarrollo:
 
-| Rol | Dato para entrar | Nombre |
-| --- | --- | --- |
-| Código de empresa | `VOLADOR` | Volador Colombia SAS |
-| Trabajador | cédula `123456789` | Andrés Felipe Castañeda (Trabajador) |
-| Trabajador | cédula `1020300777` | Laura Peña Ruiz (Contratista) |
-| Responsable SST | el correo de `ADMIN_SEED_EMAIL` | admin de la empresa `VOLADOR` |
+| Rol | Dato para entrar | Fecha de expedición | Nombre |
+| --- | --- | --- | --- |
+| Código de empresa | `VOLADOR` | | Volador Colombia SAS |
+| Trabajador | cédula `123456789` | **15 de marzo de 2010** (`2010-03-15`) | Andrés Felipe Castañeda (Trabajador) |
+| Trabajador | cédula `1020300777` | **22 de julio de 2015** (`2015-07-22`) | Laura Peña Ruiz (Contratista) |
+| Responsable SST | el correo de `ADMIN_SEED_EMAIL` | | admin de la empresa `VOLADOR` |
+
+Las fechas son ficticias (`supabase/seed.sql`). En QA (empresa `DEMO`, `supabase/seed-qa.sql`):
+`1000000001` → 10 de enero de 2012, `1000000002` → 20 de mayo de 2014 y `1000000003` → 30 de septiembre de 2016.
 
 El programa activo es "Inducción SG-SST · Proyecto Cobrasco": 12 actividades (4 formatos, 3 videos de 52 s con
 mínimo 95 %, evaluación de 10 preguntas con nota 8 y 3 intentos, identificación de peligros y 3 registros de
@@ -94,7 +108,8 @@ end $$;
 Esto borra su avance (formatos firmados, videos, asistencias), intentos, peligros y certificado. El PDF viejo queda
 huérfano en Storage (no estorba).
 
-Desde la terminal: `node scripts/e2e-db.mjs reiniciar 1020300777` hace lo mismo (y borra el PDF de Storage).
+Desde la terminal: `node scripts/e2e-db.mjs reiniciar 1020300777 2015-07-22` hace lo mismo (y borra el PDF de
+Storage), borra los ingresos fallidos de esa cédula y restablece su fecha de expedición.
 
 Otra opción: `pnpm docs:capturas --limpiar` deja en cero a los **dos** trabajadores de prueba, borra los
 trabajadores demo (cédulas `11002003…`) y también limpia los PDF de Storage.
@@ -123,9 +138,12 @@ reiniciados.
 
 - [ ] **Abrir módulo.** En el inicio (`/`) pulsa "Abrir módulo" en SG-SST.
   Deberías ver: la página de ingreso ("Ingresa a tu inducción").
-- [ ] **Cédula no registrada.** Escribe `999999999` y pulsa Ingresar.
-  Deberías ver: "No estás registrado, contacta al responsable SST".
-- [ ] **Login.** Abre <http://localhost:4321/sst?empresa=VOLADOR>, escribe `1020300777` y pulsa Ingresar.
+- [ ] **Fecha equivocada.** Escribe `1020300777`, elige 23 / Julio / 2015 y pulsa Ingresar.
+  Deberías ver: "Los datos no coinciden. Revisa tu cédula y la fecha de expedición."
+- [ ] **Cédula no registrada.** Escribe `999999999` con cualquier fecha y pulsa Ingresar.
+  Deberías ver: **el mismo** mensaje (no revela si la cédula existe).
+- [ ] **Login.** Abre <http://localhost:4321/sst?empresa=VOLADOR>, escribe `1020300777`, elige 22 / Julio / 2015
+  y pulsa Ingresar.
   Deberías ver: el código `VOLADOR` ya escrito (viene del enlace); luego la primera actividad ("Formato de
   autorización"), el avance **0/12 · 0 %** y "Hola, Laura Peña Ruiz · Salir" arriba.
 - [ ] **Lista de actividades.** En el celular pulsa "Actividades" (en el computador está a la izquierda).
@@ -170,8 +188,12 @@ reiniciados.
 
 ### Panel del responsable SST (computador)
 
-- [ ] **Login con código.** Abre `/admin`, escribe tu correo de admin y pulsa "Enviar código".
-  Deberías ver: "Revisa tu correo". Llega un correo con un código de 8 dígitos; escríbelo y pulsa Ingresar.
+- [ ] **Login con enlace.** Abre `/admin`, escribe tu correo de admin y pulsa "Enviar enlace".
+  Deberías ver: "Te enviamos un correo. Ábrelo y toca el enlace, o escribe el código si lo trae". Abre el correo
+  **en el mismo navegador** y toca el enlace: entras al panel (`/admin`). Si la plantilla trae `{{ .Token }}`,
+  también puedes escribir el código.
+- [ ] **Enlace usado o vencido.** Vuelve a abrir el mismo enlace del correo.
+  Deberías ver: "El enlace venció o ya se usó" y el botón "Pedir un nuevo enlace".
 - [ ] **Resumen.** Deberías ver: "Programa: Inducción SG-SST · Proyecto Cobrasco · 12 actividades", tarjetas de
   Trabajadores, Cumplimiento, Completados, En progreso, Sin iniciar y Certificados, y la tabla de trabajadores con
   la columna "Actividades" (N/12).
@@ -180,8 +202,13 @@ reiniciados.
 - [ ] **Detalle.** Pulsa el nombre de Laura.
   Deberías ver: "Actividades de la inducción" (cada una con su estado y fecha), la línea de tiempo (video,
   intentos, peligros con su nivel, certificado) y las acciones.
-- [ ] **Crear trabajador.** "Nuevo trabajador": cédula, nombre, cargo, tipo → Guardar.
-  Deberías ver: su página de detalle, en "Sin iniciar". Con esa cédula ya puede entrar a la inducción.
+- [ ] **Crear trabajador.** "Nuevo trabajador": cédula, nombre, cargo, fecha de expedición, tipo → Guardar (sin
+  fecha no deja guardar).
+  Deberías ver: su página de detalle, en "Sin iniciar", con la fecha. Con esa cédula y esa fecha ya puede entrar.
+- [ ] **Trabajador sin fecha.** Importa un CSV con una fila sin `fecha_expedicion` (o con la columna ausente).
+  Deberías ver: la marca "Sin fecha" en la lista y un aviso en el resumen. Si ese trabajador intenta entrar:
+  "Aún no tenemos registrada la fecha de expedición de tu cédula. Contacta al responsable SST para que la registre."
+  Regístrala en su ficha (Editar datos) y ya puede entrar.
 - [ ] **Importar CSV.** "Importar CSV" → "Descargar plantilla" → edítala (pon una fila con tipo "Practicante"
   para ver un error) → súbela → Importar.
   Deberías ver: "N creados · N actualizados · N con error" y la tabla de filas con error.
@@ -222,7 +249,8 @@ Ten en cuenta:
 
 - La dirección cambia cada vez que lanzas el túnel. Es solo para demos, no para operar.
 - Mientras el túnel esté abierto, cualquiera con el enlace ve tu entorno de desarrollo. Ciérralo al terminar.
-- El correo del código de admin lo recibes tú: haz el login del panel antes de la reunión.
+- El correo del enlace del admin lo recibes tú: haz el login del panel antes de la reunión (con el túnel, agrega su
+  dirección a las Redirect URLs de Supabase, sección 1).
 
 Para una demo estable (o para que otras personas prueben sin tu PC) está el **ambiente QA**: una dirección fija
 `https://volador-qa.emmanuel-bustamante.workers.dev`, con su propia base de datos y la empresa ficticia `DEMO`
@@ -237,9 +265,13 @@ Para una demo estable (o para que otras personas prueben sin tu PC) está el **a
 | El contenedor no arranca ("port is already allocated") o Astro abre en `:4322` | El contenedor y `pnpm dev` a la vez, u otro proceso en el 4321. | Usa solo uno: `docker compose stop dev` o cierra el otro proceso. |
 | "Tu sesión terminó. Vuelve a ingresar…" | La sesión del trabajador dura 12 h y la del admin 8 h; o reiniciaste al trabajador. | Vuelve a ingresar. |
 | "Blocked request. This host is not allowed." | Entraste por un túnel sin `--http-host-header`. | Relanza el túnel con esa opción (sección 6). |
-| No llega el código del admin | Correo no deseado; límite de correos de Supabase; o el correo no está en `admins`. | Revisa spam; espera; confirma con el SQL de la sección 3 o ejecuta `pnpm admin:crear`. |
+| No llega el correo del admin | Correo no deseado; límite de correos de Supabase; o el correo no está en `admins`. | Revisa spam; espera; confirma con el SQL de la sección 3 o ejecuta `pnpm admin:crear`. |
+| El enlace del correo abre `localhost:3000` con `#error=otp_expired` | Falta la dirección de retorno en Supabase. | Authentication → URL Configuration: Site URL y Redirect URLs de la sección 1. |
+| "El enlace venció o ya se usó" | Cada enlace sirve una vez y vence en 1 hora; abrir un correo viejo o pedir uno nuevo invalida el anterior. Algunos antivirus de correo "abren" los enlaces antes que tú. | Toca "Pedir un nuevo enlace"; si se repite, usa el código (si la plantilla lo trae). |
+| "Los datos no coinciden. Revisa tu cédula y la fecha de expedición." | Cédula, fecha o código de empresa equivocados (el mensaje es el mismo a propósito). | Revisa el reverso de la cédula; en el panel, la ficha del trabajador muestra la fecha registrada. |
+| "Aún no tenemos registrada la fecha de expedición…" | El trabajador no tiene fecha (lista: "Sin fecha"). | Regístrala en su ficha (Editar datos) o por CSV. |
 | "Hiciste demasiados intentos. Espera 15 minutos…" (panel) | 5 códigos pedidos o 5 fallidos en 15 min. | Espera 15 minutos. |
-| "Hiciste demasiados intentos. Espera 15 minutos…" (ingreso del trabajador) | 10 ingresos fallidos (cédula o código de empresa que no existen) desde la misma conexión en 15 min. | Espera 15 minutos o, en dev, vacía la tabla: `delete from public.login_eventos;` (SQL Editor). |
+| "Hiciste demasiados intentos. Espera 15 minutos…" (ingreso del trabajador) | 10 ingresos fallidos desde la misma conexión, o 5 con la misma cédula, en 15 min. | Espera 15 minutos o, en dev, `node scripts/e2e-db.mjs reiniciar <cédula>` (o vacía `public.login_eventos`). |
 | El correo del código no trae números | La plantilla de Supabase no incluye `{{ .Token }}`. | Supabase → Authentication → Email Templates: agrega `{{ .Token }}` en **Magic Link** y **Confirm signup**. |
 | "La evaluación de esta capacitación aún no está publicada" | Hay menos preguntas válidas activas que `preguntas_por_intento`. | Activa más preguntas (ver la guía del administrador). |
 | "Ya registraste tu identificación de peligros" | Solo se registra una vez. | Reinicia al trabajador (sección 4). |

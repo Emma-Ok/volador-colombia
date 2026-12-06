@@ -26,7 +26,8 @@ La inducción SG-SST del Proyecto Cobrasco es un **programa de 12 actividades** 
 | Capacitación | 3 videos con seguimiento + reporte de actos y condiciones inseguras | Videos: solos al ver el 95 % (anti-trampa). Peligros: al registrar la identificación GTC 45 (se desbloquea al aprobar la evaluación) |
 | Evaluación | Evaluación + 3 registros de asistencia | Evaluación: al aprobar (10 preguntas al azar, aprueba con 8, máx. 3 intentos; se desbloquea con el video de inducción). Asistencias: solas al completar su actividad de origen |
 
-1. Inicio → **Abrir módulo** → `/sst`. Sin sesión pide cédula + código de empresa (`/sst/ingresar`; el QR trae
+1. Inicio → **Abrir módulo** → `/sst`. Sin sesión pide cédula + fecha de expedición (día/mes/año) + código de
+   empresa (`/sst/ingresar`; el QR trae
    `?empresa=VOLADOR`) y vuelve al recorrido. El header saluda "Hola, {nombre} · Salir" (y "Panel SST" si además
    hay sesión de admin).
 2. Panel lateral (en el celular, un drawer con la barra de progreso siempre visible): avance N/12 y %, accesos a
@@ -46,14 +47,18 @@ redirigen con 301 al recorrido, conservando la query.
 `/admin` (fuera de `/sst`, noindex, cookie propia `sst_admin` de 8 h): resumen de cumplimiento del programa, lista
 con búsqueda, filtros, paginación y avance N/12 por trabajador, detalle por trabajador (actividades una a una, línea
 de tiempo de video/evaluación/peligros/certificado, editar, reiniciar = reinducción, PDF, revocar),
-alta individual, importación CSV (`cedula;nombre;cargo;tipo`, reporte de errores por fila), exportaciones CSV
+alta individual (fecha de expedición obligatoria; la lista marca "Sin fecha"), importación CSV
+(`cedula;nombre;cargo;tipo;fecha_expedicion`, reporte de errores por fila), exportaciones CSV
 (cumplimiento con una columna por actividad, y peligros: UTF-8 con BOM y `;`), consolidado de peligros y QR de acceso de los trabajadores. Todo se
 filtra por la empresa del admin y las acciones quedan en `audit_log`.
 
-**Ingreso:** correo → código de un solo uso de **Supabase Auth** (`signInWithOtp` desde el backend; límite de 5
-solicitudes y 5 códigos fallidos por correo cada 15 min). En Supabase → Authentication → Email Templates, las
-plantillas **Magic Link** y **Confirm signup** deben incluir `{{ .Token }}` (el código); el largo del código se
-configura en Authentication → Providers → Email (este proyecto usa 8 dígitos; el panel acepta de 6 a 10). El SMTP
+**Ingreso:** correo → **enlace mágico** de Supabase Auth (`signInWithOtp` desde el backend con PKCE:
+`emailRedirectTo = ${PUBLIC_SITE_URL}/admin/auth/confirmar?solicitud=<id>`; el `code_verifier` queda en
+`admin_enlaces`, un solo uso, 60 min). `/admin/auth/confirmar` lo canjea en el backend (`POST
+/api/admin/login/enlace`), crea la misma cookie `sst_admin` y va siempre a `/admin`. Sigue valiendo el **código**
+si la plantilla trae `{{ .Token }}` (el SMTP por defecto no deja editarla). Límite de 5 solicitudes y 5 fallos por
+correo cada 15 min. En Authentication → URL Configuration: Site URL = el portal y Redirect URLs =
+`<portal>/admin/auth/confirmar**` (valores por ambiente en `docs/02-como-probarlo.md`). El SMTP
 por defecto de Supabase solo envía a miembros del equipo y con un límite bajo: en producción configura un SMTP propio.
 
 **Dar de alta un admin** (la tabla `admins` no tiene grants para `anon`/`authenticated`; lo hace la service role):
@@ -100,7 +105,7 @@ Prueba rápida de la API (mismo origen, a través del frontend):
 
 ```sh
 curl -c /tmp/c.txt -X POST http://localhost:4321/api/sst/login \
-  -H 'content-type: application/json' -d '{"cedula":"123456789","codigoEmpresa":"VOLADOR"}'
+  -H 'content-type: application/json' -d '{"cedula":"123456789","fechaExpedicion":"2010-03-15","codigoEmpresa":"VOLADOR"}'
 curl -b /tmp/c.txt http://localhost:4321/api/sst/me
 ```
 
@@ -129,8 +134,9 @@ compilar** el portal (`CLOUDFLARE_ENV=qa astro build`, que hace `pnpm deploy:qa`
 - `PUBLIC_SITE_URL` = `https://volador-qa.emmanuel-bustamante.workers.dev`: el QR del certificado apunta a QA.
 - Fuera de los buscadores: `<meta name="robots" content="noindex">`, `X-Robots-Tag: noindex, nofollow` y
   `robots.txt` con `Disallow: /`.
-- Base de datos propia de QA (otro proyecto de Supabase) con las migraciones `0001`–`0006` y la demo
-  `supabase/seed-qa.sql`: empresa ficticia `DEMO` y trabajadores `1000000001`, `1000000002` y `1000000003`
+- Base de datos propia de QA (otro proyecto de Supabase) con las migraciones `0001`–`0007` y la demo
+  `supabase/seed-qa.sql`: empresa ficticia `DEMO` y trabajadores `1000000001` (2012-01-10), `1000000002`
+  (2014-05-20) y `1000000003` (2016-09-30, fecha de expedición)
   (sin datos reales). El seed se genera desde `supabase/seed.sql` con `pnpm qa:demo sql > supabase/seed-qa.sql`.
 - Scripts locales contra QA: copia `backend/.dev.vars.qa.example` como `backend/.dev.vars.qa` (ignorado por git).
   `pnpm qa:demo reiniciar` borra el avance, los certificados y los trabajadores creados por los testers, y restaura
@@ -149,8 +155,13 @@ pnpm deploy:qa
 - Cabeceras en todas las respuestas (`frontend/src/core/security/cabeceras.ts`): CSP, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy`, HSTS y `nosniff`. Los estáticos las reciben por `_headers`, que se
   **genera al compilar** (no se edita a mano).
-- Ingreso del trabajador: máximo 10 intentos fallidos por IP cada 15 minutos (429), contados en `login_eventos`
-  con un hash de la IP que se borra a las 24 h (migración `0006`).
+- Ingreso del trabajador: cédula + **fecha de expedición** (segundo factor, migración `0007`). Cédula inexistente,
+  empresa o fecha equivocadas → el mismo 401 `datos_no_coinciden`; sin fecha registrada → 403
+  `fecha_expedicion_pendiente` (contactar al responsable SST). Máximo 10 fallos por IP y 5 por cédula cada 15 min
+  (429), en `login_eventos` con hash de la IP, HMAC de la cédula (clave: la service role) y la cédula enmascarada;
+  se borran a las 24 h (migración `0006`).
+- Enlace del admin: PKCE con el verificador en el servidor, un solo uso, sin tokens en el fragmento ni redirecciones
+  abiertas (destino fijo `/admin`); la página de confirmación responde con `Referrer-Policy: no-referrer`.
 - `audit_log` guarda la cédula enmascarada (`****1234`) y nunca el código del certificado.
 - Cuerpos de más de 2 MB → 413; códigos de certificado mal formados → 404.
 - Pruebas de acceso entre empresas y trabajadores (IDOR) en `backend/test/idor.test.ts`.

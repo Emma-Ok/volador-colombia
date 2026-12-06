@@ -3,24 +3,26 @@
 > El panel está en `/admin` (por ejemplo, `http://localhost:4321/admin` en desarrollo). Solo ves los
 > trabajadores de **tu empresa**. Todo lo que haces queda registrado en una bitácora.
 
-## 1. Ingresar con el código al correo
+## 1. Ingresar con el enlace del correo
 
-No hay contraseña. Cada vez recibes un código nuevo en tu correo.
+No hay contraseña. Cada vez recibes un correo nuevo.
 
-1. Abre `/admin`. Escribe el correo con el que te registraron y toca **Enviar código**.
+1. Abre `/admin`. Escribe el correo con el que te registraron y toca **Enviar enlace**.
 
    ![Ingreso al panel: campo de correo](img/admin-ingresar.png)
 
-2. Revisa tu correo (y la carpeta de no deseado). Llega un código de números.
-3. Escríbelo y toca **Ingresar**.
+2. La pantalla dice "Te enviamos un correo. Ábrelo y toca el enlace, o escribe el código si lo trae".
+3. Abre el correo (revisa también no deseado) **en el mismo computador** y toca el enlace: entras directo al panel.
+   Si el correo trae un código de números, también puedes escribirlo y tocar **Ingresar**.
 
-   ![Paso del código](img/admin-codigo.png)
+   ![Paso del correo: enlace o código](img/admin-codigo.png)
 
 Ten en cuenta:
 
 - Por seguridad, la pantalla dice lo mismo aunque el correo no esté autorizado.
-- El código vence. Si no sirve, toca **Enviar otro código**.
-- Tras 5 códigos pedidos o 5 fallidos, debes esperar **15 minutos**.
+- Cada enlace sirve **una sola vez** y vence en **1 hora**. Si dice "El enlace venció o ya se usó", toca **Pedir un
+  nuevo enlace** y abre el correo más reciente.
+- Tras 5 correos pedidos o 5 intentos fallidos, debes esperar **15 minutos**.
 - La sesión dura **8 horas**. Para salir, toca **Salir**.
 - ¿Tu correo no está autorizado? Lo da de alta el equipo técnico con `pnpm admin:crear` (ver el README).
 
@@ -50,14 +52,18 @@ puntaje, si reportó peligros y la fecha del certificado.
 
 ## 3. Registrar trabajadores
 
-El trabajador solo puede entrar si está registrado. Con su cédula y el código de la empresa ya puede hacer la
-capacitación.
+El trabajador solo puede entrar si está registrado **con su fecha de expedición**. Con su cédula, esa fecha y el
+código de la empresa ya puede hacer la capacitación. La fecha está en el reverso de la cédula; pídela al vincularlo.
+
+Quien no tiene fecha aparece con la marca **Sin fecha** en la lista (y un aviso en el resumen): no puede entrar
+hasta que la registres en su ficha (**Editar datos**) o por CSV. La fecha no sale en el certificado ni en las
+exportaciones.
 
 ### Uno a uno
 
 1. Toca **Nuevo trabajador**.
-2. Llena **Cédula** (solo números, 5 a 15 dígitos), **Nombre completo**, **Cargo** (opcional) y **Tipo de
-   vinculación** (Trabajador o Contratista).
+2. Llena **Cédula** (solo números, 5 a 15 dígitos), **Nombre completo**, **Cargo** (opcional), **Fecha de
+   expedición de la cédula** (día, mes y año; obligatoria) y **Tipo de vinculación** (Trabajador o Contratista).
 3. Toca **Guardar**. Te lleva a su ficha.
 
 ![Formulario de nuevo trabajador](img/admin-nuevo.png)
@@ -65,7 +71,9 @@ capacitación.
 ### En bloque con un CSV (Excel)
 
 1. Toca **Importar CSV** y luego **Descargar plantilla**.
-2. Ábrela en Excel y llena una fila por trabajador con las columnas `cedula`, `nombre`, `cargo`, `tipo`.
+2. Ábrela en Excel y llena una fila por trabajador con las columnas `cedula`, `nombre`, `cargo`, `tipo` y
+   `fecha_expedicion` (`14/02/2009` o `2009-02-14`). Sin fecha la fila se importa, pero ese trabajador queda
+   "Sin fecha" y no puede entrar.
 3. Guárdala como **"CSV UTF-8 (delimitado por comas)"**. Sirve separado por `;` o por `,`.
 4. En **Archivo CSV** elige el archivo y toca **Importar**.
 
@@ -76,7 +84,8 @@ capacitación.
 
    ![Resultado de la importación con filas con error](img/admin-importar-resultado.png)
 
-Si una cédula **ya existe**, se actualizan su nombre, cargo y tipo (no se duplica ni pierde su avance).
+Si una cédula **ya existe**, se actualizan su nombre, cargo, tipo y fecha (no se duplica ni pierde su avance). Una
+fecha vacía no borra la que ya estaba registrada.
 
 **Errores típicos**
 
@@ -85,6 +94,7 @@ Si una cédula **ya existe**, se actualizan su nombre, cargo y tipo (no se dupli
 | "Escribe el número de cédula, solo números (5 a 15 dígitos)." | La cédula tiene puntos, letras o espacios. | Deja solo los números. En Excel, formatea la columna como texto. |
 | "El tipo debe ser Trabajador o Contratista." | Se escribió otro tipo (ej. "Practicante"). | Usa solo Trabajador o Contratista (mayúsculas no importan). |
 | "Cédula repetida (ya está en la fila N)." | La misma cédula aparece dos veces en el archivo. | Deja una sola fila por persona. |
+| "Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa)…" | La fecha no existe, es futura o tiene otro formato. | Escríbela como `14/02/2009`. En Excel, formatea la columna como texto. |
 | "La primera fila debe ser el encabezado cedula,nombre,cargo,tipo…" | Falta o cambió la fila de títulos. | Usa la plantilla. |
 | "El archivo supera 1 MB." | Archivo muy grande. | Divide el archivo. Máximo 2000 filas por carga. |
 | Tildes raras (Ã³) | El archivo no se guardó en UTF-8. | Guarda como "CSV UTF-8". |
@@ -93,7 +103,8 @@ Si una cédula **ya existe**, se actualizan su nombre, cargo y tipo (no se dupli
 
 1. Toca **QR de acceso** (arriba a la derecha).
 2. **Descargar PNG** o **Descargar SVG** para imprimirlo, o **Copiar enlace** para enviarlo por WhatsApp.
-3. Pégalo en el frente de obra. Al escanearlo, el trabajador solo escribe su cédula y entra a su inducción.
+3. Pégalo en el frente de obra. Al escanearlo, el trabajador solo escribe su cédula y la fecha de expedición y entra
+   a su inducción.
 
 Los QR que ya imprimiste con el enlace anterior (`…/sst/capacitacion/ingresar?empresa=…`) siguen funcionando: llevan
 al mismo ingreso.
@@ -121,7 +132,7 @@ Un trabajador que agotó sus intentos se ve así (intentos reprobados y archivad
 
 ![Ficha de un trabajador con intentos reprobados](img/admin-detalle-reprobado.png)
 
-**Editar datos** corrige nombre, cédula, cargo o tipo. Un certificado ya emitido **no cambia**: guarda los
+**Editar datos** corrige nombre, cédula, cargo, fecha de expedición o tipo. Un certificado ya emitido **no cambia**: guarda los
 datos del día en que se emitió.
 
 ### Consolidado de peligros
@@ -171,7 +182,8 @@ En la pantalla principal:
 - **Exportar cumplimiento:** una fila por trabajador con cédula, nombre, cargo, tipo, programa, estado,
   actividades completadas (N/12), **una columna por actividad** (la fecha en que la completó, "En progreso" o
   "Pendiente"; el encabezado lleva el código del formato), % de video, intentos usados, mejor puntaje,
-  identificación de peligros, código y fecha del certificado, y si está revocado.
+  identificación de peligros, código y fecha del certificado, y si está revocado. No incluye la fecha de
+  expedición (es solo para el ingreso).
 - **Exportar peligros** (también en la pestaña Peligros → **Exportar CSV**): una fila por peligro reportado con
   fecha, trabajador, área, actividad, categoría GTC 45, peligro, descripción, nivel, control sugerido y
   observaciones.

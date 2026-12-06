@@ -10,10 +10,14 @@ Son **12 actividades** en tres secciones: **Formatos**, **Capacitación** y **Ev
    Se abre la página de ingreso (si viniste por el QR, con el código de tu empresa ya escrito).
    - ¿No tienes el QR? Pide el enlace al responsable SST.
 2. Escribe tu **número de cédula**: solo números, sin puntos.
-3. Si el código de la empresa no aparece, escríbelo. Te lo da el responsable SST.
-4. Toca **Ingresar**. No necesitas contraseña.
+3. Elige la **fecha de expedición** de tu cédula: el día, el mes y el año. **La encuentras en el reverso de tu
+   cédula**, junto a "Fecha y lugar de expedición".
+4. Si el código de la empresa no aparece, escríbelo. Te lo da el responsable SST.
+5. Toca **Ingresar**. No necesitas contraseña.
 
-![Pantalla de ingreso con la cédula escrita y el código de la empresa tomado del QR](img/trabajador-ingresar.png)
+![Pantalla de ingreso con la cédula, la fecha de expedición y el código de la empresa tomado del QR](img/trabajador-ingresar.png)
+
+La fecha de expedición sirve para que nadie más entre con tu cédula. No aparece en tu certificado.
 
 Arriba verás tu nombre ("Hola, …") y el botón **Salir**.
 
@@ -167,21 +171,27 @@ un auditor, un cliente) verá esta página, sin necesidad de cuenta. Tu cédula 
 
 ## Preguntas frecuentes
 
-**Dice "No estás registrado, contacta al responsable SST".**
-Revisa que escribiste bien tu cédula, sin puntos. Si está bien, busca al responsable SST para que te registre.
+**Dice "Los datos no coinciden. Revisa tu cédula y la fecha de expedición".**
+Revisa que escribiste bien tu cédula, sin puntos, y que elegiste el día, el mes y el año que dice el reverso de tu
+cédula. Si todo está bien, busca al responsable SST: puede que no estés registrado o que tu fecha esté mal escrita.
+Después de 5 intentos fallidos debes esperar 15 minutos.
 
-![Mensaje "No estás registrado, contacta al responsable SST"](img/trabajador-no-registrado.png)
+![Mensaje "Los datos no coinciden. Revisa tu cédula y la fecha de expedición"](img/trabajador-datos-no-coinciden.png)
+
+**Dice "Aún no tenemos registrada la fecha de expedición de tu cédula".**
+El responsable SST todavía no registró tu fecha. Búscalo para que la registre; después ya puedes entrar.
 
 **Una actividad tiene candado.**
 Debajo dice qué debes completar primero. Toca el botón **Ir a «…»** para ir a esa actividad.
 
 **Se me cerró la página.**
-Vuelve a entrar con tu cédula: llegas a la actividad que te toca y no pierdes nada de lo que ya marcaste. El video
+Vuelve a entrar con tu cédula y tu fecha de expedición: llegas a la actividad que te toca y no pierdes nada de lo que ya marcaste. El video
 sigue donde ibas. Si estabas en la evaluación, te salen las mismas preguntas; si cerraste el navegador, puede que
 tengas que marcar de nuevo algunas respuestas.
 
 **Dice "Tu sesión terminó".**
-Pasaron muchas horas desde que entraste. Vuelve a ingresar con tu cédula. No pierdes tu avance.
+Pasaron muchas horas desde que entraste. Vuelve a ingresar con tu cédula y tu fecha de expedición. No pierdes tu
+avance.
 
 **Perdí mi certificado.**
 Entra otra vez con tu cédula y toca **Certificado** al final de la lista. También puedes pedírselo al responsable

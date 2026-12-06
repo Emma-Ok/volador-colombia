@@ -6,7 +6,7 @@
 
 1. Es una app web para que cada trabajador haga su **inducción obligatoria de SST desde el celular**: 12
    actividades en un solo recorrido, con su avance siempre a la vista.
-2. El trabajador entra con su **cédula** (sin contraseña), firma los formatos, ve los videos (la app comprueba que
+2. El trabajador entra con su **cédula** y la **fecha de expedición** (sin contraseña), firma los formatos, ve los videos (la app comprueba que
    los vio completos) y los registros de asistencia se marcan solos.
 3. Presenta una **evaluación**, reporta los **peligros** que ve en su trabajo y, al completar todo, recibe un
    **certificado PDF**.
@@ -19,7 +19,8 @@
 
 **Qué se hizo**
 
-- Ingreso del trabajador con cédula y el código de la empresa (o escaneando un QR que ya trae el código).
+- Ingreso del trabajador con cédula, fecha de expedición de la cédula y el código de la empresa (o escaneando un QR
+  que ya trae el código).
 - Reproductor de video **sin barra para adelantar** ni control de velocidad. Si alguien fuerza un salto hacia
   adelante, el video vuelve al punto que ya vio.
 - El avance se guarda en el servidor cada 10 segundos. Si se cierra la página, el video sigue donde quedó.
@@ -57,7 +58,7 @@ Un auditor, un cliente o una interventoría pueden verificar un certificado en s
 
 - Paso nuevo para el trabajador: marca los **peligros que ve en su trabajo** (lista de la norma GTC 45),
   dice qué tan alto los percibe y puede proponer cómo controlarlos. Al enviarlo recibe su certificado.
-- **Panel del responsable SST** (`/admin`), al que se entra con un código que llega al correo. Permite:
+- **Panel del responsable SST** (`/admin`), al que se entra con un enlace (o un código) que llega al correo. Permite:
   - Ver el **cumplimiento**: cuántos terminaron, cuántos van a medias y cuántos no han empezado.
   - **Registrar trabajadores** uno a uno o **en bloque con un archivo CSV** (Excel).
   - Ver el **detalle de cada trabajador**: avance del video, intentos, peligros reportados y certificado.
@@ -103,7 +104,7 @@ firmado y cada asistencia, no solo del video y la evaluación.
 
 ```mermaid
 flowchart TD
-    A["Escanea el QR o toca Abrir módulo"] --> B["Escribe su cédula"]
+    A["Escanea el QR o toca Abrir módulo"] --> B["Escribe su cédula y la fecha de expedición"]
     B --> C{"¿Está registrado?"}
     C -- No --> X["Mensaje: contacta al responsable SST"]
     C -- Sí --> R["Recorrido: 12 actividades con su avance N/12"]
@@ -159,7 +160,7 @@ Probar y mostrar la aplicación completa en internet sin tocar producción ni us
 | Pendiente | Por qué importa | Quién / cómo |
 | --- | --- | --- |
 | Desplegar el recorrido a producción | Hoy el recorrido con sesión (F1–F3 y la unificación) solo corre en el PC de desarrollo. En internet está solo el portal informativo. | Publicar la rama, poner los secretos en Cloudflare (`wrangler secret put`) y desplegar `volador-api` y luego el portal. |
-| Base de datos de producción | Hoy se usa un proyecto Supabase de desarrollo con datos de prueba. | Crear el proyecto de producción y aplicar las migraciones `0001` a `0006`. |
+| Base de datos de producción | Hoy se usa un proyecto Supabase de desarrollo con datos de prueba. | Crear el proyecto de producción y aplicar las migraciones `0001` a `0007`. |
 | Revisión legal del aviso de privacidad | `/privacidad` es un texto base (faltan NIT, domicilio, canal de atención y plazos). | Área jurídica y responsable del tratamiento; se edita en `frontend/src/core/config/privacidad.ts`. |
 | Preguntas reales de la evaluación | Las 20 preguntas actuales son de ejemplo. | El responsable SST las redacta; se cargan en la base de datos (ver la guía del administrador). |
 | Videos reales | Los 3 videos del programa reproducen un video de muestra de 52 segundos. | Subir los videos definitivos y actualizar `video_url` y `duracion_seg` de cada curso. |
