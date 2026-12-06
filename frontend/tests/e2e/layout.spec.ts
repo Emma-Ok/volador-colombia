@@ -1,23 +1,10 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { isAvailable } from '@modules/sst/services/progress';
-import {
-  ROUTES,
-  gotoInduction,
-  isDesktop,
-  labels,
-  storageKey,
-  steps,
-  stubExternalServices,
-  trackableIds,
-  waitForInductionReady,
-} from './fixtures';
+import { ROUTES, isDesktop, stubExternalServices } from './fixtures';
 
 for (const route of ROUTES) {
   test(`sin scroll horizontal en ${route.path}`, async ({ page }) => {
     await stubExternalServices(page);
     await page.goto(route.path);
-    if (route.path === '/sst') await waitForInductionReady(page);
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
@@ -26,53 +13,14 @@ for (const route of ROUTES) {
   });
 }
 
-async function observeCls(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    interface LayoutShiftEntry extends PerformanceEntry {
-      readonly value: number;
-      readonly hadRecentInput: boolean;
-    }
-    const w = window as unknown as { __cls: number };
-    w.__cls = 0;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as LayoutShiftEntry[]) {
-        if (!entry.hadRecentInput) w.__cls += entry.value;
-      }
-    }).observe({ type: 'layout-shift', buffered: true });
-  });
-}
-
-async function measureClsOnInduction(page: Page): Promise<number> {
-  await page.goto('/sst', { waitUntil: 'load' });
-  await waitForInductionReady(page);
-  // Da tiempo a que se asienten fuentes, hidratación y la carga del progreso.
-  await page.waitForTimeout(1000);
-  return page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-}
-
-test('CLS de /sst menor que 0.05 (primera visita)', async ({ page }) => {
-  await stubExternalServices(page);
-  await observeCls(page);
-  expect(await measureClsOnInduction(page)).toBeLessThan(0.05);
-});
-
-test('CLS de /sst menor que 0.05 (con progreso guardado)', async ({ page }) => {
-  await stubExternalServices(page);
-  const snapshot = JSON.stringify({ completedIds: trackableIds, updatedAt: new Date().toISOString() });
-  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [storageKey, snapshot] as const);
-  await observeCls(page);
-  expect(await measureClsOnInduction(page)).toBeLessThan(0.05);
-});
-
 /**
  * Alineación: el borde izquierdo del contenido del header (logotipo), del hero (titular) y de la primera
  * tarjeta coinciden (±1px). Corre en ambos proyectos: mobile (360px) y desktop (1280px).
  */
-for (const path of ['/', '/sst'] as const) {
+for (const path of ['/'] as const) {
   test(`header, hero y primera tarjeta alineados a la izquierda en ${path}`, async ({ page }) => {
     await stubExternalServices(page);
     await page.goto(path);
-    if (path === '/sst') await waitForInductionReady(page);
     const leftOf = async (role: 'header' | 'hero' | 'card') => {
       const box = await page.locator(`[data-align="${role}"]`).first().boundingBox();
       expect(box, `[data-align="${role}"] debe existir y ser visible`).not.toBeNull();
@@ -122,7 +70,6 @@ for (const route of ROUTES) {
   test(`ningún texto usa colores gráficos (emerald-600, amber-500, zinc-300/400) en ${route.path}`, async ({ page }) => {
     await stubExternalServices(page);
     await page.goto(route.path);
-    if (route.path === '/sst') await waitForInductionReady(page);
     const offenders = await page.evaluate((tokens) => {
       // Valores literales del tema (Tailwind solo emite las variables que se usan: un var() ausente heredaría).
       const probe = document.createElement('span');
@@ -154,7 +101,6 @@ for (const route of ROUTES) {
     test.skip(!isDesktop(testInfo), 'Regla de escritorio (1280px)');
     await stubExternalServices(page);
     await page.goto(route.path);
-    if (route.path === '/sst') await waitForInductionReady(page);
     const fullWidth = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('[data-slot="button"]')]
         .filter((el) => el.closest('[role="dialog"], [data-full-width]') === null && el.offsetParent !== null)
@@ -172,38 +118,3 @@ for (const route of ROUTES) {
     expect(fullWidth).toEqual([]);
   });
 }
-
-/** Meta de scroll: en 360x740 cada paso cabe en máximo 1,5 pantallas. */
-test('móvil: cada paso cabe en 1,5 pantallas como máximo', async ({ page }, testInfo) => {
-  test.skip(isDesktop(testInfo), 'Meta del viewport móvil (360x740)');
-  for (const step of steps) {
-    await gotoInduction(page, `#${step.anchor}`);
-    await expect(page.locator(`[data-step-panel="${step.anchor}"]`)).toBeVisible();
-    const { height, viewport } = await page.evaluate(() => ({
-      height: document.documentElement.scrollHeight,
-      viewport: window.innerHeight,
-    }));
-    expect(height, `paso ${step.anchor}`).toBeLessThanOrEqual(viewport * 1.5);
-  }
-});
-
-test('escritorio: dos paneles en un solo viewport, sin scroll de página', async ({ page }, testInfo) => {
-  test.skip(!isDesktop(testInfo), 'Vista de dos paneles (≥1024px)');
-  for (const step of steps) {
-    await gotoInduction(page, `#${step.anchor}`);
-    const detail = page.getByRole('region', { name: labels.detailRegionLabel });
-    // Al aplicar el hash, el panel cambia de actividad (sale la del paso 1 y entra la del paso): se mide
-    // cuando ya muestra la primera pendiente del paso, no durante la transición.
-    const expected = step.activities.find(isAvailable);
-    if (!expected) throw new Error(`El paso ${step.anchor} no tiene actividades publicadas`);
-    await expect(detail.getByRole('heading', { level: 2, name: expected.title, exact: true })).toBeVisible();
-    const rail = page.locator(`[data-step-panel="${step.anchor}"]`);
-    const [railBox, detailBox] = [await rail.boundingBox(), await detail.boundingBox()];
-    expect(railBox && detailBox && railBox.x + railBox.width <= detailBox.x).toBe(true);
-    const { scrollHeight, innerHeight } = await page.evaluate(() => ({
-      scrollHeight: document.documentElement.scrollHeight,
-      innerHeight: window.innerHeight,
-    }));
-    expect(scrollHeight, `paso ${step.anchor}`).toBeLessThanOrEqual(innerHeight);
-  }
-});

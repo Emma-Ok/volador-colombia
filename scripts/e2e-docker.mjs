@@ -4,6 +4,10 @@
 //   pnpm test:e2e:docker                     # suite completa (build + preview dentro del contenedor)
 //   pnpm test:e2e:docker hub reportes        # solo esas specs (argumentos de `playwright test`)
 //   PLAYWRIGHT_BASE_URL=https://… pnpm test:e2e:docker document-access   # contra un sitio desplegado
+//   PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker programa   # contra `pnpm dev` (API + BD de dev)
+//
+// Con PLAYWRIGHT_BASE_URL el contenedor usa la red del equipo (`--network host`): así llega al dev server del
+// contenedor volador-dev en localhost:4321.
 //
 // La imagen trae Node sin pnpm: se activa con Corepack en una carpeta temporal del contenedor, con la versión de
 // `packageManager`. `pnpm_config_verify_deps_before_run=false` evita reinstalar el node_modules del equipo.
@@ -29,6 +33,7 @@ const user = typeof process.getuid === 'function' ? ['--user', `${process.getuid
 const env = ['HOME=/tmp', 'COREPACK_ENABLE_DOWNLOAD_PROMPT=0', 'pnpm_config_verify_deps_before_run=false', 'ASTRO_TELEMETRY_DISABLED=1'];
 if (process.env['PLAYWRIGHT_BASE_URL']) env.push(`PLAYWRIGHT_BASE_URL=${process.env['PLAYWRIGHT_BASE_URL']}`);
 
-const args = ['run', '--rm', '--init', '--ipc=host', ...user, ...env.flatMap((e) => ['-e', e]), '-v', `${root}:/work`, '-w', '/work', image, 'sh', '-c', inner];
+const network = process.env['PLAYWRIGHT_BASE_URL'] ? ['--network', 'host'] : [];
+const args = ['run', '--rm', '--init', '--ipc=host', ...network, ...user, ...env.flatMap((e) => ['-e', e]), '-v', `${root}:/work`, '-w', '/work', image, 'sh', '-c', inner];
 const result = spawnSync('docker', args, { stdio: 'inherit' });
 process.exit(result.status ?? 1);

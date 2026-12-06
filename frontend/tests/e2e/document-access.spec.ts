@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { DocumentActivity } from '@modules/sst/domain/types';
+import type { ActividadFormato, ProgramaTrabajador } from '@volador/shared';
+import { actividadHref } from '@modules/sst/lib/capacitacion';
+import { aDocumento } from '@modules/sst/lib/programa';
 import { previewDomId } from '@modules/sst/services/progress';
-import { documents, labels, openTask, program, trainingResources, waitForInductionReady } from './fixtures';
+import { induccion, ingresar, labels, leerPrograma, skipSinApi, trainingResources } from './fixtures';
 
 /**
  * Prueba de punta a punta de los formatos: el trabajador DESCARGA el archivo completo y lo PREVISUALIZA.
@@ -11,8 +13,10 @@ import { documents, labels, openTask, program, trainingResources, waitForInducti
  * Sin stubs del visor de Office: Microsoft descarga el archivo desde el sitio publicado (`site` en
  * `astro.config.mjs`), así que la vista previa solo pasa si producción sirve exactamente el archivo del repositorio.
  *
- *   pnpm exec playwright test document-access                                       # portal local (build + preview)
- *   PLAYWRIGHT_BASE_URL=https://<sitio> pnpm exec playwright test document-access   # sitio desplegado
+ * Los formatos salen del programa (`GET /api/sst/programa`): las pruebas con sesión necesitan la API.
+ *
+ *   PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker document-access    # contra `pnpm dev`
+ *   PLAYWRIGHT_BASE_URL=https://<sitio> pnpm test:e2e:docker document-access          # sitio desplegado
  */
 
 /** Archivo del repositorio que debe llegar al trabajador (`public/<downloadUrl>`). */
@@ -34,42 +38,49 @@ function officeViewerState(page: Page): OfficeViewerState {
   return 'loading';
 }
 
-async function openDocument(page: Page, doc: DocumentActivity, testInfo: Parameters<typeof openTask>[2]) {
-  await page.goto('/sst');
-  await waitForInductionReady(page);
-  return openTask(page, doc, testInfo);
+function formatosDe(pt: ProgramaTrabajador): ActividadFormato[] {
+  return pt.programa.secciones.flatMap((s) => s.actividades).filter((a): a is ActividadFormato => a.tipo === 'formato');
 }
 
-const officeDocuments = documents.filter((d) => d.fileType !== 'pdf');
+/** Sesión del trabajador de prueba y formatos de su programa. */
+async function formatos(page: Page): Promise<ActividadFormato[]> {
+  await skipSinApi(page);
+  await ingresar(page);
+  const lista = formatosDe(await leerPrograma(page));
+  expect(lista.length).toBeGreaterThan(0);
+  return lista;
+}
 
 test.describe('Formatos SST: descarga y vista previa reales', () => {
-  for (const doc of documents) {
-    test(`${doc.code}: "${labels.primaryAction.document}" descarga el archivo completo`, async ({ page }, testInfo) => {
-      const scope = await openDocument(page, doc, testInfo);
-      const link = scope.getByRole('link', { name: labels.primaryAction.document });
+  test('"Descargar formato" descarga cada archivo completo', async ({ page }) => {
+    for (const actividad of await formatos(page)) {
+      const doc = aDocumento(actividad);
+      await page.goto(actividadHref(actividad.id));
+      const link = page.getByRole('link', { name: labels.primaryAction.document }).locator('visible=true');
       const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
 
       expect(download.suggestedFilename()).toBe(doc.downloadFileName);
       expect(await download.failure()).toBeNull();
       const received = await readFile(await download.path());
       // Byte a byte el archivo del repositorio (no una página de error ni un archivo truncado).
-      expect(received.byteLength).toBe(doc.fileSizeBytes);
+      expect(received.byteLength, doc.code).toBe(doc.fileSizeBytes);
       expect(received.equals(await repoFile(doc.downloadUrl))).toBe(true);
-    });
-  }
+    }
+  });
 
-  for (const doc of officeDocuments) {
-    test(`${doc.code}: la vista previa abre el documento en el visor de Office`, async ({ page, request }, testInfo) => {
-      test.slow(); // el visor de Microsoft tarda en arrancar
-      const scope = await openDocument(page, doc, testInfo);
-      await scope.getByRole('button', { name: labels.preview.show }).click();
+  test('la vista previa abre los Word/Excel en el visor de Office', async ({ page, request }) => {
+    test.slow(); // el visor de Microsoft tarda en arrancar
+    for (const actividad of (await formatos(page)).filter((a) => a.config.formato !== 'pdf')) {
+      const doc = aDocumento(actividad);
+      await page.goto(actividadHref(actividad.id));
+      await page.getByRole('button', { name: labels.preview.show }).locator('visible=true').click();
 
       const panel = page.locator(`#${previewDomId(doc.id)} [data-slot="document-preview"]`);
       await expect(panel).toHaveAttribute('data-state', 'ready');
       const iframe = panel.locator('iframe');
       await expect(iframe).toBeVisible();
       const src = (await iframe.getAttribute('src')) ?? '';
-      const { embedUrlPrefix } = program.documentViewer;
+      const { embedUrlPrefix } = induccion.documentViewer;
       expect(src.startsWith(embedUrlPrefix)).toBe(true);
       const fileUrl = decodeURIComponent(src.slice(embedUrlPrefix.length));
 
@@ -83,9 +94,8 @@ test.describe('Formatos SST: descarga y vista previa reales', () => {
         .poll(() => officeViewerState(page), { timeout: 60_000, message: `visor de Office para ${fileUrl}` })
         .not.toBe('loading');
       expect(officeViewerState(page)).toBe('rendered');
-      await expect(iframe).toBeVisible();
-    });
-  }
+    }
+  });
 
   test('la guía PDF de capacitaciones está publicada completa', async ({ request }) => {
     const guides = trainingResources.filter((r) => r.kind === 'document');

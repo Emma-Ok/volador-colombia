@@ -1,66 +1,33 @@
-import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { progressStorageKey } from '@core/persistence/LocalStorageProgressRepository';
-import type {
-  Activity,
-  DocumentActivity,
-  FormActivity,
-  InductionProgram,
-  InductionStep,
-  PresentationActivity,
-  SafetyConceptsSection,
-  TrainingLibrary,
-  TrainingResource,
-  UnsafeReportChannel,
-  VideoActivity,
-} from '@modules/sst/domain/types';
-import { cobrascoInduction } from '@modules/sst/data/cobrasco.data';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import type { ProgramaTrabajador } from '@volador/shared';
+import { API_SST } from '@volador/shared/reglas';
+import type { SafetyConceptsSection, TrainingLibrary, TrainingResource, UnsafeReportChannel } from '@modules/sst/domain/types';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { induccionContent } from '@modules/sst/data/induccion.data';
 import { unsafeReportChannel } from '@modules/sst/data/reports.data';
 import { safetyConcepts } from '@modules/sst/data/concepts.data';
 import { sstQuickLinks } from '@modules/sst/data/navigation.data';
 import { sstTrainingLibrary } from '@modules/sst/data/trainings.data';
-import {
-  DOCK_CTA_DOM_ID,
-  activityDomId,
-  formatTemplate,
-  getTrackableIds,
-  isAvailable,
-  progressNamespace,
-} from '@modules/sst/services/progress';
+import { isProgramaTrabajador } from '@modules/sst/lib/capacitacion';
 
 /** Todo lo que verifican las pruebas sale de los datos: nada de textos ni ids a mano. */
-export const program: InductionProgram = cobrascoInduction;
-export const labels = program.labels;
+export const induccion = induccionContent;
+export const labels = induccionContent.labels;
+export const textos = induccionContent.programa;
+export const capacitacion = capacitacionContent;
 export const channel: UnsafeReportChannel = unsafeReportChannel;
 export const library: TrainingLibrary = sstTrainingLibrary;
 export const quickLinks = sstQuickLinks;
 export const concepts: SafetyConceptsSection = safetyConcepts;
 export const trainingResources: readonly TrainingResource[] = library.categories.flatMap((c) => c.resources);
-export const trackableIds = getTrackableIds(program);
-export const storageKey = progressStorageKey(progressNamespace(program));
 
-const activities: readonly Activity[] = program.steps.flatMap((s) => s.activities);
-export const documents = activities.filter((a): a is DocumentActivity => a.kind === 'document');
-export const videos = activities.filter((a): a is VideoActivity => a.kind === 'video');
-export const presentations = activities.filter((a): a is PresentationActivity => a.kind === 'presentation');
-export const forms = activities.filter((a): a is FormActivity => a.kind === 'form');
-export const availableActivities = activities.filter(isAvailable);
-export const steps: readonly InductionStep[] = program.steps;
-
-/** Ids publicados de un paso (los que se pueden completar). */
-export function stepIds(step: InductionStep): string[] {
-  return step.activities.filter(isAvailable).map((a) => a.id);
-}
-
+/** Páginas estáticas del portal (no necesitan la API). El recorrido `/sst` se prueba en `programa.spec.ts`. */
 export const ROUTES = [
   { path: '/', slug: 'hub' },
-  { path: '/sst', slug: 'sst' },
   { path: channel.pageHref, slug: 'sst-reportes' },
   { path: library.pageHref, slug: 'sst-capacitaciones' },
 ] as const;
-
-export function progressText(completed: number): string {
-  return formatTemplate(labels.progressTemplate, { completed, total: trackableIds.length });
-}
 
 export function first<T>(items: readonly T[], what: string): T {
   const item = items[0];
@@ -78,89 +45,82 @@ export async function stubExternalServices(page: Page): Promise<void> {
   );
 }
 
-/** Espera a que la isla de inducción haya hidratado, cargado el progreso y aplicado el estado de las secciones. */
-export async function waitForInductionReady(page: Page): Promise<void> {
-  await expect(page.locator('[data-status="ready"][data-sections="ready"]')).toBeAttached();
+const BLOCKING = new Set(['serious', 'critical']);
+
+/** Violaciones de accesibilidad serious/critical (WCAG 2.1 A/AA) de la página tal como está. */
+export async function blockingViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  return results.violations
+    .filter((v) => v.impact != null && BLOCKING.has(v.impact))
+    .map((v) => ({ id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => n.target.join(' ')) }));
 }
 
-/** Botón que pliega/despliega la sección de un paso (`aria-expanded`). */
-export function sectionTrigger(page: Page, step: InductionStep): Locator {
-  return page.locator(`[data-step-panel="${step.anchor}"] h2 button`);
-}
-
-/** Barra Anterior / Siguiente (en escritorio, pie del detalle; en móvil, dentro de la hoja). */
-export function activityNav(page: Page): Locator {
-  return page.getByRole('navigation', { name: labels.navigation.regionLabel });
-}
-
-/** Proyecto desktop (≥1024px): vista de dos paneles. Mobile: hoja inferior. */
+/** Proyecto desktop (≥1024px): panel lateral + detalle. Mobile: barra de progreso + drawer. */
 export function isDesktop(testInfo: TestInfo): boolean {
   return testInfo.project.name === 'desktop';
 }
 
-/** Precarga progreso guardado antes de abrir la página. */
-export async function seedProgress(page: Page, completedIds: readonly string[]): Promise<void> {
-  const snapshot = JSON.stringify({ completedIds, updatedAt: new Date().toISOString() });
-  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [storageKey, snapshot] as const);
-}
+// ── Recorrido /sst (necesita la API y la BD de dev) ────────────────────────────────────────────────────────────
 
-export async function gotoInduction(page: Page, hash = ''): Promise<void> {
-  await stubExternalServices(page);
-  await page.goto(`/sst${hash}`);
-  await waitForInductionReady(page);
-}
-
-/** Fila (`TaskRow`) de una actividad. */
-export function taskRow(page: Page, activity: Activity): Locator {
-  return page.locator(`#${activityDomId(activity.id)}`);
-}
-
-/** Selector de pasos (`StepRail`). */
-export function stepRail(page: Page): Locator {
-  return page.getByRole('navigation', { name: labels.stepsNavLabel });
-}
+/** Trabajador de `supabase/seed.sql` (empresa VOLADOR). */
+export const TRABAJADOR = { cedula: '123456789', empresa: 'VOLADOR' } as const;
 
 /**
- * Selector de un paso: segmento del `StepRail` en móvil o encabezado de grupo de la barra lateral en escritorio
- * (solo uno es visible por viewport; ambos se llaman "Paso N: …").
+ * El recorrido `/sst` lee la API (Service Binding → `volador-api` → Supabase). Con `astro preview` no hay binding:
+ * esas pruebas se omiten. Se corren contra `pnpm dev`: `PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker programa`.
  */
-export function railStep(page: Page, step: InductionStep): Locator {
-  return page.getByRole('button', { name: new RegExp(`^${labels.stepLabel} ${step.order}:`) });
+export async function skipSinApi(page: Page): Promise<void> {
+  const res = await page.request.get(API_SST.cuenta).catch(() => null);
+  test.skip(res === null || res.status() !== 200, 'Sin API: correr contra `pnpm dev` (PLAYWRIGHT_BASE_URL)');
+  // `pnpm dev` inyecta la barra de herramientas de Astro, que tapa la barra de acción inferior.
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = 'astro-dev-toolbar{display:none!important}';
+      document.head.append(style);
+    });
+  });
 }
 
-/** Paso activo: su segmento tiene `aria-current="step"`. */
-export async function expectActiveStep(page: Page, step: InductionStep): Promise<void> {
-  await expect(railStep(page, step)).toHaveAttribute('aria-current', 'step');
-  await expect(page).toHaveURL(new RegExp(`#${step.anchor}$`));
+/** Llena y envía el formulario de ingreso (ya en `/sst/ingresar`), después de que la isla hidrate. */
+export async function enviarIngreso(page: Page, datos: { cedula: string; empresa: string } = TRABAJADOR): Promise<void> {
+  await expect(page.locator('astro-island:has(form)')).not.toHaveAttribute('ssr', { timeout: 30_000 });
+  await page.getByLabel(capacitacion.login.cedulaLabel).fill(datos.cedula);
+  const codigo = page.getByLabel(capacitacion.login.codigoLabel);
+  if ((await codigo.inputValue()) !== datos.empresa) await codigo.fill(datos.empresa);
+  await page.getByRole('button', { name: capacitacion.login.submit }).click();
+  await expect(page).toHaveURL(/\/sst\/(actividad\/|certificado)/, { timeout: 30_000 });
+  await esperarPrograma(page);
 }
 
-/** CTA de la barra de acción inferior. */
-export function dockCta(page: Page): Locator {
-  return page.locator(`#${DOCK_CTA_DOM_ID}`);
+/** Ingresa con cédula + código (formulario real) y espera el recorrido. */
+export async function ingresar(page: Page, path = '/sst', datos: { cedula: string; empresa: string } = TRABAJADOR): Promise<void> {
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/sst\/ingresar/);
+  await enviarIngreso(page, datos);
 }
 
-/** Abre una tarea: en móvil devuelve la hoja (dialog); en escritorio, el panel de detalle. */
-export async function openTask(page: Page, activity: Activity, testInfo: TestInfo): Promise<Locator> {
-  await taskRow(page, activity).click();
-  const scope = isDesktop(testInfo)
-    ? page.getByRole('region', { name: labels.detailRegionLabel })
-    : page.getByRole('dialog', { name: activity.title });
-  await expect(scope).toBeVisible();
-  if (isDesktop(testInfo)) await expect(scope.getByRole('heading', { name: activity.title })).toBeVisible();
-  return scope;
+/** La isla del recorrido hidrató (el panel lateral pinta el estado del servidor). */
+export async function esperarPrograma(page: Page): Promise<void> {
+  await expect(page.locator('astro-island:has([data-programa])')).not.toHaveAttribute('ssr', { timeout: 30_000 });
+  await page.waitForLoadState('networkidle');
 }
 
-/** Botón de confirmación de una tarea ("Marcar como firmado", "Marcar como visto"…). */
-export function confirmButton(scope: Locator, activity: Activity): Locator {
-  return scope.getByRole('button', { name: labels.confirm[activity.kind], exact: true });
+/** Programa del trabajador con sesión (misma cookie que la página). */
+export async function leerPrograma(page: Page): Promise<ProgramaTrabajador> {
+  const res = await page.request.get(API_SST.programa);
+  expect(res.status()).toBe(200);
+  const body: unknown = await res.json();
+  if (!isProgramaTrabajador(body)) throw new Error('Respuesta de /api/sst/programa con forma inesperada');
+  return body;
 }
 
-/** Barra de progreso del encabezado (único `progressbar` accesible de la página). */
+/** Barra de progreso global (en escritorio la del panel lateral; en móvil la barra fija). */
 export function progressBar(page: Page): Locator {
-  return page.getByRole('progressbar', { name: labels.progressAriaLabel });
+  return page.locator('[role="progressbar"]:visible').first();
 }
 
-/** El progreso global se anuncia en el `aria-valuetext` del progressbar ("N de 10 actividades completadas"). */
-export async function expectProgress(page: Page, completed: number): Promise<void> {
-  await expect(progressBar(page)).toHaveAttribute('aria-valuetext', progressText(completed));
+/** Barra Anterior / Siguiente del detalle. */
+export function activityNav(page: Page): Locator {
+  return page.getByRole('navigation', { name: labels.navigation.regionLabel });
 }
