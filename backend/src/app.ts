@@ -1,0 +1,34 @@
+import type { ApiError } from '@volador/shared';
+import { Hono } from 'hono';
+import type { AppEnv } from './env.ts';
+import { AppError, errores } from './lib/errors.ts';
+import { sstRoutes } from './routes/sst.ts';
+import type { Services } from './services/index.ts';
+
+/**
+ * Aplicación Hono. `servicesFor` construye los servicios de cada petición: Supabase en el Worker
+ * (`index.ts`), dobles en memoria en las pruebas.
+ */
+export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+
+  app.use('*', async (c, next) => {
+    c.set('services', servicesFor(c.env));
+    await next();
+    // Respuestas personales: nunca en caché (navegador, CDN ni Worker del frontend).
+    c.header('Cache-Control', 'no-store');
+  });
+
+  app.route('/api/sst', sstRoutes);
+
+  app.notFound((c) => c.json<ApiError>({ error: { code: 'no_encontrado', message: 'Recurso no encontrado.' } }, 404));
+
+  app.onError((err, c) => {
+    if (err instanceof AppError) return c.json(err.toBody(), err.status);
+    console.error('[api] error no controlado', err);
+    const interno = errores.baseDeDatos();
+    return c.json(interno.toBody(), interno.status);
+  });
+
+  return app;
+}

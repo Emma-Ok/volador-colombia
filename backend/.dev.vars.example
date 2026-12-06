@@ -1,0 +1,4 @@
+# Copia este archivo como `.dev.vars` (nunca se versiona). Valores en Supabase → Project Settings → API.
+SUPABASE_URL=https://<project-ref>.supabase.co
+# Service role: acceso total que omite RLS. Solo en este Worker; jamás en el frontend ni en el navegador.
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>

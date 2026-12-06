@@ -1,0 +1,12 @@
+import { createApp } from './app.ts';
+import { getSupabase } from './db/supabase.ts';
+import { createSupabaseRepositories } from './repositories/supabaseRepositories.ts';
+import { createServices } from './services/index.ts';
+
+/**
+ * Worker `volador-api`. Sin URL pública (`workers_dev: false`): lo invoca el Worker del frontend por el
+ * Service Binding `API`, que le reenvía `/api/*` con método, headers, cookies y cuerpo.
+ */
+const app = createApp((env) => createServices(createSupabaseRepositories(getSupabase(env))));
+
+export default app;

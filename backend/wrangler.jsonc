@@ -1,0 +1,13 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "volador-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Sin URL pública: solo se llega por el Service Binding `API` del Worker del frontend (mismo origen, /api/*).
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+  // Secretos (no van aquí): SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.
+  //   Local: backend/.dev.vars (ver .dev.vars.example). Producción: `npx wrangler secret put <NOMBRE>`.
+}

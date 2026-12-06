@@ -1,0 +1,20 @@
+import type { SesionTrabajador } from '@volador/shared';
+import type { Services } from './services/index.ts';
+
+/** Bindings del Worker `volador-api` (secretos: `.dev.vars` en local, `wrangler secret put` en producción). */
+export interface Env {
+  readonly SUPABASE_URL: string;
+  readonly SUPABASE_SERVICE_ROLE_KEY: string;
+}
+
+export interface AppVariables {
+  /** Servicios de la petición (inyectados por `index.ts`; en pruebas se reemplazan por dobles). */
+  services: Services;
+  /** Trabajador autenticado (lo fija `requireSesion`). */
+  sesion: SesionTrabajador;
+}
+
+export interface AppEnv {
+  Bindings: Env;
+  Variables: AppVariables;
+}

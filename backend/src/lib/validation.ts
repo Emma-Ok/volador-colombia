@@ -1,0 +1,26 @@
+import type { Context } from 'hono';
+import type { z } from 'zod';
+import { AppError } from './errors.ts';
+
+/**
+ * Lee y valida un cuerpo JSON. Exige `Content-Type: application/json` (un formulario de otro sitio no puede
+ * enviarlo sin preflight CORS: defensa adicional contra CSRF además de SameSite=Lax).
+ */
+export async function leerJson<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
+  const contentType = c.req.header('content-type') ?? '';
+  if (!contentType.toLowerCase().startsWith('application/json')) {
+    throw new AppError(415, 'tipo_no_soportado', 'La solicitud debe enviarse como JSON.');
+  }
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    throw new AppError(400, 'json_invalido', 'La solicitud no es un JSON válido.');
+  }
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    const mensaje = result.error.issues[0]?.message ?? 'Datos inválidos.';
+    throw new AppError(400, 'datos_invalidos', mensaje);
+  }
+  return result.data;
+}
