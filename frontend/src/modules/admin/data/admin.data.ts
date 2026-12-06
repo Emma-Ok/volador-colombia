@@ -124,6 +124,10 @@ export const adminContent = {
     actividadesTitle: 'Actividades de la inducción',
     actividadesResumen: '{completadas} de {total} completadas',
     actividadEstados: { completada: 'Completada', en_progreso: 'En progreso', pendiente: 'Pendiente', bloqueada: 'Bloqueada' },
+    revisionTitle: 'Respuestas para revisar',
+    revisionIntro: 'Estas preguntas no cuentan en la nota automática: revísalas con el trabajador (último intento).',
+    revisionFecha: 'Respondida el {fecha}',
+    revisionSinRespuesta: 'Sin respuesta',
     pasosModulo: { video: 'Video', evaluacion: 'Evaluación', peligros: 'Identificación de peligros', asistencia: 'Asistencia (automática)' },
     timeline: {
       video: 'Video',

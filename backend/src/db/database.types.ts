@@ -330,6 +330,7 @@ export type Database = {
           id: string
           max_intentos: number
           nota_minima: number
+          orden_fijo: boolean
           porcentaje_minimo: number
           preguntas_por_intento: number
           requiere_peligros: boolean
@@ -346,6 +347,7 @@ export type Database = {
           id?: string
           max_intentos?: number
           nota_minima?: number
+          orden_fijo?: boolean
           porcentaje_minimo?: number
           preguntas_por_intento?: number
           requiere_peligros?: boolean
@@ -361,6 +363,7 @@ export type Database = {
           id?: string
           max_intentos?: number
           nota_minima?: number
+          orden_fijo?: boolean
           porcentaje_minimo?: number
           preguntas_por_intento?: number
           requiere_peligros?: boolean
@@ -593,20 +596,29 @@ export type Database = {
       opciones: {
         Row: {
           es_correcta: boolean
+          fija: boolean
+          grupo: string | null
           id: string
+          orden: number | null
           pregunta_id: string
           texto: string
         }
         ComputedFields: never
         Insert: {
           es_correcta?: boolean
+          fija?: boolean
+          grupo?: string | null
           id?: string
+          orden?: number | null
           pregunta_id: string
           texto: string
         }
         Update: {
           es_correcta?: boolean
+          fija?: boolean
+          grupo?: string | null
           id?: string
+          orden?: number | null
           pregunta_id?: string
           texto?: string
         }
@@ -648,25 +660,43 @@ export type Database = {
       preguntas: {
         Row: {
           activa: boolean
+          ayuda: string | null
+          califica: boolean
           curso_id: string
           enunciado: string
+          es_prueba: boolean
+          grupos: Json | null
           id: string
           orden: number | null
+          seleccionar: number | null
+          tipo: string
         }
         ComputedFields: never
         Insert: {
           activa?: boolean
+          ayuda?: string | null
+          califica?: boolean
           curso_id: string
           enunciado: string
+          es_prueba?: boolean
+          grupos?: Json | null
           id?: string
           orden?: number | null
+          seleccionar?: number | null
+          tipo?: string
         }
         Update: {
           activa?: boolean
+          ayuda?: string | null
+          califica?: boolean
           curso_id?: string
           enunciado?: string
+          es_prueba?: boolean
+          grupos?: Json | null
           id?: string
           orden?: number | null
+          seleccionar?: number | null
+          tipo?: string
         }
         Relationships: [
           {
@@ -811,22 +841,28 @@ export type Database = {
       }
       respuestas: {
         Row: {
+          correcta: boolean | null
+          detalle: Json | null
           id: string
           intento_id: string
-          opcion_id: string
+          opcion_id: string | null
           pregunta_id: string
         }
         ComputedFields: never
         Insert: {
+          correcta?: boolean | null
+          detalle?: Json | null
           id?: string
           intento_id: string
-          opcion_id: string
+          opcion_id?: string | null
           pregunta_id: string
         }
         Update: {
+          correcta?: boolean | null
+          detalle?: Json | null
           id?: string
           intento_id?: string
-          opcion_id?: string
+          opcion_id?: string | null
           pregunta_id?: string
         }
         Relationships: [

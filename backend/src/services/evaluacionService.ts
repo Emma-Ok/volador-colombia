@@ -2,9 +2,11 @@ import type {
   EnviarRespuestasPayload,
   IntentoActivo,
   PreguntaPublica,
+  RespuestaPayload,
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
+import { ESCALA_DESEMPENO, type Desempeno, type TipoPregunta } from '@volador/shared/reglas';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
   Curso,
@@ -13,6 +15,7 @@ import type {
   Intento,
   PreguntaConOpciones,
   ProgresoRepository,
+  RespuestaCalificada,
   RespuestaElegida,
 } from '../repositories/types.ts';
 import type { ProgramaService } from './programaService.ts';
@@ -31,50 +34,198 @@ export function barajar<T>(items: readonly T[], aleatorio: () => number): T[] {
   return copia;
 }
 
-/** Una pregunta es utilizable si tiene al menos dos opciones y exactamente una correcta. */
-export function preguntaValida(pregunta: PreguntaConOpciones): boolean {
-  return pregunta.opciones.length >= 2 && pregunta.opciones.filter((o) => o.esCorrecta).length === 1;
+/** Tipo efectivo (las preguntas anteriores a 0009 son de opción única). */
+export function tipoDe(pregunta: PreguntaConOpciones): TipoPregunta {
+  return pregunta.tipo ?? 'unica';
 }
 
-/** Vista pública de una pregunta: enunciado y opciones (barajadas) SIN `esCorrecta`. */
+/** ¿Cuenta en la nota automática? (`abierta` nunca). */
+export function seCalifica(pregunta: PreguntaConOpciones): boolean {
+  return tipoDe(pregunta) !== 'abierta' && pregunta.califica !== false;
+}
+
+/**
+ * Una pregunta es utilizable si su configuración permite responderla (y, si se califica, acertarla):
+ * unica = 2+ opciones y exactamente una correcta; multiple_exacta = 2+ opciones (y 1+ correcta si se califica);
+ * multiple_n = al menos `seleccionar` opciones válidas; grupos = en cada grupo, `seleccionar` opciones válidas de
+ * ese grupo; abierta = sin opciones y sin calificación automática.
+ */
+export function preguntaValida(pregunta: PreguntaConOpciones): boolean {
+  const { opciones } = pregunta;
+  const correctas = opciones.filter((o) => o.esCorrecta);
+  switch (tipoDe(pregunta)) {
+    case 'unica':
+      return opciones.length >= 2 && correctas.length === 1;
+    case 'multiple_exacta':
+      return opciones.length >= 2 && (!seCalifica(pregunta) || correctas.length >= 1);
+    case 'multiple_n': {
+      const n = pregunta.seleccionar ?? 0;
+      return n >= 1 && opciones.length >= n && (!seCalifica(pregunta) || correctas.length >= n);
+    }
+    case 'grupos': {
+      const grupos = pregunta.grupos ?? [];
+      if (grupos.length === 0 || new Set(grupos.map((g) => g.id)).size !== grupos.length) return false;
+      const requeridas = grupos.reduce((t, g) => t + g.seleccionar, 0);
+      if (opciones.length < requeridas) return false;
+      return (
+        !seCalifica(pregunta) ||
+        grupos.every((g) => correctas.filter((o) => o.grupo === g.id).length >= g.seleccionar)
+      );
+    }
+    case 'abierta':
+      return opciones.length === 0 && !seCalifica(pregunta);
+  }
+}
+
+/**
+ * Vista pública: enunciado, ayuda, tipo y opciones barajadas SIN `esCorrecta` ni `grupo`. Las opciones fijas
+ * ("Todas las anteriores", "No aplica") quedan al final, en su orden.
+ */
 export function aPreguntaPublica(pregunta: PreguntaConOpciones, aleatorio: () => number): PreguntaPublica {
+  const libres = pregunta.opciones.filter((o) => !o.fija);
+  const fijas = pregunta.opciones.filter((o) => o.fija);
   return {
     id: pregunta.id,
+    tipo: tipoDe(pregunta),
     enunciado: pregunta.enunciado,
-    opciones: barajar(pregunta.opciones, aleatorio).map(({ id, texto }) => ({ id, texto })),
+    ayuda: pregunta.ayuda ?? null,
+    seleccionar: tipoDe(pregunta) === 'multiple_n' ? (pregunta.seleccionar ?? null) : null,
+    grupos: tipoDe(pregunta) === 'grupos' ? (pregunta.grupos ?? []).map((g) => ({ ...g })) : null,
+    califica: seCalifica(pregunta),
+    opciones: [...barajar(libres, aleatorio), ...fijas].map(({ id, texto }) => ({ id, texto })),
   };
+}
+
+/** Ids distintos y todos de la pregunta. */
+function idsValidos(ids: readonly string[], pregunta: PreguntaConOpciones): boolean {
+  const propias = new Set(pregunta.opciones.map((o) => o.id));
+  return new Set(ids).size === ids.length && ids.every((id) => propias.has(id));
+}
+
+/** Valida una respuesta contra su pregunta y la normaliza; `null` si no encaja con el tipo. */
+export function validarRespuesta(pregunta: PreguntaConOpciones, r: RespuestaPayload): RespuestaElegida | null {
+  const opcionIds = r.opcionIds ?? [];
+  const base = { preguntaId: pregunta.id };
+  switch (tipoDe(pregunta)) {
+    case 'unica':
+      if (r.grupos || r.texto !== undefined || opcionIds.length !== 1 || !idsValidos(opcionIds, pregunta)) return null;
+      return { ...base, opcionIds, grupos: null, texto: null };
+    case 'multiple_exacta':
+      if (r.grupos || r.texto !== undefined || opcionIds.length < 1 || !idsValidos(opcionIds, pregunta)) return null;
+      return { ...base, opcionIds, grupos: null, texto: null };
+    case 'multiple_n':
+      if (r.grupos || r.texto !== undefined || opcionIds.length !== pregunta.seleccionar || !idsValidos(opcionIds, pregunta)) {
+        return null;
+      }
+      return { ...base, opcionIds, grupos: null, texto: null };
+    case 'grupos': {
+      const grupos = pregunta.grupos ?? [];
+      const enviados = r.grupos;
+      if (!enviados || r.texto !== undefined || opcionIds.length > 0) return null;
+      if (Object.keys(enviados).length !== grupos.length) return null;
+      const porGrupo: Record<string, readonly string[]> = {};
+      const todas: string[] = [];
+      for (const g of grupos) {
+        const ids = enviados[g.id];
+        if (!ids || ids.length !== g.seleccionar) return null;
+        porGrupo[g.id] = ids;
+        todas.push(...ids);
+      }
+      // Una opción no puede ir en dos grupos.
+      if (!idsValidos(todas, pregunta)) return null;
+      return { ...base, opcionIds: todas, grupos: porGrupo, texto: null };
+    }
+    case 'abierta': {
+      const texto = r.texto?.trim() ?? '';
+      if (r.grupos || opcionIds.length > 0 || texto.length === 0) return null;
+      return { ...base, opcionIds: [], grupos: null, texto };
+    }
+  }
 }
 
 /**
  * Las respuestas deben corresponder exactamente a las preguntas del intento: una por pregunta, sin repetidas ni
- * ajenas, y cada opción debe ser de su pregunta. Devuelve las respuestas en el orden del intento o `null`.
+ * ajenas, y cada una debe encajar con su pregunta. Devuelve las respuestas en el orden del intento o `null`.
  */
 export function validarRespuestas(
   preguntasIds: readonly string[],
   preguntas: readonly PreguntaConOpciones[],
   respuestas: EnviarRespuestasPayload['respuestas'],
 ): RespuestaElegida[] | null {
-  const elegidas = new Map<string, string>();
-  for (const { preguntaId, opcionId } of respuestas) {
-    if (elegidas.has(preguntaId)) return null;
-    elegidas.set(preguntaId, opcionId);
+  const enviadas = new Map<string, RespuestaPayload>();
+  for (const r of respuestas) {
+    if (enviadas.has(r.preguntaId)) return null;
+    enviadas.set(r.preguntaId, r);
   }
-  if (elegidas.size !== preguntasIds.length) return null;
+  if (enviadas.size !== preguntasIds.length) return null;
   const porId = new Map(preguntas.map((p) => [p.id, p]));
   const ordenadas: RespuestaElegida[] = [];
   for (const preguntaId of preguntasIds) {
-    const opcionId = elegidas.get(preguntaId);
+    const enviada = enviadas.get(preguntaId);
     const pregunta = porId.get(preguntaId);
-    if (!opcionId || !pregunta?.opciones.some((o) => o.id === opcionId)) return null;
-    ordenadas.push({ preguntaId, opcionId });
+    if (!enviada || !pregunta) return null;
+    const valida = validarRespuesta(pregunta, enviada);
+    if (!valida) return null;
+    ordenadas.push(valida);
   }
   return ordenadas;
 }
 
-/** Puntaje = número de respuestas correctas. */
+/** ¿Acertó? `null` si la pregunta no se califica sola. */
+export function esCorrecta(pregunta: PreguntaConOpciones, r: RespuestaElegida): boolean | null {
+  if (!seCalifica(pregunta)) return null;
+  const porId = new Map(pregunta.opciones.map((o) => [o.id, o]));
+  const validas = (ids: readonly string[]) => ids.every((id) => porId.get(id)?.esCorrecta === true);
+  switch (tipoDe(pregunta)) {
+    case 'unica':
+    case 'multiple_n':
+      return r.opcionIds.length > 0 && validas(r.opcionIds);
+    case 'multiple_exacta': {
+      const correctas = pregunta.opciones.filter((o) => o.esCorrecta).map((o) => o.id);
+      return r.opcionIds.length === correctas.length && validas(r.opcionIds);
+    }
+    case 'grupos':
+      return (pregunta.grupos ?? []).every((g) => {
+        const ids = r.grupos?.[g.id] ?? [];
+        return ids.length === g.seleccionar && ids.every((id) => {
+          const o = porId.get(id);
+          return o?.esCorrecta === true && o.grupo === g.id;
+        });
+      });
+    case 'abierta':
+      return null;
+  }
+}
+
+/** Califica cada respuesta (en el orden recibido). */
+export function calificarRespuestas(
+  preguntas: readonly PreguntaConOpciones[],
+  respuestas: readonly RespuestaElegida[],
+): RespuestaCalificada[] {
+  const porId = new Map(preguntas.map((p) => [p.id, p]));
+  return respuestas.map((r) => {
+    const pregunta = porId.get(r.preguntaId);
+    return { ...r, correcta: pregunta ? esCorrecta(pregunta, r) : false };
+  });
+}
+
+/** Puntaje = número de respuestas correctas (las que no se califican solas no suman). */
 export function calificar(preguntas: readonly PreguntaConOpciones[], respuestas: readonly RespuestaElegida[]): number {
-  const correctas = new Set(preguntas.flatMap((p) => p.opciones.filter((o) => o.esCorrecta).map((o) => `${p.id}:${o.id}`)));
-  return respuestas.filter((r) => correctas.has(`${r.preguntaId}:${r.opcionId}`)).length;
+  return calificarRespuestas(preguntas, respuestas).filter((r) => r.correcta === true).length;
+}
+
+/** Nota de 0 a 10 con un decimal (SST-FOR-093: 0,83 por correcta sobre 12). */
+export function nota(puntaje: number, total: number): number {
+  return total > 0 ? Math.round((puntaje * ESCALA_DESEMPENO.notaMaxima * 10) / total) / 10 : 0;
+}
+
+/** Escala del formato: insatisfactorio (< 8/12), bueno (8–9/12), alto desempeño (10–12/12). */
+export function desempeno(puntaje: number, total: number): Desempeno {
+  const fraccion = total > 0 ? puntaje / total : 0;
+  // Margen para el redondeo binario (10/12 debe ser "alto").
+  if (fraccion + 1e-9 >= ESCALA_DESEMPENO.alto) return 'alto';
+  if (fraccion + 1e-9 >= ESCALA_DESEMPENO.bueno) return 'bueno';
+  return 'insatisfactorio';
 }
 
 interface ResumenIntentos {
@@ -161,14 +312,16 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       if (resumen.finalizados >= curso.maxIntentos) throw errores.intentosAgotados();
 
       const disponibles = (await evaluacion.listPreguntasActivas(curso.id)).filter(preguntaValida);
-      if (disponibles.length < curso.preguntasPorIntento) {
+      // Orden fijo (SST-FOR-093): las primeras en su `orden`; si no, al azar.
+      const elegidas = (curso.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, curso.preguntasPorIntento);
+      const calificables = elegidas.filter(seCalifica).length;
+      if (disponibles.length < curso.preguntasPorIntento || calificables < curso.notaMinima) {
         // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
         console.error(
-          `[evaluacion] curso ${curso.id}: ${disponibles.length} preguntas válidas, se necesitan ${curso.preguntasPorIntento}`,
+          `[evaluacion] curso ${curso.id}: ${disponibles.length} preguntas válidas (${calificables} calificables), se necesitan ${curso.preguntasPorIntento} y nota mínima ${curso.notaMinima}`,
         );
         throw errores.evaluacionNoDisponible();
       }
-      const elegidas = barajar(disponibles, aleatorio).slice(0, curso.preguntasPorIntento);
       const creado = await evaluacion.crearIntento({
         trabajadorId: sesion.trabajadorId,
         cursoId: curso.id,
@@ -194,11 +347,12 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       const respuestas = validarRespuestas(intento.preguntasIds, preguntas, payload.respuestas);
       if (!respuestas) throw errores.respuestasInvalidas();
 
-      const puntaje = calificar(preguntas, respuestas);
+      const calificadas = calificarRespuestas(preguntas, respuestas);
+      const puntaje = calificadas.filter((r) => r.correcta === true).length;
       const total = preguntas.length;
       const aprobado = puntaje >= curso.notaMinima;
       const cerrado = await evaluacion.cerrarIntento(intento.id, {
-        respuestas,
+        respuestas: calificadas,
         puntaje,
         total,
         aprobado,
@@ -207,7 +361,15 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       if (!cerrado) throw errores.intentoCerrado();
 
       const finalizados = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).finalizados;
-      const base = { aprobado, puntaje, total, notaMinima: curso.notaMinima };
+      const base = {
+        aprobado,
+        puntaje,
+        total,
+        notaMinima: curso.notaMinima,
+        nota: nota(puntaje, total),
+        desempeno: desempeno(puntaje, total),
+        pendientesRevision: calificadas.filter((r) => r.correcta === null).length,
+      };
 
       if (aprobado) {
         // La actividad de evaluación queda completa; el certificado sale solo si ya completó todo el programa.

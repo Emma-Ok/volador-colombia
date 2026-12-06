@@ -1,4 +1,4 @@
-import type { IntentoActivo } from '@volador/shared';
+import type { IntentoActivo, PreguntaPublica } from '@volador/shared';
 import type {
   AdminCuenta,
   ProgramaEmpresa,
@@ -13,6 +13,7 @@ import type {
   Intento,
   PeligroCatalogo,
   PreguntaConOpciones,
+  RespuestaCalificada,
   RegistroProgreso,
   Repositories,
   TipoEventoOtp,
@@ -103,6 +104,7 @@ export const CURSO: Curso = {
   notaMinima: 8,
   maxIntentos: 3,
   requierePeligros: false,
+  ordenFijo: false,
 };
 
 /** Curso de solo video (una socialización del programa). */
@@ -341,7 +343,7 @@ export function respuestasPara(intento: IntentoActivo, aciertos: number) {
     intentoId: intento.intentoId,
     respuestas: intento.preguntas.map((p, i) => ({
       preguntaId: p.id,
-      opcionId: (i < aciertos ? CORRECTA : INCORRECTA).get(p.id) ?? '',
+      opcionIds: [(i < aciertos ? CORRECTA : INCORRECTA).get(p.id) ?? ''],
     })),
   };
 }
@@ -368,7 +370,7 @@ export function crearRepositoriosEnMemoria(
   const sesiones = new Map<string, { trabajadorId: string; expiresAt: string }>();
   const progresos = new Map<string, RegistroProgreso>();
   const intentos: Intento[] = [];
-  const respuestas: { intentoId: string; preguntaId: string; opcionId: string }[] = [];
+  const respuestas: (RespuestaCalificada & { intentoId: string })[] = [];
   const certificados: Certificado[] = [];
   const archivos = new Map<string, Uint8Array>();
   const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA];
@@ -606,6 +608,26 @@ export function crearRepositoriosEnMemoria(
         for (const i of intentos) {
           if (i.trabajadorId === trabajadorId && i.cursoId === cursoId) actualizarIntento(i.id, { archivado: true });
         }
+      },
+      async listRespuestasParaRevision(trabajadorId, cursoId) {
+        const ultimo = intentos
+          .filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && i.finalizadoAt !== null)
+          .sort((a, b) => (b.finalizadoAt ?? '').localeCompare(a.finalizadoAt ?? ''))[0];
+        if (!ultimo?.finalizadoAt) return [];
+        const respondidaAt = ultimo.finalizadoAt;
+        return respuestas
+          .filter((r) => r.intentoId === ultimo.id && r.correcta === null)
+          .map((r) => {
+            const pregunta = preguntas.find((p) => p.id === r.preguntaId);
+            return {
+              preguntaId: r.preguntaId,
+              enunciado: pregunta?.enunciado ?? '',
+              orden: pregunta ? preguntas.indexOf(pregunta) + 1 : null,
+              texto: r.texto,
+              opciones: r.opcionIds.map((id) => pregunta?.opciones.find((o) => o.id === id)?.texto ?? ''),
+              respondidaAt,
+            };
+          });
       },
     },
     certificados: {
@@ -871,3 +893,76 @@ export const CONFIG_PRUEBAS = {
   claveHmacLogin: 'clave-de-pruebas',
   cargarImagen: async () => null,
 } as const;
+
+// ── Evaluación SST-FOR-093 (0009): un ejemplo de cada tipo de pregunta, en el orden del formato ────────────────
+
+const op = (p: number, o: number, esCorrecta: boolean, extra: { grupo?: string; fija?: boolean } = {}) => ({
+  id: uuid(p, o),
+  texto: `Opción ${p}.${o}`,
+  esCorrecta,
+  grupo: extra.grupo ?? null,
+  fija: extra.fija ?? false,
+});
+const pregunta093 = (n: number, resto: Omit<PreguntaConOpciones, 'id' | 'enunciado'>): PreguntaConOpciones => ({
+  id: uuid(100 + n),
+  enunciado: `SST-FOR-093 pregunta ${n}`,
+  ...resto,
+});
+
+/**
+ * Estructura real del formato: 1 abierta (no se califica), 2–5 y 9–10 única (la 5 con "Todas las anteriores" fija),
+ * 6 elegir 3 de 9 válidas, 7 EPP múltiple sin calificar, 8 y 12 elegir 2 de 4 válidas, 11 grupos (1 + 1).
+ */
+export const PREGUNTAS_093: readonly PreguntaConOpciones[] = [
+  pregunta093(1, { tipo: 'abierta', califica: false, opciones: [] }),
+  ...[2, 3, 4].map((n) => pregunta093(n, { tipo: 'unica', opciones: [1, 2, 3, 4].map((o) => op(100 + n, o, o === 2)) })),
+  pregunta093(5, {
+    tipo: 'unica',
+    opciones: [1, 2, 3, 4, 5, 6].map((o) => op(105, o, o === 6, { fija: o === 6 })),
+  }),
+  pregunta093(6, { tipo: 'multiple_n', seleccionar: 3, opciones: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((o) => op(106, o, true)) }),
+  pregunta093(7, {
+    tipo: 'multiple_exacta',
+    califica: false,
+    opciones: [1, 2, 3, 4].map((o) => op(107, o, false, { fija: o === 4 })),
+  }),
+  pregunta093(8, { tipo: 'multiple_n', seleccionar: 2, opciones: [1, 2, 3, 4].map((o) => op(108, o, true)) }),
+  pregunta093(9, { tipo: 'unica', opciones: [1, 2, 3].map((o) => op(109, o, o === 1)) }),
+  pregunta093(10, { tipo: 'unica', opciones: [1, 2, 3, 4].map((o) => op(110, o, o === 2)) }),
+  pregunta093(11, {
+    tipo: 'grupos',
+    grupos: [
+      { id: 'trabajador', titulo: 'Obligación del trabajador', seleccionar: 1 },
+      { id: 'empleador', titulo: 'Obligación del empleador', seleccionar: 1 },
+    ],
+    opciones: [1, 2, 3, 4].map((o) => op(111, o, true, { grupo: o <= 2 ? 'trabajador' : 'empleador' })),
+  }),
+  pregunta093(12, { tipo: 'multiple_n', seleccionar: 2, opciones: [1, 2, 3, 4].map((o) => op(112, o, true)) }),
+];
+
+/** El curso de la inducción configurado como el SST-FOR-093: 12 preguntas en orden, aprueba con 10. */
+export const CURSO_093: Curso = { ...CURSO, preguntasPorIntento: 12, notaMinima: 10, ordenFijo: true };
+
+/** Respuesta correcta (o incorrecta) a una pregunta del SST-FOR-093 según su tipo. */
+export function respuesta093(p: PreguntaPublica, correcta: boolean) {
+  const n = Number(p.id.slice(0, 8)) - 100;
+  const ids = p.opciones.map((o) => o.id);
+  switch (p.tipo) {
+    case 'abierta':
+      return { preguntaId: p.id, texto: 'Fundada en 2012; exploración geológica.' };
+    case 'unica': {
+      const buena = PREGUNTAS_093[n - 1]?.opciones.find((o) => o.esCorrecta)?.id ?? '';
+      return { preguntaId: p.id, opcionIds: [correcta ? buena : (ids.find((id) => id !== buena) ?? '')] };
+    }
+    case 'multiple_n':
+      // Todas son válidas: la incorrecta elige una de menos (y el servidor la rechaza), así que se usan válidas.
+      return { preguntaId: p.id, opcionIds: ids.slice(0, p.seleccionar ?? 0) };
+    case 'multiple_exacta':
+      return { preguntaId: p.id, opcionIds: [uuid(107, 1), uuid(107, 2)] };
+    case 'grupos':
+      // Correcta: una de cada grupo. Incorrecta: las del empleador en el grupo del trabajador y viceversa.
+      return correcta
+        ? { preguntaId: p.id, grupos: { trabajador: [uuid(111, 1)], empleador: [uuid(111, 3)] } }
+        : { preguntaId: p.id, grupos: { trabajador: [uuid(111, 3)], empleador: [uuid(111, 1)] } };
+  }
+}

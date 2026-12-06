@@ -147,6 +147,12 @@ export interface AdminDetalleTexts {
   /** "{completadas} de {total} completadas". */
   readonly actividadesResumen: string;
   readonly actividadEstados: { readonly completada: string; readonly en_progreso: string; readonly pendiente: string; readonly bloqueada: string };
+  /** Respuestas que no se califican solas (SST-FOR-093: 1 y 7): las revisa el responsable SST. */
+  readonly revisionTitle: string;
+  readonly revisionIntro: string;
+  /** "Respondida el {fecha}". */
+  readonly revisionFecha: string;
+  readonly revisionSinRespuesta: string;
   /** Pasos de un módulo (detalle con su fecha). */
   readonly pasosModulo: { readonly video: string; readonly evaluacion: string; readonly peligros: string; readonly asistencia: string };
   readonly timeline: {

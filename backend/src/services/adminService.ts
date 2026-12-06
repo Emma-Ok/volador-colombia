@@ -468,11 +468,12 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
   async function detalle(admin: AdminSesionActiva, trabajadorId: string): Promise<TrabajadorDetalle> {
     const trabajador = await trabajadorDe(admin, trabajadorId);
     const { curso } = await contexto(admin.empresaId);
-    const [calculo, registro, intentos, identificacion] = await Promise.all([
+    const [calculo, registro, intentos, identificacion, revision] = await Promise.all([
       programa.consultar(trabajador.id, admin.empresaId),
       curso ? progreso.find(trabajador.id, curso.id) : Promise.resolve(null),
       curso ? evaluacion.listIntentos(trabajador.id, curso.id) : Promise.resolve([]),
       curso ? peligros.findIdentificacion(trabajador.id, curso.id) : Promise.resolve(null),
+      curso ? evaluacion.listRespuestasParaRevision(trabajador.id, curso.id) : Promise.resolve([]),
     ]);
     const emitido = calculo?.certificado ?? null;
     const seccionDe = new Map(calculo?.programa.secciones.flatMap((s) => s.actividades.map((a) => [a.id, s.nombre] as const)));
@@ -520,6 +521,13 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
           aprobado: i.aprobado,
           archivado: i.archivado,
         })),
+      revision: revision.map(({ preguntaId, enunciado, texto, opciones, respondidaAt }) => ({
+        preguntaId,
+        enunciado,
+        texto,
+        opciones: [...opciones],
+        respondidaAt,
+      })),
       identificacion: identificacion && aIdentificacionResumen(identificacion),
       certificado: emitido && {
         codigo: emitido.codigo,

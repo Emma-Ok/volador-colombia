@@ -4,13 +4,15 @@ import {
   CATEGORIAS_PELIGRO,
   ESTADOS_ACTIVIDAD,
   ESTADOS_TRABAJADOR,
+  GrupoPreguntaSchema,
   NIVELES_PELIGRO,
+  TIPOS_PREGUNTA,
   TIPOS_TRABAJADOR,
   type Actividad,
 } from '@volador/shared';
 import { z } from 'zod';
 import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from '../db/supabase.ts';
-import type { Tables, TablesUpdate } from '../db/database.types.ts';
+import type { Json, Tables, TablesUpdate } from '../db/database.types.ts';
 import { errores } from '../lib/errors.ts';
 import type {
   AdminSesionesRepository,
@@ -43,6 +45,7 @@ import type {
   EvaluacionRepository,
   Intento,
   PreguntaConOpciones,
+  RespuestaCalificada,
   ProgresoRepository,
   RegistroProgreso,
   Repositories,
@@ -99,7 +102,7 @@ function aColumnasTrabajador(datos: Partial<DatosTrabajador>): TablesUpdate<'tra
 }
 
 const CURSO_COLUMNAS =
-  'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, preguntas_por_intento, nota_minima, max_intentos, requiere_peligros' as const;
+  'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, preguntas_por_intento, nota_minima, max_intentos, requiere_peligros, orden_fijo' as const;
 const PROGRESO_COLUMNAS =
   'id, trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at, updated_at' as const;
 
@@ -116,6 +119,7 @@ type CursoRow = Pick<
   | 'nota_minima'
   | 'max_intentos'
   | 'requiere_peligros'
+  | 'orden_fijo'
 >;
 type ProgresoRow = Pick<
   Tables<'progreso_video'>,
@@ -135,6 +139,7 @@ function toCurso(row: CursoRow): Curso {
     notaMinima: row.nota_minima,
     maxIntentos: row.max_intentos,
     requierePeligros: row.requiere_peligros,
+    ordenFijo: row.orden_fijo,
   };
 }
 
@@ -436,19 +441,52 @@ function toIntento(row: IntentoRow): Intento {
   };
 }
 
-const PREGUNTA_COLUMNAS = 'id, enunciado, opciones(id, texto, es_correcta)' as const;
+const PREGUNTA_COLUMNAS =
+  'id, enunciado, tipo, ayuda, seleccionar, grupos, califica, opciones(id, texto, es_correcta, grupo, orden, fija)' as const;
 
-function toPregunta(row: {
-  id: string;
-  enunciado: string;
-  opciones: { id: string; texto: string; es_correcta: boolean }[];
-}): PreguntaConOpciones {
+/** Valida los jsonb y enums de una pregunta al leerla (la base solo garantiza la forma básica). */
+const PreguntaRowSchema = z.object({
+  tipo: z.enum(TIPOS_PREGUNTA),
+  grupos: z.array(GrupoPreguntaSchema).nullable(),
+});
+
+function toPregunta(
+  row: Pick<Tables<'preguntas'>, 'id' | 'enunciado' | 'tipo' | 'ayuda' | 'seleccionar' | 'grupos' | 'califica'> & {
+    opciones: Pick<Tables<'opciones'>, 'id' | 'texto' | 'es_correcta' | 'grupo' | 'orden' | 'fija'>[];
+  },
+): PreguntaConOpciones {
+  const parsed = PreguntaRowSchema.safeParse({ tipo: row.tipo, grupos: row.grupos });
+  if (!parsed.success) {
+    console.error(`[evaluacion] pregunta ${row.id} con tipo o grupos inválidos`);
+    throw errores.baseDeDatos();
+  }
+  // Opciones en su `orden` (las anteriores a 0009 no lo tienen: quedan como vinieron).
+  const opciones = [...row.opciones].sort((a, b) => (a.orden ?? Number.MAX_SAFE_INTEGER) - (b.orden ?? Number.MAX_SAFE_INTEGER));
   return {
     id: row.id,
     enunciado: row.enunciado,
-    opciones: row.opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.es_correcta })),
+    tipo: parsed.data.tipo,
+    ayuda: row.ayuda,
+    seleccionar: row.seleccionar,
+    grupos: parsed.data.grupos,
+    califica: row.califica,
+    opciones: opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.es_correcta, grupo: o.grupo, fija: o.fija })),
   };
 }
+
+/** `respuestas.detalle` (jsonb) a partir de la respuesta validada. */
+function detalleRespuesta(r: RespuestaCalificada): Json {
+  const detalle: { [clave: string]: Json } = { opcionIds: [...r.opcionIds] };
+  if (r.grupos) detalle['grupos'] = Object.fromEntries(Object.entries(r.grupos).map(([g, ids]) => [g, [...ids]]));
+  if (r.texto !== null) detalle['texto'] = r.texto;
+  return detalle;
+}
+
+/** `respuestas.detalle`: lo que marcó o escribió el trabajador. */
+const DetalleRespuestaSchema = z.object({
+  opcionIds: z.array(z.string()).optional(),
+  texto: z.string().nullable().optional(),
+});
 
 function evaluacionRepository(db: Db): EvaluacionRepository {
   return {
@@ -509,7 +547,16 @@ function evaluacionRepository(db: Db): EvaluacionRepository {
       // 1) Respuestas: `unique (intento_id, pregunta_id)` hace que un segundo envío simultáneo falle aquí.
       const insercion = await db
         .from('respuestas')
-        .insert(cierre.respuestas.map((r) => ({ intento_id: intentoId, pregunta_id: r.preguntaId, opcion_id: r.opcionId })));
+        .insert(
+          cierre.respuestas.map((r) => ({
+            intento_id: intentoId,
+            pregunta_id: r.preguntaId,
+            // Opción única: también en `opcion_id` (compatibilidad con los reportes de F2).
+            opcion_id: r.opcionIds.length === 1 && !r.grupos ? (r.opcionIds[0] ?? null) : null,
+            detalle: detalleRespuesta(r),
+            correcta: r.correcta,
+          })),
+        );
       if (insercion.error?.code === UNIQUE_VIOLATION) return false;
       if (insercion.error) fallo('evaluacion.cerrarIntento.respuestas', insercion.error);
       // 2) Cierre condicionado a que siga abierto.
@@ -532,6 +579,45 @@ function evaluacionRepository(db: Db): EvaluacionRepository {
         .eq('curso_id', cursoId)
         .eq('archivado', false);
       if (error) fallo('evaluacion.archivarIntentos', error);
+    },
+    async listRespuestasParaRevision(trabajadorId, cursoId) {
+      const ultimo = await db
+        .from('intentos')
+        .select('id, finalizado_at')
+        .eq('trabajador_id', trabajadorId)
+        .eq('curso_id', cursoId)
+        .not('finalizado_at', 'is', null)
+        .order('finalizado_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (ultimo.error) fallo('evaluacion.listRespuestasParaRevision.intento', ultimo.error);
+      if (!ultimo.data?.finalizado_at) return [];
+      const respondidaAt = ultimo.data.finalizado_at;
+      const { data, error } = await db
+        .from('respuestas')
+        .select('pregunta_id, detalle, preguntas(enunciado, orden)')
+        .eq('intento_id', ultimo.data.id)
+        .is('correcta', null)
+        .not('detalle', 'is', null);
+      if (error) fallo('evaluacion.listRespuestasParaRevision', error);
+      const detalles = data.map((r) => ({ r, detalle: DetalleRespuestaSchema.safeParse(r.detalle) }));
+      const ids = [...new Set(detalles.flatMap(({ detalle }) => (detalle.success ? (detalle.data.opcionIds ?? []) : [])))];
+      const textos = new Map<string, string>();
+      if (ids.length > 0) {
+        const opciones = await db.from('opciones').select('id, texto').in('id', ids);
+        if (opciones.error) fallo('evaluacion.listRespuestasParaRevision.opciones', opciones.error);
+        for (const o of opciones.data) textos.set(o.id, o.texto);
+      }
+      return detalles
+        .map(({ r, detalle }) => ({
+          preguntaId: r.pregunta_id,
+          enunciado: r.preguntas?.enunciado ?? '',
+          orden: r.preguntas?.orden ?? null,
+          texto: detalle.success ? (detalle.data.texto ?? null) : null,
+          opciones: detalle.success ? (detalle.data.opcionIds ?? []).map((id) => textos.get(id) ?? '') : [],
+          respondidaAt,
+        }))
+        .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
     },
   };
 }

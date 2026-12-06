@@ -554,6 +554,25 @@ export interface CapacitacionEvaluacionTexts {
   readonly loadError: string;
   readonly submitError: string;
   readonly retryLoad: string;
+  /** Tipos de pregunta (SST-FOR-093): indicación de cuántas marcar. */
+  readonly answerToContinueMany: string;
+  /** "Selecciona {n}." */
+  readonly selectN: string;
+  readonly selectMany: string;
+  /** "{n} de {total} elegidas". */
+  readonly selectedCount: string;
+  readonly openLabel: string;
+  readonly openPlaceholder: string;
+  readonly answerToContinueOpen: string;
+  /** Pregunta que no cuenta en la nota automática. */
+  readonly notGraded: string;
+  /** "Nota: {nota} / 10". */
+  readonly grade: string;
+  readonly desempenoLabel: string;
+  readonly desempenos: Readonly<Record<'insatisfactorio' | 'bueno' | 'alto', string>>;
+  /** "{n} respuestas quedan para revisión del responsable SST." */
+  readonly pendingReview: string;
+  readonly pendingReviewOne: string;
 }
 
 /** Paso 3: identificación de peligros (GTC 45). */

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import type { IntentoActivo, ResultadoIntento } from '@volador/shared';
+import type { IntentoActivo, PreguntaPublica, ResultadoIntento } from '@volador/shared';
+import { MAX_RESPUESTA_ABIERTA } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
@@ -9,6 +10,7 @@ import { cardSurface, focusRing } from '@core/ui/tokens';
 import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useEvaluacion } from '@modules/sst/services/useEvaluacion';
+import { respuestaCompleta, resumenRespuesta, type RespuestaUi } from '@modules/sst/lib/evaluacion';
 
 export interface EvaluacionWizardProps {
   readonly cursoId: string;
@@ -27,11 +29,12 @@ type EvaluacionTexts = CapacitacionEvaluacionTexts;
 
 /**
  * Actividad de evaluación del recorrido `/sst`: una pregunta por pantalla con barra de avance, opciones como
- * tarjetas (radios nativos: flechas y espacio con teclado), resumen con "Intento n de m", confirmación y resultado.
+ * tarjetas (radios o casillas nativos según el tipo; grupos por obligación; texto en las abiertas), resumen con
+ * "Intento n de m", confirmación y resultado con la nota sobre 10 y la escala de desempeño.
  * La calificación la hace el servidor: aquí nunca hay respuestas correctas.
  */
 export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion, accionFallo }: EvaluacionWizardProps) {
-  const { view, cargar, elegir, irA, enviar } = useEvaluacion({ cursoId, texts, hrefs, onResultado });
+  const { view, cargar, elegir, escribir, irA, enviar } = useEvaluacion({ cursoId, texts, hrefs, onResultado });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const loadedOnce = useRef(false);
@@ -101,10 +104,11 @@ export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion, a
               headingRef={headingRef}
               intento={view.intento}
               indice={view.indice}
-              elegida={view.respuestas[view.intento.preguntas[view.indice]?.id ?? '']}
+              respuesta={view.respuestas[view.intento.preguntas[view.indice]?.id ?? '']}
               restored={view.restored}
               texts={texts}
               onChoose={elegir}
+              onWrite={escribir}
               onPrevious={() => irA(Math.max(0, (view.indice ?? 0) - 1))}
               onNext={() => irA((view.indice ?? 0) + 1 < view.intento.preguntas.length ? (view.indice ?? 0) + 1 : null)}
             />
@@ -197,10 +201,36 @@ interface ResultScreenProps {
 }
 
 function ResultScreen({ headingRef, resultado, videoHref, texts, accion, accionFallo, onRetry }: ResultScreenProps) {
+  const notaTexto = resultado.nota.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const score = (
-    <p className="font-mono text-sm text-zinc-900 tabular-nums">
-      {formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}
-    </p>
+    <div className="flex flex-col gap-1.5" data-resultado-desempeno={resultado.desempeno}>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-sm text-zinc-900 tabular-nums">
+        <span>{formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}</span>
+        <span>{formatTemplate(texts.grade, { nota: notaTexto })}</span>
+      </p>
+      <p className="text-sm text-zinc-600">
+        {texts.desempenoLabel}:{' '}
+        <span
+          className={cn(
+            'rounded-md border px-2 py-0.5 text-xs font-medium',
+            resultado.desempeno === 'alto'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : resultado.desempeno === 'bueno'
+                ? 'border-zinc-200 bg-zinc-50 text-zinc-700'
+                : 'border-red-200 bg-red-50 text-red-700',
+          )}
+        >
+          {texts.desempenos[resultado.desempeno]}
+        </span>
+      </p>
+      {resultado.pendientesRevision > 0 && (
+        <p className="text-xs text-zinc-500">
+          {resultado.pendientesRevision === 1
+            ? texts.pendingReviewOne
+            : formatTemplate(texts.pendingReview, { n: resultado.pendientesRevision })}
+        </p>
+      )}
+    </div>
   );
   if (resultado.aprobado) {
     return (
@@ -251,21 +281,36 @@ interface QuestionScreenProps {
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly intento: IntentoActivo;
   readonly indice: number;
-  readonly elegida: string | undefined;
+  readonly respuesta: RespuestaUi | undefined;
   readonly restored: boolean;
   readonly texts: EvaluacionTexts;
-  readonly onChoose: (preguntaId: string, opcionId: string) => void;
+  readonly onChoose: (preguntaId: string, opcionId: string, grupoId?: string) => void;
+  readonly onWrite: (preguntaId: string, texto: string) => void;
   readonly onPrevious: () => void;
   readonly onNext: () => void;
 }
 
-function QuestionScreen({ headingRef, intento, indice, elegida, restored, texts, onChoose, onPrevious, onNext }: QuestionScreenProps) {
+function QuestionScreen({
+  headingRef,
+  intento,
+  indice,
+  respuesta,
+  restored,
+  texts,
+  onChoose,
+  onWrite,
+  onPrevious,
+  onNext,
+}: QuestionScreenProps) {
   const id = useId();
   const pregunta = intento.preguntas[indice];
   if (!pregunta) return null;
   const total = intento.preguntas.length;
   const counter = formatTemplate(texts.questionCounter, { n: indice + 1, total });
   const ultima = indice === total - 1;
+  const completa = respuestaCompleta(pregunta, respuesta);
+  const falta =
+    pregunta.tipo === 'abierta' ? texts.answerToContinueOpen : pregunta.tipo === 'unica' ? texts.answerToContinue : texts.answerToContinueMany;
 
   return (
     <div className="flex flex-col gap-5">
@@ -292,38 +337,26 @@ function QuestionScreen({ headingRef, intento, indice, elegida, restored, texts,
         </p>
       )}
 
-      <fieldset className="flex flex-col gap-3" aria-describedby={`${id}-counter`}>
+      <fieldset className="flex flex-col gap-3" aria-describedby={`${id}-counter ${id}-ayuda`}>
         <legend className="contents">
           <h2 ref={headingRef} tabIndex={-1} className={cn(headingClass, 'mb-1 text-base sm:text-lg')}>
             {pregunta.enunciado}
           </h2>
         </legend>
-        <div className="flex flex-col gap-2">
-          {pregunta.opciones.map((opcion) => {
-            const checked = elegida === opcion.id;
-            return (
-              <label
-                key={opcion.id}
-                className={cn(
-                  'flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border bg-white px-3 py-3 text-sm text-zinc-900',
-                  'transition-colors duration-150 hover:border-zinc-400 motion-reduce:transition-none',
-                  'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900/20 has-[:focus-visible]:ring-offset-2',
-                  checked ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200',
-                )}
-              >
-                <input
-                  type="radio"
-                  name={`pregunta-${pregunta.id}`}
-                  value={opcion.id}
-                  checked={checked}
-                  onChange={() => onChoose(pregunta.id, opcion.id)}
-                  className="mt-0.5 size-4 shrink-0 accent-zinc-900 focus:outline-none"
-                />
-                <span className="text-pretty">{opcion.texto}</span>
-              </label>
-            );
-          })}
+        <div id={`${id}-ayuda`} className="-mt-2 flex flex-col gap-1 text-sm text-pretty text-zinc-600">
+          {pregunta.ayuda && <p>{pregunta.ayuda}</p>}
+          {pregunta.tipo === 'multiple_n' && pregunta.seleccionar !== null && (
+            <p className="font-medium text-zinc-700">{formatTemplate(texts.selectN, { n: pregunta.seleccionar })}</p>
+          )}
+          {pregunta.tipo === 'multiple_exacta' && <p className="font-medium text-zinc-700">{texts.selectMany}</p>}
+          {!pregunta.califica && (
+            <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <Icon name="eye" className="size-3.5" />
+              {texts.notGraded}
+            </p>
+          )}
         </div>
+        <RespuestaCampo pregunta={pregunta} respuesta={respuesta} texts={texts} onChoose={onChoose} onWrite={onWrite} />
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
@@ -331,18 +364,18 @@ function QuestionScreen({ headingRef, intento, indice, elegida, restored, texts,
           {texts.previous}
         </Button>
         <div className="flex items-center gap-3">
-          {!elegida && <p className="hidden text-xs text-zinc-500 sm:block">{texts.answerToContinue}</p>}
+          {!completa && <p className="hidden text-xs text-zinc-500 sm:block">{falta}</p>}
           <Button
             icon={ultima ? 'clipboard' : 'arrow-right'}
             iconPosition={ultima ? 'start' : 'end'}
             onClick={onNext}
-            disabled={!elegida}
-            aria-describedby={!elegida ? `${id}-hint` : undefined}
+            disabled={!completa}
+            aria-describedby={!completa ? `${id}-hint` : undefined}
           >
             {ultima ? texts.review : texts.next}
           </Button>
           <span id={`${id}-hint`} className="sr-only">
-            {texts.answerToContinue}
+            {falta}
           </span>
         </div>
       </div>
@@ -353,7 +386,7 @@ function QuestionScreen({ headingRef, intento, indice, elegida, restored, texts,
 interface SummaryScreenProps {
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly intento: IntentoActivo;
-  readonly respuestas: Readonly<Record<string, string>>;
+  readonly respuestas: Readonly<Record<string, RespuestaUi>>;
   readonly texts: EvaluacionTexts;
   readonly submitting: boolean;
   readonly submitError: string | null;
@@ -362,7 +395,7 @@ interface SummaryScreenProps {
 }
 
 function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, submitError, onChange, onSubmit }: SummaryScreenProps) {
-  const pendientes = intento.preguntas.filter((p) => !respuestas[p.id]).length;
+  const pendientes = intento.preguntas.filter((p) => !respuestaCompleta(p, respuestas[p.id])).length;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -379,7 +412,7 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
 
       <ol className="flex flex-col divide-y divide-zinc-100 rounded-lg border border-zinc-200">
         {intento.preguntas.map((pregunta, i) => {
-          const opcion = pregunta.opciones.find((o) => o.id === respuestas[pregunta.id]);
+          const resumen = resumenRespuesta(pregunta, respuestas[pregunta.id]);
           return (
             <li key={pregunta.id} className="flex items-start justify-between gap-3 px-3 py-3">
               <div className="min-w-0">
@@ -387,8 +420,8 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
                   <span className="font-mono text-zinc-500 tabular-nums">{i + 1}. </span>
                   {pregunta.enunciado}
                 </p>
-                <p className={cn('mt-1 text-xs text-pretty', opcion ? 'text-zinc-600' : 'font-medium text-red-700')}>
-                  {opcion?.texto ?? texts.unanswered}
+                <p className={cn('mt-1 line-clamp-3 text-xs text-pretty', resumen ? 'text-zinc-600' : 'font-medium text-red-700')}>
+                  {resumen ?? texts.unanswered}
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => onChange(i)} disabled={submitting} aria-label={`${texts.change}: ${i + 1}`}>
@@ -411,6 +444,119 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
           {submitting ? texts.submitting : texts.submit}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// ── Campos de respuesta según el tipo ───────────────────────────────────────────────────────────────────────
+
+const opcionClass = (checked: boolean, disabled = false) =>
+  cn(
+    'flex min-h-12 items-start gap-3 rounded-lg border bg-white px-3 py-3 text-sm text-zinc-900',
+    'transition-colors duration-150 motion-reduce:transition-none',
+    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900/20 has-[:focus-visible]:ring-offset-2',
+    checked ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200',
+    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-zinc-400',
+  );
+
+interface RespuestaCampoProps {
+  readonly pregunta: PreguntaPublica;
+  readonly respuesta: RespuestaUi | undefined;
+  readonly texts: EvaluacionTexts;
+  readonly onChoose: (preguntaId: string, opcionId: string, grupoId?: string) => void;
+  readonly onWrite: (preguntaId: string, texto: string) => void;
+}
+
+function RespuestaCampo({ pregunta, respuesta, texts, onChoose, onWrite }: RespuestaCampoProps) {
+  const id = useId();
+  if (pregunta.tipo === 'abierta') {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-texto`} className="text-sm font-medium text-zinc-900">
+          {texts.openLabel}
+        </label>
+        <textarea
+          id={`${id}-texto`}
+          rows={4}
+          maxLength={MAX_RESPUESTA_ABIERTA}
+          value={respuesta?.texto ?? ''}
+          placeholder={texts.openPlaceholder}
+          onChange={(e) => onWrite(pregunta.id, e.target.value)}
+          className={cn('w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 sm:text-sm', focusRing)}
+        />
+      </div>
+    );
+  }
+
+  if (pregunta.tipo === 'grupos') {
+    return (
+      <div className="flex flex-col gap-4">
+        {(pregunta.grupos ?? []).map((grupo) => {
+          const propias = respuesta?.grupos?.[grupo.id] ?? [];
+          const unica = grupo.seleccionar === 1;
+          return (
+            <fieldset key={grupo.id} className="flex flex-col gap-2" data-grupo={grupo.id}>
+              <legend className="mb-1 flex w-full items-baseline justify-between gap-2 text-sm font-medium text-zinc-900">
+                <span>{grupo.titulo}</span>
+                {!unica && (
+                  <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                    {formatTemplate(texts.selectedCount, { n: propias.length, total: grupo.seleccionar })}
+                  </span>
+                )}
+              </legend>
+              {pregunta.opciones.map((opcion) => {
+                const checked = propias.includes(opcion.id);
+                return (
+                  <label key={opcion.id} className={opcionClass(checked)}>
+                    <input
+                      type={unica ? 'radio' : 'checkbox'}
+                      name={`pregunta-${pregunta.id}-${grupo.id}`}
+                      value={opcion.id}
+                      checked={checked}
+                      onChange={() => onChoose(pregunta.id, opcion.id, grupo.id)}
+                      className="mt-0.5 size-4 shrink-0 accent-zinc-900 focus:outline-none"
+                    />
+                    <span className="text-pretty">{opcion.texto}</span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          );
+        })}
+      </div>
+    );
+  }
+
+  const ids = respuesta?.opcionIds ?? [];
+  const multiple = pregunta.tipo !== 'unica';
+  const limite = pregunta.tipo === 'multiple_n' ? (pregunta.seleccionar ?? 1) : null;
+  const lleno = limite !== null && ids.length >= limite;
+  return (
+    <div className="flex flex-col gap-2">
+      {limite !== null && (
+        <p className="font-mono text-xs text-zinc-500 tabular-nums" aria-live="polite">
+          {formatTemplate(texts.selectedCount, { n: ids.length, total: limite })}
+        </p>
+      )}
+      {pregunta.opciones.map((opcion) => {
+        const checked = ids.includes(opcion.id);
+        // multiple_n lleno: las demás se atenúan hasta desmarcar una.
+        const disabled = lleno && !checked;
+        return (
+          <label key={opcion.id} className={opcionClass(checked, disabled)}>
+            <input
+              type={multiple ? 'checkbox' : 'radio'}
+              name={`pregunta-${pregunta.id}`}
+              value={opcion.id}
+              checked={checked}
+              disabled={disabled}
+              onChange={() => onChoose(pregunta.id, opcion.id)}
+              className="mt-0.5 size-4 shrink-0 accent-zinc-900 focus:outline-none"
+            />
+            <span className="text-pretty">{opcion.texto}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }

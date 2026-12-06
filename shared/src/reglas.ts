@@ -66,6 +66,28 @@ export const ESTADOS_ACTIVIDAD = ['pendiente', 'en_progreso', 'completada'] as c
  */
 export const PASOS_MODULO = ['video', 'evaluacion', 'peligros', 'asistencia'] as const;
 export type PasoModulo = (typeof PASOS_MODULO)[number];
+
+/**
+ * Tipos de pregunta de la evaluación (0009): `unica` (una opción), `multiple_exacta` (exactamente el conjunto
+ * correcto), `multiple_n` (elegir `seleccionar` opciones válidas), `grupos` (en cada grupo, sus opciones válidas;
+ * p. ej. 1 obligación del trabajador + 1 del empleador) y `abierta` (texto; no se califica sola).
+ */
+export const TIPOS_PREGUNTA = ['unica', 'multiple_exacta', 'multiple_n', 'grupos', 'abierta'] as const;
+export type TipoPregunta = (typeof TIPOS_PREGUNTA)[number];
+
+/** Escala de desempeño del SST-FOR-093 (de 12): 0–7 insatisfactorio, 8–9 bueno, 10–12 alto. */
+export const DESEMPENOS = ['insatisfactorio', 'bueno', 'alto'] as const;
+export type Desempeno = (typeof DESEMPENOS)[number];
+export const ESCALA_DESEMPENO = {
+  /** Fracción mínima de correctas (sobre el total de preguntas) para cada nivel. */
+  bueno: 8 / 12,
+  alto: 10 / 12,
+  /** Nota de 0 a 10 (una cifra decimal): correctas × 10 / total. */
+  notaMaxima: 10,
+} as const;
+
+/** Respuesta abierta: longitud máxima del texto. */
+export const MAX_RESPUESTA_ABIERTA = 1000;
 export type EstadoActividadValor = (typeof ESTADOS_ACTIVIDAD)[number];
 
 export const FORMATOS_ARCHIVO = ['pdf', 'docx', 'xlsx'] as const;

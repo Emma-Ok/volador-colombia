@@ -1,0 +1,219 @@
+import type { SesionTrabajador } from '@volador/shared';
+import { describe, expect, it } from 'vitest';
+import { createServices } from '../src/services/index.ts';
+import {
+  aPreguntaPublica,
+  calificarRespuestas,
+  desempeno,
+  esCorrecta,
+  nota,
+  preguntaValida,
+  validarRespuesta,
+} from '../src/services/evaluacionService.ts';
+import type { PreguntaConOpciones } from '../src/repositories/types.ts';
+import {
+  ADMIN,
+  CONFIG_PRUEBAS,
+  EMPRESA,
+  CURSO_093,
+  CURSO_POLITICAS,
+  PREGUNTAS_093,
+  PROGRAMA_MODULOS,
+  TRABAJADOR,
+  crearRepositoriosEnMemoria,
+  relojEn,
+  respuesta093,
+  uuid,
+} from './fakes.ts';
+
+/** Evaluación real (SST-FOR-093, 0009): tipos de pregunta, orden fijo, umbral 10/12 y revisión del responsable. */
+
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const P = (n: number): PreguntaConOpciones => {
+  const p = PREGUNTAS_093[n - 1];
+  if (!p) throw new Error(`falta la pregunta ${n}`);
+  return p;
+};
+const sinAzar = () => 0;
+
+describe('tipos de pregunta (lógica pura)', () => {
+  it('todas las del formato son válidas; una única con dos correctas o un grupo inalcanzable no', () => {
+    expect(PREGUNTAS_093.every(preguntaValida)).toBe(true);
+    expect(preguntaValida({ ...P(2), opciones: P(2).opciones.map((o) => ({ ...o, esCorrecta: true })) })).toBe(false);
+    expect(preguntaValida({ ...P(11), opciones: P(11).opciones.map((o) => ({ ...o, grupo: 'trabajador' })) })).toBe(false);
+    expect(preguntaValida({ ...P(6), seleccionar: 10 })).toBe(false);
+    // Una abierta no lleva opciones.
+    expect(preguntaValida({ ...P(1), opciones: P(2).opciones })).toBe(false);
+  });
+
+  it('vista pública: sin la clave ni el grupo; las fijas al final', () => {
+    const publica = aPreguntaPublica(P(5), () => 0.99);
+    expect(publica.opciones.at(-1)?.id).toBe(uuid(105, 6));
+    const grupos = aPreguntaPublica(P(11), sinAzar);
+    expect(grupos.grupos?.map((g) => g.id)).toEqual(['trabajador', 'empleador']);
+    expect(JSON.stringify([publica, grupos])).not.toMatch(/correcta|esCorrecta|grupo"\s*:\s*"/i);
+    expect(aPreguntaPublica(P(1), sinAzar)).toMatchObject({ tipo: 'abierta', califica: false, opciones: [] });
+  });
+
+  it('unica: una opción de la pregunta; correcta solo la de la clave', () => {
+    expect(validarRespuesta(P(9), { preguntaId: P(9).id, opcionIds: [uuid(109, 1), uuid(109, 2)] })).toBeNull();
+    const buena = validarRespuesta(P(9), { preguntaId: P(9).id, opcionIds: [uuid(109, 1)] });
+    const mala = validarRespuesta(P(9), { preguntaId: P(9).id, opcionIds: [uuid(109, 3)] });
+    expect(buena && esCorrecta(P(9), buena)).toBe(true);
+    expect(mala && esCorrecta(P(9), mala)).toBe(false);
+  });
+
+  it('multiple_n: exactamente N distintas; correcta si todas son válidas', () => {
+    expect(validarRespuesta(P(6), { preguntaId: P(6).id, opcionIds: [uuid(106, 1), uuid(106, 2)] })).toBeNull();
+    expect(validarRespuesta(P(6), { preguntaId: P(6).id, opcionIds: [uuid(106, 1), uuid(106, 1), uuid(106, 2)] })).toBeNull();
+    const tres = validarRespuesta(P(6), { preguntaId: P(6).id, opcionIds: [uuid(106, 1), uuid(106, 5), uuid(106, 9)] });
+    expect(tres && esCorrecta(P(6), tres)).toBe(true);
+    const conInvalida: PreguntaConOpciones = {
+      ...P(8),
+      opciones: P(8).opciones.map((o, i) => ({ ...o, esCorrecta: i > 0 })),
+    };
+    const r = validarRespuesta(conInvalida, { preguntaId: P(8).id, opcionIds: [uuid(108, 1), uuid(108, 2)] });
+    expect(r && esCorrecta(conInvalida, r)).toBe(false);
+  });
+
+  it('multiple_exacta: correcta solo con el conjunto exacto; sin calificar → null', () => {
+    const exacta: PreguntaConOpciones = {
+      ...P(7),
+      califica: true,
+      opciones: P(7).opciones.map((o, i) => ({ ...o, esCorrecta: i < 2 })),
+    };
+    const r = (ids: string[]) => validarRespuesta(exacta, { preguntaId: exacta.id, opcionIds: ids });
+    const justo = r([uuid(107, 2), uuid(107, 1)]);
+    const deMas = r([uuid(107, 1), uuid(107, 2), uuid(107, 3)]);
+    const deMenos = r([uuid(107, 1)]);
+    expect(justo && esCorrecta(exacta, justo)).toBe(true);
+    expect(deMas && esCorrecta(exacta, deMas)).toBe(false);
+    expect(deMenos && esCorrecta(exacta, deMenos)).toBe(false);
+    expect(r([])).toBeNull();
+    const epp = validarRespuesta(P(7), { preguntaId: P(7).id, opcionIds: [uuid(107, 1)] });
+    expect(epp && esCorrecta(P(7), epp)).toBeNull();
+  });
+
+  it('grupos: una por grupo, sin repetir; correcta si cada una es de su grupo', () => {
+    const v = (grupos: Record<string, string[]>) => validarRespuesta(P(11), { preguntaId: P(11).id, grupos });
+    const bien = v({ trabajador: [uuid(111, 2)], empleador: [uuid(111, 4)] });
+    const cruzada = v({ trabajador: [uuid(111, 4)], empleador: [uuid(111, 1)] });
+    expect(bien && esCorrecta(P(11), bien)).toBe(true);
+    expect(cruzada && esCorrecta(P(11), cruzada)).toBe(false);
+    expect(v({ trabajador: [uuid(111, 1)] })).toBeNull();
+    expect(v({ trabajador: [uuid(111, 1)], empleador: [uuid(111, 1)] })).toBeNull();
+    expect(v({ trabajador: [uuid(111, 1)], otro: [uuid(111, 3)] })).toBeNull();
+    expect(v({ trabajador: [uuid(111, 1), uuid(111, 2)], empleador: [uuid(111, 3)] })).toBeNull();
+  });
+
+  it('abierta: exige texto, se guarda y no se califica', () => {
+    expect(validarRespuesta(P(1), { preguntaId: P(1).id, texto: '   ' })).toBeNull();
+    expect(validarRespuesta(P(1), { preguntaId: P(1).id, opcionIds: [uuid(1, 1)], texto: 'x' })).toBeNull();
+    const r = validarRespuesta(P(1), { preguntaId: P(1).id, texto: '  2012, exploración  ' });
+    expect(r).toMatchObject({ texto: '2012, exploración', opcionIds: [] });
+    expect(r && calificarRespuestas(PREGUNTAS_093, [r])[0]?.correcta).toBeNull();
+  });
+
+  it('escala del formato: nota sobre 10 y desempeño', () => {
+    expect(nota(10, 12)).toBe(8.3);
+    expect(nota(12, 12)).toBe(10);
+    expect(nota(7, 12)).toBe(5.8);
+    expect([7, 8, 9, 10, 12].map((n) => desempeno(n, 12))).toEqual(['insatisfactorio', 'bueno', 'bueno', 'alto', 'alto']);
+  });
+});
+
+describe('evaluación SST-FOR-093 (servicio)', () => {
+  function montar() {
+    const reloj = relojEn('2026-12-06T15:00:00.000Z');
+    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [CURSO_093, CURSO_POLITICAS], PREGUNTAS_093, PROGRAMA_MODULOS);
+    const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
+    return { ...memoria, services };
+  }
+
+  async function intentoAbierto() {
+    const m = montar();
+    await m.completarVideo(TRABAJADOR.id, CURSO_093.id);
+    const intento = await m.services.evaluacion.iniciarIntento(SESION, CURSO_093.id);
+    return { ...m, intento };
+  }
+
+  it('orden fijo: las 12 preguntas en el orden del formato', async () => {
+    const { intento } = await intentoAbierto();
+    expect(intento.preguntas.map((p) => p.id)).toEqual(PREGUNTAS_093.map((p) => p.id));
+    expect(JSON.stringify(intento)).not.toMatch(/esCorrecta|es_correcta/i);
+  });
+
+  it('umbral 10/12: con las 10 calificables correctas aprueba (8,3, alto desempeño) y 2 quedan para revisión', async () => {
+    const { services, intento } = await intentoAbierto();
+    const resultado = await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
+      intentoId: intento.intentoId,
+      respuestas: intento.preguntas.map((p) => respuesta093(p, true)),
+    });
+    expect(resultado).toMatchObject({
+      aprobado: true,
+      puntaje: 10,
+      total: 12,
+      notaMinima: 10,
+      nota: 8.3,
+      desempeno: 'alto',
+      pendientesRevision: 2,
+    });
+  });
+
+  it('una calificable mal (9/12): reprueba con desempeño bueno', async () => {
+    const { services, intento } = await intentoAbierto();
+    const resultado = await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
+      intentoId: intento.intentoId,
+      respuestas: intento.preguntas.map((p) => respuesta093(p, p.tipo !== 'grupos')),
+    });
+    expect(resultado).toMatchObject({ aprobado: false, puntaje: 9, nota: 7.5, desempeno: 'bueno', intentosRestantes: 2 });
+  });
+
+  it('una respuesta que no encaja con su tipo → 400 y el intento sigue abierto', async () => {
+    const { services, intento } = await intentoAbierto();
+    const respuestas = intento.preguntas.map((p) => respuesta093(p, true));
+    respuestas[0] = { preguntaId: PREGUNTAS_093[0]?.id ?? '', opcionIds: [] };
+    await expect(
+      services.evaluacion.enviarRespuestas(SESION, intento.intentoId, { intentoId: intento.intentoId, respuestas }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('las preguntas sin calificar (1 y 7) quedan para la revisión del responsable', async () => {
+    const { services, intento, repos } = await intentoAbierto();
+    await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
+      intentoId: intento.intentoId,
+      respuestas: intento.preguntas.map((p) => respuesta093(p, true)),
+    });
+    const revision = await repos.evaluacion.listRespuestasParaRevision(TRABAJADOR.id, CURSO_093.id);
+    expect(revision.map((r) => r.preguntaId)).toEqual([uuid(101), uuid(107)]);
+    expect(revision[0]?.texto).toMatch(/2012/);
+    expect(revision[1]?.opciones).toEqual(['Opción 107.1', 'Opción 107.2']);
+  });
+
+  it('el detalle del panel trae esas respuestas para revisión', async () => {
+    const { services, intento } = await intentoAbierto();
+    await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
+      intentoId: intento.intentoId,
+      respuestas: intento.preguntas.map((p) => respuesta093(p, true)),
+    });
+    const admin = {
+      adminId: ADMIN.id,
+      email: ADMIN.email,
+      nombre: ADMIN.nombre,
+      empresaId: EMPRESA.id,
+      empresaNombre: EMPRESA.nombre,
+      codigoEmpresa: 'VOLADOR',
+    };
+    const detalle = await services.admin.detalle(admin, TRABAJADOR.id);
+    expect(detalle.revision.map((r) => r.enunciado)).toEqual(['SST-FOR-093 pregunta 1', 'SST-FOR-093 pregunta 7']);
+    expect(detalle.intentos[0]).toMatchObject({ puntaje: 10, total: 12, aprobado: true });
+  });
+
+  it('nota mínima inalcanzable (más que las calificables) → evaluación no disponible', async () => {
+    const reloj = relojEn('2026-12-06T15:00:00.000Z');
+    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [{ ...CURSO_093, notaMinima: 11 }], PREGUNTAS_093, PROGRAMA_MODULOS);
+    const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
+    await memoria.completarVideo(TRABAJADOR.id, CURSO_093.id);
+    await expect(services.evaluacion.iniciarIntento(SESION, CURSO_093.id)).rejects.toMatchObject({ status: 404, code: 'evaluacion_no_disponible' });
+  });
+});

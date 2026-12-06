@@ -7,6 +7,7 @@
  * En el navegador: `import type` de estos tipos (sin cargar zod).
  */
 import { z } from 'zod';
+import { DESEMPENOS, MAX_RESPUESTA_ABIERTA, TIPOS_PREGUNTA } from './reglas.ts';
 
 // ── Evaluación ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -17,11 +18,32 @@ export const OpcionPublicaSchema = z.object({
 });
 export type OpcionPublica = z.infer<typeof OpcionPublicaSchema>;
 
-/** Pregunta tal como la ve el trabajador. NUNCA incluye `es_correcta`. */
+/** Grupo de una pregunta `grupos`: el trabajador marca `seleccionar` opciones para él. */
+export const GrupoPreguntaSchema = z.object({
+  id: z.string().min(1).max(40),
+  titulo: z.string(),
+  seleccionar: z.number().int().min(1),
+});
+export type GrupoPregunta = z.infer<typeof GrupoPreguntaSchema>;
+
+/**
+ * Pregunta tal como la ve el trabajador. NUNCA incluye `es_correcta` ni el grupo de cada opción (en `grupos` cada
+ * grupo se elige entre todas las opciones: el servidor sabe a cuál pertenece cada una).
+ */
 export const PreguntaPublicaSchema = z.object({
   id: z.uuid(),
+  tipo: z.enum(TIPOS_PREGUNTA),
   enunciado: z.string(),
-  opciones: z.array(OpcionPublicaSchema).min(2),
+  /** Indicación corta debajo del enunciado (la del formato). */
+  ayuda: z.string().nullable(),
+  /** `multiple_n`: cuántas opciones elegir. */
+  seleccionar: z.number().int().min(1).nullable(),
+  /** `grupos`: los grupos en su orden. */
+  grupos: z.array(GrupoPreguntaSchema).nullable(),
+  /** `false`: se guarda pero no cuenta en la nota automática (la revisa el responsable SST). */
+  califica: z.boolean(),
+  /** Vacío en `abierta`. Barajadas, salvo las fijas ("Todas las anteriores", "No aplica") que van al final. */
+  opciones: z.array(OpcionPublicaSchema),
 });
 export type PreguntaPublica = z.infer<typeof PreguntaPublicaSchema>;
 
@@ -35,24 +57,40 @@ export const IntentoActivoSchema = z.object({
 });
 export type IntentoActivo = z.infer<typeof IntentoActivoSchema>;
 
-/** Respuestas de un intento: exactamente una opción por cada pregunta del intento. */
+/**
+ * Respuesta a una pregunta, según su tipo: `opcionIds` (unica: una; multiple_exacta: una o más; multiple_n:
+ * `seleccionar`), `grupos` ({grupoId: opcionIds}) o `texto` (abierta). El servidor valida que encaje con la pregunta.
+ */
+export const RespuestaPayloadSchema = z.object({
+  preguntaId: z.uuid(),
+  opcionIds: z.array(z.uuid()).max(30).optional(),
+  grupos: z.record(z.string().min(1).max(40), z.array(z.uuid()).max(30)).optional(),
+  texto: z.string().trim().max(MAX_RESPUESTA_ABIERTA).optional(),
+});
+export type RespuestaPayload = z.infer<typeof RespuestaPayloadSchema>;
+
+/** Respuestas de un intento: exactamente una por cada pregunta del intento. */
 export const EnviarRespuestasPayloadSchema = z.object({
   intentoId: z.uuid(),
-  respuestas: z
-    .array(z.object({ preguntaId: z.uuid(), opcionId: z.uuid() }))
-    .min(1, 'Responde todas las preguntas.')
-    .max(100),
+  respuestas: z.array(RespuestaPayloadSchema).min(1, 'Responde todas las preguntas.').max(100),
 });
 export type EnviarRespuestasPayload = z.infer<typeof EnviarRespuestasPayloadSchema>;
 
 /** Resultado calificado por el servidor. No revela cuáles respuestas eran las correctas. */
 export const ResultadoIntentoSchema = z.object({
   aprobado: z.boolean(),
-  /** Respuestas correctas. */
+  /** Respuestas correctas (solo cuentan las preguntas que se califican solas). */
   puntaje: z.number().int().min(0),
+  /** Preguntas del intento (incluye las que revisa el responsable). */
   total: z.number().int().min(1),
   /** Correctas necesarias para aprobar. */
   notaMinima: z.number().int().min(1),
+  /** Nota de 0 a 10 con un decimal: puntaje × 10 / total (SST-FOR-093: 0,83 por respuesta correcta). */
+  nota: z.number().min(0).max(10),
+  /** Escala del formato: insatisfactorio (0–7 de 12), bueno (8–9), alto desempeño (10–12). */
+  desempeno: z.enum(DESEMPENOS),
+  /** Preguntas guardadas que no se califican solas (las revisa el responsable SST). */
+  pendientesRevision: z.number().int().min(0),
   intentosRestantes: z.number().int().min(0),
   /** Código del certificado si con esta aprobación el programa quedó completo (si no, `null`). */
   certificadoCodigo: z.string().nullable(),

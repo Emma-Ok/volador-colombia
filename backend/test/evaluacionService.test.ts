@@ -70,25 +70,28 @@ describe('reglas puras', () => {
 
   it('calificación: cuenta las respuestas correctas', () => {
     const preguntas = PREGUNTAS.slice(0, 3);
-    const todas = preguntas.map((p, i) => ({ preguntaId: p.id, opcionId: uuid(i + 1, 1) }));
+    const r = (preguntaId: string, opcionId: string) => ({ preguntaId, opcionIds: [opcionId], grupos: null, texto: null });
+    const todas = preguntas.map((p, i) => r(p.id, uuid(i + 1, 1)));
     expect(calificar(preguntas, todas)).toBe(3);
-    expect(calificar(preguntas, [...todas.slice(0, 2), { preguntaId: uuid(3), opcionId: uuid(3, 4) }])).toBe(2);
-    expect(calificar(preguntas, preguntas.map((p, i) => ({ preguntaId: p.id, opcionId: uuid(i + 1, 2) })))).toBe(0);
+    expect(calificar(preguntas, [...todas.slice(0, 2), r(uuid(3), uuid(3, 4))])).toBe(2);
+    expect(calificar(preguntas, preguntas.map((p, i) => r(p.id, uuid(i + 1, 2))))).toBe(0);
   });
 
   it('respuestas: exactamente una por pregunta del intento y con opciones de esa pregunta', () => {
     const preguntas = PREGUNTAS.slice(0, 2);
     const ids = preguntas.map((p) => p.id);
-    const ok = [
-      { preguntaId: uuid(2), opcionId: uuid(2, 3) },
-      { preguntaId: uuid(1), opcionId: uuid(1, 1) },
-    ];
+    const r = (preguntaId: string, opcionId: string) => ({ preguntaId, opcionIds: [opcionId] });
+    const ok = [r(uuid(2), uuid(2, 3)), r(uuid(1), uuid(1, 1))];
+    const normal = (x: { preguntaId: string; opcionIds: string[] }) => ({ ...x, grupos: null, texto: null });
     // Se devuelven en el orden del intento.
-    expect(validarRespuestas(ids, preguntas, ok)).toEqual([ok[1], ok[0]]);
+    expect(validarRespuestas(ids, preguntas, ok)).toEqual([normal(ok[1]!), normal(ok[0]!)]);
     expect(validarRespuestas(ids, preguntas, ok.slice(0, 1))).toBeNull();
-    expect(validarRespuestas(ids, preguntas, [...ok, { preguntaId: uuid(1), opcionId: uuid(1, 2) }])).toBeNull();
-    expect(validarRespuestas(ids, preguntas, [ok[0]!, { preguntaId: uuid(3), opcionId: uuid(3, 1) }])).toBeNull();
-    expect(validarRespuestas(ids, preguntas, [ok[0]!, { preguntaId: uuid(1), opcionId: uuid(2, 1) }])).toBeNull();
+    expect(validarRespuestas(ids, preguntas, [...ok, r(uuid(1), uuid(1, 2))])).toBeNull();
+    expect(validarRespuestas(ids, preguntas, [ok[0]!, r(uuid(3), uuid(3, 1))])).toBeNull();
+    expect(validarRespuestas(ids, preguntas, [ok[0]!, r(uuid(1), uuid(2, 1))])).toBeNull();
+    // Opción única: dos opciones o ninguna no valen.
+    expect(validarRespuestas(ids, preguntas, [ok[0]!, { preguntaId: uuid(1), opcionIds: [uuid(1, 1), uuid(1, 2)] }])).toBeNull();
+    expect(validarRespuestas(ids, preguntas, [ok[0]!, { preguntaId: uuid(1), opcionIds: [] }])).toBeNull();
   });
 });
 
@@ -133,6 +136,9 @@ describe('evaluacionService', () => {
       puntaje: 8,
       total: 10,
       notaMinima: 8,
+      nota: 8,
+      desempeno: 'bueno',
+      pendientesRevision: 0,
       intentosRestantes: 2,
       certificadoCodigo: null,
       debeReverVideo: false,
@@ -156,6 +162,9 @@ describe('evaluacionService', () => {
       puntaje: 7,
       total: 10,
       notaMinima: 8,
+      nota: 7,
+      desempeno: 'bueno',
+      pendientesRevision: 0,
       intentosRestantes: 2,
       certificadoCodigo: null,
       debeReverVideo: false,

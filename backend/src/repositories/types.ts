@@ -2,8 +2,10 @@ import type {
   CategoriaPeligro,
   EstadoActividadValor,
   EstadoTrabajador,
+  GrupoPregunta,
   NivelPeligro,
   Programa,
+  TipoPregunta,
   TipoTrabajador,
 } from '@volador/shared';
 
@@ -47,6 +49,8 @@ export interface Curso {
   readonly maxIntentos: number;
   /** Paso 3 (identificación de peligros, Fase 3). */
   readonly requierePeligros: boolean;
+  /** Las preguntas salen en su `orden` (no al azar). */
+  readonly ordenFijo: boolean;
 }
 
 export interface RegistroProgreso {
@@ -74,13 +78,24 @@ export interface OpcionPregunta {
   readonly id: string;
   readonly texto: string;
   readonly esCorrecta: boolean;
+  /** `grupos`: id del grupo al que pertenece (NUNCA sale del backend: delataría la respuesta). */
+  readonly grupo?: string | null;
+  /** Queda al final aunque se barajen las demás ("Todas las anteriores", "No aplica"). */
+  readonly fija?: boolean;
 }
 
-/** Pregunta con sus opciones (incluye `esCorrecta`: NUNCA sale del backend). */
+/** Pregunta con sus opciones (incluye `esCorrecta`: NUNCA sale del backend). Opciones en su `orden`. */
 export interface PreguntaConOpciones {
   readonly id: string;
   readonly enunciado: string;
   readonly opciones: readonly OpcionPregunta[];
+  /** Por defecto `unica` (preguntas anteriores a 0009). */
+  readonly tipo?: TipoPregunta;
+  readonly ayuda?: string | null;
+  readonly seleccionar?: number | null;
+  readonly grupos?: readonly GrupoPregunta[] | null;
+  /** Por defecto `true`; `false` = se guarda pero la revisa el responsable SST. */
+  readonly califica?: boolean;
 }
 
 export interface Intento {
@@ -98,13 +113,35 @@ export interface Intento {
   readonly archivado: boolean;
 }
 
+/** Respuesta validada contra su pregunta (forma normalizada para guardar y calificar). */
 export interface RespuestaElegida {
   readonly preguntaId: string;
-  readonly opcionId: string;
+  /** Opciones marcadas (en `grupos`, todas las de los grupos). Vacío en `abierta`. */
+  readonly opcionIds: readonly string[];
+  /** `grupos`: opciones por grupo. */
+  readonly grupos: Readonly<Record<string, readonly string[]>> | null;
+  /** `abierta`: el texto. */
+  readonly texto: string | null;
+}
+
+export interface RespuestaCalificada extends RespuestaElegida {
+  /** `null` = no se califica sola (revisión del responsable SST). */
+  readonly correcta: boolean | null;
+}
+
+/** Respuesta a una pregunta sin calificación automática, para la revisión del responsable SST. */
+export interface RespuestaParaRevision {
+  readonly preguntaId: string;
+  readonly enunciado: string;
+  readonly orden: number | null;
+  readonly texto: string | null;
+  /** Textos de las opciones marcadas. */
+  readonly opciones: readonly string[];
+  readonly respondidaAt: string;
 }
 
 export interface CierreIntento {
-  readonly respuestas: readonly RespuestaElegida[];
+  readonly respuestas: readonly RespuestaCalificada[];
   readonly puntaje: number;
   readonly total: number;
   readonly aprobado: boolean;
@@ -417,6 +454,11 @@ export interface EvaluacionRepository {
   cerrarIntento(intentoId: string, cierre: CierreIntento): Promise<boolean>;
   /** Archiva los intentos vigentes (al agotarlos): dejan de contar para el límite. */
   archivarIntentos(trabajadorId: string, cursoId: string): Promise<void>;
+  /**
+   * Respuestas sin calificación automática (abiertas y las de `califica = false`) del último intento cerrado del
+   * trabajador en el curso, para la revisión del responsable SST.
+   */
+  listRespuestasParaRevision(trabajadorId: string, cursoId: string): Promise<RespuestaParaRevision[]>;
 }
 
 export interface CertificadosRepository {

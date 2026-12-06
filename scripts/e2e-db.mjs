@@ -47,7 +47,7 @@ const [empresa] = await rest(`empresas?select=id&codigo_acceso=eq.${EMPRESA}`);
 if (!empresa) throw new Error(`No existe la empresa ${EMPRESA}`);
 const [programa] = await rest(`programas?select=id&empresa_id=eq.${empresa.id}&activo=eq.true&order=created_at&limit=1`);
 if (!programa) throw new Error('La empresa no tiene un programa activo (migración 0005)');
-const actividades = await rest(`actividades?select=id,tipo,curso_id,secciones!inner(programa_id)&secciones.programa_id=eq.${programa.id}`);
+const actividades = await rest(`actividades?select=id,tipo,curso_id,config,secciones!inner(programa_id)&secciones.programa_id=eq.${programa.id}`);
 
 async function trabajador() {
   if (!/^\d{5,12}$/.test(cedula ?? '')) throw new Error('Falta la cédula');
@@ -81,7 +81,8 @@ if (comando === 'reiniciar') {
   console.log(JSON.stringify({ ok: true }));
 } else if (comando === 'videos') {
   const id = await trabajador();
-  const cursos = [...new Set(actividades.filter((a) => a.tipo === 'video').map((a) => a.curso_id))];
+  // Videos sueltos y el paso 1 de cada módulo (0008).
+  const cursos = [...new Set(actividades.filter((a) => a.tipo === 'video' || a.tipo === 'modulo').map((a) => a.curso_id))];
   const ahora = new Date().toISOString();
   for (const c of await rest(`cursos?select=id,duracion_seg&id=${enLista(cursos)}`)) {
     await rest('progreso_video?on_conflict=trabajador_id,curso_id', {
@@ -92,11 +93,12 @@ if (comando === 'reiniciar') {
   }
   console.log(JSON.stringify({ ok: true, videos: cursos.length }));
 } else if (comando === 'respuestas') {
-  const evaluacion = actividades.find((a) => a.tipo === 'evaluacion');
+  const evaluacion = actividades.find((a) => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config?.evaluacion === true));
   if (!evaluacion) throw new Error('El programa no tiene evaluación');
   const mapa = {};
-  for (const o of await rest(`opciones?select=texto,es_correcta,preguntas!inner(enunciado,curso_id)&preguntas.curso_id=eq.${evaluacion.curso_id}&es_correcta=eq.true`)) {
-    mapa[o.preguntas.enunciado] = o.texto;
+  for (const o of await rest(`opciones?select=texto,es_correcta,preguntas!inner(enunciado,curso_id,activa)&preguntas.curso_id=eq.${evaluacion.curso_id}&preguntas.activa=eq.true&es_correcta=eq.true`)) {
+    // Varias válidas (multiple_n, grupos, 0009): queda la primera.
+    mapa[o.preguntas.enunciado] ??= o.texto;
   }
   console.log(JSON.stringify(mapa));
 } else {

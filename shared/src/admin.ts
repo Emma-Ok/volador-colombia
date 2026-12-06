@@ -210,6 +210,21 @@ export const ActividadAdminSchema = z.object({
 });
 export type ActividadAdmin = z.infer<typeof ActividadAdminSchema>;
 
+/**
+ * Respuesta del último intento a una pregunta que no se califica sola (SST-FOR-093: la 1, abierta, y la 7, EPP
+ * según el cargo): la revisa el responsable SST.
+ */
+export const RespuestaRevisionSchema = z.object({
+  preguntaId: z.uuid(),
+  enunciado: z.string(),
+  /** Texto escrito (pregunta abierta) o `null`. */
+  texto: z.string().nullable(),
+  /** Opciones marcadas. */
+  opciones: z.array(z.string()),
+  respondidaAt: z.string(),
+});
+export type RespuestaRevision = z.infer<typeof RespuestaRevisionSchema>;
+
 export const TrabajadorDetalleSchema = z.object({
   trabajador: TrabajadorBasicoSchema,
   programa: ProgramaAdminSchema.nullable(),
@@ -226,6 +241,8 @@ export const TrabajadorDetalleSchema = z.object({
     })
     .nullable(),
   intentos: z.array(IntentoAdminSchema),
+  /** Respuestas para revisión del responsable (último intento cerrado). */
+  revision: z.array(RespuestaRevisionSchema),
   identificacion: IdentificacionResumenSchema.nullable(),
   certificado: CertificadoAdminSchema.nullable(),
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IntentoActivo, ResultadoIntento } from '@volador/shared';
 import { enviarRespuestas, iniciarIntento } from '@modules/sst/services/capacitacionApi';
 import { clearDraft, loadDraft, saveDraft } from '@modules/sst/services/evaluacionDraft';
+import { aPayload, alternar, limpiarRespuesta, type RespuestaUi } from '@modules/sst/lib/evaluacion';
 
 /** Pantallas de la evaluación (una cosa a la vez). */
 export type EvaluacionView =
@@ -10,8 +11,8 @@ export type EvaluacionView =
   | {
       readonly kind: 'answering';
       readonly intento: IntentoActivo;
-      /** preguntaId → opcionId elegida. */
-      readonly respuestas: Readonly<Record<string, string>>;
+      /** preguntaId → respuesta (opciones, grupos o texto). */
+      readonly respuestas: Readonly<Record<string, RespuestaUi>>;
       /** Índice de la pregunta en pantalla; `null` = resumen antes de enviar. */
       readonly indice: number | null;
       readonly restored: boolean;
@@ -32,11 +33,15 @@ export interface UseEvaluacionOptions {
 }
 
 /** Solo conserva respuestas que siguen siendo de este intento (el borrador puede ser viejo o estar alterado). */
-function respuestasValidas(intento: IntentoActivo, guardadas: Readonly<Record<string, string>>): Record<string, string> {
-  const validas: Record<string, string> = {};
+function respuestasValidas(
+  intento: IntentoActivo,
+  guardadas: Readonly<Record<string, RespuestaUi>>,
+): Record<string, RespuestaUi> {
+  const validas: Record<string, RespuestaUi> = {};
   for (const pregunta of intento.preguntas) {
-    const opcionId = guardadas[pregunta.id];
-    if (opcionId && pregunta.opciones.some((o) => o.id === opcionId)) validas[pregunta.id] = opcionId;
+    const guardada = guardadas[pregunta.id];
+    const limpia = guardada ? limpiarRespuesta(pregunta, guardada) : null;
+    if (limpia) validas[pregunta.id] = limpia;
   }
   return validas;
 }
@@ -98,9 +103,22 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     setView((actual) => (actual.kind === 'answering' && !actual.submitting ? cambio(actual) : actual));
   }, []);
 
+  /** Marca o desmarca una opción (en `grupos`, dentro de `grupoId`). */
   const elegir = useCallback(
-    (preguntaId: string, opcionId: string) =>
-      actualizar((v) => ({ ...v, respuestas: { ...v.respuestas, [preguntaId]: opcionId }, submitError: null })),
+    (preguntaId: string, opcionId: string, grupoId?: string) =>
+      actualizar((v) => {
+        const pregunta = v.intento.preguntas.find((p) => p.id === preguntaId);
+        if (!pregunta) return v;
+        const respuesta = alternar(pregunta, v.respuestas[preguntaId], opcionId, grupoId);
+        return { ...v, respuestas: { ...v.respuestas, [preguntaId]: respuesta }, submitError: null };
+      }),
+    [actualizar],
+  );
+
+  /** Pregunta abierta: el texto escrito. */
+  const escribir = useCallback(
+    (preguntaId: string, texto: string) =>
+      actualizar((v) => ({ ...v, respuestas: { ...v.respuestas, [preguntaId]: { texto } }, submitError: null })),
     [actualizar],
   );
 
@@ -112,7 +130,7 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     setView({ ...view, submitting: true, submitError: null });
     const result = await enviarRespuestas({
       intentoId: intento.intentoId,
-      respuestas: intento.preguntas.map((p) => ({ preguntaId: p.id, opcionId: respuestas[p.id] ?? '' })),
+      respuestas: intento.preguntas.map((p) => aPayload(p, respuestas[p.id])),
     });
     if (result.ok) {
       clearDraft(intento.intentoId);
@@ -134,5 +152,5 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     );
   }, [view, cargar, redirigir, hrefs.login, texts.submitError]);
 
-  return { view, cargar, elegir, irA, enviar };
+  return { view, cargar, elegir, escribir, irA, enviar };
 }
