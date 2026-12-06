@@ -13,7 +13,7 @@ export const privacidad = {
   /** Aviso corto en los formularios de ingreso. */
   avisoCorto: {
     texto:
-      'Al ingresar autorizas el tratamiento de tus datos personales (cédula, nombre, cargo y avance de la inducción) para gestionar el SG-SST de la empresa, según la Ley 1581 de 2012.',
+      'Al ingresar autorizas el tratamiento de tus datos personales (cédula, fecha de expedición, nombre, cargo y avance de la inducción) para gestionar el SG-SST de la empresa, según la Ley 1581 de 2012.',
     enlace: 'Política de tratamiento de datos',
   },
   footerLink: 'Privacidad',
@@ -27,12 +27,13 @@ export const privacidad = {
     {
       titulo: 'Datos que tratamos',
       items: [
-        'Trabajadores y contratistas: número de cédula, nombre, cargo, tipo de vinculación y empresa.',
+        'Trabajadores y contratistas: número de cédula, fecha de expedición de la cédula, nombre, cargo, tipo de vinculación y empresa.',
+        'La fecha de expedición se usa solo para verificar tu identidad al ingresar: no aparece en el certificado, en la página de verificación ni en las exportaciones del panel.',
         'Avance de la inducción: formatos marcados como firmados, porcentaje visto de los videos, intentos y respuestas de la evaluación, puntaje y fechas.',
         'Identificación de peligros: área, actividad, peligros reportados, nivel percibido, descripciones y controles sugeridos.',
-        'Certificado: copia de los datos anteriores al emitirlo y su código de verificación. La página pública de verificación muestra la cédula oculta (solo los últimos 4 dígitos).',
+        'Certificado: copia de tu nombre, cédula, cargo, tipo de vinculación, empresa y resultado al emitirlo, y su código de verificación. La página pública de verificación muestra la cédula oculta (solo los últimos 4 dígitos).',
         'Responsables SST (panel): correo electrónico, nombre y registro de las acciones realizadas en el panel.',
-        'Seguridad: identificadores de sesión cifrados (hash) y un resumen cifrado (hash) de la dirección IP de los ingresos fallidos, que se borra a las 24 horas.',
+        'Seguridad: identificadores de sesión cifrados (hash) y, de los ingresos fallidos, un resumen cifrado (hash) de la dirección IP y de la cédula probada junto con sus últimos 4 dígitos, que se borran a las 24 horas.',
       ],
     },
     {

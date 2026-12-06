@@ -1,0 +1,44 @@
+---
+import Container from '@core/ui/layout/Container.astro';
+import { Button } from '@core/ui/atoms/Button';
+import { Icon } from '@core/ui/icons/Icon';
+import { cn } from '@core/lib/cn';
+import { cardSurface } from '@core/ui/tokens';
+import type { ConfirmacionEnlace } from '@modules/admin/services/adminServer';
+import { adminContent } from '@modules/admin/data/admin.data';
+
+interface Props {
+  readonly resultado: ConfirmacionEnlace;
+}
+
+const { resultado } = Astro.props;
+const { confirmar: texts, routes } = adminContent;
+const aviso =
+  resultado.kind === 'blocked'
+    ? { title: texts.blockedTitle, message: texts.blockedMessage }
+    : resultado.kind === 'unavailable'
+      ? { title: texts.unavailableTitle, message: texts.unavailableMessage }
+      : { title: texts.invalidTitle, message: texts.invalidMessage };
+---
+
+<Container class="max-w-xl py-10 sm:py-16">
+  {
+    resultado.kind === 'ok' ? (
+      <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role="status" data-enlace-ok>
+        <h1 class="text-lg font-semibold text-zinc-900">{texts.title}</h1>
+        <Button href={routes.inicio} icon="arrow-right" iconPosition="end">{adminContent.meta.title}</Button>
+      </section>
+    ) : (
+      <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role="alert" data-enlace-error={resultado.kind}>
+        <span class="flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600">
+          <Icon name="alert" className="size-5" />
+        </span>
+        <div>
+          <h1 class="text-lg font-semibold text-zinc-900">{aviso.title}</h1>
+          <p class="mt-1 text-sm text-pretty text-zinc-600">{aviso.message}</p>
+        </div>
+        <Button href={routes.ingresar} icon="mail">{texts.newLink}</Button>
+      </section>
+    )
+  }
+</Container>

@@ -27,7 +27,7 @@ export function safeAdminNext(raw: string | null | undefined): string {
     const url = new URL(raw, base);
     if (url.origin !== base) return routes.inicio;
     const path = url.pathname;
-    if (path === routes.ingresar || (path !== routes.inicio && !path.startsWith(`${routes.inicio}/`))) return routes.inicio;
+    if (path === routes.ingresar || path.startsWith(routes.confirmar) || (path !== routes.inicio && !path.startsWith(`${routes.inicio}/`))) return routes.inicio;
     return `${path}${url.search}`;
   } catch {
     return routes.inicio;
@@ -147,7 +147,8 @@ export function isTrabajadorBasico(value: unknown): value is TrabajadorBasico {
     typeof value['cedula'] === 'string' &&
     typeof value['nombre'] === 'string' &&
     (value['cargo'] === null || typeof value['cargo'] === 'string') &&
-    (value['tipo'] === null || isOneOf(value['tipo'], TIPOS_TRABAJADOR))
+    (value['tipo'] === null || isOneOf(value['tipo'], TIPOS_TRABAJADOR)) &&
+    (value['fechaExpedicion'] === null || typeof value['fechaExpedicion'] === 'string')
   );
 }
 

@@ -3,6 +3,7 @@ import type { TrabajadorBasico } from '@volador/shared';
 import { TIPOS_TRABAJADOR, type TipoTrabajador } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
+import { DateSelects, isRealDate } from '@core/ui/molecules/DateSelects';
 import { focusRing } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { normalizarCedula, trabajadorHref } from '@modules/admin/lib/admin';
@@ -27,7 +28,13 @@ const inputClass = cn(
 
 const CEDULA = /^\d{5,15}$/;
 
-type Campo = 'cedula' | 'nombre' | 'tipo';
+type Campo = 'cedula' | 'nombre' | 'tipo' | 'fecha';
+
+/** `aaaa-mm-dd` de hoy (hora local): la fecha de expedición no puede ser futura. */
+function hoyIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 /** Formulario de trabajador (isla): validación en el cliente para guiar; la definitiva la hace el backend. */
 export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref, onCancel, onSaved }: TrabajadorFormProps) {
@@ -36,6 +43,9 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
   const [nombre, setNombre] = useState(inicial?.nombre ?? '');
   const [cargo, setCargo] = useState(inicial?.cargo ?? '');
   const [tipo, setTipo] = useState<TipoTrabajador | ''>(inicial?.tipo ?? '');
+  // Obligatoria: sin ella el trabajador no puede ingresar (segundo factor del login).
+  const [fecha, setFecha] = useState(inicial?.fechaExpedicion ?? '');
+  const [fechaMensaje, setFechaMensaje] = useState(texts.fechaIncompleta);
   const [invalidos, setInvalidos] = useState<ReadonlySet<Campo>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -47,12 +57,19 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
     if (!CEDULA.test(cedulaLimpia)) malos.add('cedula');
     if (nombre.trim() === '') malos.add('nombre');
     if (tipo === '') malos.add('tipo');
+    if (fecha === '') {
+      malos.add('fecha');
+      setFechaMensaje(texts.fechaIncompleta);
+    } else if (!isRealDate(fecha) || fecha > hoyIso()) {
+      malos.add('fecha');
+      setFechaMensaje(texts.fechaInvalida);
+    }
     setInvalidos(malos);
     if (malos.size > 0 || tipo === '') return;
 
     setGuardando(true);
     setError(null);
-    const datos = { cedula: cedulaLimpia, nombre: nombre.trim(), cargo: cargo.trim(), tipo };
+    const datos = { cedula: cedulaLimpia, nombre: nombre.trim(), cargo: cargo.trim(), tipo, fechaExpedicion: fecha };
     const result = inicial ? await editarTrabajador(inicial.id, datos) : await crearTrabajador(datos);
     if (result.ok) {
       if (onSaved) {
@@ -130,6 +147,25 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
         texts.cargoLabel,
         <input id={`${id}-cargo`} autoComplete="off" maxLength={120} value={cargo} onChange={(e) => setCargo(e.target.value)} className={inputClass} />,
       )}
+      <div className="flex flex-col gap-1.5">
+        <DateSelects
+          legend={texts.fechaLabel}
+          hint={texts.fechaHint}
+          value={fecha}
+          maxYear={new Date().getFullYear()}
+          onChange={(valor) => {
+            setFecha(valor);
+            if (invalidos.has('fecha')) setInvalidos(new Set([...invalidos].filter((c) => c !== 'fecha')));
+          }}
+          invalid={invalidos.has('fecha')}
+          errorId={`${id}-fecha-error`}
+        />
+        {invalidos.has('fecha') && (
+          <p id={`${id}-fecha-error`} className="text-xs font-medium text-red-700">
+            {fechaMensaje}
+          </p>
+        )}
+      </div>
       <fieldset className="flex flex-col gap-1.5" aria-describedby={invalidos.has('tipo') ? `${id}-tipo-error` : undefined}>
         <legend className="mb-1.5 text-sm font-medium text-zinc-900">{texts.tipoLabel}</legend>
         <div className="grid grid-cols-2 gap-2">

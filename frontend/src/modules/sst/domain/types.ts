@@ -414,6 +414,11 @@ export interface CapacitacionLoginTexts {
   readonly intro: string;
   readonly cedulaLabel: string;
   readonly cedulaHint: string;
+  /** Fecha de expedición (segundo factor): tres listas día / mes / año. */
+  readonly fechaLabel: string;
+  readonly fechaHint: string;
+  readonly fechaIncompleta: string;
+  readonly fechaInvalida: string;
   readonly codigoLabel: string;
   readonly codigoHint: string;
   /** Aviso cuando el código llegó por QR (`?empresa=`). `{codigo}` = código. */

@@ -3,7 +3,7 @@ import BaseLayout from '@core/layouts/BaseLayout.astro';
 import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { adminContent } from '@modules/admin/data/admin.data';
-import { ingresarAdminHref } from '@modules/admin/lib/admin';
+import { formatFecha, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { loadTrabajador } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
@@ -43,6 +43,14 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
             <div><dt class="text-xs text-zinc-500">{texts.cedula}</dt><dd class="font-mono text-zinc-900 tabular-nums">{d.trabajador.cedula}</dd></div>
             <div><dt class="text-xs text-zinc-500">{texts.cargo}</dt><dd class="text-zinc-900">{d.trabajador.cargo ?? texts.sinDato}</dd></div>
             <div><dt class="text-xs text-zinc-500">{texts.tipo}</dt><dd class="text-zinc-900">{d.trabajador.tipo ? tipos[d.trabajador.tipo] : texts.sinDato}</dd></div>
+            <div>
+              <dt class="text-xs text-zinc-500">{texts.fechaExpedicion}</dt>
+              {d.trabajador.fechaExpedicion ? (
+                <dd class="font-mono text-zinc-900 tabular-nums">{formatFecha(d.trabajador.fechaExpedicion)}</dd>
+              ) : (
+                <dd class="font-medium text-amber-800" data-sin-fecha>{texts.sinFecha}</dd>
+              )}
+            </div>
           </dl>
           {!d.curso && <p class="text-sm text-zinc-600">{texts.sinCurso}</p>}
         </header>

@@ -22,7 +22,10 @@ const inputClass = cn(
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODIGO = /^\d{6,10}$/;
 
-/** Ingreso del admin (isla): correo → código de un solo uso enviado por Supabase Auth → cookie `sst_admin`. */
+/**
+ * Ingreso del admin (isla): correo → Supabase Auth envía un enlace (y un código si la plantilla lo trae). El enlace
+ * se canjea en `/admin/auth/confirmar`; el código, aquí. Los dos crean la misma cookie `sst_admin`.
+ */
 export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
   const id = useId();
   const [paso, setPaso] = useState<'email' | 'codigo'>('email');
@@ -120,7 +123,8 @@ export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
     <form onSubmit={(e) => void verificar(e)} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold text-zinc-900">{texts.codeTitle}</h2>
-        <p className="text-sm text-pretty text-zinc-600">{formatTemplate(texts.codeSent, { email })}</p>
+        <p className="text-sm text-pretty text-zinc-700">{texts.codeSent}</p>
+        <p className="text-xs text-pretty text-zinc-500">{formatTemplate(texts.codeSentNote, { email })}</p>
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-codigo`} className="text-sm font-medium text-zinc-900">

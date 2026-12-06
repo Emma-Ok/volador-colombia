@@ -8,6 +8,8 @@ export interface AdminContent {
     readonly trabajadorBase: string;
     readonly nuevo: string;
     readonly peligros: string;
+    /** Destino del enlace del correo (`RUTA_CONFIRMAR_ENLACE_ADMIN`): se abre sin sesión. */
+    readonly confirmar: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: { readonly label: string; readonly resumen: string; readonly peligros: string };
@@ -17,6 +19,7 @@ export interface AdminContent {
     readonly sessionExpired: string;
   };
   readonly login: AdminLoginTexts;
+  readonly confirmar: AdminConfirmarTexts;
   readonly resumen: AdminResumenTexts;
   readonly lista: AdminListaTexts;
   readonly estados: Readonly<Record<EstadoTrabajador, string>>;
@@ -45,8 +48,10 @@ export interface AdminLoginTexts {
   readonly requestCode: string;
   readonly requesting: string;
   readonly codeTitle: string;
-  /** "Si {email} está autorizado, te enviamos un código." */
+  /** "Te enviamos un correo. Ábrelo y toca el enlace, o escribe el código si lo trae." */
   readonly codeSent: string;
+  /** "Solo llega si {email} está autorizado…" */
+  readonly codeSentNote: string;
   readonly codeLabel: string;
   readonly codeHint: string;
   readonly verify: string;
@@ -55,6 +60,18 @@ export interface AdminLoginTexts {
   readonly resend: string;
   readonly invalidEmail: string;
   readonly invalidCode: string;
+}
+
+/** `/admin/auth/confirmar`: canje del enlace del correo. */
+export interface AdminConfirmarTexts {
+  readonly title: string;
+  readonly invalidTitle: string;
+  readonly invalidMessage: string;
+  readonly blockedTitle: string;
+  readonly blockedMessage: string;
+  readonly unavailableTitle: string;
+  readonly unavailableMessage: string;
+  readonly newLink: string;
 }
 
 export interface AdminResumenTexts {
@@ -75,6 +92,9 @@ export interface AdminResumenTexts {
   readonly revocados: string;
   readonly exportCumplimiento: string;
   readonly exportPeligros: string;
+  /** Aviso de transición: "{n} trabajadores sin fecha de expedición…". */
+  readonly sinFechaUno: string;
+  readonly sinFechaVarios: string;
 }
 
 export interface AdminListaTexts {
@@ -101,6 +121,9 @@ export interface AdminListaTexts {
   readonly peligrosSi: string;
   readonly peligrosNo: string;
   readonly revocado: string;
+  /** Marca de quien no tiene fecha de expedición (no puede ingresar). */
+  readonly sinFecha: string;
+  readonly sinFechaTitulo: string;
   readonly vacio: string;
   readonly vacioFiltros: string;
   /** "{desde}–{hasta} de {total}". */
@@ -116,6 +139,8 @@ export interface AdminDetalleTexts {
   readonly cedula: string;
   readonly cargo: string;
   readonly tipo: string;
+  readonly fechaExpedicion: string;
+  readonly sinFecha: string;
   readonly sinDato: string;
   readonly timelineTitle: string;
   readonly actividadesTitle: string;
@@ -188,6 +213,10 @@ export interface AdminFormTexts {
   readonly cancelar: string;
   readonly requerido: string;
   readonly cedulaInvalida: string;
+  readonly fechaLabel: string;
+  readonly fechaHint: string;
+  readonly fechaIncompleta: string;
+  readonly fechaInvalida: string;
   readonly creado: string;
 }
 

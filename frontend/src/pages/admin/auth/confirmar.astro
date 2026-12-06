@@ -1,0 +1,25 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { confirmarEnlace } from '@modules/admin/services/adminServer';
+import ConfirmarEnlace from '@modules/admin/components/ConfirmarEnlace.astro';
+
+/**
+ * Destino del enlace del correo del admin (Supabase Auth → `?solicitud=<id>&code=<auth_code>`). El canje lo hace el
+ * backend; aquí solo se reenvía su cookie `sst_admin` y se va SIEMPRE a `/admin` (ruta fija: se ignora cualquier
+ * `next`/destino de la URL). Con un meta refresh y no un 303: la cookie es SameSite=Strict y un redirect dentro
+ * de la cadena que empezó en el correo no la enviaría.
+ */
+export const prerender = false;
+
+const { confirmar, routes } = adminContent;
+const resultado = await confirmarEnlace(Astro.request, Astro.url.searchParams.get('solicitud'), Astro.url.searchParams.get('code'));
+if (resultado.kind === 'ok') Astro.response.headers.append('Set-Cookie', resultado.setCookie);
+else Astro.response.status = resultado.kind === 'blocked' ? 429 : resultado.kind === 'unavailable' ? 503 : 401;
+// La URL lleva el código: no viaja como Referer a ningún lado.
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+---
+
+<BaseLayout title={confirmar.title} navItems={[]} noindex refreshTo={resultado.kind === 'ok' ? routes.inicio : undefined}>
+  <ConfirmarEnlace resultado={resultado} />
+</BaseLayout>

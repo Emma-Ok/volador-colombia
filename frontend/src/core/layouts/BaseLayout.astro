@@ -28,9 +28,25 @@ interface Props {
   readonly noindex?: boolean;
   /** Saludo de la sesión en el header (lo configura la capa de composición). */
   readonly account?: AccountMenuConfig | undefined;
+  /**
+   * Ruta interna a la que ir apenas cargue (`<meta http-equiv="refresh">`). La navegación la inicia esta página
+   * (mismo sitio), así que el navegador sí envía las cookies `SameSite=Strict` que se acaban de fijar.
+   */
+  readonly refreshTo?: string | undefined;
 }
 
-const { title, description = site.description, navItems = site.nav, module, layout = 'page', noindex: noindexPagina = false, account } = Astro.props;
+const {
+  title,
+  description = site.description,
+  navItems = site.nav,
+  module,
+  layout = 'page',
+  noindex: noindexPagina = false,
+  account,
+  refreshTo,
+} = Astro.props;
+// Solo rutas internas (`/algo`, nunca `//otro-sitio`).
+const refresh = refreshTo && refreshTo.startsWith('/') && !refreshTo.startsWith('//') ? refreshTo : undefined;
 // Fuera de producción (QA) ninguna página se indexa.
 const noindex = noindexPagina || !esProduccion(import.meta.env.PUBLIC_DEPLOY_ENV);
 const isApp = layout === 'app';
@@ -46,6 +62,7 @@ const section = module && !isApp ? sectionNavOf(module) : undefined;
     <meta name="theme-color" content={site.themeColor} />
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {refresh && <meta http-equiv="refresh" content={`0;url=${refresh}`} />}
     <meta name="generator" content={Astro.generator} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />

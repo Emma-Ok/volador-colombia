@@ -2,6 +2,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { privacidad } from '@core/config/privacidad';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
+import { DateSelects, isRealDate } from '@core/ui/molecules/DateSelects';
 import { focusRing } from '@core/ui/tokens';
 import type { CapacitacionLoginTexts } from '@modules/sst/domain/types';
 import { login } from '@modules/sst/services/capacitacionApi';
@@ -13,6 +14,8 @@ export interface LoginFormProps {
   readonly initialCodigo: string;
   /** A dónde ir después de ingresar (ruta interna ya validada). */
   readonly destination: string;
+  /** Año más reciente de la lista (lo calcula el servidor: mismo HTML en SSR e hidratación). */
+  readonly maxYear: number;
 }
 
 const inputClass = cn(
@@ -22,10 +25,15 @@ const inputClass = cn(
   focusRing,
 );
 
-/** Ingreso del trabajador: cédula + código de empresa. Sin contraseña; la sesión es una cookie httpOnly. */
-export function LoginForm({ texts, initialCodigo, destination }: LoginFormProps) {
+/**
+ * Ingreso del trabajador: cédula + fecha de expedición + código de empresa. Sin contraseña; la sesión es una
+ * cookie httpOnly. La fecha se compara en el servidor; aquí solo se guía (completa y existente).
+ */
+export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginFormProps) {
   const id = useId();
   const [cedula, setCedula] = useState('');
+  const [fecha, setFecha] = useState('');
+  const [fechaError, setFechaError] = useState<string | null>(null);
   const [codigo, setCodigo] = useState(initialCodigo);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -34,9 +42,12 @@ export function LoginForm({ texts, initialCodigo, destination }: LoginFormProps)
   const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
+    const problemaFecha = fecha === '' ? texts.fechaIncompleta : isRealDate(fecha) ? null : texts.fechaInvalida;
+    setFechaError(problemaFecha);
+    if (problemaFecha) return;
     setSubmitting(true);
     setError(null);
-    const result = await login({ cedula, codigoEmpresa: codigo });
+    const result = await login({ cedula, fechaExpedicion: fecha, codigoEmpresa: codigo });
     if (result.ok) {
       window.location.assign(destination);
       return;
@@ -68,6 +79,27 @@ export function LoginForm({ texts, initialCodigo, destination }: LoginFormProps)
         <p id={`${id}-cedula-hint`} className="text-xs text-zinc-500">
           {texts.cedulaHint}
         </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <DateSelects
+          legend={texts.fechaLabel}
+          hint={texts.fechaHint}
+          value={fecha}
+          maxYear={maxYear}
+          name="fechaExpedicion"
+          onChange={(valor) => {
+            setFecha(valor);
+            setFechaError(null);
+          }}
+          invalid={fechaError !== null || error !== null}
+          errorId={fechaError ? `${id}-fecha-error` : errorId}
+        />
+        {fechaError && (
+          <p id={`${id}-fecha-error`} className="text-xs font-medium text-red-700">
+            {fechaError}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-1.5">

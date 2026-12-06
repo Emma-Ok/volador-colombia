@@ -16,6 +16,7 @@ function esPanel(pathname: string): boolean {
  * - exige la sesión de admin (cookie `sst_admin`, validada por el backend en `/api/admin/me`): sin ella lleva a
  *   `/admin/ingresar?next=…`; con ella deja al admin en `Astro.locals.admin` para las páginas.
  * - `/admin/ingresar` con sesión vigente vuelve al panel.
+ * - `/admin/auth/confirmar` (destino del enlace del correo) se abre sin sesión: la crea. Sin Referer (lleva el código).
  *
  * `adminServer` (Service Binding, `cloudflare:workers`) se importa de forma dinámica: este middleware también se
  * carga en el entorno Node del prerender (`prerenderEnvironment: 'node'`), donde ese módulo no existe.
@@ -26,11 +27,14 @@ const panelAdmin = defineMiddleware(async (context, next) => {
 
   const { ADMIN_NO_STORE, loadAdminSesion } = await import('@modules/admin/services/adminServer');
   const ingreso = pathname === routes.ingresar || pathname === `${routes.ingresar}/`;
-  const conCookie = context.cookies.has(COOKIE_ADMIN);
+  const confirmar = pathname === routes.confirmar || pathname === `${routes.confirmar}/`;
+  const conCookie = context.cookies.has(COOKIE_ADMIN) && !confirmar;
   const sesion = conCookie ? await loadAdminSesion(context.request) : ({ kind: 'unauthenticated' } as const);
 
   let response: Response;
-  if (ingreso && sesion.kind === 'ok') {
+  if (confirmar) {
+    response = await next();
+  } else if (ingreso && sesion.kind === 'ok') {
     response = context.redirect(safeAdminNext(context.url.searchParams.get('next')));
   } else if (!ingreso && sesion.kind === 'unauthenticated') {
     response = context.redirect(ingresarAdminHref(`${pathname}${context.url.search}`));
@@ -41,7 +45,7 @@ const panelAdmin = defineMiddleware(async (context, next) => {
   }
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   response.headers.set('Cache-Control', ADMIN_NO_STORE);
-  response.headers.set('Referrer-Policy', 'same-origin');
+  response.headers.set('Referrer-Policy', confirmar ? 'no-referrer' : 'same-origin');
   return response;
 });
 

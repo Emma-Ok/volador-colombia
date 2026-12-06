@@ -7,7 +7,7 @@ import {
   ResumenAdminSchema,
   TrabajadorDetalleSchema,
 } from '@volador/shared';
-import { getFromApi } from '@core/api/apiBinding';
+import { getFromApi, postJsonToApi } from '@core/api/apiBinding';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
 
 /**
@@ -58,6 +58,36 @@ export const loadTrabajadores = (request: Request, filtros: FiltrosLista) =>
 export const loadTrabajador = (request: Request, id: string) => load(API_ADMIN.trabajador(id), request, TrabajadorDetalleSchema);
 
 export const loadConsolidadoPeligros = (request: Request) => load(API_ADMIN.peligros, request, ConsolidadoPeligrosSchema);
+
+export type ConfirmacionEnlace =
+  | { readonly kind: 'ok'; readonly setCookie: string }
+  | { readonly kind: 'invalid' }
+  | { readonly kind: 'blocked' }
+  | { readonly kind: 'unavailable' };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const AUTH_CODE = /^[A-Za-z0-9-]{8,128}$/;
+
+/**
+ * Canjea el enlace del correo (`?solicitud=<id>&code=<auth_code>`) en el backend. Sin `code` (Supabase redirige con
+ * `?error=…` cuando el enlace venció o ya se usó) o con una forma inválida → `invalid` sin llamar a la API. El
+ * código nunca se escribe en el log.
+ */
+export async function confirmarEnlace(request: Request, solicitud: string | null, code: string | null): Promise<ConfirmacionEnlace> {
+  if (!solicitud || !code || !UUID.test(solicitud) || !AUTH_CODE.test(code)) return { kind: 'invalid' };
+  let response: Response;
+  try {
+    response = await postJsonToApi(API_ADMIN.confirmarEnlace, { solicitud, code }, request);
+  } catch {
+    console.error('[admin] el backend no respondió al canjear el enlace');
+    return { kind: 'unavailable' };
+  }
+  const setCookie = response.headers.get('set-cookie');
+  if (response.ok && setCookie) return { kind: 'ok', setCookie };
+  if (response.status === 429) return { kind: 'blocked' };
+  if (response.status === 400 || response.status === 401) return { kind: 'invalid' };
+  return { kind: 'unavailable' };
+}
 
 /** El panel muestra datos personales: nunca en caché compartida. */
 export const ADMIN_NO_STORE = 'private, no-store';

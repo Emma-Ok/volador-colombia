@@ -1,3 +1,4 @@
+import { RUTA_CONFIRMAR_ENLACE_ADMIN } from '@volador/shared/reglas';
 import type { AdminContent } from '@modules/admin/domain/types';
 
 /**
@@ -11,6 +12,7 @@ export const adminContent = {
     trabajadorBase: '/admin/trabajadores',
     nuevo: '/admin/trabajadores/nuevo',
     peligros: '/admin/peligros',
+    confirmar: RUTA_CONFIRMAR_ENLACE_ADMIN,
   },
   meta: {
     title: 'Panel SST',
@@ -24,21 +26,33 @@ export const adminContent = {
   },
   login: {
     title: 'Panel del responsable SST',
-    intro: 'Ingresa con tu correo. Te enviaremos un código de un solo uso; no necesitas contraseña.',
+    intro: 'Ingresa con tu correo. Te enviaremos un enlace de un solo uso; no necesitas contraseña.',
     emailLabel: 'Correo electrónico',
     emailHint: 'El correo con el que te registró la empresa.',
-    requestCode: 'Enviar código',
+    requestCode: 'Enviar enlace',
     requesting: 'Enviando…',
     codeTitle: 'Revisa tu correo',
-    codeSent: 'Si {email} está autorizado, te enviamos un código. Puede tardar un minuto; revisa también el correo no deseado.',
-    codeLabel: 'Código',
+    codeSent: 'Te enviamos un correo. Ábrelo y toca el enlace, o escribe el código si lo trae.',
+    codeSentNote: 'Solo llega si {email} está autorizado. Puede tardar un minuto; revisa también el correo no deseado. El enlace vence en una hora.',
+    codeLabel: 'Código (si el correo lo trae)',
     codeHint: 'Escribe solo los números del correo.',
     verify: 'Ingresar',
     verifying: 'Verificando…',
     changeEmail: 'Usar otro correo',
-    resend: 'Enviar otro código',
+    resend: 'Enviar otro correo',
     invalidEmail: 'Escribe un correo válido.',
     invalidCode: 'Escribe el código de 6 a 10 dígitos.',
+  },
+  confirmar: {
+    title: 'Ingreso al panel',
+    invalidTitle: 'El enlace venció o ya se usó',
+    invalidMessage:
+      'Por seguridad, cada enlace sirve una sola vez y vence en una hora. Pide uno nuevo y ábrelo desde el correo más reciente.',
+    blockedTitle: 'Demasiados intentos',
+    blockedMessage: 'Por seguridad bloqueamos el ingreso con este correo durante 15 minutos. Después pide un enlace nuevo.',
+    unavailableTitle: 'No pudimos validar el enlace',
+    unavailableMessage: 'El servicio no respondió. Pide un enlace nuevo en unos minutos.',
+    newLink: 'Pedir un nuevo enlace',
   },
   resumen: {
     title: 'Cumplimiento',
@@ -57,6 +71,9 @@ export const adminContent = {
     revocados: '{n} revocados',
     exportCumplimiento: 'Exportar cumplimiento',
     exportPeligros: 'Exportar peligros',
+    sinFechaUno: '1 trabajador no tiene fecha de expedición registrada y no puede ingresar. Regístrala en su ficha (Editar datos).',
+    sinFechaVarios:
+      '{n} trabajadores no tienen fecha de expedición registrada y no pueden ingresar. Regístrala en su ficha (Editar datos) o importa un CSV con la columna fecha_expedicion.',
   },
   lista: {
     title: 'Trabajadores',
@@ -82,6 +99,8 @@ export const adminContent = {
     peligrosSi: 'Registrada',
     peligrosNo: 'Pendiente',
     revocado: 'Revocado',
+    sinFecha: 'Sin fecha',
+    sinFechaTitulo: 'Sin fecha de expedición: no puede ingresar',
     vacio: 'Aún no hay trabajadores. Créalos uno a uno o importa un CSV.',
     vacioFiltros: 'Ningún trabajador coincide con los filtros.',
     rango: '{desde}–{hasta} de {total}',
@@ -98,6 +117,8 @@ export const adminContent = {
     cedula: 'Cédula',
     cargo: 'Cargo',
     tipo: 'Tipo',
+    fechaExpedicion: 'Fecha de expedición',
+    sinFecha: 'No registrada: no puede ingresar',
     sinDato: 'Sin dato',
     timelineTitle: 'Video, evaluación y certificado',
     actividadesTitle: 'Actividades de la inducción',
@@ -154,7 +175,7 @@ export const adminContent = {
   },
   form: {
     nuevoTitle: 'Nuevo trabajador',
-    nuevoIntro: 'Con su cédula y el código de la empresa podrá ingresar a la capacitación.',
+    nuevoIntro: 'Con su cédula, la fecha de expedición y el código de la empresa podrá ingresar a la capacitación.',
     cedulaLabel: 'Cédula',
     cedulaHint: 'Solo números, sin puntos.',
     nombreLabel: 'Nombre completo',
@@ -166,15 +187,20 @@ export const adminContent = {
     cancelar: 'Cancelar',
     requerido: 'Este campo es obligatorio.',
     cedulaInvalida: 'Escribe la cédula solo con números (5 a 15 dígitos).',
+    fechaLabel: 'Fecha de expedición de la cédula',
+    fechaHint: 'Está en el reverso de la cédula. El trabajador la necesita para ingresar.',
+    fechaIncompleta: 'Elige el día, el mes y el año de expedición.',
+    fechaInvalida: 'Esa fecha no existe o es futura. Revísala.',
     creado: 'Trabajador creado.',
   },
   importar: {
     title: 'Importar trabajadores',
     intro:
-      'Sube un CSV con las columnas cedula, nombre, cargo y tipo (Trabajador o Contratista). Si la cédula ya existe, se actualizan sus datos.',
+      'Sube un CSV con las columnas cedula, nombre, cargo, tipo (Trabajador o Contratista) y fecha_expedicion (aaaa-mm-dd o dd/mm/aaaa). Si la cédula ya existe, se actualizan sus datos; una fecha vacía no borra la registrada.',
     plantilla: 'Descargar plantilla',
     plantillaNombre: 'plantilla-trabajadores.csv',
-    plantillaCsv: 'cedula;nombre;cargo;tipo\r\n1020304050;Ana María Gómez;Auxiliar de obra;Trabajador\r\n80123456;Luis Pérez;Electricista;Contratista\r\n',
+    plantillaCsv:
+      'cedula;nombre;cargo;tipo;fecha_expedicion\r\n1020304050;Ana María Gómez;Auxiliar de obra;Trabajador;14/02/2009\r\n80123456;Luis Pérez;Electricista;Contratista;2001-08-23\r\n',
     archivoLabel: 'Archivo CSV',
     archivoHint: 'Separado por punto y coma o coma, en UTF-8 (Excel: "CSV UTF-8"). Máximo 2000 filas.',
     importar: 'Importar',
@@ -190,7 +216,7 @@ export const adminContent = {
   },
   qr: {
     title: 'QR de acceso a la capacitación',
-    intro: 'Imprímelo en el frente de obra. Al escanearlo, el trabajador solo escribe su cédula.',
+    intro: 'Imprímelo en el frente de obra. Al escanearlo, el trabajador solo escribe su cédula y la fecha de expedición.',
     alt: 'Código QR de acceso a la capacitación',
     copiar: 'Copiar enlace',
     copiado: 'Enlace copiado.',

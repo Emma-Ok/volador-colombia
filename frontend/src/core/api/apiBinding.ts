@@ -21,6 +21,20 @@ export function getFromApi(path: string, from: Request): Promise<Response> {
   return env.API.fetch(new Request(new URL(path, from.url), { method: 'GET', headers }));
 }
 
+/**
+ * POST JSON interno a la API desde una página SSR, SIN la cookie del visitante (p. ej. canjear el enlace del correo
+ * del admin). La respuesta trae los `Set-Cookie` que la página debe reenviar.
+ */
+export function postJsonToApi(path: string, body: unknown, from: Request): Promise<Response> {
+  return env.API.fetch(
+    new Request(new URL(path, from.url), {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
 /** GET interno a una ruta pública de la API, SIN la cookie del visitante (p. ej. verificación de certificados). */
 export function getPublicFromApi(path: string, from: Request): Promise<Response> {
   return env.API.fetch(new Request(new URL(path, from.url), { method: 'GET', headers: { accept: 'application/json' } }));
