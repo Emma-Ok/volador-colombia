@@ -62,8 +62,16 @@ export function isDesktop(testInfo: TestInfo): boolean {
 
 // ── Recorrido /sst (necesita la API y la BD de dev) ────────────────────────────────────────────────────────────
 
-/** Trabajador de `supabase/seed.sql` (empresa VOLADOR). */
-export const TRABAJADOR = { cedula: '123456789', empresa: 'VOLADOR' } as const;
+/** Datos de ingreso del trabajador: cédula + fecha de expedición (`aaaa-mm-dd`) + código de empresa. */
+export interface DatosIngreso {
+  readonly cedula: string;
+  readonly fecha: string;
+  readonly empresa: string;
+}
+
+/** Trabajadores de `supabase/seed.sql` (empresa VOLADOR), con sus fechas de expedición ficticias. */
+export const TRABAJADOR = { cedula: '123456789', fecha: '2010-03-15', empresa: 'VOLADOR' } as const satisfies DatosIngreso;
+export const TRABAJADOR_MOVIL = { cedula: '1020300777', fecha: '2015-07-22', empresa: 'VOLADOR' } as const satisfies DatosIngreso;
 
 /**
  * El recorrido `/sst` lee la API (Service Binding → `volador-api` → Supabase). Con `astro preview` no hay binding:
@@ -86,19 +94,34 @@ export async function ocultarBarraDev(page: Page) {
   });
 }
 
-/** Llena y envía el formulario de ingreso (ya en `/sst/ingresar`), después de que la isla hidrate. */
-export async function enviarIngreso(page: Page, datos: { cedula: string; empresa: string } = TRABAJADOR): Promise<void> {
+/** Elige `aaaa-mm-dd` en las tres listas (día / mes / año) del grupo `legend`. */
+export async function elegirFecha(page: Page, legend: string, fecha: string): Promise<void> {
+  const [anio = '', mes = '', dia = ''] = fecha.split('-');
+  const grupo = page.getByRole('group', { name: legend });
+  await grupo.getByLabel('Día').selectOption(String(Number(dia)));
+  await grupo.getByLabel('Mes').selectOption(String(Number(mes)));
+  await grupo.getByLabel('Año').selectOption(anio);
+}
+
+/** Llena el formulario de ingreso (ya en `/sst/ingresar`, isla hidratada) y lo envía, sin esperar el resultado. */
+export async function llenarIngreso(page: Page, datos: DatosIngreso): Promise<void> {
   await expect(page.locator('astro-island:has(form)')).not.toHaveAttribute('ssr', { timeout: 30_000 });
   await page.getByLabel(capacitacion.login.cedulaLabel).fill(datos.cedula);
+  await elegirFecha(page, capacitacion.login.fechaLabel, datos.fecha);
   const codigo = page.getByLabel(capacitacion.login.codigoLabel);
   if ((await codigo.inputValue()) !== datos.empresa) await codigo.fill(datos.empresa);
   await page.getByRole('button', { name: capacitacion.login.submit }).click();
+}
+
+/** Llena y envía el formulario de ingreso y espera el recorrido. */
+export async function enviarIngreso(page: Page, datos: DatosIngreso = TRABAJADOR): Promise<void> {
+  await llenarIngreso(page, datos);
   await expect(page).toHaveURL(/\/sst\/(actividad\/|certificado)/, { timeout: 30_000 });
   await esperarPrograma(page);
 }
 
-/** Ingresa con cédula + código (formulario real) y espera el recorrido. */
-export async function ingresar(page: Page, path = '/sst', datos: { cedula: string; empresa: string } = TRABAJADOR): Promise<void> {
+/** Ingresa con cédula + fecha de expedición + código (formulario real) y espera el recorrido. */
+export async function ingresar(page: Page, path = '/sst', datos: DatosIngreso = TRABAJADOR): Promise<void> {
   await page.goto(path);
   await expect(page).toHaveURL(/\/sst\/ingresar/);
   await enviarIngreso(page, datos);

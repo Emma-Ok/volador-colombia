@@ -3,16 +3,19 @@
 // mismo contenedor de Playwright. Usa SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY de backend/.dev.vars (jamás se
 // imprimen). Nunca contra producción.
 //
-//   node scripts/e2e-db.mjs reiniciar 123456789   # avance en cero: formatos, videos, intentos, peligros, certificados, sesiones
+//   node scripts/e2e-db.mjs reiniciar 123456789 2010-03-15
+//       avance en cero (formatos, videos, intentos, peligros, certificados, sesiones), fallos de ingreso de esa
+//       cédula borrados (límite por cédula) y, si se da, la fecha de expedición restablecida (segundo factor)
 //   node scripts/e2e-db.mjs videos 123456789      # marca completos los videos del programa (acelera la prueba)
 //   node scripts/e2e-db.mjs respuestas            # JSON {enunciado: texto de la opción correcta} del curso evaluado
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EMPRESA = 'VOLADOR';
-const [comando, cedula] = process.argv.slice(2);
+const [comando, cedula, fecha] = process.argv.slice(2);
 
 function leerDevVars() {
   const vars = {};
@@ -68,6 +71,13 @@ if (comando === 'reiniciar') {
   await rest(`progreso_video?trabajador_id=eq.${id}`, { method: 'DELETE' });
   await rest(`progreso_actividad?trabajador_id=eq.${id}`, { method: 'DELETE' });
   await rest(`sesiones?trabajador_id=eq.${id}`, { method: 'DELETE' });
+  // Fallos de ingreso de esta cédula: el backend los identifica con HMAC-SHA256(service role, "login-cedula:<cédula>").
+  const cedulaHash = createHmac('sha256', KEY).update(`login-cedula:${cedula}`).digest('hex');
+  await rest(`login_eventos?cedula_hash=eq.${cedulaHash}`, { method: 'DELETE' });
+  if (fecha !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new Error('La fecha va como aaaa-mm-dd');
+    await rest(`trabajadores?id=eq.${id}`, { method: 'PATCH', body: { fecha_expedicion: fecha } });
+  }
   console.log(JSON.stringify({ ok: true }));
 } else if (comando === 'videos') {
   const id = await trabajador();
@@ -90,6 +100,6 @@ if (comando === 'reiniciar') {
   }
   console.log(JSON.stringify(mapa));
 } else {
-  console.error('Uso: node scripts/e2e-db.mjs reiniciar|videos <cedula> · respuestas');
+  console.error('Uso: node scripts/e2e-db.mjs reiniciar <cedula> [aaaa-mm-dd] · videos <cedula> · respuestas');
   process.exit(2);
 }

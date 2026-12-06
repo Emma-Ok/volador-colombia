@@ -81,4 +81,4 @@ const [admin] = await rest('admins?on_conflict=email', {
 });
 
 console.log(`✓ Admin ${admin.email} activo en ${empresa.nombre} (${codigoEmpresa}).`);
-console.log('  Ingreso: /admin/ingresar → código de 6 dígitos al correo.');
+console.log('  Ingreso: /admin/ingresar → correo con un enlace de un solo uso (o el código, si la plantilla lo trae).');

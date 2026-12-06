@@ -8,6 +8,7 @@ import { site } from '@core/config/site';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
 import {
   TRABAJADOR,
+  TRABAJADOR_MOVIL,
   activityNav,
   blockingViolations,
   capacitacion,
@@ -16,6 +17,7 @@ import {
   ingresar,
   isDesktop,
   labels,
+  llenarIngreso,
   leerPrograma,
   skipSinApi,
   stubExternalServices,
@@ -37,7 +39,6 @@ test.use({ reducedMotion: 'reduce' });
 
 const RAIZ = join(process.cwd(), '..');
 const CAPTURAS = join(RAIZ, 'tmp', 'programa');
-const TRABAJADOR_MOVIL = { cedula: '1020300777', empresa: TRABAJADOR.empresa } as const;
 
 function db(...args: string[]): string {
   return execFileSync('node', [join(RAIZ, 'scripts', 'e2e-db.mjs'), ...args], { encoding: 'utf8' });
@@ -98,7 +99,7 @@ test.describe('Recorrido completo (escritorio)', () => {
 
   test('de 0/12 al certificado: formatos, videos, evaluación, peligros y asistencias', async ({ page }) => {
     test.slow();
-    db('reiniciar', TRABAJADOR.cedula);
+    db('reiniciar', TRABAJADOR.cedula, TRABAJADOR.fecha);
 
     // 1. Inicio → "Abrir módulo" → ingresar → primera actividad.
     await page.goto('/');
@@ -236,14 +237,36 @@ test.describe('Recorrido completo (escritorio)', () => {
 });
 
 test.describe('Recorrido en el celular', () => {
+  // Todas usan al trabajador móvil y lo reinician (borra sus sesiones): una a la vez.
+  test.describe.configure({ mode: 'serial' });
+
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(isDesktop(testInfo), 'Drawer y barra fija: proyecto mobile');
     await skipSinApi(page);
     await stubExternalServices(page);
   });
 
+  test('fecha incorrecta y cédula inexistente dan el MISMO mensaje; con la fecha correcta entra', async ({ page }) => {
+    db('reiniciar', TRABAJADOR_MOVIL.cedula, TRABAJADOR_MOVIL.fecha);
+    const mensaje = 'Los datos no coinciden. Revisa tu cédula y la fecha de expedición.';
+    await page.goto('/sst/ingresar?empresa=VOLADOR');
+    await expect(page.getByText(capacitacion.login.fechaHint)).toBeVisible();
+
+    await llenarIngreso(page, { ...TRABAJADOR_MOVIL, fecha: '2015-07-23' });
+    await expect(page.getByRole('alert')).toHaveText(mensaje);
+    await expect(page).toHaveURL(/\/sst\/ingresar/);
+
+    await llenarIngreso(page, { ...TRABAJADOR_MOVIL, cedula: '999000111' });
+    await expect(page.getByRole('alert')).toHaveText(mensaje);
+
+    await llenarIngreso(page, TRABAJADOR_MOVIL);
+    await expect(page).toHaveURL(/\/sst\/(actividad\/|certificado)/, { timeout: 30_000 });
+    // Deja la cédula sin fallos registrados para las demás pruebas.
+    db('reiniciar', TRABAJADOR_MOVIL.cedula, TRABAJADOR_MOVIL.fecha);
+  });
+
   test('barra de progreso siempre visible, panel lateral en drawer y "Continuar" en la barra inferior', async ({ page }) => {
-    db('reiniciar', TRABAJADOR_MOVIL.cedula);
+    db('reiniciar', TRABAJADOR_MOVIL.cedula, TRABAJADOR_MOVIL.fecha);
     await ingresar(page, '/sst', TRABAJADOR_MOVIL);
     const pt = await leerPrograma(page);
     await expectContador(page, 0, pt.progreso.total);
@@ -295,6 +318,6 @@ test.describe('Recorrido en el celular', () => {
     expect(boton && boton.x + boton.width <= clientWidth).toBe(true);
     await captura(page, 'movil-5-bloqueada');
 
-    db('reiniciar', TRABAJADOR_MOVIL.cedula);
+    db('reiniciar', TRABAJADOR_MOVIL.cedula, TRABAJADOR_MOVIL.fecha);
   });
 });
