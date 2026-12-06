@@ -1,36 +1,78 @@
-# Volador Colombia — portal y capacitaciones obligatorias
+# Volador Colombia — portal e inducción SG-SST
 
 Monorepo (pnpm workspaces) desplegado en Cloudflare Workers:
 
 | Workspace | Qué es |
 | --- | --- |
-| [`frontend/`](frontend/README.md) | Portal Astro 7 + React 19 (Worker `volador-colombia`). Inducción SG-SST, biblioteca, reportes y la capacitación del trabajador. |
+| [`frontend/`](frontend/README.md) | Portal Astro 7 + React 19 (Worker `volador-colombia`). Inducción SG-SST (recorrido con sesión hasta el certificado), biblioteca y reportes. |
 | `backend/` | API (Worker `volador-api`): Hono + zod + Supabase. Sin URL pública: solo se llama por el Service Binding `API` del frontend. |
 | `shared/` | `@volador/shared`: contratos TypeScript y esquemas zod compartidos. |
 | `supabase/` | Migraciones SQL (`migrations/NNNN_*.sql`) y datos de prueba (`seed.sql`). |
+| [`docs/`](docs/README.md) | **Documentación**: qué se construyó, cómo probarlo, guía del trabajador y guía del responsable SST. |
 
 ```
 navegador ──► volador-colombia (Astro)  ── /api/* ──► Service Binding API ──► volador-api (Hono) ──► Supabase (Postgres)
               páginas estáticas + SSR                                         service role (solo aquí)
 ```
 
-## Capacitación del trabajador (Fases 1 y 2)
+## Inducción del trabajador: un solo recorrido en `/sst`
 
-1. El trabajador escanea el QR → `/sst/capacitacion/ingresar?empresa=VOLADOR` e ingresa su cédula.
-2. Ve el video del curso: no puede adelantar ni cambiar la velocidad; puede retroceder y reanuda donde quedó.
-3. Cada 10 s de reproducción real (y al pausar, terminar u ocultar la página) el reproductor reporta los segundos
-   vistos; el servidor valida (anti-trampa) y calcula el %.
-4. Al alcanzar el mínimo (95 %) se habilita el paso 2: evaluación de 10 preguntas elegidas al azar (aprueba con 8,
-   máx. 3 intentos; al agotarlos debe volver a ver el video y recibe 3 intentos nuevos). Califica el servidor.
-5. Paso 3 (identificación de peligros) "No aplica / Próximamente" (Fase 3; `cursos.requiere_peligros = false`).
-6. Paso 4: certificado PDF automático (A4 horizontal) con QR a `/verificar/<codigo>`, página pública sin login.
+La inducción SG-SST del Proyecto Cobrasco es un **programa de 12 actividades** en la base de datos (migración
+`0005`), en tres secciones, y el avance lo calcula el servidor:
+
+| Sección | Actividades | Cómo se completa |
+| --- | --- | --- |
+| Formatos | 4 formatos (TH-FOR-011, SST-FOR-093, SST-FOR-011, SST-FOR-057) | Descargar, diligenciar y **"Marcar como firmado"** (se guarda en el servidor) |
+| Capacitación | 3 videos con seguimiento + reporte de actos y condiciones inseguras | Videos: solos al ver el 95 % (anti-trampa). Peligros: al registrar la identificación GTC 45 (se desbloquea al aprobar la evaluación) |
+| Evaluación | Evaluación + 3 registros de asistencia | Evaluación: al aprobar (10 preguntas al azar, aprueba con 8, máx. 3 intentos; se desbloquea con el video de inducción). Asistencias: solas al completar su actividad de origen |
+
+1. Inicio → **Abrir módulo** → `/sst`. Sin sesión pide cédula + código de empresa (`/sst/ingresar`; el QR trae
+   `?empresa=VOLADOR`) y vuelve al recorrido. El header saluda "Hola, {nombre} · Salir" (y "Panel SST" si además
+   hay sesión de admin).
+2. Panel lateral (en el celular, un drawer con la barra de progreso siempre visible): avance N/12 y %, accesos a
+   Reportar riesgo y Biblioteca, y cada sección con sus actividades (completada ✓, siguiente, bloqueada con candado
+   y el motivo "Primero completa «…»").
+3. Cada actividad tiene su página `/sst/actividad/<id>` con el panel según el tipo (formato, reproductor, evaluación,
+   identificación de peligros o asistencia), Anterior/Siguiente y "Continuar: {siguiente}".
+4. Al llegar a 12/12 se emite el **certificado** (uno por trabajador y programa): entrada final "Certificado"
+   (`/sst/certificado`) con vista previa y descarga del PDF (A4 horizontal) y QR a `/verificar/<codigo>`, página
+   pública sin login (muestra "Revocado" y la fecha si el responsable SST lo revocó).
+
+Las rutas anteriores `/sst/capacitacion/**` (incluidos los QR impresos con `/sst/capacitacion/ingresar?empresa=…`)
+redirigen con 301 al recorrido, conservando la query.
+
+## Panel del responsable SST (Fase 3)
+
+`/admin` (fuera de `/sst`, noindex, cookie propia `sst_admin` de 8 h): resumen de cumplimiento del programa, lista
+con búsqueda, filtros, paginación y avance N/12 por trabajador, detalle por trabajador (actividades una a una, línea
+de tiempo de video/evaluación/peligros/certificado, editar, reiniciar = reinducción, PDF, revocar),
+alta individual, importación CSV (`cedula;nombre;cargo;tipo`, reporte de errores por fila), exportaciones CSV
+(cumplimiento con una columna por actividad, y peligros: UTF-8 con BOM y `;`), consolidado de peligros y QR de acceso de los trabajadores. Todo se
+filtra por la empresa del admin y las acciones quedan en `audit_log`.
+
+**Ingreso:** correo → código de un solo uso de **Supabase Auth** (`signInWithOtp` desde el backend; límite de 5
+solicitudes y 5 códigos fallidos por correo cada 15 min). En Supabase → Authentication → Email Templates, las
+plantillas **Magic Link** y **Confirm signup** deben incluir `{{ .Token }}` (el código); el largo del código se
+configura en Authentication → Providers → Email (este proyecto usa 8 dígitos; el panel acepta de 6 a 10). El SMTP
+por defecto de Supabase solo envía a miembros del equipo y con un límite bajo: en producción configura un SMTP propio.
+
+**Dar de alta un admin** (la tabla `admins` no tiene grants para `anon`/`authenticated`; lo hace la service role):
+
+```sh
+# Admin de prueba: ADMIN_SEED_EMAIL de backend/.dev.vars, empresa VOLADOR
+pnpm admin:crear
+# Otro admin u otra empresa (idempotente: si el correo existe, lo reasigna y lo activa)
+pnpm admin:crear -- --email sst@empresa.co --empresa ACME --nombre "Laura Gómez"
+```
+
+Para desactivarlo: `update public.admins set activo = false where email = '…';` (sus sesiones dejan de valer).
 
 ## Requisitos
 
 - Node ≥ 22.23.4 y pnpm (versión fijada en `packageManager`; `corepack enable` la activa. Desde Node 25 Corepack
   no viene incluido: `npm install -g corepack` una vez).
-- `backend/.dev.vars` con `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `PUBLIC_SITE_URL=http://localhost:4321`
-  (copia `backend/.dev.vars.example`).
+- `backend/.dev.vars` con `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PUBLIC_SITE_URL=http://localhost:4321` y
+  `ADMIN_SEED_EMAIL` (correo del admin de prueba, solo lo usa `pnpm admin:crear`) — copia `backend/.dev.vars.example`.
   La clave es la **secret key** del proyecto (`sb_secret_…`) o la `service_role` (JWT `eyJ…`), de
   Supabase → Project Settings → API Keys. No es la contraseña de la base de datos.
 
@@ -43,6 +85,11 @@ pnpm -r check         # tsc (shared, backend) + astro check
 pnpm -r build         # backend (wrangler --dry-run) + frontend (astro build)
 pnpm test             # pruebas unitarias del backend (vitest)
 pnpm test:e2e:docker  # e2e del frontend en un contenedor efímero de Playwright (docker run --rm)
+# Recorrido /sst de punta a punta (necesita la API y la BD de dev: con `pnpm dev` o el contenedor volador-dev arriba)
+PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker programa document-access
+pnpm admin:crear      # alta de un admin del panel (ver arriba)
+pnpm docs:capturas    # regenera las capturas de docs/img (app corriendo; deja la BD de dev limpia)
+pnpm docs:verificar   # revisa enlaces, imágenes y diagramas Mermaid de docs/
 pnpm deploy:api       # despliega volador-api
 pnpm deploy:web       # despliega volador-colombia (después de la API)
 ```
@@ -80,5 +127,7 @@ Despliegue continuo desde Git (Workers Builds, un proyecto por Worker):
 
 Las migraciones se aplican con el MCP de Supabase y se guardan en `supabase/migrations/` (ver `CLAUDE.md`).
 Todas las tablas tienen RLS sin políticas: solo la service role del backend las lee y escribe.
-Datos de prueba: empresa `VOLADOR`, trabajador con cédula `123456789` y el curso
-"Tu trabajo tiene riesgos." (`supabase/seed.sql`).
+Datos de prueba: empresa `VOLADOR`, trabajadores con cédula `123456789` y `1020300777`, el curso
+"Tu trabajo tiene riesgos." con `requiere_peligros = true`, el programa "Inducción SG-SST · Proyecto Cobrasco" con
+sus 12 actividades (`supabase/seed.sql`, mismo bloque que la migración `0005`) y el catálogo GTC 45 (31 peligros en
+7 categorías, en la migración `0004`).

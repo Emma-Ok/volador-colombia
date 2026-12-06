@@ -3,26 +3,29 @@
 > Workspace `@volador/frontend` del monorepo. Instalación, `pnpm dev`, backend (`volador-api`), base de datos y
 > despliegue completo: [`../README.md`](../README.md). Los comandos se ejecutan desde la **raíz** del repositorio.
 
-Portal web modular (Astro 7 + islas React 19 + Tailwind CSS v4). Fase 1: módulo **SG-SST**
-(inducción del Proyecto Cobrasco y canal de reporte de actos y condiciones inseguras).
+Portal web modular (Astro 7 + islas React 19 + Tailwind CSS v4). Módulo **SG-SST**: inducción del Proyecto
+Cobrasco (recorrido con sesión, medido en el servidor, hasta el certificado), biblioteca de capacitaciones y canal
+de reporte de actos y condiciones inseguras.
 
 Interfaz: primitivas de [shadcn/ui](https://ui.shadcn.com) (Radix) en `src/core/ui/primitives`, iconos
 lucide-react, tipografías Geist y Geist Mono (`@fontsource-variable`), paleta zinc con el verde Volador
 (`#234a3a`) como acento. Micro-interacciones: motion, auto-animate, sonner (toasts), vaul (drawers) y
-canvas-confetti (una ráfaga al completar la inducción). Todo respeta `prefers-reduced-motion`.
+canvas-confetti (una ráfaga cuando el certificado queda disponible). Todo respeta `prefers-reduced-motion`.
 
 ## Rutas
 
 | Ruta | Contenido |
 | --- | --- |
 | `/` | Inicio con la grilla de módulos (SG-SST activo; los demás, próximamente) |
-| `/sst` | Inducción SG-SST como asistente guiado (pasos `#formatos`, `#capacitacion`, `#evaluacion` y `#resumen`), con progreso guardado en el dispositivo |
+| `/sst` | Entrada de la inducción: sin sesión → `/sst/ingresar` (conserva `?empresa=`); con sesión → siguiente actividad o certificado |
+| `/sst/ingresar` | Ingreso del trabajador (cédula + código de empresa; el QR trae `?empresa=CODIGO`; `?next=` vuelve a la página pedida) |
+| `/sst/actividad/<id>` | Una actividad del programa: panel lateral (secciones, N/12, candados) + detalle según el tipo (formato, video, evaluación, peligros, asistencia) + Anterior/Siguiente y "Continuar" |
+| `/sst/certificado` | Entrada final: vista previa y descarga del certificado (o lo que falta para obtenerlo) |
 | `/sst/capacitaciones` | Biblioteca de capacitaciones (presentaciones y videos, solo consulta) |
 | `/sst/reportes` | Canal de reporte: botón "Reportar ahora", QR (tarjeta en escritorio, drawer en móvil) y conceptos clave |
-| `/sst/capacitacion/ingresar` | Ingreso del trabajador (cédula + código de empresa; el QR trae `?empresa=CODIGO`) |
-| `/sst/capacitacion` | Lleva al primer curso activo de la empresa (o a ingresar si no hay sesión) |
-| `/sst/capacitacion/<cursoId>` | Paso 1: video con seguimiento de % visto (sin adelantar); pasos 2–4 bloqueados |
-| `/sst/capacitacion/<cursoId>/evaluacion` | Paso 2: "Próximamente" (solo con el video completado) |
+| `/sst/capacitacion/**` | Rutas anteriores: 301 a `/sst/ingresar`, `/sst/certificado` o `/sst` (conservan la query) |
+| `/verificar/<codigo>` | Verificación pública de un certificado (sin login) |
+| `/admin/**` | Panel del responsable SST (noindex) |
 | `/api/*` | Proxy al Worker `volador-api` (mismo origen) |
 
 ## Desarrollo local (Node ≥ 22.23.4 y pnpm workspaces)
@@ -44,7 +47,8 @@ pnpm --filter frontend preview # build de producción servido por workerd (sin b
 ## Con Docker Desktop
 
 La imagen sirve con nginx **solo la parte estática** del sitio (`dist/client`: inicio, inducción, biblioteca,
-reportes). La capacitación con sesión (`/sst/capacitacion/**`) y `/api/*` necesitan los Workers: usa `pnpm dev`.
+reportes). El recorrido con sesión (`/sst`, `/sst/actividad/**`, `/sst/certificado`), `/admin` y `/api/*` necesitan
+los Workers: usa `pnpm dev`.
 El backend no va en Docker. La imagen instala solo `frontend` y `shared` (`pnpm install --frozen-lockfile --filter frontend...`).
 El contexto de build es la raíz del monorepo (lockfile y workspace `shared/`).
 
@@ -108,10 +112,15 @@ Sin permisos de administrador, la misma suite corre en la imagen oficial de Play
 ```sh
 pnpm test:e2e:docker                 # desde la raíz: suite completa (build + preview dentro del contenedor)
 pnpm test:e2e:docker hub reportes    # solo esas specs
+# Recorrido /sst con sesión (API + BD de dev): contra `pnpm dev`, con la red del equipo
+PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker programa document-access
 ```
 
-Las capturas para revisión humana (cada página, cada paso de la inducción, la tarea abierta, el resumen final,
-el visor de capacitaciones y, en móvil, el drawer del QR) quedan en `tests/e2e/__screenshots__/<proyecto>/`
+`programa.spec.ts` recorre de 0/12 al certificado (escritorio) y el drawer móvil; deja capturas en `../tmp/programa/`
+y usa `scripts/e2e-db.mjs` para reiniciar a los trabajadores de prueba y marcar los videos completos. Con
+`astro preview` (sin API) esas specs se omiten.
+
+Las capturas para revisión humana de las páginas estáticas (inicio, reportes, capacitaciones, el visor y el QR) quedan en `tests/e2e/__screenshots__/<proyecto>/`
 (`screenshots.spec.ts` las **sobrescribe**).
 Nota: el `webServer` usa `astro preview --ignore-lock` porque Astro 7 pasa `preview` a segundo plano cuando
 detecta un agente de IA, y Playwright necesita el proceso en primer plano.
@@ -121,15 +130,16 @@ detecta un agente de IA, y Playwright necesita el proceso en primer plano.
 Todo el contenido de negocio vive en `src/modules/sst/data/`; los componentes no contienen textos, URLs ni
 códigos de formato.
 
-- `cobrasco.data.ts`: inducción (pasos, nombres cortos y anclas, actividades, textos del asistente, ficha técnica
-  por defecto en `metaDefaults`). El correo del área de SST para el resumen final está pendiente
-  (`TODO(datos): contactEmail`).
+- Las **actividades de la inducción** (formatos, videos, evaluación, peligros, asistencias) viven en la base de datos
+  (`programas`, `secciones`, `actividades`; ver `../supabase/migrations/0005_programa_actividades.sql`).
+- `induccion.data.ts`: textos del recorrido (panel lateral, estados, candados, "Continuar", toasts) y ficha técnica
+  por defecto (`metaDefaults`).
+- `capacitacion.data.ts`: ingreso, reproductor, evaluación, identificación de peligros, certificado y rutas.
 - `reports.data.ts`: canal de reportes (URL del formulario, QR, pasos de "¿Cómo funciona el reporte?" y el aviso
   mientras el canal está en configuración).
 - `trainings.data.ts`: biblioteca de capacitaciones (categorías y recursos).
-- `media.data.ts`: URLs compartidas (presentación de Canva y videos de Drive). La inducción y la biblioteca leen
-  de aquí, así que un ID de video se cambia en un solo lugar.
-- `navigation.data.ts`: pestañas del módulo y accesos rápidos.
+- `media.data.ts`: URLs compartidas (visor de Office de los formatos, presentación de Canva y videos de Drive).
+- `navigation.data.ts`: pestañas del módulo, accesos rápidos, cifras del inicio y saludo del header.
 - `concepts.data.ts`: conceptos clave del canal de reportes (peligro, riesgo, condiciones y actos inseguros).
 
 - PDF de formatos: `public/docs/<CODIGO>.pdf` (ver `public/docs/README.md`).
@@ -143,8 +153,8 @@ códigos de formato.
 ```
 src/
   pages/api/[...path].ts  # proxy /api/* → Worker volador-api (Service Binding `API`)
-  pages/sst/capacitacion/ # ingreso del trabajador y video con seguimiento (SSR, con sesión)
-  core/               # núcleo transversal (diseño, layout, persistencia, registro de módulos)
+  pages/sst/          # recorrido con sesión (index, ingresar, actividad/[id], certificado; SSR) + páginas estáticas
+  core/               # núcleo transversal (diseño, layout, navegación, registro de módulos)
   modules/sst/        # módulo SG-SST (dominio, datos, servicios, componentes)
   modules.config.ts   # único punto que une core + módulos
   pages/              # rutas finas: solo composición
