@@ -29,17 +29,19 @@ curso as (
   returning id
 )
 -- Trabajadores ficticios de la demo.
-insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo)
-select empresa.id, t.cedula, t.nombre, t.cargo, t.tipo
+-- Fechas de expedición FICTICIAS (segundo factor del login, migración 0007; documentadas en docs/02-como-probarlo.md).
+insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo, fecha_expedicion)
+select empresa.id, t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion::date
 from empresa
 cross join (
   values
-    ('1000000001', 'Ana Demo Pérez', 'Auxiliar de obra', 'Trabajador'),
-    ('1000000002', 'Bruno Demo Gómez', 'Oficial de construcción', 'Trabajador'),
-    ('1000000003', 'Carla Demo Ruiz', 'Electricista', 'Contratista')
-) as t (cedula, nombre, cargo, tipo)
+    ('1000000001', 'Ana Demo Pérez', 'Auxiliar de obra', 'Trabajador', '2012-01-10'),
+    ('1000000002', 'Bruno Demo Gómez', 'Oficial de construcción', 'Trabajador', '2014-05-20'),
+    ('1000000003', 'Carla Demo Ruiz', 'Electricista', 'Contratista', '2016-09-30')
+) as t (cedula, nombre, cargo, tipo, fecha_expedicion)
 on conflict (empresa_id, cedula) do update
-  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo;
+  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
+      fecha_expedicion = excluded.fecha_expedicion;
 
 -- ── Evaluación (paso 2): 20 preguntas DE EJEMPLO de inducción SST ─────────────────────────────────────────────
 -- Cada intento toma 10 al azar (`cursos.preguntas_por_intento`) y aprueba con 8 (`nota_minima`), máx. 3 intentos.

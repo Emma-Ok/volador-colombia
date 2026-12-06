@@ -28,16 +28,18 @@ curso as (
 )
 -- Dos trabajadores: el principal (aprueba y obtiene el certificado; nombre y cargo con tildes y ñ para revisar
 -- el PDF) y uno para probar los intentos agotados (reprobar 3 veces reinicia el video).
-insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo)
-select empresa.id, t.cedula, t.nombre, t.cargo, t.tipo
+-- Fechas de expedición FICTICIAS (segundo factor del login, migración 0007; documentadas en docs/02-como-probarlo.md).
+insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo, fecha_expedicion)
+select empresa.id, t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion::date
 from empresa
 cross join (
   values
-    ('123456789',  'Andrés Felipe Castañeda', 'Auxiliar de Gestión SST', 'Trabajador'),
-    ('1020300777', 'Laura Peña Ruiz',         'Auxiliar de obra',        'Contratista')
-) as t (cedula, nombre, cargo, tipo)
+    ('123456789',  'Andrés Felipe Castañeda', 'Auxiliar de Gestión SST', 'Trabajador',  '2010-03-15'),
+    ('1020300777', 'Laura Peña Ruiz',         'Auxiliar de obra',        'Contratista', '2015-07-22')
+) as t (cedula, nombre, cargo, tipo, fecha_expedicion)
 on conflict (empresa_id, cedula) do update
-  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo;
+  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
+      fecha_expedicion = excluded.fecha_expedicion;
 
 -- ── Evaluación (paso 2): 20 preguntas DE EJEMPLO de inducción SST ─────────────────────────────────────────────
 -- Cada intento toma 10 al azar (`cursos.preguntas_por_intento`) y aprueba con 8 (`nota_minima`), máx. 3 intentos.

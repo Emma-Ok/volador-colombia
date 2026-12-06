@@ -81,6 +81,31 @@ export type Database = {
           },
         ]
       }
+      admin_enlaces: {
+        Row: {
+          code_verifier: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_verifier: string
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+        }
+        Update: {
+          code_verifier?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       admin_otp_eventos: {
         Row: {
           created_at: string
@@ -539,20 +564,29 @@ export type Database = {
       }
       login_eventos: {
         Row: {
+          cedula_hash: string | null
+          cedula_mascara: string | null
           clave_hash: string
           created_at: string
           id: string
+          motivo: string | null
         }
         ComputedFields: never
         Insert: {
+          cedula_hash?: string | null
+          cedula_mascara?: string | null
           clave_hash: string
           created_at?: string
           id?: string
+          motivo?: string | null
         }
         Update: {
+          cedula_hash?: string | null
+          cedula_mascara?: string | null
           clave_hash?: string
           created_at?: string
           id?: string
+          motivo?: string | null
         }
         Relationships: []
       }
@@ -891,6 +925,7 @@ export type Database = {
           cedula: string
           created_at: string
           empresa_id: string
+          fecha_expedicion: string | null
           id: string
           nombre: string
           tipo: string | null
@@ -901,6 +936,7 @@ export type Database = {
           cedula: string
           created_at?: string
           empresa_id: string
+          fecha_expedicion?: string | null
           id?: string
           nombre: string
           tipo?: string | null
@@ -910,6 +946,7 @@ export type Database = {
           cedula?: string
           created_at?: string
           empresa_id?: string
+          fecha_expedicion?: string | null
           id?: string
           nombre?: string
           tipo?: string | null

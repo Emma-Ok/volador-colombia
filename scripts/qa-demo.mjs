@@ -25,11 +25,14 @@ export const EMPRESA_DEMO = {
   proyecto: 'Proyecto Demo',
 };
 
-/** Cédulas ficticias (rango 1000000001–3, no asignadas a personas reales en la demo). */
+/**
+ * Cédulas ficticias (rango 1000000001–3, no asignadas a personas reales en la demo) con fechas de expedición
+ * también ficticias (segundo factor del login; documentadas en docs/02-como-probarlo.md).
+ */
 export const TRABAJADORES_DEMO = [
-  { cedula: '1000000001', nombre: 'Ana Demo Pérez', cargo: 'Auxiliar de obra', tipo: 'Trabajador' },
-  { cedula: '1000000002', nombre: 'Bruno Demo Gómez', cargo: 'Oficial de construcción', tipo: 'Trabajador' },
-  { cedula: '1000000003', nombre: 'Carla Demo Ruiz', cargo: 'Electricista', tipo: 'Contratista' },
+  { cedula: '1000000001', nombre: 'Ana Demo Pérez', cargo: 'Auxiliar de obra', tipo: 'Trabajador', fecha_expedicion: '2012-01-10' },
+  { cedula: '1000000002', nombre: 'Bruno Demo Gómez', cargo: 'Oficial de construcción', tipo: 'Trabajador', fecha_expedicion: '2014-05-20' },
+  { cedula: '1000000003', nombre: 'Carla Demo Ruiz', cargo: 'Electricista', tipo: 'Contratista', fecha_expedicion: '2016-09-30' },
 ];
 
 const sqlTexto = (v) => `'${v.replaceAll("'", "''")}'`;
@@ -45,7 +48,7 @@ function generarSql() {
     "values ('Volador Colombia SAS', '900.123.456-7', 'VOLADOR', 'Carolina Muñoz Peña', 'Jorge Iván Rodríguez')",
     `values (${[EMPRESA_DEMO.nombre, EMPRESA_DEMO.nit, EMPRESA_DEMO.codigo, EMPRESA_DEMO.responsable, EMPRESA_DEMO.representante].map(sqlTexto).join(', ')})`,
   );
-  const filas = TRABAJADORES_DEMO.map((t) => `    (${[t.cedula, t.nombre, t.cargo, t.tipo].map(sqlTexto).join(', ')})`).join(',\n');
+  const filas = TRABAJADORES_DEMO.map((t) => `    (${[t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion].map(sqlTexto).join(', ')})`).join(',\n');
   sql = sql.replace(/  values\n    \('123456789'.*?\n    \('1020300777'.*?\)\n/s, `  values\n${filas}\n`);
   if (sql.includes('1020300777')) throw new Error('seed.sql cambió: no se reemplazaron los trabajadores de dev');
   reemplazar("codigo_acceso = 'VOLADOR'", `codigo_acceso = '${EMPRESA_DEMO.codigo}'`);
