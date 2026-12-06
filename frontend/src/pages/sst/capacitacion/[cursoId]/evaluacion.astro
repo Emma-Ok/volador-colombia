@@ -3,12 +3,12 @@ import BaseLayout from '@core/layouts/BaseLayout.astro';
 import Container from '@core/ui/layout/Container.astro';
 import { navItems } from '@app/modules.config';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
-import { certificadoHref, cursoHref, evaluacionHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { cursoHref, despuesDeAprobarHref, evaluacionHref, ingresarHref } from '@modules/sst/lib/capacitacion';
 import { loadCurso, loadEstado, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
-/** Paso 2: evaluación. Requiere el video completado; si ya aprobó, va al certificado. */
+/** Paso 2: evaluación. Requiere el video completado; si ya aprobó, va al paso 3 (si falta) o al certificado. */
 export const prerender = false;
 
 const cursoId = Astro.params['cursoId'] ?? '';
@@ -17,7 +17,7 @@ const [curso, estado] = await Promise.all([loadCurso(Astro.request, cursoId), lo
 if (curso.kind === 'unauthenticated' || estado.kind === 'unauthenticated') {
   return Astro.redirect(ingresarHref({ next: evaluacionHref(cursoId) }));
 }
-if (estado.kind === 'ok' && estado.data.evaluacion === 'aprobada') return Astro.redirect(certificadoHref(cursoId));
+if (estado.kind === 'ok' && estado.data.evaluacion === 'aprobada') return Astro.redirect(despuesDeAprobarHref(estado.data, cursoId));
 if (estado.kind === 'ok' && estado.data.video === 'pendiente') return Astro.redirect(cursoHref(cursoId));
 if (curso.kind === 'not-found' || estado.kind === 'not-found') Astro.response.status = 404;
 else if (curso.kind !== 'ok' || estado.kind !== 'ok') Astro.response.status = 503;

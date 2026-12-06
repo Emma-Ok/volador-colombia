@@ -1,0 +1,55 @@
+---
+import type { ResumenAdmin } from '@volador/shared';
+import { API_ADMIN } from '@volador/shared/reglas';
+import { cn } from '@core/lib/cn';
+import { Button } from '@core/ui/atoms/Button';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatPercent, formatTemplate } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly resumen: ResumenAdmin;
+}
+
+const { resumen } = Astro.props;
+const { resumen: texts } = adminContent;
+const cards = [
+  { id: 'trabajadores', label: texts.cards.trabajadores, value: String(resumen.trabajadores) },
+  { id: 'cumplimiento', label: texts.cards.cumplimiento, value: `${formatPercent(resumen.porcentajeCumplimiento)}%`, highlight: true },
+  { id: 'completados', label: texts.cards.completados, value: String(resumen.completados), tone: 'text-emerald-700' },
+  { id: 'en-progreso', label: texts.cards.enProgreso, value: String(resumen.enProgreso), tone: 'text-amber-700' },
+  { id: 'sin-iniciar', label: texts.cards.sinIniciar, value: String(resumen.sinIniciar) },
+  {
+    id: 'certificados',
+    label: texts.cards.certificados,
+    value: String(resumen.certificadosEmitidos),
+    note: resumen.certificadosRevocados > 0 ? formatTemplate(texts.revocados, { n: resumen.certificadosRevocados }) : undefined,
+  },
+];
+---
+
+<section aria-labelledby="resumen-titulo" class="flex flex-col gap-4">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="min-w-0">
+      <h1 id="resumen-titulo" class="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{texts.title}</h1>
+      <p class="mt-1 text-sm text-zinc-600">
+        {resumen.curso ? <><span class="text-zinc-500">{texts.cursoLabel}:</span> {resumen.curso.titulo}</> : texts.sinCurso}
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <Button href={API_ADMIN.exportarCumplimiento} variant="outline" icon="file-spreadsheet" download>{texts.exportCumplimiento}</Button>
+      <Button href={API_ADMIN.exportarPeligros} variant="outline" icon="file-spreadsheet" download>{texts.exportPeligros}</Button>
+    </div>
+  </div>
+  <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    {
+      cards.map((card) => (
+        <div class={cn(cardSurface, 'flex flex-col gap-1 p-4', card.highlight && 'border-zinc-300')}>
+          <dt class="text-xs font-medium text-zinc-500">{card.label}</dt>
+          <dd class={cn('font-mono text-2xl font-semibold tabular-nums', card.tone ?? 'text-zinc-900')}>{card.value}</dd>
+          {card.note && <dd class="text-xs text-red-700">{card.note}</dd>}
+        </div>
+      ))
+    }
+  </dl>
+</section>

@@ -12,6 +12,7 @@ import {
   certificadoHref,
   cursoHref,
   evaluacionHref,
+  peligrosHref,
   formatPercent,
   ingresarHref,
   stepHrefs,
@@ -66,6 +67,8 @@ export function CursoVideo({ curso, estadoInicial, nombreTrabajador, content }: 
 
   const states = stepStates(estado, 'video');
   const certificadoListo = estado.certificado === 'disponible';
+  // Aprobó la evaluación y falta el paso 3 (el certificado se emite al registrarlo).
+  const peligrosPendiente = estado.peligros === 'disponible';
   const percent = formatPercent(progreso.porcentaje);
   const playLabel = playing ? texts.pause : texts.play;
 
@@ -208,6 +211,10 @@ export function CursoVideo({ curso, estadoInicial, nombreTrabajador, content }: 
           {certificadoListo ? (
             <Button href={certificadoHref(curso.id)} icon="badge-check">
               {texts.certificateCta}
+            </Button>
+          ) : peligrosPendiente ? (
+            <Button href={peligrosHref(curso.id)} icon="arrow-right" iconPosition="end">
+              {texts.peligrosCta}
             </Button>
           ) : (
             progreso.completado && (

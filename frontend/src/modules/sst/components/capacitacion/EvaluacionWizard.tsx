@@ -9,7 +9,7 @@ import { Progress } from '@core/ui/primitives/progress';
 import { cardSurface, focusRing } from '@core/ui/tokens';
 import type { CapacitacionContent } from '@modules/sst/domain/types';
 import { CapacitacionStepper } from '@modules/sst/components/capacitacion/CapacitacionStepper';
-import { certificadoHref, cursoHref, stepHrefs, stepStates } from '@modules/sst/lib/capacitacion';
+import { certificadoHref, cursoHref, peligrosHref, stepHrefs, stepStates } from '@modules/sst/lib/capacitacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useEvaluacion } from '@modules/sst/services/useEvaluacion';
 
@@ -38,7 +38,9 @@ export function EvaluacionWizard({ cursoId, cursoTitulo, estadoInicial, content 
   // Estado del stepper: el del servidor, actualizado con el resultado del intento.
   const estado: EstadoCurso =
     view.kind === 'result' && view.resultado.aprobado
-      ? { ...estadoInicial, evaluacion: 'aprobada', certificado: 'disponible', certificadoCodigo: view.resultado.certificadoCodigo }
+      ? view.resultado.peligrosPendiente
+        ? { ...estadoInicial, evaluacion: 'aprobada', peligros: 'disponible' }
+        : { ...estadoInicial, evaluacion: 'aprobada', certificado: 'disponible', certificadoCodigo: view.resultado.certificadoCodigo }
       : (view.kind === 'result' && view.resultado.debeReverVideo) || view.kind === 'exhausted'
         ? { ...estadoInicial, video: 'pendiente', evaluacion: 'bloqueada' }
         : estadoInicial;
@@ -215,6 +217,18 @@ function ResultScreen({ headingRef, resultado, cursoId, texts, onRetry }: Result
       {formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}
     </p>
   );
+  if (resultado.aprobado && resultado.peligrosPendiente) {
+    return (
+      <StatusScreen headingRef={headingRef} icon="circle-check" tone="success" title={texts.passedTitle} message={texts.passedPeligrosMessage}>
+        <div className="flex w-full flex-col items-start gap-4">
+          {score}
+          <Button href={peligrosHref(cursoId)} icon="arrow-right" iconPosition="end">
+            {texts.goToPeligros}
+          </Button>
+        </div>
+      </StatusScreen>
+    );
+  }
   if (resultado.aprobado) {
     return (
       <StatusScreen headingRef={headingRef} icon="circle-check" tone="success" title={texts.passedTitle} message={texts.passedMessage}>

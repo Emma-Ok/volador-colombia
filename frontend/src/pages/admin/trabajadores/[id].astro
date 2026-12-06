@@ -1,0 +1,66 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Button } from '@core/ui/atoms/Button';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { ingresarAdminHref } from '@modules/admin/lib/admin';
+import { loadTrabajador } from '@modules/admin/services/adminServer';
+import AdminShell from '@modules/admin/components/AdminShell.astro';
+import AdminNotice from '@modules/admin/components/AdminNotice.astro';
+import TrabajadorTimeline from '@modules/admin/components/TrabajadorTimeline.astro';
+import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
+import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones';
+
+/** Detalle del trabajador: datos, línea de tiempo (video → evaluación → peligros → certificado) y acciones. */
+export const prerender = false;
+
+const admin = Astro.locals.admin;
+const id = Astro.params['id'] ?? '';
+const detalle = admin ? await loadTrabajador(Astro.request, id) : ({ kind: 'unavailable' } as const);
+if (detalle.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
+if (detalle.kind === 'not-found') Astro.response.status = 404;
+else if (detalle.kind !== 'ok') Astro.response.status = 503;
+
+const { meta, detalle: texts, estados, tipos, form, errores, routes } = adminContent;
+const d = detalle.kind === 'ok' ? detalle.data : undefined;
+---
+
+<BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
+  {admin && <AdminShell admin={admin} active="resumen" />}
+  {
+    d ? (
+      <Container class="flex max-w-4xl flex-col gap-5 py-6 sm:py-8">
+        <div>
+          <Button href={routes.inicio} variant="ghost" size="sm" icon="arrow-left">{texts.back}</Button>
+        </div>
+        <header class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <h1 class="text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{d.trabajador.nombre}</h1>
+            <EstadoBadge estado={d.estado} labels={estados} />
+          </div>
+          <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div><dt class="text-xs text-zinc-500">{texts.cedula}</dt><dd class="font-mono text-zinc-900 tabular-nums">{d.trabajador.cedula}</dd></div>
+            <div><dt class="text-xs text-zinc-500">{texts.cargo}</dt><dd class="text-zinc-900">{d.trabajador.cargo ?? texts.sinDato}</dd></div>
+            <div><dt class="text-xs text-zinc-500">{texts.tipo}</dt><dd class="text-zinc-900">{d.trabajador.tipo ? tipos[d.trabajador.tipo] : texts.sinDato}</dd></div>
+          </dl>
+          {!d.curso && <p class="text-sm text-zinc-600">{texts.sinCurso}</p>}
+        </header>
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+          <TrabajadorTimeline detalle={d} />
+          <TrabajadorAcciones
+            client:load
+            trabajador={d.trabajador}
+            certificado={d.certificado}
+            puedeReiniciar={d.curso !== null}
+            texts={{ detalle: texts, form, tipos }}
+            networkError={errores.network}
+          />
+        </div>
+      </Container>
+    ) : detalle.kind === 'not-found' ? (
+      <AdminNotice title={errores.notFoundTitle} message={errores.notFoundMessage} back />
+    ) : (
+      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back />
+    )
+  }
+</BaseLayout>

@@ -2,11 +2,14 @@ import type {
   ApiError,
   EstadoCurso,
   IntentoActivo,
+  PeligroCatalogo,
   PreguntaPublica,
+  RegistroPeligrosResultado,
   ProgresoVideo,
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
+import { CATEGORIAS_PELIGRO } from '@volador/shared/reglas';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import type { CapacitacionStepId, CapacitacionStepState } from '@modules/sst/domain/types';
 
@@ -22,8 +25,21 @@ export function evaluacionHref(cursoId: string): string {
   return `${cursoHref(cursoId)}/evaluacion`;
 }
 
+export function peligrosHref(cursoId: string): string {
+  return `${cursoHref(cursoId)}/peligros`;
+}
+
 export function certificadoHref(cursoId: string): string {
   return `${cursoHref(cursoId)}/certificado`;
+}
+
+/**
+ * Destino después de aprobar la evaluación: el paso 3 si el curso lo exige y falta, si no el certificado (o el
+ * video, si todavía no hay certificado).
+ */
+export function despuesDeAprobarHref(estado: EstadoCurso, cursoId: string): string {
+  if (estado.peligros === 'disponible') return peligrosHref(cursoId);
+  return estado.certificadoCodigo ? certificadoHref(cursoId) : cursoHref(cursoId);
 }
 
 /** Verificación pública del certificado (misma ruta que codifica el QR del PDF). */
@@ -68,7 +84,8 @@ export function normalizeCodigoEmpresa(raw: string | null | undefined): string {
 
 /**
  * Estado visual de los 4 pasos a partir del estado que calcula el servidor (`GET /api/sst/cursos/:id/estado`).
- * `actual` marca el paso de la pantalla abierta. Identificación de peligros (F3) sin aplicar → "No aplica".
+ * `actual` marca el paso de la pantalla abierta. Identificación de peligros: si el curso no la exige
+ * (`requiere_peligros = false`) se muestra "No aplica"; si la exige, es un paso más (bloqueado hasta aprobar).
  */
 export function stepStates(
   estado: EstadoCurso,
@@ -96,7 +113,12 @@ export function stepStates(
 
 /** Enlaces del stepper: solo se usan en los pasos `available` (o `done` que se puedan revisar). */
 export function stepHrefs(cursoId: string): Readonly<Partial<Record<CapacitacionStepId, string>>> {
-  return { video: cursoHref(cursoId), evaluacion: evaluacionHref(cursoId), certificado: certificadoHref(cursoId) };
+  return {
+    video: cursoHref(cursoId),
+    evaluacion: evaluacionHref(cursoId),
+    peligros: peligrosHref(cursoId),
+    certificado: certificadoHref(cursoId),
+  };
 }
 
 // ── Guards de respuestas de la API (el navegador no carga zod) ───────────────────────────────────────────────
@@ -178,7 +200,30 @@ export function isResultadoIntento(value: unknown): value is ResultadoIntento {
     typeof value['notaMinima'] === 'number' &&
     typeof value['intentosRestantes'] === 'number' &&
     (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string') &&
+    typeof value['peligrosPendiente'] === 'boolean' &&
     typeof value['debeReverVideo'] === 'boolean'
+  );
+}
+
+export function isPeligroCatalogo(value: unknown): value is PeligroCatalogo {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['nombre'] === 'string' &&
+    isOneOf(value['categoria'], CATEGORIAS_PELIGRO)
+  );
+}
+
+export function isCatalogoPeligros(value: unknown): value is readonly PeligroCatalogo[] {
+  return Array.isArray(value) && value.every(isPeligroCatalogo);
+}
+
+export function isRegistroPeligrosResultado(value: unknown): value is RegistroPeligrosResultado {
+  return (
+    isRecord(value) &&
+    isRecord(value['identificacion']) &&
+    Array.isArray(value['identificacion']['items']) &&
+    (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string')
   );
 }
 

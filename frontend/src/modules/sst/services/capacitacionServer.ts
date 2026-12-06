@@ -6,6 +6,7 @@ import {
   CursoDetalleSchema,
   CursoResumenSchema,
   EstadoCursoSchema,
+  PeligroCatalogoSchema,
   SesionTrabajadorSchema,
 } from '@volador/shared';
 import { getFromApi, getPublicFromApi } from '@core/api/apiBinding';
@@ -53,6 +54,10 @@ export const loadCurso = (request: Request, cursoId: string) =>
 
 export const loadEstado = (request: Request, cursoId: string) =>
   load(API_SST.estado(cursoId), request, EstadoCursoSchema);
+
+/** Catálogo GTC 45 activo (paso 3), cargado con la página: la isla no espera otra petición. */
+export const loadCatalogoPeligros = (request: Request) =>
+  load(API_SST.peligrosCatalogo, request, z.array(PeligroCatalogoSchema));
 
 /** Verificación pública: no reenvía la cookie del visitante. */
 export const loadCertificadoPublico = (request: Request, codigo: string) =>

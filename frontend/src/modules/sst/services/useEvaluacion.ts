@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IntentoActivo, ResultadoIntento } from '@volador/shared';
-import { certificadoHref, cursoHref, evaluacionHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { cursoHref, evaluacionHref, ingresarHref, peligrosHref } from '@modules/sst/lib/capacitacion';
 import { enviarRespuestas, iniciarIntento } from '@modules/sst/services/capacitacionApi';
 import { clearDraft, loadDraft, saveDraft } from '@modules/sst/services/evaluacionDraft';
 
@@ -71,7 +71,8 @@ export function useEvaluacion({ cursoId, texts }: UseEvaluacionOptions) {
       return;
     }
     if (result.status === 401) return redirigir(ingresarHref({ next: evaluacionHref(cursoId) }));
-    if (result.code === 'evaluacion_aprobada') return redirigir(certificadoHref(cursoId));
+    // Ya aprobada: la página decide (paso 3 si falta, si no el certificado).
+    if (result.code === 'evaluacion_aprobada') return redirigir(peligrosHref(cursoId));
     if (result.code === 'video_pendiente') return redirigir(cursoHref(cursoId));
     if (result.code === 'intentos_agotados') return setView({ kind: 'exhausted' });
     setView({ kind: 'load-error', message: result.message || texts.loadError });

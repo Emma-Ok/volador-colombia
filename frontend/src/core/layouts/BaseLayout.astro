@@ -22,9 +22,11 @@ interface Props {
    * viewport (sin scroll de página). En móvil el pie reserva el alto de la barra de acción fija inferior.
    */
   readonly layout?: 'page' | 'app';
+  /** Páginas privadas (panel): `<meta name="robots" content="noindex, nofollow">`. */
+  readonly noindex?: boolean;
 }
 
-const { title, description = site.description, navItems = site.nav, module, layout = 'page' } = Astro.props;
+const { title, description = site.description, navItems = site.nav, module, layout = 'page', noindex = false } = Astro.props;
 const isApp = layout === 'app';
 const fullTitle = title === site.name ? title : `${title} · ${site.name}`;
 const section = module && !isApp ? sectionNavOf(module) : undefined;
@@ -37,6 +39,7 @@ const section = module && !isApp ? sectionNavOf(module) : undefined;
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content={site.themeColor} />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="generator" content={Astro.generator} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />

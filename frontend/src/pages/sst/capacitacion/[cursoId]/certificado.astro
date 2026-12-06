@@ -5,7 +5,7 @@ import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { navItems } from '@app/modules.config';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
-import { certificadoHref, cursoHref, ingresarHref, stepHrefs, stepStates, verificarHref } from '@modules/sst/lib/capacitacion';
+import { certificadoHref, cursoHref, ingresarHref, peligrosHref, stepHrefs, stepStates, verificarHref } from '@modules/sst/lib/capacitacion';
 import { loadCurso, loadEstado, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { CapacitacionStepper } from '@modules/sst/components/capacitacion/CapacitacionStepper';
 import { CertificadoViewer } from '@modules/sst/components/capacitacion/CertificadoViewer';
@@ -21,7 +21,10 @@ if (curso.kind === 'unauthenticated' || estado.kind === 'unauthenticated') {
   return Astro.redirect(ingresarHref({ next: certificadoHref(cursoId) }));
 }
 const codigo = estado.kind === 'ok' ? estado.data.certificadoCodigo : null;
-if (estado.kind === 'ok' && !codigo) return Astro.redirect(cursoHref(cursoId));
+if (estado.kind === 'ok' && !codigo) {
+  // Aprobó pero falta el paso 3: el certificado se emite al registrar la identificación de peligros.
+  return Astro.redirect(estado.data.peligros === 'disponible' ? peligrosHref(cursoId) : cursoHref(cursoId));
+}
 if (curso.kind === 'not-found' || estado.kind === 'not-found') Astro.response.status = 404;
 else if (curso.kind !== 'ok' || estado.kind !== 'ok') Astro.response.status = 503;
 

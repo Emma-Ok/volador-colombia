@@ -1,0 +1,27 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { cn } from '@core/lib/cn';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { safeAdminNext } from '@modules/admin/lib/admin';
+import { AdminLogin } from '@modules/admin/components/AdminLogin';
+
+/** Ingreso del responsable SST (código al correo). Con sesión vigente, el middleware lleva al panel. */
+export const prerender = false;
+
+const next = safeAdminNext(Astro.url.searchParams.get('next'));
+const { login, meta, errores } = adminContent;
+---
+
+<BaseLayout title={login.title} description={meta.description} navItems={[]} noindex>
+  <Container class="max-w-md py-10 sm:py-16">
+    <section class={cn(cardSurface, 'flex flex-col gap-5 p-5 sm:p-6')}>
+      <header class="flex flex-col gap-1.5">
+        <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{login.title}</h1>
+        <p class="text-sm text-pretty text-zinc-600">{login.intro}</p>
+      </header>
+      <AdminLogin client:load next={next} texts={login} networkError={errores.network} />
+    </section>
+  </Container>
+</BaseLayout>

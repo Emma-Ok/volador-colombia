@@ -1,0 +1,170 @@
+import type {
+  AdminSesion,
+  ApiError,
+  ImportacionResultado,
+  TrabajadorBasico,
+} from '@volador/shared';
+import { ESTADOS_TRABAJADOR, TIPOS_TRABAJADOR, type EstadoTrabajador, type TipoTrabajador } from '@volador/shared/reglas';
+import { adminContent } from '@modules/admin/data/admin.data';
+
+const { routes } = adminContent;
+
+// ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function trabajadorHref(id: string): string {
+  return `${routes.trabajadorBase}/${encodeURIComponent(id)}`;
+}
+
+export function ingresarAdminHref(next?: string): string {
+  return next ? `${routes.ingresar}?next=${encodeURIComponent(next)}` : routes.ingresar;
+}
+
+/** `next` del login solo puede volver a una ruta del panel (evita redirecciones abiertas). */
+export function safeAdminNext(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return routes.inicio;
+  try {
+    const base = 'https://interno.invalid';
+    const url = new URL(raw, base);
+    if (url.origin !== base) return routes.inicio;
+    const path = url.pathname;
+    if (path === routes.ingresar || (path !== routes.inicio && !path.startsWith(`${routes.inicio}/`))) return routes.inicio;
+    return `${path}${url.search}`;
+  } catch {
+    return routes.inicio;
+  }
+}
+
+export interface FiltrosLista {
+  readonly buscar: string;
+  readonly estado: EstadoTrabajador | undefined;
+  readonly tipo: TipoTrabajador | undefined;
+  readonly pagina: number;
+}
+
+function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
+  return typeof value === 'string' && (options as readonly string[]).includes(value);
+}
+
+/** Filtros de la lista desde la URL de `/admin` (valores inválidos se ignoran, como en el backend). */
+export function filtrosDesdeUrl(url: URL): FiltrosLista {
+  const pagina = Number.parseInt(url.searchParams.get('pagina') ?? '1', 10);
+  const estado = url.searchParams.get('estado');
+  const tipo = url.searchParams.get('tipo');
+  return {
+    buscar: (url.searchParams.get('buscar') ?? '').trim().slice(0, 100),
+    estado: isOneOf(estado, ESTADOS_TRABAJADOR) ? estado : undefined,
+    tipo: isOneOf(tipo, TIPOS_TRABAJADOR) ? tipo : undefined,
+    pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 10_000 ? pagina : 1,
+  };
+}
+
+/** URL de `/admin` con filtros (para la paginación). */
+export function listaHref(filtros: FiltrosLista, pagina: number): string {
+  const query = new URLSearchParams();
+  if (filtros.buscar) query.set('buscar', filtros.buscar);
+  if (filtros.estado) query.set('estado', filtros.estado);
+  if (filtros.tipo) query.set('tipo', filtros.tipo);
+  if (pagina > 1) query.set('pagina', String(pagina));
+  const qs = query.toString();
+  return qs ? `${routes.inicio}?${qs}` : routes.inicio;
+}
+
+// ── Formato ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function formatTemplate(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}
+
+/** `aaaa-mm-dd` → `dd/mm/aaaa`. */
+export function formatFecha(isoDate: string): string {
+  const [anio, mes, dia] = isoDate.slice(0, 10).split('-');
+  return anio && mes && dia ? `${dia}/${mes}/${anio}` : isoDate;
+}
+
+const FECHA_HORA = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+/** Instante ISO → `dd/mm/aaaa, hh:mm` en hora de Bogotá. */
+export function formatFechaHora(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : FECHA_HORA.format(date);
+}
+
+const FECHA_BOGOTA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Instante ISO → `dd/mm/aaaa` (día de Bogotá). */
+export function formatDiaBogota(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : formatFecha(FECHA_BOGOTA.format(date));
+}
+
+export function formatPercent(value: number): string {
+  return value.toLocaleString('es-CO', { maximumFractionDigits: Number.isInteger(value) ? 0 : 1 });
+}
+
+/** Cédula: solo dígitos (quita puntos, espacios y guiones como hace el backend). */
+export function normalizarCedula(raw: string): string {
+  return raw.replace(/[\s.\-]/g, '');
+}
+
+// ── Guards de respuestas (el navegador no carga zod) ─────────────────────────────────────────────────────────
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function isApiError(value: unknown): value is ApiError {
+  return isRecord(value) && isRecord(value['error']) && typeof value['error']['code'] === 'string' && typeof value['error']['message'] === 'string';
+}
+
+export function isAdminSesion(value: unknown): value is AdminSesion {
+  return (
+    isRecord(value) &&
+    typeof value['adminId'] === 'string' &&
+    typeof value['email'] === 'string' &&
+    typeof value['empresaId'] === 'string' &&
+    typeof value['empresaNombre'] === 'string' &&
+    typeof value['codigoEmpresa'] === 'string' &&
+    typeof value['urlAcceso'] === 'string'
+  );
+}
+
+export function isSolicitudCodigo(value: unknown): value is { readonly enviado: true } {
+  return isRecord(value) && value['enviado'] === true;
+}
+
+export function isTrabajadorBasico(value: unknown): value is TrabajadorBasico {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['cedula'] === 'string' &&
+    typeof value['nombre'] === 'string' &&
+    (value['cargo'] === null || typeof value['cargo'] === 'string') &&
+    (value['tipo'] === null || isOneOf(value['tipo'], TIPOS_TRABAJADOR))
+  );
+}
+
+export function isImportacionResultado(value: unknown): value is ImportacionResultado {
+  return (
+    isRecord(value) &&
+    typeof value['creados'] === 'number' &&
+    typeof value['actualizados'] === 'number' &&
+    Array.isArray(value['errores']) &&
+    value['errores'].every(
+      (e: unknown) =>
+        isRecord(e) && typeof e['fila'] === 'number' && typeof e['mensaje'] === 'string' && (e['cedula'] === null || typeof e['cedula'] === 'string'),
+    )
+  );
+}
+
+/** Respuesta del reinicio: basta con que sea un objeto con `trabajador` (la página se recarga). */
+export function isObjetoConTrabajador(value: unknown): value is { readonly trabajador: unknown } {
+  return isRecord(value) && isRecord(value['trabajador']);
+}

@@ -475,6 +475,8 @@ export interface CapacitacionPlayerTexts {
   readonly continueCta: string;
   /** "Ver mi certificado" (si ya aprobó la evaluación). */
   readonly certificateCta: string;
+  /** "Ir a la identificación de peligros" (aprobó y falta el paso 3). */
+  readonly peligrosCta: string;
   readonly seekBlocked: string;
   readonly videoError: string;
   readonly sessionExpired: string;
@@ -498,6 +500,7 @@ export interface CapacitacionContent {
   readonly login: CapacitacionLoginTexts;
   readonly player: CapacitacionPlayerTexts;
   readonly evaluacion: CapacitacionEvaluacionTexts;
+  readonly peligros: CapacitacionPeligrosTexts;
   readonly certificado: CapacitacionCertificadoTexts;
   readonly verificacion: CapacitacionVerificacionTexts;
   readonly notFound: {
@@ -544,6 +547,9 @@ export interface CapacitacionEvaluacionTexts {
   /** "Obtuviste {puntaje} de {total}". */
   readonly score: string;
   readonly viewCertificate: string;
+  /** Aprobó y el curso exige la identificación de peligros: el certificado sale después del paso 3. */
+  readonly passedPeligrosMessage: string;
+  readonly goToPeligros: string;
   readonly failedTitle: string;
   /** "Necesitas {minima} de {total} para aprobar." */
   readonly failedMessage: string;
@@ -557,6 +563,57 @@ export interface CapacitacionEvaluacionTexts {
   readonly loadError: string;
   readonly submitError: string;
   readonly retryLoad: string;
+}
+
+/** Paso 3: identificación de peligros (GTC 45). */
+export interface CapacitacionPeligrosTexts {
+  readonly title: string;
+  readonly intro: string;
+  /** "Parte {n} de {total}". */
+  readonly partCounter: string;
+  readonly parts: {
+    readonly lugar: string;
+    readonly peligros: string;
+    readonly detalle: string;
+    readonly resumen: string;
+  };
+  readonly areaLabel: string;
+  readonly areaHint: string;
+  readonly actividadLabel: string;
+  readonly actividadHint: string;
+  readonly catalogIntro: string;
+  /** "{n} seleccionados" / "1 seleccionado". */
+  readonly selectedCount: string;
+  readonly selectedCountOne: string;
+  readonly selectAtLeastOne: string;
+  readonly detalleIntro: string;
+  readonly nivelLabel: string;
+  readonly niveles: { readonly bajo: string; readonly medio: string; readonly alto: string };
+  readonly descripcionLabel: string;
+  readonly descripcionHint: string;
+  readonly controlLabel: string;
+  readonly controlHint: string;
+  readonly optional: string;
+  readonly nivelPendiente: string;
+  readonly observacionesLabel: string;
+  readonly observacionesHint: string;
+  readonly summaryTitle: string;
+  readonly summaryIntro: string;
+  readonly edit: string;
+  readonly previous: string;
+  readonly next: string;
+  readonly submit: string;
+  readonly submitting: string;
+  readonly confirmTitle: string;
+  readonly confirmMessage: string;
+  readonly confirmCancel: string;
+  readonly confirmSubmit: string;
+  readonly draftRestored: string;
+  readonly required: string;
+  readonly submitError: string;
+  readonly doneTitle: string;
+  readonly doneMessage: string;
+  readonly viewCertificate: string;
 }
 
 /** Paso 4: vista previa y descarga del certificado. */
@@ -579,6 +636,8 @@ export interface CapacitacionVerificacionTexts {
   readonly validMessage: string;
   readonly revokedTitle: string;
   readonly revokedMessage: string;
+  /** "Revocado el {fecha}." */
+  readonly revokedOn: string;
   readonly notFoundTitle: string;
   readonly notFoundMessage: string;
   readonly unavailableTitle: string;

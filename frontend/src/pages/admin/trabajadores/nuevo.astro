@@ -1,0 +1,38 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { cn } from '@core/lib/cn';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import AdminShell from '@modules/admin/components/AdminShell.astro';
+import AdminNotice from '@modules/admin/components/AdminNotice.astro';
+import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
+
+/** Alta de un trabajador (cédula única por empresa). */
+export const prerender = false;
+
+const admin = Astro.locals.admin;
+if (!admin) Astro.response.status = 503;
+const { meta, form, tipos, errores, routes } = adminContent;
+---
+
+<BaseLayout title={`${form.nuevoTitle} · ${meta.title}`} navItems={[]} noindex>
+  {
+    admin ? (
+      <>
+        <AdminShell admin={admin} active="resumen" />
+        <Container class="max-w-xl py-6 sm:py-8">
+          <section class={cn(cardSurface, 'flex flex-col gap-5 p-5 sm:p-6')}>
+            <header class="flex flex-col gap-1.5">
+              <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">{form.nuevoTitle}</h1>
+              <p class="text-sm text-pretty text-zinc-600">{form.nuevoIntro}</p>
+            </header>
+            <TrabajadorForm client:load texts={form} tipos={tipos} networkError={errores.network} cancelHref={routes.inicio} />
+          </section>
+        </Container>
+      </>
+    ) : (
+      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} />
+    )
+  }
+</BaseLayout>

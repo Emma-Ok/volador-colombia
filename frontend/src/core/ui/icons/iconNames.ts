@@ -46,6 +46,14 @@ export const ICON_NAMES = [
   'pause',
   'log-out',
   'id-card',
+  'search',
+  'upload',
+  'plus',
+  'pencil',
+  'ban',
+  'hazard',
+  'map-pin',
+  'list',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

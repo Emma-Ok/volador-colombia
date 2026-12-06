@@ -1,0 +1,159 @@
+import { useId, useState, type SubmitEvent } from 'react';
+import type { ImportacionResultado } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { Button } from '@core/ui/atoms/Button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { focusRing } from '@core/ui/tokens';
+import type { AdminContent } from '@modules/admin/domain/types';
+import { formatTemplate } from '@modules/admin/lib/admin';
+import { importarCsv } from '@modules/admin/services/adminApi';
+
+export interface ListaAccionesProps {
+  readonly nuevoHref: string;
+  readonly texts: Pick<AdminContent, 'lista' | 'importar'>;
+}
+
+/** Límite del cuerpo que acepta el backend (`ImportarPayloadSchema`). */
+const MAX_BYTES = 1_000_000;
+
+/** Acciones de la lista (isla): "Nuevo trabajador" y el modal "Importar CSV" con plantilla y reporte por fila. */
+export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
+  const t = texts.importar;
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<ImportacionResultado | null>(null);
+
+  // Plantilla con BOM (Excel en español la abre con tildes) y `;`.
+  const plantillaHref = `data:text/csv;charset=utf-8,${encodeURIComponent(`﻿${t.plantillaCsv}`)}`;
+
+  const cerrar = (abierto: boolean) => {
+    setOpen(abierto);
+    if (abierto) return;
+    // Si se importó algo, la lista y el resumen cambian: se recargan del servidor.
+    if (resultado && resultado.creados + resultado.actualizados > 0) window.location.reload();
+    setArchivo(null);
+    setError(null);
+    setResultado(null);
+  };
+
+  const enviar = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!archivo) return setError(t.sinArchivo);
+    if (archivo.size > MAX_BYTES) return setError(t.archivoGrande);
+    setEnviando(true);
+    setError(null);
+    const csv = await archivo.text();
+    const result = await importarCsv(csv);
+    setEnviando(false);
+    if (result.ok) return setResultado(result.data);
+    if (result.status === 401) return window.location.reload();
+    setError(result.message || t.archivoGrande);
+  };
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" icon="upload" onClick={() => setOpen(true)}>
+        {texts.lista.importar}
+      </Button>
+      <Button href={nuevoHref} icon="plus">
+        {texts.lista.nuevo}
+      </Button>
+
+      <Dialog open={open} onOpenChange={cerrar}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-white sm:max-w-lg">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-zinc-900">{t.title}</DialogTitle>
+            <DialogDescription className="text-zinc-600">{t.intro}</DialogDescription>
+          </DialogHeader>
+
+          {resultado ? (
+            <div className="flex flex-col gap-3">
+              <p role="status" className="font-mono text-sm text-zinc-900 tabular-nums">
+                {formatTemplate(t.resultado, {
+                  creados: resultado.creados,
+                  actualizados: resultado.actualizados,
+                  errores: resultado.errores.length,
+                })}
+              </p>
+              {resultado.errores.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-sm font-semibold text-red-700">{t.erroresTitle}</h3>
+                  <div className="max-h-64 overflow-y-auto rounded-lg border border-red-200">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 bg-red-50 text-red-800">
+                        <tr>
+                          <th scope="col" className="px-2 py-1.5 font-medium">{t.fila}</th>
+                          <th scope="col" className="px-2 py-1.5 font-medium">{t.cedula}</th>
+                          <th scope="col" className="px-2 py-1.5 font-medium">{t.mensaje}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-red-100">
+                        {resultado.errores.map((e) => (
+                          <tr key={e.fila}>
+                            <td className="px-2 py-1.5 font-mono tabular-nums">{e.fila}</td>
+                            <td className="px-2 py-1.5 font-mono">{e.cedula ?? '—'}</td>
+                            <td className="px-2 py-1.5 text-zinc-700">{e.mensaje}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => cerrar(false)}>
+                  {t.cerrar}
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void enviar(e)} noValidate className="flex flex-col gap-4">
+              <div>
+                <Button href={plantillaHref} variant="ghost" size="sm" icon="download" download={t.plantillaNombre}>
+                  {t.plantilla}
+                </Button>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={`${id}-archivo`} className="text-sm font-medium text-zinc-900">
+                  {t.archivoLabel}
+                </label>
+                <input
+                  id={`${id}-archivo`}
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => {
+                    setArchivo(e.target.files?.[0] ?? null);
+                    setError(null);
+                  }}
+                  aria-describedby={`${id}-hint`}
+                  className={cn(
+                    'block w-full rounded-lg border border-zinc-300 bg-white text-sm text-zinc-700',
+                    'file:mr-3 file:h-10 file:border-0 file:border-r file:border-zinc-200 file:bg-zinc-50 file:px-3 file:text-sm file:font-medium file:text-zinc-900',
+                    focusRing,
+                  )}
+                />
+                <p id={`${id}-hint`} className="text-xs text-zinc-500">
+                  {t.archivoHint}
+                </p>
+              </div>
+              <p role="alert" className={cn('text-sm text-red-700', !error && 'sr-only')}>
+                {error}
+              </p>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => cerrar(false)} disabled={enviando}>
+                  {t.cerrar}
+                </Button>
+                <Button type="submit" icon="upload" disabled={enviando} aria-disabled={enviando}>
+                  {enviando ? t.importando : t.importar}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

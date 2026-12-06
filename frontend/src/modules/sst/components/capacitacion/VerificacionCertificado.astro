@@ -6,6 +6,7 @@ import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
 import type { CapacitacionVerificacionTexts } from '@modules/sst/domain/types';
 import { formatFecha } from '@modules/sst/lib/capacitacion';
+import { formatTemplate } from '@modules/sst/services/progress';
 import type { ApiLoad } from '@modules/sst/services/capacitacionServer';
 
 interface Props {
@@ -28,7 +29,9 @@ const title = certificado
 const message = certificado
   ? certificado.valido
     ? texts.validMessage
-    : texts.revokedMessage
+    : certificado.revocadoFecha
+      ? `${texts.revokedMessage} ${formatTemplate(texts.revokedOn, { fecha: formatFecha(certificado.revocadoFecha) })}`
+      : texts.revokedMessage
   : result.kind === 'not-found'
     ? texts.notFoundMessage
     : texts.unavailableMessage;

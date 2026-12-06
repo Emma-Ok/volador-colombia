@@ -2,9 +2,11 @@ import type {
   EnviarRespuestasPayload,
   EstadoCurso,
   HeartbeatPayload,
+  IdentificacionPayload,
   IntentoActivo,
   LoginPayload,
   ProgresoVideo,
+  RegistroPeligrosResultado,
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
@@ -14,6 +16,7 @@ import {
   isEstadoCurso,
   isIntentoActivo,
   isProgresoVideo,
+  isRegistroPeligrosResultado,
   isResultadoIntento,
   isSesionTrabajador,
 } from '@modules/sst/lib/capacitacion';
@@ -77,4 +80,9 @@ export function iniciarIntento(cursoId: string): Promise<ApiResult<IntentoActivo
 /** El servidor califica; la respuesta no revela cuáles opciones eran las correctas. */
 export function enviarRespuestas(payload: EnviarRespuestasPayload): Promise<ApiResult<ResultadoIntento>> {
   return send(API_SST.respuestas(payload.intentoId), postJson(payload), isResultadoIntento);
+}
+
+/** Paso 3: se guarda una sola vez; si el curso lo exige, el servidor emite el certificado en la misma petición. */
+export function registrarPeligros(payload: IdentificacionPayload): Promise<ApiResult<RegistroPeligrosResultado>> {
+  return send(API_SST.peligros(payload.cursoId), postJson(payload), isRegistroPeligrosResultado);
 }
