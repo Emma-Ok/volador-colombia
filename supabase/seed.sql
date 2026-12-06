@@ -178,5 +178,108 @@ set requiere_peligros = true
 from public.empresas e
 where e.id = c.empresa_id and e.codigo_acceso = 'VOLADOR' and c.titulo = 'Tu trabajo tiene riesgos.';
 
+-- ── Programa de inducción (recorrido /sst, migración 0005) ──────────────────────────────────────────────────
+-- 4 formatos, 3 videos con seguimiento, evaluación, identificación de peligros y 3 registros de asistencia (12
+-- actividades). La migración 0005 lo crea si la empresa VOLADOR ya existía; en una BD nueva las migraciones corren
+-- antes que este seed, así que se repite aquí (mismo bloque; no hace nada si el programa ya existe).
+do $$
+declare
+  v_empresa    uuid;
+  v_curso      uuid;
+  v_politicas  uuid;
+  v_peligros_c uuid;
+  v_programa   uuid;
+  v_formatos   uuid;
+  v_capacit    uuid;
+  v_evalua     uuid;
+  v_video_ind  uuid;
+  v_video_pol  uuid;
+  v_peligros   uuid;
+  v_evaluacion uuid;
+  -- Video público de prueba (tráiler de Sintel, W3C): el mismo del curso principal.
+  c_video      constant text := 'https://media.w3.org/2010/05/sintel/trailer.mp4';
+begin
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
+  if v_empresa is null then return; end if;
+  select c.id into v_curso from public.cursos c where c.empresa_id = v_empresa and c.titulo = 'Tu trabajo tiene riesgos.';
+  if v_curso is null then return; end if;
+  if exists (select 1 from public.programas p where p.empresa_id = v_empresa and p.nombre = 'Inducción SG-SST') then return; end if;
+
+  -- Cursos de solo video (sin evaluación) para las dos socializaciones con seguimiento.
+  insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo)
+  values (v_empresa, 'Socialización de peligros y controles existentes', null, c_video, 52, 95, true)
+  returning id into v_peligros_c;
+  insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo)
+  values (v_empresa, 'Socialización de políticas', null, c_video, 52, 95, true)
+  returning id into v_politicas;
+
+  insert into public.programas (empresa_id, nombre, proyecto)
+  values (v_empresa, 'Inducción SG-SST', 'Proyecto Cobrasco')
+  returning id into v_programa;
+
+  insert into public.secciones (programa_id, nombre, descripcion, orden)
+  values (v_programa, 'Formatos', 'Descarga cada formato, diligéncialo y fírmalo.', 1)
+  returning id into v_formatos;
+  insert into public.secciones (programa_id, nombre, descripcion, orden)
+  values (v_programa, 'Capacitación', 'Mira cada video completo y reporta los peligros de tu trabajo.', 2)
+  returning id into v_capacit;
+  insert into public.secciones (programa_id, nombre, descripcion, orden)
+  values (v_programa, 'Evaluación', 'Responde la evaluación; los registros de asistencia se marcan solos.', 3)
+  returning id into v_evalua;
+
+  -- Formatos (descargar, diligenciar y firmar).
+  insert into public.actividades (seccion_id, codigo, titulo, tipo, orden, config)
+  values
+    (v_formatos, 'TH-FOR-011', 'Formato de autorización', 'formato', 1, jsonb_build_object(
+      'archivo_url', '/docs/sst/th-for-011-autorizacion-tratamiento-datos-uso-imagen.docx', 'formato', 'docx',
+      'peso', 39400, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
+      'nombre_archivo', 'TH-FOR-011 Formato Autorización para el tratamiento de datos personales y uso de imagen.docx')),
+    (v_formatos, 'SST-FOR-093', 'Formato de evaluación', 'formato', 2, jsonb_build_object(
+      'archivo_url', '/docs/sst/sst-for-093-evaluacion-induccion-reinduccion.docx', 'formato', 'docx',
+      'peso', 479969, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
+      'nombre_archivo', 'SST-FOR-093 Formato de evaluación de inducción y reinducción SG-SST.docx')),
+    (v_formatos, 'SST-FOR-011', 'Matriz de perfil', 'formato', 3, jsonb_build_object(
+      'archivo_url', '/docs/sst/sst-for-011-matriz-perfil-sociodemografico.xlsx', 'formato', 'xlsx',
+      'peso', 157144, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
+      'nombre_archivo', 'SST-FOR-011 Matriz de perfil sociodemográfico.xlsx')),
+    (v_formatos, 'SST-FOR-057', 'Reporte de condiciones de salud', 'formato', 4, jsonb_build_object(
+      'archivo_url', '/docs/sst/sst-for-057-reporte-condiciones-salud.docx', 'formato', 'docx',
+      'peso', 44104, 'requiere_firma', true, 'modalidad', 'download-sign-email', 'duracion', 3,
+      'nombre_archivo', 'SST-FOR-057 Reporte de condiciones de salud.docx'));
+
+  -- Capacitación: tres videos con seguimiento y el reporte de actos y condiciones inseguras (peligros).
+  insert into public.actividades (seccion_id, titulo, descripcion, tipo, orden, curso_id)
+  values (v_capacit, 'Inducción y reinducción SG-SST — Volador Colombia SAS',
+          'Políticas de seguridad, procedimientos de emergencia y el rol del colaborador dentro del Sistema de Gestión de Seguridad y Salud en el Trabajo.',
+          'video', 1, v_curso)
+  returning id into v_video_ind;
+  insert into public.actividades (seccion_id, titulo, tipo, orden, curso_id)
+  values (v_capacit, 'Socialización de peligros y controles existentes', 'video', 2, v_peligros_c);
+  insert into public.actividades (seccion_id, titulo, tipo, orden, curso_id)
+  values (v_capacit, 'Socialización de políticas', 'video', 3, v_politicas)
+  returning id into v_video_pol;
+
+  -- Evaluación (depende del video de inducción) y, después, la identificación de peligros (depende de aprobarla).
+  insert into public.actividades (seccion_id, titulo, tipo, orden, curso_id, depende_de)
+  values (v_evalua, 'Evaluación de conocimientos SG-SST', 'evaluacion', 1, v_curso, v_video_ind)
+  returning id into v_evaluacion;
+  insert into public.actividades (seccion_id, titulo, descripcion, tipo, orden, curso_id, depende_de)
+  values (v_capacit, 'Reporte de actos y condiciones inseguras',
+          'Identifica los peligros de tu frente de trabajo (actos y condiciones inseguras) y cómo controlarlos.',
+          'peligros', 4, v_curso, v_evaluacion)
+  returning id into v_peligros;
+
+  -- Registros de asistencia: se marcan solos al completar su actividad de origen.
+  insert into public.actividades (seccion_id, titulo, tipo, orden, config)
+  values
+    (v_evalua, 'Registro de asistencia – Inducción general del SG-SST', 'asistencia', 2,
+     jsonb_build_object('actividad_origen_id', v_video_ind)),
+    (v_evalua, 'Registro de asistencia – Socialización de políticas', 'asistencia', 3,
+     jsonb_build_object('actividad_origen_id', v_video_pol)),
+    (v_evalua, 'Registro de asistencia – Socialización de actos y condiciones inseguras', 'asistencia', 4,
+     jsonb_build_object('actividad_origen_id', v_peligros));
+end;
+$$;
+
 -- ── Administrador de prueba ──────────────────────────────────────────────────────────────────────────────────
 -- No va aquí (el correo no se versiona): `pnpm admin:crear` lo toma de ADMIN_SEED_EMAIL en backend/.dev.vars.

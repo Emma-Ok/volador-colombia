@@ -16,6 +16,71 @@ export type Database = {
   }
   public: {
     Tables: {
+      actividades: {
+        Row: {
+          codigo: string | null
+          config: NonNullable<Json>
+          curso_id: string | null
+          depende_de: string | null
+          descripcion: string | null
+          id: string
+          obligatoria: boolean
+          orden: number
+          seccion_id: string
+          tipo: string
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo?: string | null
+          config?: NonNullable<Json>
+          curso_id?: string | null
+          depende_de?: string | null
+          descripcion?: string | null
+          id?: string
+          obligatoria?: boolean
+          orden: number
+          seccion_id: string
+          tipo: string
+          titulo: string
+        }
+        Update: {
+          codigo?: string | null
+          config?: NonNullable<Json>
+          curso_id?: string | null
+          depende_de?: string | null
+          descripcion?: string | null
+          id?: string
+          obligatoria?: boolean
+          orden?: number
+          seccion_id?: string
+          tipo?: string
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "actividades_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "actividades_depende_de_fkey"
+            columns: ["depende_de"]
+            isOneToOne: false
+            referencedRelation: "actividades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "actividades_seccion_id_fkey"
+            columns: ["seccion_id"]
+            isOneToOne: false
+            referencedRelation: "secciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_otp_eventos: {
         Row: {
           created_at: string
@@ -165,6 +230,7 @@ export type Database = {
           id: string
           intento_id: string
           pdf_path: string | null
+          programa_id: string | null
           revocado: boolean
           revocado_at: string | null
           revocado_motivo: string | null
@@ -179,6 +245,7 @@ export type Database = {
           id?: string
           intento_id: string
           pdf_path?: string | null
+          programa_id?: string | null
           revocado?: boolean
           revocado_at?: string | null
           revocado_motivo?: string | null
@@ -192,6 +259,7 @@ export type Database = {
           id?: string
           intento_id?: string
           pdf_path?: string | null
+          programa_id?: string | null
           revocado?: boolean
           revocado_at?: string | null
           revocado_motivo?: string | null
@@ -210,6 +278,13 @@ export type Database = {
             columns: ["intento_id"]
             isOneToOne: false
             referencedRelation: "intentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificados_programa_id_fkey"
+            columns: ["programa_id"]
+            isOneToOne: false
+            referencedRelation: "programas"
             referencedColumns: ["id"]
           },
           {
@@ -550,6 +625,88 @@ export type Database = {
           },
         ]
       }
+      programas: {
+        Row: {
+          activo: boolean
+          created_at: string
+          empresa_id: string
+          id: string
+          nombre: string
+          proyecto: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          empresa_id: string
+          id?: string
+          nombre: string
+          proyecto?: string | null
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          empresa_id?: string
+          id?: string
+          nombre?: string
+          proyecto?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      progreso_actividad: {
+        Row: {
+          actividad_id: string
+          completada_at: string | null
+          datos: NonNullable<Json>
+          estado: string
+          id: string
+          trabajador_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actividad_id: string
+          completada_at?: string | null
+          datos?: NonNullable<Json>
+          estado?: string
+          id?: string
+          trabajador_id: string
+          updated_at?: string
+        }
+        Update: {
+          actividad_id?: string
+          completada_at?: string | null
+          datos?: NonNullable<Json>
+          estado?: string
+          id?: string
+          trabajador_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "progreso_actividad_actividad_id_fkey"
+            columns: ["actividad_id"]
+            isOneToOne: false
+            referencedRelation: "actividades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "progreso_actividad_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       progreso_video: {
         Row: {
           completado_at: string | null
@@ -643,6 +800,39 @@ export type Database = {
           },
         ]
       }
+      secciones: {
+        Row: {
+          descripcion: string | null
+          id: string
+          nombre: string
+          orden: number
+          programa_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          descripcion?: string | null
+          id?: string
+          nombre: string
+          orden: number
+          programa_id: string
+        }
+        Update: {
+          descripcion?: string | null
+          id?: string
+          nombre?: string
+          orden?: number
+          programa_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "secciones_programa_id_fkey"
+            columns: ["programa_id"]
+            isOneToOne: false
+            referencedRelation: "programas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sesiones: {
         Row: {
           created_at: string
@@ -721,8 +911,10 @@ export type Database = {
     }
     Functions: {
       admin_estado_trabajadores: {
-        Args: { p_curso_id: string; p_empresa_id: string }
+        Args: { p_empresa_id: string; p_programa_id: string }
         Returns: {
+          actividades_completadas: number
+          actividades_total: number
           cargo: string
           cedula: string
           certificado_codigo: string
@@ -743,14 +935,16 @@ export type Database = {
       admin_listar_trabajadores: {
         Args: {
           p_buscar?: string
-          p_curso_id: string
           p_empresa_id: string
           p_estado?: string
           p_limite?: number
           p_offset?: number
+          p_programa_id: string
           p_tipo?: string
         }
         Returns: {
+          actividades_completadas: number
+          actividades_total: number
           cargo: string
           cedula: string
           certificado_codigo: string
@@ -770,7 +964,7 @@ export type Database = {
         }[]
       }
       admin_resumen: {
-        Args: { p_curso_id: string; p_empresa_id: string }
+        Args: { p_empresa_id: string; p_programa_id: string }
         Returns: {
           certificados_emitidos: number
           certificados_revocados: number
