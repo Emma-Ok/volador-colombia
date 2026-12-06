@@ -71,7 +71,10 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
           enterKeyHint="next"
           required
           value={cedula}
-          onChange={(event) => setCedula(event.target.value)}
+          onChange={(event) => {
+            setCedula(event.target.value);
+            setError(null);
+          }}
           aria-describedby={`${id}-cedula-hint${error ? ` ${errorId}` : ''}`}
           aria-invalid={error ? true : undefined}
           className={cn(inputClass, 'font-mono tracking-wide')}
@@ -91,6 +94,7 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
           onChange={(valor) => {
             setFecha(valor);
             setFechaError(null);
+            setError(null);
           }}
           invalid={fechaError !== null || error !== null}
           errorId={fechaError ? `${id}-fecha-error` : errorId}
@@ -115,7 +119,10 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
           spellCheck={false}
           required
           value={codigo}
-          onChange={(event) => setCodigo(event.target.value.toUpperCase())}
+          onChange={(event) => {
+            setCodigo(event.target.value.toUpperCase());
+            setError(null);
+          }}
           aria-describedby={`${id}-codigo-hint${error ? ` ${errorId}` : ''}`}
           aria-invalid={error ? true : undefined}
           className={cn(inputClass, 'font-mono tracking-wide uppercase')}
