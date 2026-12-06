@@ -537,6 +537,25 @@ export type Database = {
           },
         ]
       }
+      login_eventos: {
+        Row: {
+          clave_hash: string
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clave_hash: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          clave_hash?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       opciones: {
         Row: {
           es_correcta: boolean
