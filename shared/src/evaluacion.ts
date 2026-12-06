@@ -53,8 +53,10 @@ export const ResultadoIntentoSchema = z.object({
   /** Correctas necesarias para aprobar. */
   notaMinima: z.number().int().min(1),
   intentosRestantes: z.number().int().min(0),
-  /** Código del certificado emitido (solo si aprobó). */
+  /** Código del certificado emitido (si aprobó y el curso no exige identificación de peligros). */
   certificadoCodigo: z.string().nullable(),
+  /** Aprobó, pero falta la identificación de peligros (paso 3) para emitir el certificado. */
+  peligrosPendiente: z.boolean(),
   /** Agotó los intentos sin aprobar: el video se reinició y debe volver a verlo (tendrá intentos nuevos). */
   debeReverVideo: z.boolean(),
 });
@@ -88,5 +90,7 @@ export const CertificadoPublicoSchema = z.object({
   empresa: z.string(),
   /** Fecha de emisión en Colombia (America/Bogota), ISO `aaaa-mm-dd`. */
   fecha: z.iso.date(),
+  /** Fecha de la revocación (America/Bogota, `aaaa-mm-dd`) o `null` si está vigente. */
+  revocadoFecha: z.iso.date().nullable(),
 });
 export type CertificadoPublico = z.infer<typeof CertificadoPublicoSchema>;

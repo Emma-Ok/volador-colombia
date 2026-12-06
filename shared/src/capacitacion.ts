@@ -1,6 +1,7 @@
 /**
  * Contratos de la capacitación obligatoria: sesión del trabajador y video con seguimiento de % visto (paso 1).
- * La evaluación y el certificado (Fase 2) están en `evaluacion.ts`.
+ * La evaluación y el certificado (Fase 2) están en `evaluacion.ts`; peligros y panel admin (Fase 3) en
+ * `peligros.ts` y `admin.ts`.
  *
  * Única fuente de verdad de la forma de los datos entre `frontend/` y `backend/`: el backend valida con los
  * esquemas zod; las islas del navegador importan solo los tipos (`import type`) y las constantes de
@@ -12,12 +13,14 @@ export * from './reglas.ts';
 
 // ── Entradas ─────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Cédula: se aceptan puntos y espacios ("1.234.567"); se guarda y se busca solo con dígitos. */
+export const CedulaSchema = z
+  .string()
+  .transform((value) => value.replace(/[\s.,-]/g, ''))
+  .pipe(z.string().regex(/^\d{5,15}$/, 'Escribe el número de cédula, solo números (5 a 15 dígitos).'));
+
 export const LoginPayloadSchema = z.object({
-  /** Se aceptan puntos y espacios ("1.234.567"); se guarda y se busca solo con dígitos. */
-  cedula: z
-    .string()
-    .transform((value) => value.replace(/[\s.,-]/g, ''))
-    .pipe(z.string().regex(/^\d{5,15}$/, 'Escribe tu número de cédula, solo números.')),
+  cedula: CedulaSchema,
   codigoEmpresa: z
     .string()
     .trim()

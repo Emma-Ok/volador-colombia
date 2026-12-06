@@ -35,10 +35,108 @@ export const API_SST = {
   /** GET: PDF del certificado (solo su dueño). `vista=1` lo sirve `inline` para la vista previa. */
   certificadoPdf: (codigo: string, vista = false) =>
     `/api/sst/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
+  /** GET: catálogo de peligros GTC 45 activo (`PeligroCatalogo[]`). */
+  peligrosCatalogo: '/api/sst/peligros/catalogo',
+  /** POST: registra la identificación de peligros (`RegistroPeligrosResultado`). */
+  peligros: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/peligros`,
 } as const;
 
 /** Rutas públicas (sin sesión). */
 export const API_PUBLICO = {
   /** GET: verificación de un certificado (`CertificadoPublico`). */
   certificado: (codigo: string) => `/api/publico/certificados/${encodeURIComponent(codigo)}`,
+} as const;
+
+// ── Identificación de peligros (paso 3, Fase 3) ──────────────────────────────────────────────────────────────
+
+/** Categorías de peligro de la GTC 45, en el orden en que se muestran. */
+export const CATEGORIAS_PELIGRO = [
+  'Biológico',
+  'Físico',
+  'Químico',
+  'Psicosocial',
+  'Biomecánico',
+  'Condiciones de seguridad',
+  'Fenómenos naturales',
+] as const;
+export type CategoriaPeligro = (typeof CATEGORIAS_PELIGRO)[number];
+
+/** Nivel de riesgo que percibe el trabajador (no es la valoración técnica de la matriz). */
+export const NIVELES_PELIGRO = ['bajo', 'medio', 'alto'] as const;
+export type NivelPeligro = (typeof NIVELES_PELIGRO)[number];
+
+/** Longitudes máximas (las mismas que imponen los `check` de la base). */
+export const LIMITES_PELIGROS = {
+  area: 120,
+  actividad: 160,
+  descripcion: 300,
+  control: 300,
+  observaciones: 1000,
+  maxItems: 40,
+} as const;
+
+// ── Panel admin (responsable SST, Fase 3) ────────────────────────────────────────────────────────────────────
+
+/** Cookie httpOnly de la sesión del admin (distinta de la del trabajador). */
+export const COOKIE_ADMIN = 'sst_admin';
+
+export const REGLAS_ADMIN = {
+  sesionHoras: 8,
+  /** Solicitudes de código por correo dentro de la ventana. */
+  maxSolicitudesCodigo: 5,
+  /** Códigos equivocados por correo dentro de la ventana. */
+  maxFallosCodigo: 5,
+  ventanaMinutos: 15,
+  porPagina: 20,
+  /** Filas por importación CSV. */
+  maxFilasCsv: 2000,
+} as const;
+
+/** Ruta de ingreso del trabajador (destino del QR de acceso: `?empresa=CODIGO`). */
+export const RUTA_INGRESO_TRABAJADOR = '/sst/capacitacion/ingresar';
+
+export const ESTADOS_TRABAJADOR = ['sin_iniciar', 'en_progreso', 'completado'] as const;
+export type EstadoTrabajador = (typeof ESTADOS_TRABAJADOR)[number];
+
+export const TIPOS_TRABAJADOR = ['Trabajador', 'Contratista'] as const;
+export type TipoTrabajador = (typeof TIPOS_TRABAJADOR)[number];
+
+/** Filtros de la lista de trabajadores (query string de `GET /api/admin/trabajadores`). */
+export interface FiltrosTrabajadoresQuery {
+  readonly buscar?: string | undefined;
+  readonly estado?: EstadoTrabajador | undefined;
+  readonly tipo?: TipoTrabajador | undefined;
+  readonly pagina?: number | undefined;
+}
+
+/** Query string sin depender de `URLSearchParams` (este paquete no carga los tipos del DOM). */
+function conQuery(path: string, filtros: FiltrosTrabajadoresQuery): string {
+  const pares: [string, string][] = [];
+  if (filtros.buscar) pares.push(['buscar', filtros.buscar]);
+  if (filtros.estado) pares.push(['estado', filtros.estado]);
+  if (filtros.tipo) pares.push(['tipo', filtros.tipo]);
+  if (filtros.pagina && filtros.pagina > 1) pares.push(['pagina', String(filtros.pagina)]);
+  const qs = pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** Rutas de la API del panel admin (todas filtradas por la empresa del admin). */
+export const API_ADMIN = {
+  solicitarCodigo: '/api/admin/login/solicitar',
+  verificarCodigo: '/api/admin/login/verificar',
+  logout: '/api/admin/logout',
+  me: '/api/admin/me',
+  resumen: '/api/admin/resumen',
+  trabajadores: (filtros: FiltrosTrabajadoresQuery = {}) => conQuery('/api/admin/trabajadores', filtros),
+  trabajador: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}`,
+  importar: '/api/admin/trabajadores/importar',
+  reiniciar: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/reiniciar`,
+  revocar: (codigo: string) => `/api/admin/certificados/${encodeURIComponent(codigo)}/revocar`,
+  certificadoPdf: (codigo: string, vista = false) =>
+    `/api/admin/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
+  exportarCumplimiento: '/api/admin/exportar/cumplimiento.csv',
+  exportarPeligros: '/api/admin/exportar/peligros.csv',
+  peligros: '/api/admin/peligros',
+  /** SVG del QR de acceso de los trabajadores (`/sst/capacitacion/ingresar?empresa=CODIGO`). */
+  qrAcceso: '/api/admin/qr-acceso.svg',
 } as const;

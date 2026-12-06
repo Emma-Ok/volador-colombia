@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./capacitacion": "./src/capacitacion.ts",
     "./evaluacion": "./src/evaluacion.ts",
+    "./peligros": "./src/peligros.ts",
+    "./admin": "./src/admin.ts",
     "./reglas": "./src/reglas.ts"
   },
   "scripts": {

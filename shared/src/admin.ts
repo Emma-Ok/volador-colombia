@@ -1,0 +1,260 @@
+/**
+ * Contratos de la Fase 3, panel admin del responsable SST (`/admin`).
+ *
+ * Todo lo que devuelve la API admin está filtrado por la empresa del admin autenticado (cookie `sst_admin`).
+ * En el navegador: `import type` de estos tipos (sin cargar zod).
+ */
+import { z } from 'zod';
+import { CedulaSchema } from './capacitacion.ts';
+import { IdentificacionResumenSchema } from './peligros.ts';
+import { CATEGORIAS_PELIGRO, ESTADOS_TRABAJADOR, NIVELES_PELIGRO, TIPOS_TRABAJADOR } from './reglas.ts';
+
+// ── Login por código al correo ───────────────────────────────────────────────────────────────────────────────
+
+export const EmailAdminSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'El correo no es válido.')
+  .pipe(z.email('Escribe un correo válido.'));
+
+export const SolicitarCodigoPayloadSchema = z.object({ email: EmailAdminSchema });
+export type SolicitarCodigoPayload = z.input<typeof SolicitarCodigoPayloadSchema>;
+
+export const VerificarCodigoPayloadSchema = z.object({
+  email: EmailAdminSchema,
+  codigo: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^\d{6,10}$/, 'Escribe el código de 6 dígitos que te llegó al correo.')),
+});
+export type VerificarCodigoPayload = z.input<typeof VerificarCodigoPayloadSchema>;
+
+/** Respuesta de "solicitar código": la misma exista o no el correo (no revela quién es admin). */
+export const SolicitudCodigoSchema = z.object({ enviado: z.literal(true) });
+export type SolicitudCodigo = z.infer<typeof SolicitudCodigoSchema>;
+
+export const AdminSesionSchema = z.object({
+  adminId: z.uuid(),
+  email: z.string(),
+  nombre: z.string().nullable(),
+  empresaId: z.uuid(),
+  empresaNombre: z.string(),
+  codigoEmpresa: z.string(),
+  /** URL del QR de acceso de los trabajadores: `${PUBLIC_SITE_URL}/sst/capacitacion/ingresar?empresa=CODIGO`. */
+  urlAcceso: z.string(),
+});
+export type AdminSesion = z.infer<typeof AdminSesionSchema>;
+
+// ── Resumen y lista de trabajadores ──────────────────────────────────────────────────────────────────────────
+
+export const CursoAdminSchema = z.object({
+  id: z.uuid(),
+  titulo: z.string(),
+  maxIntentos: z.number().int(),
+  notaMinima: z.number().int(),
+  preguntasPorIntento: z.number().int(),
+  requierePeligros: z.boolean(),
+});
+export type CursoAdmin = z.infer<typeof CursoAdminSchema>;
+
+export const ResumenAdminSchema = z.object({
+  /** Curso que se mide (F3: el primer curso activo de la empresa); `null` si la empresa no tiene cursos. */
+  curso: CursoAdminSchema.nullable(),
+  trabajadores: z.number().int().min(0),
+  completados: z.number().int().min(0),
+  enProgreso: z.number().int().min(0),
+  sinIniciar: z.number().int().min(0),
+  certificadosEmitidos: z.number().int().min(0),
+  certificadosRevocados: z.number().int().min(0),
+  /** Completados / trabajadores × 100 (0 si no hay trabajadores), con un decimal. */
+  porcentajeCumplimiento: z.number().min(0).max(100),
+});
+export type ResumenAdmin = z.infer<typeof ResumenAdminSchema>;
+
+/** Query de `GET /api/admin/trabajadores` (los valores vacíos se ignoran). */
+export const FiltrosTrabajadoresSchema = z.object({
+  buscar: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  estado: z.enum(ESTADOS_TRABAJADOR).optional().catch(undefined),
+  tipo: z.enum(TIPOS_TRABAJADOR).optional().catch(undefined),
+  pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
+});
+export type FiltrosTrabajadores = z.output<typeof FiltrosTrabajadoresSchema>;
+
+export const TrabajadorFilaSchema = z.object({
+  id: z.uuid(),
+  cedula: z.string(),
+  nombre: z.string(),
+  cargo: z.string().nullable(),
+  tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+  estado: z.enum(ESTADOS_TRABAJADOR),
+  porcentajeVideo: z.number().min(0).max(100),
+  videoCompletado: z.boolean(),
+  /** Intentos cerrados que cuentan para el límite (no archivados). */
+  intentosUsados: z.number().int().min(0),
+  /** Mejor puntaje entre todos los intentos (también los archivados). */
+  mejorPuntaje: z.number().int().nullable(),
+  totalPreguntas: z.number().int().nullable(),
+  peligros: z.boolean(),
+  certificadoCodigo: z.string().nullable(),
+  /** `aaaa-mm-dd` (Bogotá). */
+  certificadoFecha: z.string().nullable(),
+  certificadoRevocado: z.boolean(),
+});
+export type TrabajadorFila = z.infer<typeof TrabajadorFilaSchema>;
+
+export const ListaTrabajadoresSchema = z.object({
+  filas: z.array(TrabajadorFilaSchema),
+  total: z.number().int().min(0),
+  pagina: z.number().int().min(1),
+  porPagina: z.number().int().min(1),
+});
+export type ListaTrabajadores = z.infer<typeof ListaTrabajadoresSchema>;
+
+// ── Detalle de un trabajador ─────────────────────────────────────────────────────────────────────────────────
+
+export const TrabajadorBasicoSchema = z.object({
+  id: z.uuid(),
+  cedula: z.string(),
+  nombre: z.string(),
+  cargo: z.string().nullable(),
+  tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+});
+export type TrabajadorBasico = z.infer<typeof TrabajadorBasicoSchema>;
+
+export const IntentoAdminSchema = z.object({
+  id: z.uuid(),
+  iniciadoAt: z.string(),
+  finalizadoAt: z.string().nullable(),
+  puntaje: z.number().int().nullable(),
+  total: z.number().int().nullable(),
+  aprobado: z.boolean().nullable(),
+  /** Archivado al agotar los intentos o en una reinducción (ya no cuenta para el límite). */
+  archivado: z.boolean(),
+});
+export type IntentoAdmin = z.infer<typeof IntentoAdminSchema>;
+
+export const CertificadoAdminSchema = z.object({
+  codigo: z.string(),
+  /** `aaaa-mm-dd` (Bogotá). */
+  fecha: z.string(),
+  emitidoAt: z.string(),
+  puntaje: z.number().int(),
+  total: z.number().int(),
+  revocado: z.boolean(),
+  revocadoAt: z.string().nullable(),
+  revocadoMotivo: z.string().nullable(),
+});
+export type CertificadoAdmin = z.infer<typeof CertificadoAdminSchema>;
+
+export const TrabajadorDetalleSchema = z.object({
+  trabajador: TrabajadorBasicoSchema,
+  curso: CursoAdminSchema.nullable(),
+  estado: z.enum(ESTADOS_TRABAJADOR),
+  progreso: z
+    .object({
+      porcentaje: z.number().min(0).max(100),
+      segundosVistos: z.number().int().min(0),
+      completadoAt: z.string().nullable(),
+      actualizadoAt: z.string(),
+    })
+    .nullable(),
+  intentos: z.array(IntentoAdminSchema),
+  identificacion: IdentificacionResumenSchema.nullable(),
+  certificado: CertificadoAdminSchema.nullable(),
+});
+export type TrabajadorDetalle = z.infer<typeof TrabajadorDetalleSchema>;
+
+// ── Alta, edición e importación ──────────────────────────────────────────────────────────────────────────────
+
+const NombreSchema = z.string().trim().min(2, 'Escribe el nombre completo.').max(120, 'El nombre es muy largo.');
+const CargoSchema = z
+  .string()
+  .trim()
+  .max(120, 'El cargo es muy largo.')
+  .optional()
+  .transform((value) => (value ? value : null));
+const TipoSchema = z.enum(TIPOS_TRABAJADOR, 'El tipo debe ser Trabajador o Contratista.');
+
+export const TrabajadorPayloadSchema = z.object({
+  cedula: CedulaSchema,
+  nombre: NombreSchema,
+  cargo: CargoSchema,
+  tipo: TipoSchema,
+});
+export type TrabajadorPayload = z.input<typeof TrabajadorPayloadSchema>;
+export type TrabajadorPayloadValidado = z.output<typeof TrabajadorPayloadSchema>;
+
+/** PATCH: solo los campos que cambian (al menos uno). */
+export const TrabajadorCambiosSchema = z
+  .object({ cedula: CedulaSchema, nombre: NombreSchema, cargo: CargoSchema, tipo: TipoSchema })
+  .partial()
+  .refine((cambios) => Object.values(cambios).some((value) => value !== undefined), 'No hay cambios para guardar.');
+export type TrabajadorCambios = z.input<typeof TrabajadorCambiosSchema>;
+
+export const ImportarPayloadSchema = z.object({
+  /** Contenido del CSV (UTF-8): encabezado `cedula,nombre,cargo,tipo` (separador `,` o `;`). */
+  csv: z.string().min(1, 'El archivo está vacío.').max(1_000_000, 'El archivo es demasiado grande (máx. 1 MB).'),
+});
+export type ImportarPayload = z.infer<typeof ImportarPayloadSchema>;
+
+export const ImportacionResultadoSchema = z.object({
+  creados: z.number().int().min(0),
+  actualizados: z.number().int().min(0),
+  /** `fila` = número de línea del archivo (la 1 es el encabezado). */
+  errores: z.array(z.object({ fila: z.number().int().min(1), cedula: z.string().nullable(), mensaje: z.string() })),
+});
+export type ImportacionResultado = z.infer<typeof ImportacionResultadoSchema>;
+
+export const RevocarPayloadSchema = z.object({
+  motivo: z.string().trim().min(5, 'Escribe el motivo (mínimo 5 caracteres).').max(500, 'El motivo es muy largo.'),
+});
+export type RevocarPayload = z.input<typeof RevocarPayloadSchema>;
+
+/** `{}`: acciones sin datos (reiniciar) también exigen JSON (defensa CSRF). */
+export const SinDatosPayloadSchema = z.object({}).strict();
+
+// ── Consolidado de peligros (insumo para la matriz de peligros) ──────────────────────────────────────────────
+
+const ConteoNivelesSchema = z.object({ bajo: z.number().int(), medio: z.number().int(), alto: z.number().int() });
+
+export const ConsolidadoPeligrosSchema = z.object({
+  curso: CursoAdminSchema.nullable(),
+  totalReportes: z.number().int().min(0),
+  categorias: z.array(
+    z.object({
+      categoria: z.enum(CATEGORIAS_PELIGRO),
+      /** Veces que se marcó algún peligro de la categoría. */
+      total: z.number().int().min(0),
+      peligros: z.array(
+        z.object({
+          peligroId: z.uuid(),
+          nombre: z.string(),
+          conteo: z.number().int().min(1),
+          niveles: ConteoNivelesSchema,
+          /** El nivel más reportado (en empate, el más alto). */
+          nivelPredominante: z.enum(NIVELES_PELIGRO),
+        }),
+      ),
+    }),
+  ),
+  reportes: z.array(
+    z.object({
+      trabajadorId: z.uuid(),
+      nombre: z.string(),
+      cedula: z.string(),
+      cargo: z.string().nullable(),
+      area: z.string(),
+      actividad: z.string(),
+      fecha: z.string(),
+      peligros: z.number().int().min(1),
+      nivelMaximo: z.enum(NIVELES_PELIGRO),
+    }),
+  ),
+});
+export type ConsolidadoPeligros = z.infer<typeof ConsolidadoPeligrosSchema>;

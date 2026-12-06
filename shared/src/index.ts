@@ -1,2 +1,4 @@
 export * from './capacitacion.ts';
 export * from './evaluacion.ts';
+export * from './peligros.ts';
+export * from './admin.ts';
