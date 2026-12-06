@@ -1,0 +1,11 @@
+# Documentación de Volador Colombia
+
+| Documento | Para quién | Qué encuentras |
+| --- | --- | --- |
+| [01 · Qué se construyó](01-que-se-construyo.md) | Dueño del proyecto | Resumen, qué hace cada fase, diagramas y lo que queda pendiente. |
+| [02 · Cómo probarlo](02-como-probarlo.md) | Desarrollo / pruebas | Arrancar en local, usuarios de prueba, guion de prueba completo, demo con túnel y problemas comunes. |
+| [03 · Guía del trabajador](03-guia-trabajador.md) | Trabajadores | Cómo hacer la capacitación desde el celular, paso a paso. |
+| [04 · Guía del responsable SST](04-guia-administrador.md) | Responsable SST | Uso del panel `/admin`: cumplimiento, registro, seguimiento, certificados y exportaciones. |
+
+Las capturas están en [`img/`](img/). Se regeneran con `pnpm docs:capturas` (con la app corriendo) y los enlaces
+se revisan con `pnpm docs:verificar`.

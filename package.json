@@ -12,6 +12,8 @@
     "test": "pnpm --filter backend test",
     "test:e2e:docker": "node scripts/e2e-docker.mjs",
     "admin:crear": "node scripts/crear-admin.mjs",
+    "docs:capturas": "node scripts/capturas-docs.mjs",
+    "docs:verificar": "node scripts/verificar-docs.mjs",
     "deploy:api": "pnpm --filter backend run deploy",
     "deploy:web": "pnpm --filter frontend run deploy"
   },
