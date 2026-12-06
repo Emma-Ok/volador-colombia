@@ -169,3 +169,14 @@ select p.id, o.texto, o.n = d.correcta
 from preguntas p
 join datos d using (orden)
 cross join lateral unnest(d.opciones) with ordinality as o (texto, n);
+
+-- ── Identificación de peligros (paso 3, Fase 3) ──────────────────────────────────────────────────────────────
+-- En dev el curso de prueba la exige: el certificado se emite al guardar la identificación (no al aprobar).
+-- El catálogo GTC 45 lo crea la migración 0004 (también existe en producción).
+update public.cursos c
+set requiere_peligros = true
+from public.empresas e
+where e.id = c.empresa_id and e.codigo_acceso = 'VOLADOR' and c.titulo = 'Tu trabajo tiene riesgos.';
+
+-- ── Administrador de prueba ──────────────────────────────────────────────────────────────────────────────────
+-- No va aquí (el correo no se versiona): `pnpm admin:crear` lo toma de ADMIN_SEED_EMAIL en backend/.dev.vars.

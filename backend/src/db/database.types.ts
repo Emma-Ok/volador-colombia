@@ -16,6 +16,146 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_otp_eventos: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          tipo: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
+      admin_sesiones: {
+        Row: {
+          admin_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          token_hash: string
+        }
+        Update: {
+          admin_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_sesiones_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admins: {
+        Row: {
+          activo: boolean
+          created_at: string
+          email: string
+          empresa_id: string
+          id: string
+          nombre: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          email: string
+          empresa_id: string
+          id?: string
+          nombre?: string | null
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          email?: string
+          empresa_id?: string
+          id?: string
+          nombre?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admins_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_log: {
+        Row: {
+          accion: string
+          admin_id: string
+          created_at: string
+          detalle: NonNullable<Json>
+          empresa_id: string
+          entidad: string
+          entidad_id: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          admin_id: string
+          created_at?: string
+          detalle?: NonNullable<Json>
+          empresa_id: string
+          entidad: string
+          entidad_id?: string | null
+          id?: string
+        }
+        Update: {
+          accion?: string
+          admin_id?: string
+          created_at?: string
+          detalle?: NonNullable<Json>
+          empresa_id?: string
+          entidad?: string
+          entidad_id?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_log_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       certificados: {
         Row: {
           codigo: string
@@ -26,6 +166,8 @@ export type Database = {
           intento_id: string
           pdf_path: string | null
           revocado: boolean
+          revocado_at: string | null
+          revocado_motivo: string | null
           trabajador_id: string
         }
         ComputedFields: never
@@ -38,6 +180,8 @@ export type Database = {
           intento_id: string
           pdf_path?: string | null
           revocado?: boolean
+          revocado_at?: string | null
+          revocado_motivo?: string | null
           trabajador_id: string
         }
         Update: {
@@ -49,6 +193,8 @@ export type Database = {
           intento_id?: string
           pdf_path?: string | null
           revocado?: boolean
+          revocado_at?: string | null
+          revocado_motivo?: string | null
           trabajador_id?: string
         }
         Relationships: [
@@ -172,6 +318,95 @@ export type Database = {
         }
         Relationships: []
       }
+      identificacion_items: {
+        Row: {
+          control_sugerido: string | null
+          descripcion: string | null
+          id: string
+          identificacion_id: string
+          nivel_percibido: string
+          peligro_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          control_sugerido?: string | null
+          descripcion?: string | null
+          id?: string
+          identificacion_id: string
+          nivel_percibido: string
+          peligro_id: string
+        }
+        Update: {
+          control_sugerido?: string | null
+          descripcion?: string | null
+          id?: string
+          identificacion_id?: string
+          nivel_percibido?: string
+          peligro_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "identificacion_items_identificacion_id_fkey"
+            columns: ["identificacion_id"]
+            isOneToOne: false
+            referencedRelation: "identificaciones_peligros"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "identificacion_items_peligro_id_fkey"
+            columns: ["peligro_id"]
+            isOneToOne: false
+            referencedRelation: "peligros_catalogo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      identificaciones_peligros: {
+        Row: {
+          actividad: string
+          area: string
+          created_at: string
+          curso_id: string
+          id: string
+          observaciones: string | null
+          trabajador_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actividad: string
+          area: string
+          created_at?: string
+          curso_id: string
+          id?: string
+          observaciones?: string | null
+          trabajador_id: string
+        }
+        Update: {
+          actividad?: string
+          area?: string
+          created_at?: string
+          curso_id?: string
+          id?: string
+          observaciones?: string | null
+          trabajador_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "identificaciones_peligros_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "identificaciones_peligros_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       intentos: {
         Row: {
           aprobado: boolean | null
@@ -256,6 +491,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      peligros_catalogo: {
+        Row: {
+          activo: boolean
+          categoria: string
+          id: string
+          nombre: string
+          orden: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          categoria: string
+          id?: string
+          nombre: string
+          orden?: number | null
+        }
+        Update: {
+          activo?: boolean
+          categoria?: string
+          id?: string
+          nombre?: string
+          orden?: number | null
+        }
+        Relationships: []
       }
       preguntas: {
         Row: {
@@ -460,7 +720,66 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      admin_estado_trabajadores: {
+        Args: { p_curso_id: string; p_empresa_id: string }
+        Returns: {
+          cargo: string
+          cedula: string
+          certificado_codigo: string
+          certificado_fecha: string
+          certificado_revocado: boolean
+          estado: string
+          intentos_usados: number
+          mejor_puntaje: number
+          nombre: string
+          peligros: boolean
+          porcentaje_video: number
+          tipo: string
+          total_preguntas: number
+          trabajador_id: string
+          video_completado: boolean
+        }[]
+      }
+      admin_listar_trabajadores: {
+        Args: {
+          p_buscar?: string
+          p_curso_id: string
+          p_empresa_id: string
+          p_estado?: string
+          p_limite?: number
+          p_offset?: number
+          p_tipo?: string
+        }
+        Returns: {
+          cargo: string
+          cedula: string
+          certificado_codigo: string
+          certificado_fecha: string
+          certificado_revocado: boolean
+          estado: string
+          intentos_usados: number
+          mejor_puntaje: number
+          nombre: string
+          peligros: boolean
+          porcentaje_video: number
+          tipo: string
+          total: number
+          total_preguntas: number
+          trabajador_id: string
+          video_completado: boolean
+        }[]
+      }
+      admin_resumen: {
+        Args: { p_curso_id: string; p_empresa_id: string }
+        Returns: {
+          certificados_emitidos: number
+          certificados_revocados: number
+          completados: number
+          en_progreso: number
+          sin_iniciar: number
+          trabajadores: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
