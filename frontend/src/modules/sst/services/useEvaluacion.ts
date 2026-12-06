@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IntentoActivo, ResultadoIntento } from '@volador/shared';
-import { cursoHref, evaluacionHref, ingresarHref, peligrosHref } from '@modules/sst/lib/capacitacion';
 import { enviarRespuestas, iniciarIntento } from '@modules/sst/services/capacitacionApi';
 import { clearDraft, loadDraft, saveDraft } from '@modules/sst/services/evaluacionDraft';
 
@@ -26,6 +25,10 @@ export type EvaluacionView =
 export interface UseEvaluacionOptions {
   readonly cursoId: string;
   readonly texts: { readonly loadError: string; readonly submitError: string };
+  /** Ingreso (con regreso a la evaluación) y video del curso, para los casos que exigen salir de aquí. */
+  readonly hrefs: { readonly login: string; readonly video: string };
+  /** Resultado calificado por el servidor (el recorrido refresca el programa). */
+  readonly onResultado?: ((resultado: ResultadoIntento) => void) | undefined;
 }
 
 /** Solo conserva respuestas que siguen siendo de este intento (el borrador puede ser viejo o estar alterado). */
@@ -39,12 +42,14 @@ function respuestasValidas(intento: IntentoActivo, guardadas: Readonly<Record<st
 }
 
 /**
- * Estado de la evaluación (isla de `/sst/capacitacion/[cursoId]/evaluacion`). Abre o retoma el intento en el
- * servidor, guarda el borrador en `sessionStorage` y envía las respuestas: la calificación la hace el backend.
+ * Estado de la evaluación (actividad del recorrido `/sst`). Abre o retoma el intento en el servidor, guarda el
+ * borrador en `sessionStorage` y envía las respuestas: la calificación la hace el backend.
  */
-export function useEvaluacion({ cursoId, texts }: UseEvaluacionOptions) {
+export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluacionOptions) {
   const [view, setView] = useState<EvaluacionView>({ kind: 'loading' });
   const cargando = useRef(false);
+  const onResultadoRef = useRef(onResultado);
+  onResultadoRef.current = onResultado;
 
   const redirigir = useCallback((href: string) => window.location.assign(href), []);
 
@@ -70,13 +75,14 @@ export function useEvaluacion({ cursoId, texts }: UseEvaluacionOptions) {
       });
       return;
     }
-    if (result.status === 401) return redirigir(ingresarHref({ next: evaluacionHref(cursoId) }));
-    // Ya aprobada: la página decide (paso 3 si falta, si no el certificado).
-    if (result.code === 'evaluacion_aprobada') return redirigir(peligrosHref(cursoId));
-    if (result.code === 'video_pendiente') return redirigir(cursoHref(cursoId));
+    if (result.status === 401) return redirigir(hrefs.login);
+    // Ya aprobada (p. ej. en otra pestaña): la página la muestra completa.
+    if (result.code === 'evaluacion_aprobada') return window.location.reload();
+    if (result.code === 'video_pendiente') return redirigir(hrefs.video);
     if (result.code === 'intentos_agotados') return setView({ kind: 'exhausted' });
+    // Bloqueada por su dependencia u otro motivo: el mensaje del servidor dice qué falta.
     setView({ kind: 'load-error', message: result.message || texts.loadError });
-  }, [cursoId, redirigir, texts.loadError]);
+  }, [cursoId, redirigir, hrefs.login, hrefs.video, texts.loadError]);
 
   useEffect(() => {
     void cargar();
@@ -111,9 +117,10 @@ export function useEvaluacion({ cursoId, texts }: UseEvaluacionOptions) {
     if (result.ok) {
       clearDraft(intento.intentoId);
       setView({ kind: 'result', resultado: result.data });
+      onResultadoRef.current?.(result.data);
       return;
     }
-    if (result.status === 401) return redirigir(ingresarHref({ next: evaluacionHref(cursoId) }));
+    if (result.status === 401) return redirigir(hrefs.login);
     if (result.code === 'intento_cerrado') {
       // Ya se calificó (p. ej. doble envío): se recarga el estado real desde el servidor.
       clearDraft(intento.intentoId);
@@ -125,7 +132,7 @@ export function useEvaluacion({ cursoId, texts }: UseEvaluacionOptions) {
         ? { ...actual, submitting: false, submitError: result.status === 0 || !result.message ? texts.submitError : result.message }
         : actual,
     );
-  }, [view, cursoId, cargar, redirigir, texts.submitError]);
+  }, [view, cargar, redirigir, hrefs.login, texts.submitError]);
 
   return { view, cargar, elegir, irA, enviar };
 }

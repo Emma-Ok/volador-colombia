@@ -1,44 +1,43 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { EstadoCurso, PeligroCatalogo } from '@volador/shared';
+import type { PeligroCatalogo, RegistroPeligrosResultado } from '@volador/shared';
 import { CATEGORIAS_PELIGRO, LIMITES_PELIGROS, NIVELES_PELIGRO, type NivelPeligro } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
-import { celebrate } from '@core/ui/celebrate';
 import { Icon } from '@core/ui/icons/Icon';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import { Progress } from '@core/ui/primitives/progress';
 import { cardSurface, focusRing } from '@core/ui/tokens';
-import type { CapacitacionContent, CapacitacionPeligrosTexts } from '@modules/sst/domain/types';
-import { CapacitacionStepper } from '@modules/sst/components/capacitacion/CapacitacionStepper';
-import { certificadoHref, stepHrefs, stepStates } from '@modules/sst/lib/capacitacion';
+import type { CapacitacionPeligrosTexts } from '@modules/sst/domain/types';
 import type { PeligroDraftItem, PeligrosDraft } from '@modules/sst/services/peligrosDraft';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { PARTES, faltantes, usePeligros } from '@modules/sst/services/usePeligros';
 
 export interface PeligrosWizardProps {
   readonly cursoId: string;
-  readonly cursoTitulo: string;
-  readonly estadoInicial: EstadoCurso;
   /** Catálogo GTC 45 activo, cargado por la página (SSR). */
   readonly catalogo: readonly PeligroCatalogo[];
-  readonly content: CapacitacionContent;
+  readonly texts: CapacitacionPeligrosTexts;
+  /** Ingreso (con regreso aquí) si la sesión vence. */
+  readonly loginHref: string;
+  /** Identificación guardada (el recorrido refresca el panel lateral). */
+  readonly onRegistrado?: ((resultado: RegistroPeligrosResultado) => void) | undefined;
+  /** Siguiente paso del recorrido ("Continuar: …" o el certificado), visible al terminar. */
+  readonly accion?: ReactNode;
 }
 
-/** Espera tras guardar antes de abrir el certificado (deja ver la confirmación). */
-const REDIRECT_MS = 1400;
-
 /**
- * Paso 3 (isla raíz de `/sst/capacitacion/[cursoId]/peligros`): una parte por pantalla —lugar, peligros (chips
- * por categoría GTC 45), detalle de cada peligro (nivel, descripción y control) y resumen con observaciones— y
- * envío único con confirmación. El servidor guarda, emite el certificado y la isla lleva a `/certificado`.
+ * Actividad de identificación de peligros del recorrido `/sst`: una parte por pantalla —lugar, peligros (chips por
+ * categoría GTC 45), detalle de cada peligro (nivel, descripción y control) y resumen con observaciones— y envío
+ * único con confirmación.
  */
-export function PeligrosWizard({ cursoId, cursoTitulo, estadoInicial, catalogo, content }: PeligrosWizardProps) {
-  const texts = content.peligros;
+export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistrado, accion }: PeligrosWizardProps) {
   const { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar } = usePeligros({
     cursoId,
     catalogo,
     texts,
+    loginHref,
+    onRegistrado,
   });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [intentoAvanzar, setIntentoAvanzar] = useState(false);
@@ -60,16 +59,6 @@ export function PeligrosWizard({ cursoId, cursoTitulo, estadoInicial, catalogo, 
     headingRef.current?.focus();
   }, [screenKey]);
 
-  useEffect(() => {
-    if (!done) return;
-    void celebrate();
-    const timer = window.setTimeout(() => window.location.assign(certificadoHref(cursoId)), REDIRECT_MS);
-    return () => window.clearTimeout(timer);
-  }, [done, cursoId]);
-
-  const estado: EstadoCurso = done
-    ? { ...estadoInicial, peligros: 'completada', certificado: 'disponible' }
-    : estadoInicial;
 
   const avanzar = () => {
     if (falta[parte]) {
@@ -91,13 +80,7 @@ export function PeligrosWizard({ cursoId, cursoTitulo, estadoInicial, catalogo, 
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      <CapacitacionStepper steps={content.steps} states={stepStates(estado, 'peligros')} hrefs={stepHrefs(cursoId)} texts={content.player} />
-
-      <header>
-        <p className="text-xs font-medium text-zinc-500">{texts.title}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{cursoTitulo}</h1>
-        {!done && draft.parte === 0 && <p className="mt-2 text-sm text-pretty text-zinc-600">{texts.intro}</p>}
-      </header>
+      {!done && draft.parte === 0 && <p className="text-sm text-pretty text-zinc-600">{texts.intro}</p>}
 
       <section aria-live="polite" className={cn(cardSurface, 'p-4 sm:p-6')}>
         {done ? (
@@ -111,9 +94,7 @@ export function PeligrosWizard({ cursoId, cursoTitulo, estadoInicial, catalogo, 
               </h2>
               <p className="text-sm text-pretty text-zinc-600">{texts.doneMessage}</p>
             </div>
-            <Button href={certificadoHref(cursoId)} icon="badge-check">
-              {texts.viewCertificate}
-            </Button>
+            {accion}
           </div>
         ) : (
           <div className="flex flex-col gap-5">

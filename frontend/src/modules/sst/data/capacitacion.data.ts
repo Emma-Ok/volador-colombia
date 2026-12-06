@@ -1,27 +1,22 @@
 import type { CapacitacionContent } from '@modules/sst/domain/types';
 
 /**
- * Capacitación obligatoria del trabajador: ingreso con cédula + código de empresa, video con seguimiento,
- * evaluación y certificado con QR de verificación.
- * Los cursos (título, video, duración, % mínimo, preguntas) viven en la base de datos; aquí solo los textos de la
- * interfaz.
- * QR para un frente de obra: `/sst/capacitacion/ingresar?empresa=<CODIGO>`.
+ * Textos del recorrido con sesión del trabajador (`/sst`): ingreso con cédula + código de empresa, video con
+ * seguimiento, evaluación, identificación de peligros y certificado con QR de verificación.
+ * Las actividades y los cursos (título, video, duración, % mínimo, preguntas) viven en la base de datos.
+ * QR para un frente de obra: `/sst/ingresar?empresa=<CODIGO>`.
  */
 export const capacitacionContent = {
   routes: {
-    ingresar: '/sst/capacitacion/ingresar',
-    inicio: '/sst/capacitacion',
-    cursoBase: '/sst/capacitacion',
+    ingresar: '/sst/ingresar',
+    inicio: '/sst',
+    actividadBase: '/sst/actividad',
+    certificado: '/sst/certificado',
     verificarBase: '/verificar',
+    legacyBase: '/sst/capacitacion',
   },
-  steps: [
-    { id: 'video', title: 'Video' },
-    { id: 'evaluacion', title: 'Evaluación' },
-    { id: 'peligros', title: 'Identificación de peligros' },
-    { id: 'certificado', title: 'Certificado' },
-  ],
   login: {
-    title: 'Ingresa a tu capacitación',
+    title: 'Ingresa a tu inducción',
     intro: 'Usa tu número de cédula y el código de tu empresa. No necesitas contraseña.',
     cedulaLabel: 'Número de cédula',
     cedulaHint: 'Solo números, sin puntos.',
@@ -34,16 +29,6 @@ export const capacitacionContent = {
     help: 'Si no puedes ingresar, busca al responsable SST de tu frente de trabajo.',
   },
   player: {
-    stepperLabel: 'Pasos de la capacitación',
-    stepCounter: 'Paso {n} de {total}',
-    stepStates: {
-      done: 'completado',
-      current: 'paso actual',
-      available: 'disponible',
-      locked: 'bloqueado',
-      skipped: 'no aplica, próximamente',
-    },
-    skippedLabel: 'No aplica · Próximamente',
     play: 'Reproducir',
     pause: 'Pausar',
     fullscreen: 'Pantalla completa',
@@ -52,15 +37,10 @@ export const capacitacionContent = {
     progressLabel: 'Progreso del video',
     minimumHint: 'Mínimo {minimo}% para continuar',
     completedHint: 'Video completado',
-    continueCta: 'Ir a la evaluación',
-    certificateCta: 'Ver mi certificado',
-    peligrosCta: 'Ir a la identificación de peligros',
     seekBlocked: 'Para avanzar, mira el video sin adelantar.',
     videoError: 'El video no cargó. Revisa tu señal y vuelve a intentarlo.',
     sessionExpired: 'Tu sesión terminó. Vuelve a ingresar con tu cédula.',
     syncError: 'Sin conexión: tu avance se guardará cuando vuelva la señal.',
-    greeting: 'Hola, {nombre}',
-    logout: 'Salir',
   },
   evaluacion: {
     title: 'Evaluación',
@@ -84,11 +64,8 @@ export const capacitacionContent = {
     submitting: 'Calificando…',
     draftRestored: 'Recuperamos las respuestas que llevabas.',
     passedTitle: '¡Aprobaste la evaluación!',
-    passedMessage: 'Tu certificado ya está listo. Puedes verlo y descargarlo cuando quieras.',
+    passedMessage: 'La evaluación quedó registrada. Sigue con la siguiente actividad de tu inducción.',
     score: 'Obtuviste {puntaje} de {total}',
-    viewCertificate: 'Ver mi certificado',
-    passedPeligrosMessage: 'Falta un último paso: cuéntanos qué peligros ves en tu trabajo. Al terminarlo recibes tu certificado.',
-    goToPeligros: 'Ir a la identificación de peligros',
     failedTitle: 'No alcanzaste la nota mínima',
     failedMessage: 'Necesitas {minima} de {total} para aprobar.',
     attemptsLeft: 'Te quedan {n} intentos.',
@@ -138,26 +115,24 @@ export const capacitacionContent = {
     submit: 'Enviar identificación',
     submitting: 'Enviando…',
     confirmTitle: '¿Enviar tu identificación de peligros?',
-    confirmMessage: 'Se guardará una sola vez y con ella se emite tu certificado.',
+    confirmMessage: 'Se guardará una sola vez y no se puede modificar después.',
     confirmCancel: 'Seguir revisando',
     confirmSubmit: 'Sí, enviar',
     draftRestored: 'Recuperamos lo que llevabas.',
     required: 'Este campo es obligatorio.',
     submitError: 'No pudimos enviar tu identificación. Revisa tu señal e intenta de nuevo: no se perdió.',
-    doneTitle: '¡Listo! Terminaste tu capacitación',
-    doneMessage: 'Guardamos tu identificación de peligros y tu certificado ya está disponible.',
-    viewCertificate: 'Ver mi certificado',
+    doneTitle: '¡Listo! Guardamos tu identificación',
+    doneMessage: 'Tu reporte ayuda a prevenir accidentes en tu frente.',
   },
   certificado: {
     title: 'Tu certificado',
-    intro: 'Aprobaste la capacitación. Este es tu certificado con código de verificación.',
+    intro: 'Completaste todas las actividades de la inducción. Este es tu certificado con código de verificación.',
     codeLabel: 'Código del certificado',
     download: 'Descargar PDF',
     previewTitle: 'Vista previa del certificado',
     previewUnavailable: 'La vista previa no está disponible en este dispositivo.',
     previewUnavailableHint: 'Descarga el PDF para verlo.',
     verifyLink: 'Página de verificación',
-    back: 'Volver a la capacitación',
   },
   verificacion: {
     title: 'Verificación de certificado',
@@ -180,15 +155,15 @@ export const capacitacionContent = {
     },
   },
   notFound: {
-    title: 'Capacitación no encontrada',
-    message: 'Esta capacitación no existe o ya no está activa. Pide el enlace correcto al responsable SST.',
+    title: 'Actividad no encontrada',
+    message: 'Esta actividad no existe o ya no está en tu inducción. Vuelve al inicio del recorrido.',
   },
-  noCourses: {
-    title: 'No tienes capacitaciones pendientes',
-    message: 'Tu empresa aún no tiene capacitaciones activas. Consulta al responsable SST.',
+  noProgram: {
+    title: 'Tu empresa aún no tiene inducción activa',
+    message: 'Cuando el responsable SST la publique podrás hacerla desde aquí.',
   },
   apiUnavailable: {
-    title: 'No pudimos cargar la capacitación',
+    title: 'No pudimos cargar tu inducción',
     message: 'El servicio no respondió. Revisa tu señal e intenta de nuevo en unos segundos.',
     retry: 'Reintentar',
   },

@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@core/ui/primitives/too
 import { focusRing } from '@core/ui/tokens';
 
 export interface TaskRowProps {
-  readonly id?: string;
+  readonly id?: string | undefined;
   readonly title: string;
   /** Meta secundaria (tipo, código…): visible en móvil bajo el título. */
   readonly meta?: ReactNode;
@@ -18,13 +18,20 @@ export interface TaskRowProps {
   readonly busy?: boolean;
   /** Fila no disponible: atenuada y sin acción. */
   readonly disabled?: boolean;
+  /**
+   * Si se define, la fila es un enlace (navega a otra página) en vez de un botón. Deshabilitada, se muestra sin
+   * enlace (`aria-disabled`).
+   */
+  readonly href?: string | undefined;
+  /** Línea secundaria visible también en escritorio (p. ej. por qué está bloqueada). */
+  readonly hint?: string | undefined;
   /** Seleccionada en la vista maestro-detalle. */
   readonly selected?: boolean;
   /** Abre un drawer (`aria-haspopup="dialog"`). */
   readonly opensDialog?: boolean;
   /** Muestra el título completo en un tooltip (escritorio, donde el título se trunca). Requiere `TooltipProvider`. */
   readonly tooltip?: boolean;
-  readonly onSelect: () => void;
+  readonly onSelect?: () => void;
   readonly buttonRef?: Ref<HTMLButtonElement>;
   /**
    * Si se define, el fondo de la fila seleccionada es un elemento compartido (`layoutId`) que se desliza entre
@@ -35,6 +42,7 @@ export interface TaskRowProps {
 
 /**
  * Ítem compacto de tarea: `StatusDot`, título (2 líneas en móvil, truncado con tooltip en escritorio) y chevron.
+ * Botón (abre un detalle en la misma página) o enlace (`href`: el detalle es otra página).
  * Sin texto de negocio: todo llega por props.
  */
 export function TaskRow({
@@ -45,6 +53,8 @@ export function TaskRow({
   stateText,
   busy = false,
   disabled = false,
+  href,
+  hint,
   selected = false,
   opensDialog = false,
   tooltip = false,
@@ -53,24 +63,16 @@ export function TaskRow({
   indicatorLayoutId,
 }: TaskRowProps) {
   const sharedIndicator = selected && indicatorLayoutId !== undefined;
-  const row = (
-    <button
-      ref={buttonRef}
-      id={id}
-      type="button"
-      disabled={disabled}
-      aria-haspopup={opensDialog ? 'dialog' : undefined}
-      aria-current={selected ? 'true' : undefined}
-      onClick={onSelect}
-      className={cn(
-        'group relative isolate flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        selected
-          ? cn('text-zinc-900', !sharedIndicator && 'bg-zinc-100')
-          : 'text-zinc-700 enabled:hover:bg-zinc-100/70 enabled:hover:text-zinc-900',
-        focusRing,
-      )}
-    >
+  const className = cn(
+    'group relative isolate flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
+    'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
+    selected
+      ? cn('text-zinc-900', !sharedIndicator && 'bg-zinc-100')
+      : cn('text-zinc-700', !disabled && 'hover:bg-zinc-100/70 hover:text-zinc-900'),
+    focusRing,
+  );
+  const content = (
+    <>
       {sharedIndicator && (
         <motion.span
           aria-hidden="true"
@@ -85,13 +87,42 @@ export function TaskRow({
           {title}
         </span>
         {meta && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 desk:hidden">{meta}</span>}
+        {hint && <span className="mt-0.5 block text-xs text-zinc-500 desk:truncate">{hint}</span>}
         <span className="sr-only">{`, ${stateText}`}</span>
       </span>
       {!disabled && (
         <Icon name="chevron-right" className="text-zinc-400 transition-transform group-hover:translate-x-0.5 desk:hidden" />
       )}
-    </button>
+    </>
   );
+  const row =
+    href !== undefined ? (
+      <a
+        id={id}
+        data-state={state}
+        href={disabled ? undefined : href}
+        role={disabled ? 'link' : undefined}
+        aria-disabled={disabled ? true : undefined}
+        aria-current={selected ? 'page' : undefined}
+        className={className}
+      >
+        {content}
+      </a>
+    ) : (
+      <button
+        ref={buttonRef}
+        id={id}
+        data-state={state}
+        type="button"
+        disabled={disabled}
+        aria-haspopup={opensDialog ? 'dialog' : undefined}
+        aria-current={selected ? 'true' : undefined}
+        onClick={onSelect}
+        className={className}
+      >
+        {content}
+      </button>
+    );
 
   if (!tooltip) return row;
   return (

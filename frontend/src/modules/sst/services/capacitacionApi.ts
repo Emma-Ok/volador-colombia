@@ -1,10 +1,10 @@
 import type {
   EnviarRespuestasPayload,
-  EstadoCurso,
   HeartbeatPayload,
   IdentificacionPayload,
   IntentoActivo,
   LoginPayload,
+  ProgramaTrabajador,
   ProgresoVideo,
   RegistroPeligrosResultado,
   ResultadoIntento,
@@ -13,8 +13,8 @@ import type {
 import { API_SST } from '@volador/shared/reglas';
 import {
   isApiError,
-  isEstadoCurso,
   isIntentoActivo,
+  isProgramaTrabajador,
   isProgresoVideo,
   isRegistroPeligrosResultado,
   isResultadoIntento,
@@ -68,8 +68,14 @@ export function sendHeartbeat(payload: HeartbeatPayload, keepalive = false): Pro
   return send(API_SST.progreso, postJson(payload, keepalive), isProgresoVideo);
 }
 
-export function fetchEstado(cursoId: string): Promise<ApiResult<EstadoCurso>> {
-  return send(API_SST.estado(cursoId), { method: 'GET', headers: { accept: 'application/json' } }, isEstadoCurso);
+/** Estado actual del programa (tras un logro automático: video, evaluación o peligros). */
+export function fetchPrograma(): Promise<ApiResult<ProgramaTrabajador>> {
+  return send(API_SST.programa, { method: 'GET', headers: { accept: 'application/json' } }, isProgramaTrabajador);
+}
+
+/** Marca un formato o enlace como hecho; responde el programa ya recalculado. */
+export function completarActividad(actividadId: string): Promise<ApiResult<ProgramaTrabajador>> {
+  return send(API_SST.completar(actividadId), postJson({}), isProgramaTrabajador);
 }
 
 /** Abre un intento o retoma el abierto (mismas preguntas). */
@@ -82,7 +88,7 @@ export function enviarRespuestas(payload: EnviarRespuestasPayload): Promise<ApiR
   return send(API_SST.respuestas(payload.intentoId), postJson(payload), isResultadoIntento);
 }
 
-/** Paso 3: se guarda una sola vez; si el curso lo exige, el servidor emite el certificado en la misma petición. */
+/** Se guarda una sola vez; si con ella el programa queda completo, el servidor emite el certificado. */
 export function registrarPeligros(payload: IdentificacionPayload): Promise<ApiResult<RegistroPeligrosResultado>> {
   return send(API_SST.peligros(payload.cursoId), postJson(payload), isRegistroPeligrosResultado);
 }

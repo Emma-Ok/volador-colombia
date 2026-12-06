@@ -7,10 +7,11 @@ import PageHero from '@core/ui/molecules/PageHero.astro';
 import { sstTrainingLibrary } from '@modules/sst/data/trainings.data';
 import { sstManifest } from '@modules/sst/manifest';
 import { TrainingLibrary } from '@modules/sst/components/TrainingLibrary';
-import { navItems } from '@app/modules.config';
+import { accountMenu, navItems } from '@app/modules.config';
 ---
 
-<BaseLayout title={sstTrainingLibrary.title} description={sstTrainingLibrary.intro} navItems={navItems} module={sstManifest}>
+<BaseLayout title={sstTrainingLibrary.title} description={sstTrainingLibrary.intro} navItems={navItems}
+  account={accountMenu} module={sstManifest}>
   <PageHero title={sstTrainingLibrary.title} intro={sstTrainingLibrary.intro} icon="library" />
   <div class="py-8 md:py-12">
     <Container>

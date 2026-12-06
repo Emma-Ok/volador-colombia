@@ -7,6 +7,7 @@ import { site } from '@core/config/site';
 import { sectionNavOf, type ModuleManifest } from '@core/modules/registry';
 import type { NavItem } from '@core/navigation/types';
 import Header from '@core/navigation/Header.astro';
+import type { AccountMenuConfig } from '@core/navigation/AccountMenu';
 import Footer from '@core/navigation/Footer.astro';
 
 interface Props {
@@ -24,9 +25,11 @@ interface Props {
   readonly layout?: 'page' | 'app';
   /** Páginas privadas (panel): `<meta name="robots" content="noindex, nofollow">`. */
   readonly noindex?: boolean;
+  /** Saludo de la sesión en el header (lo configura la capa de composición). */
+  readonly account?: AccountMenuConfig | undefined;
 }
 
-const { title, description = site.description, navItems = site.nav, module, layout = 'page', noindex = false } = Astro.props;
+const { title, description = site.description, navItems = site.nav, module, layout = 'page', noindex = false, account } = Astro.props;
 const isApp = layout === 'app';
 const fullTitle = title === site.name ? title : `${title} · ${site.name}`;
 const section = module && !isApp ? sectionNavOf(module) : undefined;
@@ -57,7 +60,7 @@ const section = module && !isApp ? sectionNavOf(module) : undefined;
     >
       {site.ui.skipToContent}
     </a>
-    <Header siteName={site.name} identity={site.brand} items={navItems} navLabel={site.ui.mainNavLabel} section={section} />
+    <Header siteName={site.name} identity={site.brand} items={navItems} navLabel={site.ui.mainNavLabel} section={section} account={account} />
     <!--
       `app` en móvil: el contenido ocupa al menos un viewport, así el pie empieza fuera de pantalla y no se mueve
       a la vista cuando la isla cambia de alto al cargar el progreso (cero CLS).

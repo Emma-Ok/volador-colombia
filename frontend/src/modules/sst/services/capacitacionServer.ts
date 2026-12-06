@@ -4,15 +4,14 @@ import {
   API_SST,
   CertificadoPublicoSchema,
   CursoDetalleSchema,
-  CursoResumenSchema,
-  EstadoCursoSchema,
   PeligroCatalogoSchema,
+  ProgramaTrabajadorSchema,
   SesionTrabajadorSchema,
 } from '@volador/shared';
 import { getFromApi, getPublicFromApi } from '@core/api/apiBinding';
 
 /**
- * Carga de datos de la capacitación en el servidor (páginas con `prerender = false`), siempre a través del
+ * Carga de datos del recorrido `/sst` en el servidor (páginas con `prerender = false`), siempre a través del
  * backend por el Service Binding. Las respuestas se validan con los esquemas compartidos.
  */
 export type ApiLoad<T> =
@@ -47,15 +46,14 @@ async function load<S extends z.ZodType>(
 
 export const loadSesion = (request: Request) => load(API_SST.me, request, SesionTrabajadorSchema);
 
-export const loadCursos = (request: Request) => load(API_SST.cursos, request, z.array(CursoResumenSchema));
+/** Programa del trabajador (secciones, actividades, estado de cada una y progreso). */
+export const loadPrograma = (request: Request) => load(API_SST.programa, request, ProgramaTrabajadorSchema);
 
+/** Detalle del curso de una actividad de video (crea su registro de progreso en cero: ancla del heartbeat). */
 export const loadCurso = (request: Request, cursoId: string) =>
   load(API_SST.curso(cursoId), request, CursoDetalleSchema);
 
-export const loadEstado = (request: Request, cursoId: string) =>
-  load(API_SST.estado(cursoId), request, EstadoCursoSchema);
-
-/** Catálogo GTC 45 activo (paso 3), cargado con la página: la isla no espera otra petición. */
+/** Catálogo GTC 45 activo (identificación de peligros), cargado con la página: la isla no espera otra petición. */
 export const loadCatalogoPeligros = (request: Request) =>
   load(API_SST.peligrosCatalogo, request, z.array(PeligroCatalogoSchema));
 

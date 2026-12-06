@@ -1,45 +1,29 @@
 import type {
   ApiError,
-  EstadoCurso,
   IntentoActivo,
   PeligroCatalogo,
   PreguntaPublica,
+  ProgramaTrabajador,
   RegistroPeligrosResultado,
   ProgresoVideo,
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
-import { CATEGORIAS_PELIGRO } from '@volador/shared/reglas';
+import { CATEGORIAS_PELIGRO, ESTADOS_ACTIVIDAD, TIPOS_ACTIVIDAD } from '@volador/shared/reglas';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
-import type { CapacitacionStepId, CapacitacionStepState } from '@modules/sst/domain/types';
 
 const { routes } = capacitacionContent;
 
 // ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function cursoHref(cursoId: string): string {
-  return `${routes.cursoBase}/${encodeURIComponent(cursoId)}`;
+/** Detalle de una actividad del programa. */
+export function actividadHref(actividadId: string): string {
+  return `${routes.actividadBase}/${encodeURIComponent(actividadId)}`;
 }
 
-export function evaluacionHref(cursoId: string): string {
-  return `${cursoHref(cursoId)}/evaluacion`;
-}
-
-export function peligrosHref(cursoId: string): string {
-  return `${cursoHref(cursoId)}/peligros`;
-}
-
-export function certificadoHref(cursoId: string): string {
-  return `${cursoHref(cursoId)}/certificado`;
-}
-
-/**
- * Destino después de aprobar la evaluación: el paso 3 si el curso lo exige y falta, si no el certificado (o el
- * video, si todavía no hay certificado).
- */
-export function despuesDeAprobarHref(estado: EstadoCurso, cursoId: string): string {
-  if (estado.peligros === 'disponible') return peligrosHref(cursoId);
-  return estado.certificadoCodigo ? certificadoHref(cursoId) : cursoHref(cursoId);
+/** Entrada final del recorrido (vista y descarga del certificado). */
+export function certificadoHref(): string {
+  return routes.certificado;
 }
 
 /** Verificación pública del certificado (misma ruta que codifica el QR del PDF). */
@@ -57,8 +41,8 @@ export function ingresarHref(params: { readonly next?: string | undefined; reado
 }
 
 /**
- * `next` solo puede apuntar a una ruta interna de la capacitación (evita redirecciones abiertas a otro sitio:
- * `//evil.com`, `https://…`, `/\evil.com`).
+ * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`):
+ * evita redirecciones abiertas a otro sitio (`//evil.com`, `https://…`, `/\evil.com`).
  */
 export function safeNextPath(raw: string | null | undefined): string | undefined {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return undefined;
@@ -67,8 +51,9 @@ export function safeNextPath(raw: string | null | undefined): string | undefined
     const url = new URL(raw, base);
     if (url.origin !== base) return undefined;
     const path = url.pathname;
-    if (path !== routes.inicio && !path.startsWith(`${routes.cursoBase}/`)) return undefined;
-    if (path === routes.ingresar) return undefined;
+    const permitida =
+      path === routes.inicio || path === routes.certificado || path.startsWith(`${routes.actividadBase}/`);
+    if (!permitida) return undefined;
     return `${path}${url.search}`;
   } catch {
     return undefined;
@@ -80,45 +65,15 @@ export function normalizeCodigoEmpresa(raw: string | null | undefined): string {
   return (raw ?? '').trim().toUpperCase().slice(0, 40);
 }
 
-// ── Pasos ────────────────────────────────────────────────────────────────────────────────────────────────────
-
 /**
- * Estado visual de los 4 pasos a partir del estado que calcula el servidor (`GET /api/sst/cursos/:id/estado`).
- * `actual` marca el paso de la pantalla abierta. Identificación de peligros: si el curso no la exige
- * (`requiere_peligros = false`) se muestra "No aplica"; si la exige, es un paso más (bloqueado hasta aprobar).
+ * Destino 301 de una ruta de la capacitación por curso (F1–F3, `/sst/capacitacion/**`): ingresar → `/sst/ingresar`,
+ * certificado → `/sst/certificado` y el resto → `/sst` (que lleva a la siguiente actividad). Conserva la query
+ * (`?empresa=` de los QR impresos).
  */
-export function stepStates(
-  estado: EstadoCurso,
-  actual: CapacitacionStepId,
-): Readonly<Record<CapacitacionStepId, CapacitacionStepState>> {
-  const marcar = (id: CapacitacionStepId, base: CapacitacionStepState): CapacitacionStepState =>
-    id === actual && base !== 'done' && base !== 'skipped' ? 'current' : base;
-  const evaluacion: CapacitacionStepState =
-    estado.evaluacion === 'aprobada' ? 'done' : estado.evaluacion === 'disponible' ? 'available' : 'locked';
-  const peligros: CapacitacionStepState =
-    estado.peligros === 'no_aplica'
-      ? 'skipped'
-      : estado.peligros === 'completada'
-        ? 'done'
-        : estado.peligros === 'disponible'
-          ? 'available'
-          : 'locked';
-  return {
-    video: marcar('video', estado.video === 'completado' ? 'done' : 'available'),
-    evaluacion: marcar('evaluacion', evaluacion),
-    peligros: marcar('peligros', peligros),
-    certificado: marcar('certificado', estado.certificado === 'disponible' ? 'available' : 'locked'),
-  };
-}
-
-/** Enlaces del stepper: solo se usan en los pasos `available` (o `done` que se puedan revisar). */
-export function stepHrefs(cursoId: string): Readonly<Partial<Record<CapacitacionStepId, string>>> {
-  return {
-    video: cursoHref(cursoId),
-    evaluacion: evaluacionHref(cursoId),
-    peligros: peligrosHref(cursoId),
-    certificado: certificadoHref(cursoId),
-  };
+export function legacyRedirect(url: URL): string {
+  const rest = url.pathname.slice(routes.legacyBase.length).replace(/\/+$/, '');
+  const destino = rest === '/ingresar' ? routes.ingresar : /^\/[^/]+\/certificado$/.test(rest) ? routes.certificado : routes.inicio;
+  return `${destino}${url.search}`;
 }
 
 // ── Guards de respuestas de la API (el navegador no carga zod) ───────────────────────────────────────────────
@@ -147,25 +102,38 @@ export function isSesionTrabajador(value: unknown): value is SesionTrabajador {
   );
 }
 
-const ESTADOS = {
-  video: ['pendiente', 'completado'],
-  evaluacion: ['bloqueada', 'disponible', 'aprobada', 'agotada'],
-  peligros: ['no_aplica', 'bloqueada', 'disponible', 'completada'],
-  certificado: ['bloqueado', 'disponible'],
-} as const satisfies { readonly [K in keyof Omit<EstadoCurso, 'certificadoCodigo'>]: readonly EstadoCurso[K][] };
-
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
   return typeof value === 'string' && (options as readonly string[]).includes(value);
 }
 
-export function isEstadoCurso(value: unknown): value is EstadoCurso {
+function isActividad(value: unknown): boolean {
   return (
     isRecord(value) &&
-    isOneOf(value['video'], ESTADOS.video) &&
-    isOneOf(value['evaluacion'], ESTADOS.evaluacion) &&
-    isOneOf(value['peligros'], ESTADOS.peligros) &&
-    isOneOf(value['certificado'], ESTADOS.certificado) &&
-    (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string')
+    typeof value['id'] === 'string' &&
+    typeof value['titulo'] === 'string' &&
+    isOneOf(value['tipo'], TIPOS_ACTIVIDAD) &&
+    typeof value['obligatoria'] === 'boolean'
+  );
+}
+
+/** Forma mínima de `GET /api/sst/programa` (el servidor ya la valida con zod al responder). */
+export function isProgramaTrabajador(value: unknown): value is ProgramaTrabajador {
+  if (!isRecord(value) || !isRecord(value['programa']) || !isRecord(value['progreso'])) return false;
+  const secciones = value['programa']['secciones'];
+  const estados = value['estados'];
+  const progreso = value['progreso'];
+  return (
+    Array.isArray(secciones) &&
+    secciones.every((s: unknown) => isRecord(s) && Array.isArray(s['actividades']) && s['actividades'].every(isActividad)) &&
+    Array.isArray(estados) &&
+    estados.every(
+      (e: unknown) =>
+        isRecord(e) && typeof e['actividadId'] === 'string' && isOneOf(e['estado'], ESTADOS_ACTIVIDAD) && typeof e['bloqueada'] === 'boolean',
+    ) &&
+    typeof progreso['completadas'] === 'number' &&
+    typeof progreso['total'] === 'number' &&
+    typeof progreso['porcentaje'] === 'number' &&
+    isRecord(progreso['certificado'])
   );
 }
 
@@ -200,7 +168,6 @@ export function isResultadoIntento(value: unknown): value is ResultadoIntento {
     typeof value['notaMinima'] === 'number' &&
     typeof value['intentosRestantes'] === 'number' &&
     (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string') &&
-    typeof value['peligrosPendiente'] === 'boolean' &&
     typeof value['debeReverVideo'] === 'boolean'
   );
 }

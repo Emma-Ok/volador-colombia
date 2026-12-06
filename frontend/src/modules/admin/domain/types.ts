@@ -60,6 +60,8 @@ export interface AdminLoginTexts {
 export interface AdminResumenTexts {
   readonly title: string;
   readonly cursoLabel: string;
+  /** "{n} actividades". */
+  readonly actividades: string;
   readonly sinCurso: string;
   readonly cards: {
     readonly trabajadores: string;
@@ -90,6 +92,7 @@ export interface AdminListaTexts {
     readonly trabajador: string;
     readonly tipo: string;
     readonly estado: string;
+    readonly actividades: string;
     readonly video: string;
     readonly evaluacion: string;
     readonly peligros: string;
@@ -115,6 +118,10 @@ export interface AdminDetalleTexts {
   readonly tipo: string;
   readonly sinDato: string;
   readonly timelineTitle: string;
+  readonly actividadesTitle: string;
+  /** "{completadas} de {total} completadas". */
+  readonly actividadesResumen: string;
+  readonly actividadEstados: { readonly completada: string; readonly en_progreso: string; readonly pendiente: string; readonly bloqueada: string };
   readonly timeline: {
     readonly video: string;
     /** "{porcentaje}% visto". */

@@ -1,0 +1,60 @@
+---
+import type { TrabajadorDetalle } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { StatusDot, type StatusDotState } from '@core/ui/atoms/StatusDot';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatFechaHora, formatTemplate } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly detalle: TrabajadorDetalle;
+}
+
+const { detalle } = Astro.props;
+const texts = adminContent.detalle;
+const { actividades } = detalle;
+const completadas = actividades.filter((a) => a.estado === 'completada').length;
+// Por sección, en el orden del programa.
+const secciones = [...new Set(actividades.map((a) => a.seccion))].map((nombre) => ({
+  nombre,
+  actividades: actividades.filter((a) => a.seccion === nombre),
+}));
+const dot = (a: (typeof actividades)[number]): StatusDotState =>
+  a.estado === 'completada' ? 'done' : a.bloqueada ? 'locked' : a.estado === 'en_progreso' ? 'progress' : 'pending';
+const estadoTexto = (a: (typeof actividades)[number]) =>
+  a.estado === 'completada' ? texts.actividadEstados.completada : a.bloqueada ? texts.actividadEstados.bloqueada : texts.actividadEstados[a.estado];
+---
+
+<!-- Avance por actividad del programa (lo calcula el servidor: formatos firmados, videos, evaluación, peligros y asistencias). -->
+<section aria-labelledby="actividades-titulo" class={cn(cardSurface, 'p-4 sm:p-5')} data-admin-actividades>
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="actividades-titulo" class="text-sm font-semibold text-zinc-900">{texts.actividadesTitle}</h2>
+    <p class="font-mono text-xs text-zinc-600 tabular-nums">
+      {formatTemplate(texts.actividadesResumen, { completadas, total: actividades.length })}
+    </p>
+  </div>
+  {
+    secciones.map((seccion) => (
+      <div class="mt-4">
+        <h3 class="text-xs font-medium tracking-wide text-zinc-500 uppercase">{seccion.nombre}</h3>
+        <ul class="mt-1 divide-y divide-zinc-100">
+          {seccion.actividades.map((a) => (
+            <li class="flex items-center gap-3 py-2 text-sm" data-actividad-estado={a.estado}>
+              <StatusDot state={dot(a)} />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-zinc-900">
+                  {a.codigo && <span class="mr-1.5 font-mono text-xs text-zinc-500">{a.codigo}</span>}
+                  {a.titulo}
+                </span>
+                <span class="sr-only">, {estadoTexto(a)}</span>
+              </span>
+              <span class={cn('shrink-0 font-mono text-xs tabular-nums', a.estado === 'completada' ? 'text-emerald-700' : 'text-zinc-500')}>
+                {a.completadaAt ? formatFechaHora(a.completadaAt) : estadoTexto(a)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</section>

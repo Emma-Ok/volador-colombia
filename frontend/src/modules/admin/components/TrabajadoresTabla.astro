@@ -80,7 +80,8 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
                   <span class="block truncate text-sm font-medium text-zinc-900">{f.nombre}</span>
                   <span class="block font-mono text-xs text-zinc-500 tabular-nums">{f.cedula}</span>
                   <span class="mt-1 block text-xs text-zinc-500">
-                    {formatPercent(f.porcentajeVideo)}% · {evaluacion(f)} · {f.peligros ? texts.peligrosSi : texts.peligrosNo}
+                    <span class="font-mono tabular-nums">{f.actividadesCompletadas}/{f.actividadesTotal}</span> · {evaluacion(f)} ·{' '}
+                    {f.peligros ? texts.peligrosSi : texts.peligrosNo}
                   </span>
                 </span>
                 <span class="flex shrink-0 flex-col items-end gap-1">
@@ -98,6 +99,7 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
               <th scope="col" class="px-4 py-2.5 font-medium">{texts.columnas.trabajador}</th>
               <th scope="col" class="px-3 py-2.5 font-medium">{texts.columnas.tipo}</th>
               <th scope="col" class="px-3 py-2.5 font-medium">{texts.columnas.estado}</th>
+              <th scope="col" class="px-3 py-2.5 text-right font-medium">{texts.columnas.actividades}</th>
               <th scope="col" class="px-3 py-2.5 text-right font-medium">{texts.columnas.video}</th>
               <th scope="col" class="px-3 py-2.5 text-right font-medium">{texts.columnas.evaluacion}</th>
               <th scope="col" class="px-3 py-2.5 font-medium">{texts.columnas.peligros}</th>
@@ -115,6 +117,15 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
                 </td>
                 <td class="px-3 py-2.5 text-zinc-600">{f.tipo ? tipos[f.tipo] : '—'}</td>
                 <td class="px-3 py-2.5"><EstadoBadge estado={f.estado} labels={estados} /></td>
+                <td
+                  class={cn(
+                    'px-3 py-2.5 text-right font-mono tabular-nums',
+                    f.actividadesTotal > 0 && f.actividadesCompletadas === f.actividadesTotal ? 'text-emerald-700' : 'text-zinc-700',
+                  )}
+                  data-actividades
+                >
+                  {f.actividadesCompletadas}/{f.actividadesTotal}
+                </td>
                 <td class={cn('px-3 py-2.5 text-right font-mono tabular-nums', f.videoCompletado ? 'text-emerald-700' : 'text-zinc-700')}>
                   {formatPercent(f.porcentajeVideo)}%
                 </td>

@@ -9,13 +9,14 @@ import { unsafeReportChannel } from '@modules/sst/data/reports.data';
 import { safetyConcepts } from '@modules/sst/data/concepts.data';
 import { sstManifest } from '@modules/sst/manifest';
 import UnsafeReportPanel from '@modules/sst/components/UnsafeReportPanel.astro';
-import { navItems } from '@app/modules.config';
+import { accountMenu, navItems } from '@app/modules.config';
 ---
 
 <BaseLayout
   title={unsafeReportChannel.title}
   description={unsafeReportChannel.description}
   navItems={navItems}
+  account={accountMenu}
   module={sstManifest}
 >
   <!-- Móvil: espacio para la barra fija de "Reportar ahora" al final de la página. -->

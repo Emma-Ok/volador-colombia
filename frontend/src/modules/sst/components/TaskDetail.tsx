@@ -117,21 +117,24 @@ export interface TaskActionsProps {
   readonly activity: Activity;
   readonly labels: InductionLabels;
   readonly completed: boolean;
-  readonly ready: boolean;
-  readonly onToggle: (id: string) => void;
+  /** Guardando la confirmación en el servidor. */
+  readonly busy: boolean;
+  readonly onConfirm: (id: string) => void;
   /** Se llama al abrir el formulario (para detectar el regreso). */
   readonly onOpenForm: () => void;
-  /** `inline`: fila (panel de escritorio). `stacked`: ancho completo dentro del drawer. */
+  /** `inline`: fila (panel de escritorio). `stacked`: ancho completo. */
   readonly layout: 'inline' | 'stacked';
   /** Botón secundario junto a la acción principal (p. ej. "Vista previa" de un formato). */
   readonly secondary?: ReactNode;
+  /** Texto bajo el badge "Completado" (p. ej. la fecha). */
+  readonly completedNote?: string | undefined;
 }
 
 /**
- * Acciones de la tarea: primaria (zinc-900) + confirmación outline; completada → badge success y "Deshacer".
- * El video no tiene acción externa (se ve en el visor, con pantalla completa): su confirmación es la primaria.
+ * Acciones de la tarea: primaria (zinc-900) + confirmación outline; completada → badge success (la confirmación
+ * queda en el servidor y no se deshace desde aquí).
  */
-export function TaskActions({ activity, labels, completed, ready, onToggle, onOpenForm, layout, secondary }: TaskActionsProps) {
+export function TaskActions({ activity, labels, completed, busy, onConfirm, onOpenForm, layout, secondary, completedNote }: TaskActionsProps) {
   const stacked = layout === 'stacked';
   const fileMetaId = useId();
   const primary = (() => {
@@ -182,24 +185,23 @@ export function TaskActions({ activity, labels, completed, ready, onToggle, onOp
     <div className={cn('flex gap-2', stacked ? 'flex-col' : 'flex-wrap items-center')}>
       {primary}
       {secondary}
-      {completed && ready ? (
-        <div className={cn('flex items-center gap-2', stacked && 'justify-between')}>
-          <Badge variant="success" className="h-7 px-2.5 text-sm">
+      {completed ? (
+        <div className={cn('flex flex-wrap items-center gap-2', stacked && 'justify-center')}>
+          <Badge variant="success" className="h-7 px-2.5 text-sm" data-completed-badge>
             <Icon name="check" className="size-3.5" />
             {labels.completedBadge}
           </Badge>
-          <Button variant="ghost" size="sm" icon="undo" onClick={() => onToggle(activity.id)}>
-            {labels.undo}
-          </Button>
+          {completedNote && <span className="text-xs text-zinc-500">{completedNote}</span>}
         </div>
       ) : (
         <Button
           variant={primary === null ? 'primary' : 'outline'}
           size="lg"
           icon="check"
-          disabled={!ready}
+          disabled={busy}
+          aria-disabled={busy}
           fullWidth={stacked}
-          onClick={() => onToggle(activity.id)}
+          onClick={() => onConfirm(activity.id)}
         >
           {labels.confirm[activity.kind]}
         </Button>

@@ -8,6 +8,7 @@ import { loadTrabajador } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
 import TrabajadorTimeline from '@modules/admin/components/TrabajadorTimeline.astro';
+import TrabajadorActividades from '@modules/admin/components/TrabajadorActividades.astro';
 import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
 import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones';
 
@@ -46,7 +47,10 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
           {!d.curso && <p class="text-sm text-zinc-600">{texts.sinCurso}</p>}
         </header>
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <TrabajadorTimeline detalle={d} />
+          <div class="flex min-w-0 flex-col gap-5">
+            {d.actividades.length > 0 && <TrabajadorActividades detalle={d} />}
+            <TrabajadorTimeline detalle={d} />
+          </div>
           <TrabajadorAcciones
             client:load
             trabajador={d.trabajador}

@@ -1,49 +1,38 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import type { EstadoCurso, IntentoActivo, ResultadoIntento } from '@volador/shared';
+import type { IntentoActivo, ResultadoIntento } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { celebrate } from '@core/ui/celebrate';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import { Progress } from '@core/ui/primitives/progress';
 import { cardSurface, focusRing } from '@core/ui/tokens';
-import type { CapacitacionContent } from '@modules/sst/domain/types';
-import { CapacitacionStepper } from '@modules/sst/components/capacitacion/CapacitacionStepper';
-import { certificadoHref, cursoHref, peligrosHref, stepHrefs, stepStates } from '@modules/sst/lib/capacitacion';
+import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useEvaluacion } from '@modules/sst/services/useEvaluacion';
 
 export interface EvaluacionWizardProps {
   readonly cursoId: string;
-  readonly cursoTitulo: string;
-  /** Estado de los 4 pasos calculado por el servidor al cargar la página. */
-  readonly estadoInicial: EstadoCurso;
-  readonly content: CapacitacionContent;
+  readonly texts: CapacitacionEvaluacionTexts;
+  /** Ingreso (con regreso aquí) y video del curso (al agotar los intentos). */
+  readonly hrefs: { readonly login: string; readonly video: string };
+  /** Resultado calificado (el recorrido refresca el panel lateral). */
+  readonly onResultado?: ((resultado: ResultadoIntento) => void) | undefined;
+  /** Siguiente paso del recorrido ("Continuar: …"), visible al aprobar. */
+  readonly accion?: ReactNode;
 }
 
-type EvaluacionTexts = CapacitacionContent['evaluacion'];
+type EvaluacionTexts = CapacitacionEvaluacionTexts;
 
 /**
- * Paso 2 (isla raíz de `/sst/capacitacion/[cursoId]/evaluacion`): una pregunta por pantalla con barra de avance,
- * opciones como tarjetas (radios nativos: flechas y espacio con teclado), resumen con "Intento n de m",
- * confirmación y resultado. La calificación la hace el servidor: aquí nunca hay respuestas correctas.
+ * Actividad de evaluación del recorrido `/sst`: una pregunta por pantalla con barra de avance, opciones como
+ * tarjetas (radios nativos: flechas y espacio con teclado), resumen con "Intento n de m", confirmación y resultado.
+ * La calificación la hace el servidor: aquí nunca hay respuestas correctas.
  */
-export function EvaluacionWizard({ cursoId, cursoTitulo, estadoInicial, content }: EvaluacionWizardProps) {
-  const texts = content.evaluacion;
-  const { view, cargar, elegir, irA, enviar } = useEvaluacion({ cursoId, texts });
+export function EvaluacionWizard({ cursoId, texts, hrefs, onResultado, accion }: EvaluacionWizardProps) {
+  const { view, cargar, elegir, irA, enviar } = useEvaluacion({ cursoId, texts, hrefs, onResultado });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const loadedOnce = useRef(false);
-
-  // Estado del stepper: el del servidor, actualizado con el resultado del intento.
-  const estado: EstadoCurso =
-    view.kind === 'result' && view.resultado.aprobado
-      ? view.resultado.peligrosPendiente
-        ? { ...estadoInicial, evaluacion: 'aprobada', peligros: 'disponible' }
-        : { ...estadoInicial, evaluacion: 'aprobada', certificado: 'disponible', certificadoCodigo: view.resultado.certificadoCodigo }
-      : (view.kind === 'result' && view.resultado.debeReverVideo) || view.kind === 'exhausted'
-        ? { ...estadoInicial, video: 'pendiente', evaluacion: 'bloqueada' }
-        : estadoInicial;
 
   // Foco al título de cada pantalla nueva (pregunta, resumen o resultado) para teclado y lector de pantalla.
   const screenKey =
@@ -59,25 +48,9 @@ export function EvaluacionWizard({ cursoId, cursoTitulo, estadoInicial, content 
     if (!primeraPantalla) headingRef.current?.focus();
   }, [screenKey]);
 
-  const aprobado = view.kind === 'result' && view.resultado.aprobado;
-  useEffect(() => {
-    if (aprobado) void celebrate();
-  }, [aprobado]);
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      <CapacitacionStepper
-        steps={content.steps}
-        states={stepStates(estado, 'evaluacion')}
-        hrefs={stepHrefs(cursoId)}
-        texts={content.player}
-      />
-
-      <header>
-        <p className="text-xs font-medium text-zinc-500">{texts.title}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{cursoTitulo}</h1>
-      </header>
-
       <section aria-live="polite" aria-busy={view.kind === 'loading'} className={cn(cardSurface, 'p-4 sm:p-6')}>
         {view.kind === 'loading' && <LoadingSkeleton label={texts.loading} />}
 
@@ -91,14 +64,21 @@ export function EvaluacionWizard({ cursoId, cursoTitulo, estadoInicial, content 
 
         {view.kind === 'exhausted' && (
           <StatusScreen headingRef={headingRef} icon="refresh" tone="neutral" title={texts.exhaustedTitle} message={texts.exhaustedMessage}>
-            <Button href={cursoHref(cursoId)} icon="play">
+            <Button href={hrefs.video} icon="play">
               {texts.backToVideo}
             </Button>
           </StatusScreen>
         )}
 
         {view.kind === 'result' && (
-          <ResultScreen headingRef={headingRef} resultado={view.resultado} cursoId={cursoId} texts={texts} onRetry={() => void cargar()} />
+          <ResultScreen
+            headingRef={headingRef}
+            resultado={view.resultado}
+            videoHref={hrefs.video}
+            texts={texts}
+            accion={accion}
+            onRetry={() => void cargar()}
+          />
         )}
 
         {view.kind === 'answering' &&
@@ -206,37 +186,24 @@ function StatusScreen({ headingRef, icon, tone, title, message, children }: Stat
 interface ResultScreenProps {
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly resultado: ResultadoIntento;
-  readonly cursoId: string;
+  readonly videoHref: string;
   readonly texts: EvaluacionTexts;
+  readonly accion?: ReactNode;
   readonly onRetry: () => void;
 }
 
-function ResultScreen({ headingRef, resultado, cursoId, texts, onRetry }: ResultScreenProps) {
+function ResultScreen({ headingRef, resultado, videoHref, texts, accion, onRetry }: ResultScreenProps) {
   const score = (
     <p className="font-mono text-sm text-zinc-900 tabular-nums">
       {formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}
     </p>
   );
-  if (resultado.aprobado && resultado.peligrosPendiente) {
-    return (
-      <StatusScreen headingRef={headingRef} icon="circle-check" tone="success" title={texts.passedTitle} message={texts.passedPeligrosMessage}>
-        <div className="flex w-full flex-col items-start gap-4">
-          {score}
-          <Button href={peligrosHref(cursoId)} icon="arrow-right" iconPosition="end">
-            {texts.goToPeligros}
-          </Button>
-        </div>
-      </StatusScreen>
-    );
-  }
   if (resultado.aprobado) {
     return (
       <StatusScreen headingRef={headingRef} icon="circle-check" tone="success" title={texts.passedTitle} message={texts.passedMessage}>
         <div className="flex w-full flex-col items-start gap-4">
           {score}
-          <Button href={certificadoHref(cursoId)} icon="badge-check">
-            {texts.viewCertificate}
-          </Button>
+          {accion}
         </div>
       </StatusScreen>
     );
@@ -246,7 +213,7 @@ function ResultScreen({ headingRef, resultado, cursoId, texts, onRetry }: Result
       <StatusScreen headingRef={headingRef} icon="refresh" tone="neutral" title={texts.exhaustedTitle} message={texts.exhaustedMessage}>
         <div className="flex w-full flex-col items-start gap-4">
           {score}
-          <Button href={cursoHref(cursoId)} icon="play">
+          <Button href={videoHref} icon="play">
             {texts.backToVideo}
           </Button>
         </div>

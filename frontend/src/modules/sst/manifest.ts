@@ -1,7 +1,5 @@
 import { defineModule } from '@core/modules/registry';
-import { cobrascoInduction } from '@modules/sst/data/cobrasco.data';
-import { sstHubMetricsTemplate, sstNav } from '@modules/sst/data/navigation.data';
-import { formatTemplate, getTrackableIds } from '@modules/sst/services/progress';
+import { sstHubMetrics, sstNav } from '@modules/sst/data/navigation.data';
 
 export const sstManifest = defineModule({
   id: 'sst',
@@ -13,8 +11,5 @@ export const sstManifest = defineModule({
   icon: 'shield',
   order: 1,
   nav: sstNav,
-  metrics: formatTemplate(sstHubMetricsTemplate, {
-    activities: getTrackableIds(cobrascoInduction).length,
-    steps: cobrascoInduction.steps.length,
-  }),
+  metrics: sstHubMetrics,
 });

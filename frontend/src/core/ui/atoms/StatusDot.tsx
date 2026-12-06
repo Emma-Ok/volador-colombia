@@ -1,9 +1,10 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { cn } from '@core/lib/cn';
+import { Icon } from '@core/ui/icons/Icon';
 import { MOTION } from '@core/ui/motion/MotionList';
 
-export type StatusDotState = 'pending' | 'next' | 'done' | 'unavailable';
+export type StatusDotState = 'pending' | 'next' | 'progress' | 'done' | 'unavailable' | 'locked';
 
 export interface StatusDotProps {
   readonly state: StatusDotState;
@@ -14,8 +15,8 @@ export interface StatusDotProps {
 
 /**
  * Estado de una tarea (decorativo; el texto del estado va aparte para lectores de pantalla).
- * pendiente: anillo zinc · siguiente: anillo zinc-900 con pulso discreto · completado: check emerald ·
- * no disponible: anillo discontinuo. El pulso es la única animación en bucle permitida en el portal.
+ * pendiente: anillo zinc · siguiente: anillo zinc-900 con pulso discreto · en progreso: medio círculo ·
+ * completado: check emerald · no disponible: anillo discontinuo · bloqueada: candado. El pulso es la única animación en bucle permitida en el portal.
  * Al pasar a completado (no al cargar ni al montarse ya completado) el círculo entra con escala y el check se
  * dibuja (`pathLength`, 200ms).
  */
@@ -46,10 +47,13 @@ export function StatusDot({ state, busy = false, className }: StatusDotProps) {
             />
           </svg>
         </motion.span>
+      ) : shown === 'locked' ? (
+        <Icon name="lock" className="size-3.5 text-zinc-400" />
       ) : (
         <span
           className={cn(
             'size-4 rounded-full border-[1.5px]',
+            shown === 'progress' && 'border-zinc-900 bg-[linear-gradient(90deg,var(--color-zinc-900)_50%,white_50%)]',
             shown === 'pending' && 'border-zinc-300 bg-white',
             shown === 'next' && 'border-zinc-900 bg-white',
             shown === 'unavailable' && 'border-dashed border-zinc-300',
@@ -59,14 +63,13 @@ export function StatusDot({ state, busy = false, className }: StatusDotProps) {
       {shown === 'next' && (
         <>
           <span className="absolute size-1.5 rounded-full bg-zinc-900" />
-          {!reduced && (
-            <motion.span
-              className="absolute size-4 rounded-full border border-zinc-900"
-              initial={{ scale: 1, opacity: 0.5 }}
-              animate={{ scale: 1.9, opacity: 0 }}
-              transition={{ duration: 1.6, ease: 'easeOut', repeat: Infinity, repeatDelay: 0.8 }}
-            />
-          )}
+          {/* Siempre en el DOM (SSR = hidratación); con reduced-motion lo oculta el CSS, no un `if` en JS. */}
+          <motion.span
+            className="absolute size-4 rounded-full border border-zinc-900 motion-reduce:hidden"
+            initial={{ scale: 1, opacity: 0.5 }}
+            animate={{ scale: 1.9, opacity: 0 }}
+            transition={{ duration: 1.6, ease: 'easeOut', repeat: Infinity, repeatDelay: 0.8 }}
+          />
         </>
       )}
     </span>

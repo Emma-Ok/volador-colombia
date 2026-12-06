@@ -4,24 +4,41 @@ import { cn } from '@core/lib/cn';
 import { MOTION } from '@core/ui/motion/MotionList';
 import { ActionCard } from '@core/ui/molecules/ActionCard';
 import { Progress } from '@core/ui/primitives/progress';
-import type { InductionProgram, QuickLink } from '@modules/sst/domain/types';
+import type { InductionLabels, QuickLink } from '@modules/sst/domain/types';
 import { formatTemplate, type ProgressSummary } from '@modules/sst/services/progress';
 
 export interface WizardHeaderProps {
-  readonly program: InductionProgram;
+  /** Proyecto u obra (línea principal). */
+  readonly title: string;
+  /** Nombre del programa (línea secundaria). */
+  readonly subtitle: string;
+  readonly labels: InductionLabels;
   readonly summary: ProgressSummary;
   readonly ready: boolean;
   readonly links: readonly QuickLink[];
-  /** Control junto al título (botón para contraer el panel lateral en escritorio). */
+  /** Control junto al título. */
   readonly action?: ReactNode;
+  /** Oculta los accesos rápidos (p. ej. en la barra compacta). */
+  readonly showLinks?: boolean;
+  /** Id del título (destino de `aria-labelledby`); único si el encabezado se repite en un drawer. */
+  readonly titleId?: string;
 }
 
 /**
  * Cabecera fija del panel lateral: proyecto, progreso global (contador en mono con "tick" al subir + barra que
  * anima su ancho) y accesos destacados (Reportar riesgo y Biblioteca) como tarjetas de acción.
  */
-export function WizardHeader({ program, summary, ready, links, action }: WizardHeaderProps) {
-  const { labels } = program;
+export function WizardHeader({
+  title,
+  subtitle,
+  labels,
+  summary,
+  ready,
+  links,
+  action,
+  showLinks = true,
+  titleId = 'induccion-titulo',
+}: WizardHeaderProps) {
   const reduced = useReducedMotion();
   const text = formatTemplate(labels.progressTemplate, {
     completed: summary.completed,
@@ -40,15 +57,15 @@ export function WizardHeader({ program, summary, ready, links, action }: WizardH
     <header className="pt-4 pb-3 desk:pt-6 desk:pb-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0" data-align="hero">
-          <h1 id="induccion-titulo" className="text-base leading-tight font-semibold tracking-tight text-zinc-900">
-            {program.projectName}
-          </h1>
-          <p className="text-sm text-zinc-500">{program.shortTitle}</p>
+          <p id={titleId} className="text-base leading-tight font-semibold tracking-tight text-zinc-900">
+            {title}
+          </p>
+          <p className="text-sm text-zinc-500">{subtitle}</p>
         </div>
         {action}
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3" data-program-progress>
         <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
           <span className="relative inline-flex overflow-hidden text-zinc-900">
             <AnimatePresence mode="popLayout" initial={false}>
@@ -79,6 +96,7 @@ export function WizardHeader({ program, summary, ready, links, action }: WizardH
         />
       </div>
 
+      {showLinks && (
       <nav aria-label={labels.headerLinksLabel} className="mt-4">
         {/* Dos columnas desde 380px; en celulares de 360px se apilan para no recortar el llamado a la acción. */}
         <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
@@ -89,6 +107,7 @@ export function WizardHeader({ program, summary, ready, links, action }: WizardH
           ))}
         </ul>
       </nav>
+      )}
     </header>
   );
 }

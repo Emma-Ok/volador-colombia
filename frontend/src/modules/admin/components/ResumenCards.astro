@@ -33,7 +33,17 @@ const cards = [
     <div class="min-w-0">
       <h1 id="resumen-titulo" class="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">{texts.title}</h1>
       <p class="mt-1 text-sm text-zinc-600">
-        {resumen.curso ? <><span class="text-zinc-500">{texts.cursoLabel}:</span> {resumen.curso.titulo}</> : texts.sinCurso}
+        {
+          resumen.programa ? (
+            <>
+              <span class="text-zinc-500">{texts.cursoLabel}:</span>{' '}
+              {[resumen.programa.nombre, resumen.programa.proyecto].filter(Boolean).join(' · ')}
+              <span class="text-zinc-500"> · {formatTemplate(texts.actividades, { n: resumen.programa.actividades })}</span>
+            </>
+          ) : (
+            texts.sinCurso
+          )
+        }
       </p>
     </div>
     <div class="flex flex-wrap gap-2">

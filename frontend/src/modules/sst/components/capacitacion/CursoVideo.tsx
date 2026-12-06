@@ -1,103 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { CursoDetalle, EstadoCurso } from '@volador/shared';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import type { CursoDetalle } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { formatClock } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
 import { useFullscreenStage } from '@core/ui/hooks/useFullscreenStage';
 import { Icon } from '@core/ui/icons/Icon';
 import { Progress } from '@core/ui/primitives/progress';
-import type { CapacitacionContent } from '@modules/sst/domain/types';
-import { CapacitacionStepper } from '@modules/sst/components/capacitacion/CapacitacionStepper';
-import {
-  certificadoHref,
-  cursoHref,
-  evaluacionHref,
-  peligrosHref,
-  formatPercent,
-  ingresarHref,
-  stepHrefs,
-  stepStates,
-} from '@modules/sst/lib/capacitacion';
-import { fetchEstado, logout } from '@modules/sst/services/capacitacionApi';
+import type { CapacitacionPlayerTexts } from '@modules/sst/domain/types';
+import { formatPercent } from '@modules/sst/lib/capacitacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useVideoProgress } from '@modules/sst/services/useVideoProgress';
 
 export interface CursoVideoProps {
   readonly curso: CursoDetalle;
-  /** Estado de los 4 pasos calculado por el servidor al cargar la página. */
-  readonly estadoInicial: EstadoCurso;
-  readonly nombreTrabajador: string;
-  readonly content: CapacitacionContent;
+  readonly texts: CapacitacionPlayerTexts;
+  /** Ingreso (con regreso a esta actividad) si la sesión vence. */
+  readonly loginHref: string;
+  /** El servidor dio el video por completo: el recorrido vuelve a pedir el programa. */
+  readonly onCompletado: () => void;
+  /** Siguiente paso del recorrido ("Continuar: …"), visible al completar. */
+  readonly accion?: ReactNode;
 }
 
 const overlayPill = 'pointer-events-none rounded-md bg-black/65 px-2 py-1 font-mono text-xs text-white tabular-nums';
 
 /**
- * Paso 1 de la capacitación (isla raíz de `/sst/capacitacion/[cursoId]`): stepper, título, reproductor propio
- * con overlays (% visto y tiempo), pantalla completa y barra "Progreso del video". El stepper pinta el estado
- * del servidor (`GET …/estado`); al completarse el video se vuelve a pedir y aparece "Ir a la evaluación".
+ * Actividad de video del recorrido `/sst`: reproductor propio con overlays (% visto y tiempo), pantalla completa y
+ * barra "Progreso del video". El % lo calcula el servidor con cada heartbeat; al completarse se avisa al shell
+ * (que refresca el panel lateral: la actividad y su asistencia quedan completas).
  */
-export function CursoVideo({ curso, estadoInicial, nombreTrabajador, content }: CursoVideoProps) {
-  const texts = content.player;
+export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: CursoVideoProps) {
   const goToLogin = useCallback(() => {
-    window.location.assign(ingresarHref({ next: cursoHref(curso.id) }));
-  }, [curso.id]);
+    window.location.assign(loginHref);
+  }, [loginHref]);
 
   const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, togglePlay, videoHandlers } =
     useVideoProgress({ curso, onUnauthenticated: goToLogin });
   const { stageRef, triggerRef, closeRef, mode, expanded, enter, exit } = useFullscreenStage<HTMLDivElement>();
-  const [leaving, setLeaving] = useState(false);
 
-  const [estado, setEstado] = useState(estadoInicial);
-
-  // Al completar el video, el servidor habilita la evaluación: se refresca el estado del stepper.
+  // Solo la transición a completado (no un video que ya llegó completo) refresca el programa.
+  const avisado = useRef(curso.progreso.completado);
+  const onCompletadoRef = useRef(onCompletado);
+  onCompletadoRef.current = onCompletado;
   useEffect(() => {
-    if (!progreso.completado || estado.video === 'completado') return;
-    let vigente = true;
-    void fetchEstado(curso.id).then((result) => {
-      if (!vigente) return;
-      setEstado((anterior) =>
-        result.ok ? result.data : { ...anterior, video: 'completado', evaluacion: anterior.evaluacion === 'bloqueada' ? 'disponible' : anterior.evaluacion },
-      );
-    });
-    return () => {
-      vigente = false;
-    };
-  }, [progreso.completado, estado.video, curso.id]);
+    if (!progreso.completado || avisado.current) return;
+    avisado.current = true;
+    onCompletadoRef.current();
+  }, [progreso.completado]);
 
-  const states = stepStates(estado, 'video');
-  const certificadoListo = estado.certificado === 'disponible';
-  // Aprobó la evaluación y falta el paso 3 (el certificado se emite al registrarlo).
-  const peligrosPendiente = estado.peligros === 'disponible';
   const percent = formatPercent(progreso.porcentaje);
   const playLabel = playing ? texts.pause : texts.play;
 
-  const onLogout = async () => {
-    setLeaving(true);
-    await logout();
-    window.location.assign(content.routes.ingresar);
-  };
-
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm text-zinc-600">{formatTemplate(texts.greeting, { nombre: nombreTrabajador })}</p>
-        <Button variant="ghost" size="sm" icon="log-out" onClick={() => void onLogout()} disabled={leaving}>
-          {texts.logout}
-        </Button>
-      </div>
-
-      <CapacitacionStepper
-        steps={content.steps}
-        states={states}
-        hrefs={stepHrefs(curso.id)}
-        texts={texts}
-      />
-
-      <header className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance text-zinc-900 sm:text-3xl">{curso.titulo}</h1>
-        {curso.subtitulo && <p className="mt-2 text-base text-balance text-zinc-600">{curso.subtitulo}</p>}
-      </header>
+    <div className="flex flex-col gap-4 sm:gap-5">
+      {curso.subtitulo && <p className="text-sm text-pretty text-zinc-600">{curso.subtitulo}</p>}
 
       <section aria-label={curso.titulo} className="flex flex-col gap-2">
         <div
@@ -208,21 +164,7 @@ export function CursoVideo({ curso, estadoInicial, nombreTrabajador, content }: 
               formatTemplate(texts.minimumHint, { minimo: curso.porcentajeMinimo })
             )}
           </p>
-          {certificadoListo ? (
-            <Button href={certificadoHref(curso.id)} icon="badge-check">
-              {texts.certificateCta}
-            </Button>
-          ) : peligrosPendiente ? (
-            <Button href={peligrosHref(curso.id)} icon="arrow-right" iconPosition="end">
-              {texts.peligrosCta}
-            </Button>
-          ) : (
-            progreso.completado && (
-              <Button href={evaluacionHref(curso.id)} icon="arrow-right" iconPosition="end">
-                {texts.continueCta}
-              </Button>
-            )
-          )}
+          {progreso.completado && accion}
         </div>
       </section>
     </div>

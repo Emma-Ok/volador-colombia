@@ -97,21 +97,6 @@ export type ActivityKind = Activity['kind'];
 /** Actividades que se ven en el visor de medios. */
 export type MediaActivity = VideoActivity | PresentationActivity;
 
-export interface InductionStep {
-  readonly id: string;
-  readonly order: number;
-  readonly title: string;
-  /** Nombre corto para el selector de pasos (`StepRail`). */
-  readonly shortTitle: string;
-  /** Fragmento de URL del paso (`#formatos`). Estable: se comparte y se recarga. */
-  readonly anchor: string;
-  /** Icono de la sección en el rail contraído del panel lateral. */
-  readonly icon: IconName;
-  /** Instrucción de una línea. */
-  readonly description: string;
-  readonly activities: readonly Activity[];
-}
-
 /** Textos de la ficha técnica (`MetaList`) del panel de detalle. */
 export interface ActivityMetaLabels {
   readonly duration: string;
@@ -172,32 +157,17 @@ export interface ActivityNavLabels {
   readonly shortcutsHint: string;
 }
 
-/** Panel lateral contraíble (escritorio). */
-export interface SidebarLabels {
-  readonly collapse: string;
-  readonly expand: string;
-  /** Admite `{title}`, `{pending}`, `{completed}` y `{total}`. */
-  readonly sectionTooltipTemplate: string;
-  /** Admite `{count}`: pendientes de una sección (badge del rail). */
-  readonly pendingBadgeTemplate: string;
-}
-
+/** Textos del panel lateral y del detalle de un formato (reutilizados de la inducción original). */
 export interface InductionLabels {
   readonly signatureNotice: string;
-  /**
-   * Acción principal por tipo: "Descargar formato", "Ver presentación", "Abrir formulario". El video no tiene:
-   * se ve en el visor (con "Pantalla completa") y abrirlo en Drive es un enlace secundario.
-   */
+  /** Acción principal por tipo: "Descargar formato", "Ver presentación", "Abrir formulario". */
   readonly primaryAction: Readonly<Record<Exclude<ActivityKind, 'video'>, string>>;
   /** Texto explicativo de la hoja de un formulario. */
   readonly formExplanation: string;
   /** Aviso al volver al portal tras abrir un formulario. */
   readonly formReturnPrompt: string;
-  /** Confirmaciones (casilla nativa) por tipo de actividad. */
+  /** Confirmaciones por tipo de actividad ("Marcar como firmado"). */
   readonly confirm: Readonly<Record<ActivityKind, string>>;
-  readonly undo: string;
-  readonly reset: string;
-  readonly resetConfirm: string;
   /** Admite `{completed}`, `{total}` y `{percent}`. */
   readonly progressTemplate: string;
   /** Admite `{completed}` y `{total}`. */
@@ -205,74 +175,85 @@ export interface InductionLabels {
   readonly percentTemplate: string;
   readonly progressAriaLabel: string;
   readonly loading: string;
-  readonly stepLabel: string;
-  readonly stepsNavLabel: string;
   readonly headerLinksLabel: string;
   readonly detailRegionLabel: string;
-  /** Estado de cada fila (texto para lectores de pantalla). */
-  readonly status: Readonly<Record<'done' | 'pending' | 'unavailable', string>>;
   readonly completedBadge: string;
   readonly unavailable: string;
-  readonly selectTaskHint: string;
   readonly openExternal: string;
   readonly embedFallbackHint: string;
   readonly video: VideoFrameLabels;
   /** Tipo de archivo de un formato, junto a "Descargar formato" ("Word · 44 KB"). */
   readonly fileTypes: Readonly<Record<DocumentFileType, string>>;
   readonly close: string;
-  /** Barra de acción inferior. `{title}` y `{order}` según el caso. */
-  readonly dock: {
-    readonly continue: string;
-    readonly nextStep: string;
-    readonly summary: string;
-    readonly backToSteps: string;
-  };
-  /** Microcelebración al completar un paso. */
-  readonly toast: {
-    readonly activityDone: string;
-    readonly stepDone: string;
-    readonly reset: string;
-  };
   readonly kinds: Readonly<Record<ActivityKind, string>>;
   readonly meta: ActivityMetaLabels;
   readonly preview: DocumentPreviewLabels;
   readonly navigation: ActivityNavLabels;
-  readonly sidebar: SidebarLabels;
 }
 
-export interface CompletionChecklistItem {
-  readonly id: string;
-  /** Código de formato (se muestra en `font-mono`). */
-  readonly code?: string;
-  readonly label: string;
+/** Tipos de actividad del programa (los define el servidor; aquí solo sus textos). */
+export type TipoActividadUi = 'formato' | 'enlace' | 'video' | 'evaluacion' | 'peligros' | 'asistencia';
+
+/** Textos del recorrido unificado `/sst` (panel lateral + detalle de cada actividad + certificado). */
+export interface ProgramaTexts {
+  /** Etiqueta de cada tipo de actividad (badge del detalle y meta de la fila). */
+  readonly kinds: Readonly<Record<TipoActividadUi, string>>;
+  /** Estado de cada fila para lectores de pantalla. */
+  readonly status: Readonly<Record<'completada' | 'en_progreso' | 'pendiente' | 'bloqueada', string>>;
+  /** Fila bloqueada: "Primero completa «{titulo}»". */
+  readonly lockedHint: string;
+  /** Título del aviso de una actividad bloqueada. */
+  readonly lockedTitle: string;
+  /** Asistencia pendiente: "Se registra sola al completar «{titulo}»." */
+  readonly asistenciaPending: string;
+  /** Asistencia registrada: "Registrada el {fecha} al completar «{titulo}»." */
+  readonly asistenciaDone: string;
+  /** Botón hacia la actividad de origen o la dependencia: "Ir a «{titulo}»". */
+  readonly goTo: string;
+  /** "Completada el {fecha}". */
+  readonly completedOn: string;
+  /** "Continuar: {title}" (barra de acción). */
+  readonly continue: string;
+  /** Barra de acción con el programa completo. */
+  readonly viewCertificate: string;
+  /** Entrada final del panel lateral. */
+  readonly certificateEntry: string;
+  readonly certificateLocked: string;
+  readonly certificateLockedTitle: string;
+  readonly certificateLockedMessage: string;
+  /** Enlace (lectura opcional). */
+  readonly enlaceOpen: string;
+  readonly enlaceConfirm: string;
+  readonly optional: string;
+  /** Toasts (uno por acción del trabajador). */
+  readonly toastDone: string;
+  readonly toastComplete: string;
+  readonly saveError: string;
+  /** Móvil: botón que abre el panel lateral en un drawer. */
+  readonly openSidebar: string;
+  readonly sidebarTitle: string;
+  /** Sección del panel lateral (región accesible). */
+  readonly sectionsLabel: string;
+  /** Evaluación ya aprobada (al volver a abrirla). */
+  readonly evaluacionDoneTitle: string;
+  readonly evaluacionDoneMessage: string;
+  /** Identificación ya registrada (al volver a abrirla). */
+  readonly peligrosDoneTitle: string;
+  readonly peligrosDoneMessage: string;
 }
 
-export interface InductionProgram {
-  readonly id: string;
-  readonly projectName: string;
+/** Contenido de la inducción en el portal: lo que no vive en la base (textos, visor, ficha técnica). */
+export interface InduccionContent {
+  /** Título de la página (`<title>`). */
   readonly title: string;
-  /** Título corto para el encabezado compacto. */
-  readonly shortTitle: string;
   readonly intro: string;
-  readonly steps: readonly InductionStep[];
+  /** Respaldo del encabezado si el programa no trae proyecto. */
+  readonly shortTitle: string;
   readonly metaDefaults: ActivityMetaDefaults;
   /** Visor de los formatos Word/Excel. */
   readonly documentViewer: OfficeViewer;
-  readonly completion: {
-    /** Fragmento de URL del resumen final (`#resumen`). */
-    readonly anchor: string;
-    readonly title: string;
-    readonly message: string;
-    /** Texto del sello de cierre. */
-    readonly sealLabel: string;
-    readonly checklistTitle: string;
-    readonly checklist: readonly CompletionChecklistItem[];
-    /** Correo del área de SST. Si existe, el resumen ofrece copiarlo. */
-    readonly contactEmail?: string;
-    readonly copyEmail: string;
-    readonly emailCopied: string;
-  };
   readonly labels: InductionLabels;
+  readonly programa: ProgramaTexts;
 }
 
 /* ------------------------------------------------------------------ */
@@ -428,17 +409,6 @@ export interface SafetyConceptsSection {
 /* Capacitación obligatoria (video → evaluación → peligros → certificado) */
 /* ------------------------------------------------------------------ */
 
-/** Pasos del flujo. Fase 2: video, evaluación y certificado; `peligros` (Fase 3) se muestra como "No aplica". */
-export type CapacitacionStepId = 'video' | 'evaluacion' | 'peligros' | 'certificado';
-
-export interface CapacitacionStep {
-  readonly id: CapacitacionStepId;
-  readonly title: string;
-}
-
-/** Estado visual de un paso en el stepper. `skipped`: no aplica al curso (identificación de peligros en F2). */
-export type CapacitacionStepState = 'done' | 'current' | 'available' | 'locked' | 'skipped';
-
 export interface CapacitacionLoginTexts {
   readonly title: string;
   readonly intro: string;
@@ -455,12 +425,6 @@ export interface CapacitacionLoginTexts {
 }
 
 export interface CapacitacionPlayerTexts {
-  readonly stepperLabel: string;
-  /** "Paso {n} de {total}" (lectores de pantalla). */
-  readonly stepCounter: string;
-  readonly stepStates: Readonly<Record<CapacitacionStepState, string>>;
-  /** Etiqueta visible del paso que no aplica: "No aplica · Próximamente". */
-  readonly skippedLabel: string;
   readonly play: string;
   readonly pause: string;
   readonly fullscreen: string;
@@ -471,32 +435,25 @@ export interface CapacitacionPlayerTexts {
   /** "Mínimo {minimo}% para continuar". */
   readonly minimumHint: string;
   readonly completedHint: string;
-  /** "Ir a la evaluación" (al completar el video). */
-  readonly continueCta: string;
-  /** "Ver mi certificado" (si ya aprobó la evaluación). */
-  readonly certificateCta: string;
-  /** "Ir a la identificación de peligros" (aprobó y falta el paso 3). */
-  readonly peligrosCta: string;
   readonly seekBlocked: string;
   readonly videoError: string;
   readonly sessionExpired: string;
   readonly syncError: string;
-  /** Saludo con el nombre del trabajador: "Hola, {nombre}". */
-  readonly greeting: string;
-  readonly logout: string;
 }
 
 export interface CapacitacionContent {
   readonly routes: {
     readonly ingresar: string;
-    /** Entrada sin curso: lleva al primer curso activo de la empresa. */
+    /** Entrada del recorrido: lleva a la siguiente actividad (o al certificado). */
     readonly inicio: string;
-    /** Prefijo de `/sst/capacitacion/<cursoId>`. */
-    readonly cursoBase: string;
+    /** Prefijo de `/sst/actividad/<actividadId>`. */
+    readonly actividadBase: string;
+    readonly certificado: string;
     /** Prefijo de la verificación pública `/verificar/<codigo>`. */
     readonly verificarBase: string;
+    /** Rutas de la capacitación por curso (F1–F3), redirigidas con 301 al recorrido. */
+    readonly legacyBase: string;
   };
-  readonly steps: readonly CapacitacionStep[];
   readonly login: CapacitacionLoginTexts;
   readonly player: CapacitacionPlayerTexts;
   readonly evaluacion: CapacitacionEvaluacionTexts;
@@ -507,7 +464,7 @@ export interface CapacitacionContent {
     readonly title: string;
     readonly message: string;
   };
-  readonly noCourses: {
+  readonly noProgram: {
     readonly title: string;
     readonly message: string;
   };
@@ -546,10 +503,6 @@ export interface CapacitacionEvaluacionTexts {
   readonly passedMessage: string;
   /** "Obtuviste {puntaje} de {total}". */
   readonly score: string;
-  readonly viewCertificate: string;
-  /** Aprobó y el curso exige la identificación de peligros: el certificado sale después del paso 3. */
-  readonly passedPeligrosMessage: string;
-  readonly goToPeligros: string;
   readonly failedTitle: string;
   /** "Necesitas {minima} de {total} para aprobar." */
   readonly failedMessage: string;
@@ -613,7 +566,6 @@ export interface CapacitacionPeligrosTexts {
   readonly submitError: string;
   readonly doneTitle: string;
   readonly doneMessage: string;
-  readonly viewCertificate: string;
 }
 
 /** Paso 4: vista previa y descarga del certificado. */
@@ -626,7 +578,6 @@ export interface CapacitacionCertificadoTexts {
   readonly previewUnavailable: string;
   readonly previewUnavailableHint: string;
   readonly verifyLink: string;
-  readonly back: string;
 }
 
 /** Página pública `/verificar/[codigo]`. */

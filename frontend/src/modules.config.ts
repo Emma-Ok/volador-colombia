@@ -1,6 +1,8 @@
 import { site } from '@core/config/site';
 import { defineModule, sortModules, type ModuleManifest } from '@core/modules/registry';
+import type { AccountMenuConfig } from '@core/navigation/AccountMenu';
 import type { NavItem } from '@core/navigation/types';
+import { sstAccountMenu } from '@modules/sst/data/navigation.data';
 import { sstManifest } from '@modules/sst/manifest';
 
 /** ÚNICO punto que une el core con los módulos. Nuevo módulo = una línea aquí. */
@@ -51,3 +53,6 @@ export const modulesIntro: string = site.home.modulesIntroTemplate.replace(
   '{module}',
   sortModules(modules).find((m) => m.status === 'active')?.title ?? site.name,
 );
+
+/** Saludo del header ("Hola, {nombre} · Salir" y "Panel SST"): lo aporta el módulo SST. */
+export const accountMenu: AccountMenuConfig = sstAccountMenu;

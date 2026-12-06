@@ -1,0 +1,48 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu, navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { induccionContent } from '@modules/sst/data/induccion.data';
+import { sstQuickLinks } from '@modules/sst/data/navigation.data';
+import { sstManifest } from '@modules/sst/manifest';
+import { certificadoHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+/** Entrada final del recorrido: vista previa y descarga del certificado (o qué falta para obtenerlo). */
+export const prerender = false;
+
+const loginHref = ingresarHref({ next: certificadoHref() });
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const programa = await loadPrograma(Astro.request);
+if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
+const notice =
+  programa.kind === 'ok' ? undefined : programa.kind === 'not-found' ? capacitacionContent.noProgram : capacitacionContent.apiUnavailable;
+if (notice) Astro.response.status = programa.kind === 'not-found' ? 404 : 503;
+---
+
+<BaseLayout
+  title={capacitacionContent.certificado.title}
+  description={induccionContent.intro}
+  navItems={navItems}
+  account={accountMenu}
+  module={sstManifest}
+  layout={notice ? 'page' : 'app'}
+>
+  {
+    programa.kind === 'ok' ? (
+      <ProgramaShell
+        client:load
+        programa={programa.data}
+        vista={{ kind: 'certificado' }}
+        content={induccionContent}
+        capacitacion={capacitacionContent}
+        quickLinks={sstQuickLinks}
+        loginHref={loginHref}
+      />
+    ) : (
+      notice && <CapacitacionNotice title={notice.title} message={notice.message} />
+    )
+  }
+</BaseLayout>

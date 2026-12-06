@@ -1,0 +1,11 @@
+---
+import { legacyRedirect } from '@modules/sst/lib/capacitacion';
+
+/**
+ * La capacitación por curso (F1–F3) quedó dentro del recorrido `/sst`: sus rutas (y los QR impresos con
+ * `/sst/capacitacion/ingresar?empresa=…`) redirigen con 301, conservando la query.
+ */
+export const prerender = false;
+
+return Astro.redirect(legacyRedirect(Astro.url), 301);
+---

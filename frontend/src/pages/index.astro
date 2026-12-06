@@ -5,10 +5,11 @@ import BaseLayout from '@core/layouts/BaseLayout.astro';
 import ModuleGrid from '@core/modules/ModuleGrid.astro';
 import Container from '@core/ui/layout/Container.astro';
 import { site } from '@core/config/site';
-import { modules, modulesIntro, navItems } from '@app/modules.config';
+import { accountMenu, modules, modulesIntro, navItems } from '@app/modules.config';
 ---
 
-<BaseLayout title={site.name} navItems={navItems}>
+<BaseLayout title={site.name} navItems={navItems}
+  account={accountMenu}>
   <section aria-labelledby="hub-title" class="bg-dot-pattern">
     <Container class="py-10 md:py-16">
       <div data-align="hero" class="max-w-2xl">

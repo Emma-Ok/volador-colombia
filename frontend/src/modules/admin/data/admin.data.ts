@@ -42,8 +42,10 @@ export const adminContent = {
   },
   resumen: {
     title: 'Cumplimiento',
-    cursoLabel: 'Capacitación',
-    sinCurso: 'Tu empresa aún no tiene capacitaciones activas.',
+    cursoLabel: 'Programa',
+    /** "{n} actividades". */
+    actividades: '{n} actividades',
+    sinCurso: 'Tu empresa aún no tiene una inducción activa.',
     cards: {
       trabajadores: 'Trabajadores',
       cumplimiento: 'Cumplimiento',
@@ -71,6 +73,7 @@ export const adminContent = {
       trabajador: 'Trabajador',
       tipo: 'Tipo',
       estado: 'Estado',
+      actividades: 'Actividades',
       video: 'Video',
       evaluacion: 'Evaluación',
       peligros: 'Peligros',
@@ -96,7 +99,10 @@ export const adminContent = {
     cargo: 'Cargo',
     tipo: 'Tipo',
     sinDato: 'Sin dato',
-    timelineTitle: 'Avance en la capacitación',
+    timelineTitle: 'Video, evaluación y certificado',
+    actividadesTitle: 'Actividades de la inducción',
+    actividadesResumen: '{completadas} de {total} completadas',
+    actividadEstados: { completada: 'Completada', en_progreso: 'En progreso', pendiente: 'Pendiente', bloqueada: 'Bloqueada' },
     timeline: {
       video: 'Video',
       videoAvance: '{porcentaje}% visto',

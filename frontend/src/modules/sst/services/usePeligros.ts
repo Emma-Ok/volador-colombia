@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { IdentificacionPayload, PeligroCatalogo } from '@volador/shared';
-import { certificadoHref, cursoHref, evaluacionHref, ingresarHref, peligrosHref } from '@modules/sst/lib/capacitacion';
+import type { IdentificacionPayload, PeligroCatalogo, RegistroPeligrosResultado } from '@volador/shared';
 import { registrarPeligros } from '@modules/sst/services/capacitacionApi';
 import {
   DRAFT_VACIO,
@@ -19,6 +18,10 @@ export interface UsePeligrosOptions {
   readonly cursoId: string;
   readonly catalogo: readonly PeligroCatalogo[];
   readonly texts: { readonly submitError: string };
+  /** Ingreso (con regreso aquí) si la sesión vence. */
+  readonly loginHref: string;
+  /** Identificación guardada (el recorrido refresca el programa). */
+  readonly onRegistrado?: ((resultado: RegistroPeligrosResultado) => void) | undefined;
 }
 
 /** Qué falta para pasar de cada parte (la validación definitiva la hace el servidor). */
@@ -50,10 +53,12 @@ export function aPayload(cursoId: string, draft: PeligrosDraft): IdentificacionP
 }
 
 /**
- * Estado del paso 3 (isla de `/sst/capacitacion/[cursoId]/peligros`): borrador en `sessionStorage`, una parte por
- * pantalla y envío único. Al guardarse, el servidor emite el certificado y la isla lleva a `/certificado`.
+ * Estado de la identificación de peligros (actividad del recorrido `/sst`): borrador en `sessionStorage`, una parte
+ * por pantalla y envío único. Si con ella el programa queda completo, el servidor emite el certificado.
  */
-export function usePeligros({ cursoId, catalogo, texts }: UsePeligrosOptions) {
+export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado }: UsePeligrosOptions) {
+  const onRegistradoRef = useRef(onRegistrado);
+  onRegistradoRef.current = onRegistrado;
   const [draft, setDraft] = useState<PeligrosDraft>(DRAFT_VACIO);
   const [restored, setRestored] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -120,18 +125,19 @@ export function usePeligros({ cursoId, catalogo, texts }: UsePeligrosOptions) {
       clearPeligrosDraft(cursoId);
       setDone(true);
       setSubmitting(false);
+      onRegistradoRef.current?.(result.data);
       return;
     }
     setSubmitting(false);
-    if (result.status === 401) return window.location.assign(ingresarHref({ next: peligrosHref(cursoId) }));
+    if (result.status === 401) return window.location.assign(loginHref);
     if (result.code === 'peligros_registrados') {
+      // Ya estaba registrada (otra pestaña): la página la muestra completa.
       clearPeligrosDraft(cursoId);
-      return window.location.assign(certificadoHref(cursoId));
+      return window.location.reload();
     }
-    if (result.code === 'evaluacion_pendiente') return window.location.assign(evaluacionHref(cursoId));
-    if (result.code === 'peligros_no_aplica') return window.location.assign(cursoHref(cursoId));
+    // Evaluación pendiente, actividad bloqueada…: el mensaje del servidor dice qué falta.
     setSubmitError(result.status === 0 || !result.message ? texts.submitError : result.message);
-  }, [cursoId, draft, texts.submitError]);
+  }, [cursoId, draft, loginHref, texts.submitError]);
 
   return { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar };
 }

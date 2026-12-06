@@ -1,3 +1,5 @@
+import { API_SST } from '@volador/shared/reglas';
+import type { AccountMenuConfig } from '@core/navigation/AccountMenu';
 import type { NavItem } from '@core/navigation/types';
 import type { QuickLink } from '@modules/sst/domain/types';
 import { unsafeReportChannel } from '@modules/sst/data/reports.data';
@@ -33,5 +35,17 @@ export const sstQuickLinks = [
   },
 ] as const satisfies readonly QuickLink[];
 
-/** Cifras del módulo en el inicio: `{activities}` cuenta solo las actividades publicadas. */
-export const sstHubMetricsTemplate = '{activities} actividades · {steps} pasos';
+/**
+ * Cifras del módulo en el inicio (página estática: no consulta la base). Refleja el programa sembrado en
+ * `0005_programa_actividades.sql`; si cambia el número de actividades o secciones, actualízalo aquí.
+ */
+export const sstHubMetrics = '12 actividades · 3 secciones · certificado';
+
+/** Saludo de la sesión en el header (todas las páginas del portal). */
+export const sstAccountMenu = {
+  endpoint: API_SST.cuenta,
+  logoutEndpoint: API_SST.logout,
+  afterLogoutHref: '/',
+  adminHref: '/admin',
+  labels: { greeting: 'Hola, {nombre}', logout: 'Salir', admin: 'Panel SST' },
+} as const satisfies AccountMenuConfig;

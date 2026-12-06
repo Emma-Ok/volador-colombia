@@ -1,5 +1,6 @@
 ---
 import type { NavItem, SectionNav } from '@core/navigation/types';
+import { AccountMenu, type AccountMenuConfig } from '@core/navigation/AccountMenu';
 import { isActivePath } from '@core/navigation/types';
 import BrandMark from '@core/ui/brand/BrandMark.astro';
 import type { BrandIdentity } from '@core/ui/brand/types';
@@ -13,9 +14,11 @@ interface Props {
   readonly items: readonly NavItem[];
   readonly navLabel: string;
   readonly section?: SectionNav | undefined;
+  /** Saludo y salida de la sesión (isla). Sin configurar, no se muestra. */
+  readonly account?: AccountMenuConfig | undefined;
 }
 
-const { siteName, identity, homeHref = '/', items, navLabel, section } = Astro.props;
+const { siteName, identity, homeHref = '/', items, navLabel, section, account } = Astro.props;
 const pathname = Astro.url.pathname;
 ---
 
@@ -24,6 +27,8 @@ const pathname = Astro.url.pathname;
     <a href={homeHref} data-align="header" class:list={['flex min-h-11 shrink-0 items-center rounded-lg', focusRing]}>
       <BrandMark name={siteName} identity={identity} />
     </a>
+    <div class="flex min-w-0 items-center gap-1">
+    {account && <AccountMenu client:load config={account} />}
     <nav aria-label={navLabel}>
       <ul class="-mr-3 flex h-14 items-stretch">
         {
@@ -50,6 +55,7 @@ const pathname = Astro.url.pathname;
         }
       </ul>
     </nav>
+    </div>
   </Container>
   {
     section && (
