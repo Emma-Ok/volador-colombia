@@ -1,5 +1,6 @@
 /**
  * Contratos de la capacitación obligatoria: sesión del trabajador y video con seguimiento de % visto (paso 1).
+ * La evaluación y el certificado (Fase 2) están en `evaluacion.ts`.
  *
  * Única fuente de verdad de la forma de los datos entre `frontend/` y `backend/`: el backend valida con los
  * esquemas zod; las islas del navegador importan solo los tipos (`import type`) y las constantes de

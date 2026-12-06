@@ -26,5 +26,19 @@ export const API_SST = {
   cursos: '/api/sst/cursos',
   curso: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}`,
   progreso: '/api/sst/progreso',
+  /** GET: estado de los 4 pasos (`EstadoCurso`). */
+  estado: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/estado`,
+  /** POST: abre (o retoma) un intento de la evaluación (`IntentoActivo`). */
+  intentos: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/intentos`,
+  /** POST: califica y cierra el intento (`ResultadoIntento`). */
+  respuestas: (intentoId: string) => `/api/sst/intentos/${encodeURIComponent(intentoId)}/respuestas`,
+  /** GET: PDF del certificado (solo su dueño). `vista=1` lo sirve `inline` para la vista previa. */
+  certificadoPdf: (codigo: string, vista = false) =>
+    `/api/sst/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
 } as const;
 
+/** Rutas públicas (sin sesión). */
+export const API_PUBLICO = {
+  /** GET: verificación de un certificado (`CertificadoPublico`). */
+  certificado: (codigo: string) => `/api/publico/certificados/${encodeURIComponent(codigo)}`,
+} as const;
