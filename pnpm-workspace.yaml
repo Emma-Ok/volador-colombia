@@ -1,2 +1,11 @@
+packages:
+  - shared
+  - backend
+  - frontend
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+
 minimumReleaseAgeExclude:
   - tailwind-merge@3.7.3

@@ -1,10 +1,13 @@
 name: volador-portal
 
+# Solo el portal (frontend). El backend es el Worker `volador-api` de Cloudflare y no corre en Docker.
+# Contexto de build: raíz del monorepo (lockfile de pnpm + workspace `shared/`).
 services:
   # Servicio por defecto: sitio estático servido por nginx (http://localhost:8080).
   portal-prod:
     build:
-      context: .
+      context: ..
+      dockerfile: frontend/Dockerfile
       target: prod
     container_name: volador-portal-prod
     restart: unless-stopped
@@ -20,7 +23,8 @@ services:
   # Desarrollo con hot reload (http://localhost:4321). Se activa con `--profile dev`.
   portal-dev:
     build:
-      context: .
+      context: ..
+      dockerfile: frontend/Dockerfile
       target: dev
     container_name: volador-portal-dev
     restart: unless-stopped
@@ -28,8 +32,12 @@ services:
     ports:
       - "4321:4321"
     volumes:
-      - .:/app
+      - ../frontend:/app/frontend
+      - ../shared:/app/shared
+      # node_modules de la imagen (no los del equipo).
       - /app/node_modules
+      - /app/frontend/node_modules
+      - /app/shared/node_modules
     environment:
       CHOKIDAR_USEPOLLING: "true"
       ASTRO_TELEMETRY_DISABLED: "1"

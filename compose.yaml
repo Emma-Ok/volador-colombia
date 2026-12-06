@@ -1,0 +1,48 @@
+name: volador-dev
+
+# Entorno de desarrollo en Docker Desktop: http://localhost:4321 (portal + /api por el Service Binding).
+# El backend (`volador-api`) corre dentro del mismo contenedor con wrangler dev y NO se publica (sin URL pública,
+# igual que en Cloudflare). La base de datos es el proyecto Supabase de desarrollo: sus credenciales salen de
+# backend/.dev.vars (montado con el código; ver backend/.dev.vars.example).
+#
+#   docker compose up -d --build     # levantar / reconstruir
+#   docker compose logs -f dev       # logs
+#   docker compose restart dev       # reiniciar
+#   docker compose down              # detener (los volúmenes de node_modules se conservan)
+#
+# La imagen de producción del portal sigue en frontend/docker-compose.yml.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: volador-dev:latest
+    container_name: volador-dev
+    restart: unless-stopped
+    init: true
+    ports:
+      - "4321:4321"
+    volumes:
+      - .:/app
+      # node_modules de Linux, aparte de los del equipo.
+      - node_modules:/app/node_modules
+      - shared_node_modules:/app/shared/node_modules
+      - backend_node_modules:/app/backend/node_modules
+      - frontend_node_modules:/app/frontend/node_modules
+    environment:
+      # Polling de Vite (astro.config.mjs): recarga al editar aunque el volumen no entregue eventos inotify (Windows).
+      CHOKIDAR_USEPOLLING: "true"
+      # Registro de Workers solo del contenedor (no choca con un `pnpm dev` local en .wrangler/dev-registry).
+      CLOUDFLARE_DEV_REGISTRY_PATH: /home/node/.cloudflare-dev-registry
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4321/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+volumes:
+  node_modules:
+  shared_node_modules:
+  backend_node_modules:
+  frontend_node_modules:

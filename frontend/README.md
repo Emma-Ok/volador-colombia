@@ -1,4 +1,7 @@
-# Portal corporativo — Volador Colombia
+# Portal corporativo — Volador Colombia (`frontend/`)
+
+> Workspace `@volador/frontend` del monorepo. Instalación, `pnpm dev`, backend (`volador-api`), base de datos y
+> despliegue completo: [`../README.md`](../README.md). Los comandos se ejecutan desde la **raíz** del repositorio.
 
 Portal web modular (Astro 7 + islas React 19 + Tailwind CSS v4). Fase 1: módulo **SG-SST**
 (inducción del Proyecto Cobrasco y canal de reporte de actos y condiciones inseguras).
@@ -16,52 +19,41 @@ canvas-confetti (una ráfaga al completar la inducción). Todo respeta `prefers-
 | `/sst` | Inducción SG-SST como asistente guiado (pasos `#formatos`, `#capacitacion`, `#evaluacion` y `#resumen`), con progreso guardado en el dispositivo |
 | `/sst/capacitaciones` | Biblioteca de capacitaciones (presentaciones y videos, solo consulta) |
 | `/sst/reportes` | Canal de reporte: botón "Reportar ahora", QR (tarjeta en escritorio, drawer en móvil) y conceptos clave |
+| `/sst/capacitacion/ingresar` | Ingreso del trabajador (cédula + código de empresa; el QR trae `?empresa=CODIGO`) |
+| `/sst/capacitacion` | Lleva al primer curso activo de la empresa (o a ingresar si no hay sesión) |
+| `/sst/capacitacion/<cursoId>` | Paso 1: video con seguimiento de % visto (sin adelantar); pasos 2–4 bloqueados |
+| `/sst/capacitacion/<cursoId>/evaluacion` | Paso 2: "Próximamente" (solo con el video completado) |
+| `/api/*` | Proxy al Worker `volador-api` (mismo origen) |
 
-## Desarrollo local (Node ≥ 22.23.4 y pnpm)
+## Desarrollo local (Node ≥ 22.23.4 y pnpm workspaces)
 
-El gestor de paquetes es **pnpm**, fijado en `packageManager` de `package.json` y activado con Corepack. Desde
-Node 25, Corepack ya no viene incluido; si falta, instálalo una vez con `npm install -g corepack`.
+Desde la raíz del repositorio:
 
 ```sh
-corepack enable   # una vez: activa pnpm con la versión de packageManager
+corepack enable                # una vez: activa pnpm con la versión de packageManager
 pnpm install
-pnpm dev          # http://localhost:4321
-pnpm check        # astro check (0 errores / 0 warnings)
-pnpm build        # astro check && astro build → dist/
-pnpm preview
+pnpm dev                       # backend :8787 + este sitio :4321 (las rutas /api/* llegan al backend por Service Binding)
+pnpm -r check                  # shared + backend + astro check (0 errores / 0 warnings)
+pnpm -r build                  # backend (dry-run) + astro build → frontend/dist/{client,server}
+pnpm --filter frontend preview # build de producción servido por workerd (sin backend: /api responde 503)
 ```
 
-Notas de pnpm:
-- No hay scripts de build que aprobar: la única dependencia con binario nativo es `sharp`, que usa el
-  precompilado de `@img/sharp-*` y no ejecuta scripts de instalación.
-- `sharp` está declarada como `devDependency` (misma versión que trae Astro) porque la usa
-  `scripts/qr-display.mjs`; con pnpm, un paquete no declarado no es accesible.
-- `pnpm-workspace.yaml` lo genera pnpm: excluye `tailwind-merge@3.7.3` de la política de antigüedad mínima de
-  versiones (`minimumReleaseAgeExclude`).
+`pnpm --filter frontend dev` funciona solo; para que `/api/*` encuentre al backend hay que exportar la misma
+`CLOUDFLARE_DEV_REGISTRY_PATH` que usa `scripts/dev.mjs` en ambos procesos.
 
 ## Con Docker Desktop
 
-El portal de producción (nginx) es el servicio por defecto y queda corriendo de forma persistente
-(`restart: unless-stopped`): vuelve a levantarse solo al reiniciar Docker Desktop o el equipo.
+La imagen sirve con nginx **solo la parte estática** del sitio (`dist/client`: inicio, inducción, biblioteca,
+reportes). La capacitación con sesión (`/sst/capacitacion/**`) y `/api/*` necesitan los Workers: usa `pnpm dev`.
+El backend no va en Docker. La imagen instala solo `frontend` y `shared` (`pnpm install --frozen-lockfile --filter frontend...`).
+El contexto de build es la raíz del monorepo (lockfile y workspace `shared/`).
 
 ```sh
-pnpm docker:up     # build + levanta el portal → http://localhost:8080 (healthcheck cada 30 s)
-pnpm docker:logs   # logs en vivo del portal
-pnpm docker:down   # detiene y elimina el portal
-
-pnpm docker:dev    # desarrollo con hot reload → http://localhost:4321 (perfil "dev")
-docker compose --profile dev down   # detiene también el contenedor de desarrollo
+pnpm --filter frontend docker:up     # build + portal estático → http://localhost:8080 (healthcheck cada 30 s)
+pnpm --filter frontend docker:logs
+pnpm --filter frontend docker:down
+pnpm --filter frontend docker:dev    # astro dev con hot reload → http://localhost:4321 (sin backend)
 ```
-
-La imagen usa `node:22-alpine` con Corepack y `pnpm install --frozen-lockfile`; copia primero
-`package.json`, `pnpm-lock.yaml` y `pnpm-workspace.yaml` para reutilizar la capa de dependencias.
-
-Equivalentes sin pnpm: `docker compose up -d --build portal-prod` y `docker compose --profile dev up -d portal-dev`.
-Estado y salud: `docker ps` muestra `volador-portal-prod` como `healthy`.
-
-El servicio `portal-dev` monta el código como volumen y usa sondeo de archivos
-(`CHOKIDAR_USEPOLLING=true`) para que el hot reload funcione en Windows/macOS. Mientras esté activo ocupa el
-puerto 4321, el mismo que usan las pruebas E2E: detenlo antes de ejecutar `pnpm test:e2e`.
 
 ### Acceso desde el celular (misma red Wi-Fi)
 
@@ -70,55 +62,57 @@ Ethernet, campo "Dirección IPv4"). Si no carga, permite el puerto 8080 en el Fi
 
 ## Despliegue en Cloudflare
 
-Sitio estático (Cloudflare Pages o Workers con assets estáticos):
+El sitio es el Worker `volador-colombia` (`wrangler.jsonc`) con `@astrojs/cloudflare` en modo servidor: las páginas
+de contenido se prerenderizan (`export const prerender = true`) y se sirven como assets; `/api/*` y las pantallas
+de la capacitación se ejecutan en el Worker. El binding `API` apunta al Worker `volador-api`, que debe existir
+antes (`pnpm deploy:api`).
 
-| Ajuste | Valor |
-| --- | --- |
-| Build command | `pnpm build` |
-| Build output directory | `dist` |
-| Variable de entorno | `NODE_VERSION=22.23.4` (lo que exige `engines`) |
+```sh
+pnpm deploy:web    # desde la raíz: astro build + wrangler deploy
+```
 
-- Cloudflare detecta pnpm por el `pnpm-lock.yaml` (y la versión por `packageManager`); no hace falta configurarlo.
-- `public/_headers` se copia a `dist/_headers`:
+Si el despliegue sigue conectado a Git (Workers Builds), en el panel de Cloudflare: directorio raíz `/`, build
+`pnpm install --frozen-lockfile && pnpm --filter frontend build`, deploy `cd frontend && pnpm exec wrangler deploy`,
+`NODE_VERSION=22.23.4`.
+
+- `public/_headers` se copia a `dist/client/_headers`:
   - Caché de un año e inmutable para `/_astro/*` (archivos con hash).
   - Cabeceras de seguridad para todo el sitio: `nosniff`, `Referrer-Policy` y `Permissions-Policy` sin cámara,
     micrófono ni ubicación.
   - A propósito no hay `X-Frame-Options` ni CSP de `frame-src`, que bloquearían los visores embebidos de
     Google Drive y Canva.
-- La página 404 se genera como `dist/404.html` y Cloudflare la sirve automáticamente.
+- La página 404 se prerenderiza (`dist/client/404.html`) y Cloudflare la sirve automáticamente.
+- Sin sesiones de Astro (`session: false`) ni binding de Cloudflare Images (`imageService: 'compile'`): el deploy no
+  aprovisiona KV ni Images.
 - `astro.config.mjs` define `site` con la URL de producción
   (`https://volador-colombia.emmanuel-bustamante.workers.dev`); la variable `PUBLIC_SITE_URL` la reemplaza si el
   portal cambia de dominio. El visor de Office de los formatos Word/Excel siempre lee el archivo de esa URL
   (también desde `localhost` o la red local), así que la vista previa solo funciona si producción ya tiene el
   archivo desplegado. `tests/e2e/document-access.spec.ts` lo verifica sin stubs; contra el sitio desplegado:
-  `PLAYWRIGHT_BASE_URL=https://volador-colombia.emmanuel-bustamante.workers.dev pnpm exec playwright test document-access`.
+  `PLAYWRIGHT_BASE_URL=https://volador-colombia.emmanuel-bustamante.workers.dev pnpm test:e2e:docker document-access` (desde la raíz).
 - Los formatos oficiales viven en `public/docs/sst/` (Word/Excel) y se sirven con su `Content-Type` por
   extensión; `_headers` no los bloquea (solo `nosniff`).
 
 ## Pruebas E2E y QA visual (Playwright)
 
 ```sh
-pnpm exec playwright install chromium                 # una vez
-sudo pnpm exec playwright install-deps chromium       # una vez en Linux/WSL: librerías del sistema para Chromium
-pnpm test:e2e                                         # build + preview + 2 proyectos: mobile (360x740) y desktop (1280x800)
-pnpm test:e2e:ui                                      # modo interactivo
+pnpm --filter frontend exec playwright install chromium            # una vez
+sudo pnpm --filter frontend exec playwright install-deps chromium  # una vez en Linux/WSL: librerías de Chromium
+pnpm --filter frontend test:e2e     # build + preview + 2 proyectos: mobile (360x740) y desktop (1280x800)
+pnpm --filter frontend test:e2e:ui  # modo interactivo
 ```
 
-Sin permisos de administrador, la misma suite corre en la imagen oficial de Playwright (Linux). Esa imagen trae
-Node 26 sin Corepack: se instala en una carpeta temporal del contenedor. `pnpm_config_verify_deps_before_run=false`
-evita que pnpm reinstale el `node_modules` del equipo con otro store:
+Sin permisos de administrador, la misma suite corre en la imagen oficial de Playwright, en un contenedor efímero
+(`docker run --rm`: se borra al terminar; no hay servicio de Playwright en el compose):
 
 ```sh
-docker run --rm --ipc=host --init --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 -e pnpm_config_verify_deps_before_run=false \
-  -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.65.2-noble sh -c '\
-    mkdir -p /tmp/bin && npm i -g --silent --prefix /tmp/corepack corepack && \
-    /tmp/corepack/bin/corepack enable --install-directory /tmp/bin pnpm && \
-    PATH=/tmp/bin:$PATH pnpm test:e2e'
+pnpm test:e2e:docker                 # desde la raíz: suite completa (build + preview dentro del contenedor)
+pnpm test:e2e:docker hub reportes    # solo esas specs
 ```
 
 Las capturas para revisión humana (cada página, cada paso de la inducción, la tarea abierta, el resumen final,
-el visor de capacitaciones y, en móvil, el drawer del QR) quedan en `tests/e2e/__screenshots__/<proyecto>/`.
+el visor de capacitaciones y, en móvil, el drawer del QR) quedan en `tests/e2e/__screenshots__/<proyecto>/`
+(`screenshots.spec.ts` las **sobrescribe**).
 Nota: el `webServer` usa `astro preview --ignore-lock` porque Astro 7 pasa `preview` a segundo plano cuando
 detecta un agente de IA, y Playwright necesita el proceso en primer plano.
 
@@ -142,12 +136,14 @@ códigos de formato.
 - Marca (`src/core/config/site.ts`): logotipo en `public/images/brand/logo.svg` (o `.png`). Mientras no exista,
   se muestra el monograma "VC" sobre el verde Volador.
 - QR del canal de reportes: PNG oficial en `public/images/sst/qr-reportes.png` (se descarga tal cual; reemplazarlo
-  si cambia `reportUrl`). Después de reemplazarlo, `pnpm qr:display` regenera la copia liviana que se muestra.
+  si cambia `reportUrl`). Después de reemplazarlo, `pnpm --filter frontend qr:display` regenera la copia liviana que se muestra.
 
 ## Estructura
 
 ```
 src/
+  pages/api/[...path].ts  # proxy /api/* → Worker volador-api (Service Binding `API`)
+  pages/sst/capacitacion/ # ingreso del trabajador y video con seguimiento (SSR, con sesión)
   core/               # núcleo transversal (diseño, layout, persistencia, registro de módulos)
   modules/sst/        # módulo SG-SST (dominio, datos, servicios, componentes)
   modules.config.ts   # único punto que une core + módulos

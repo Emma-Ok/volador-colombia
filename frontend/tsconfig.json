@@ -1,5 +1,8 @@
 {
-  "extends": "astro/tsconfigs/strictest",
+  "extends": [
+    "../tsconfig.base.json",
+    "astro/tsconfigs/strictest"
+  ],
   "include": [
     ".astro/types.d.ts",
     "**/*"
@@ -8,7 +11,8 @@
     "dist",
     "playwright-report",
     "test-results",
-    "blob-report"
+    "blob-report",
+    ".wrangler"
   ],
   "compilerOptions": {
     "jsx": "react-jsx",

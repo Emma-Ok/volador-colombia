@@ -1,11 +1,21 @@
-# build output
-dist/
-# generated types
-.astro/
-
-# dependencies
+# dependencias
 node_modules/
 .pnpm-store/
+
+# salidas de build y caché local de Wrangler / Astro
+dist/
+**/dist/
+.wrangler/
+**/.wrangler/
+.astro/
+**/.astro/
+
+# secretos (todas las variantes)
+**/.dev.vars
+**/.env
+**/.env.*
+.env*
+!**/.dev.vars.example
 
 # logs
 npm-debug.log*
@@ -13,32 +23,25 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-
-# environment variables
-.env
-.env.production
-.dev.vars
-
-# macOS-specific files
+# macOS / editores
 .DS_Store
-
-# jetbrains setting folder
 .idea/
 
 # playwright
-test-results/
-playwright-report/
-blob-report/
-
-# environment variables (todas las variantes)
-.env*
+**/test-results/
+**/playwright-report/
+**/blob-report/
 
 # herramientas de IA y documentación interna (no se publican)
 .claude/
 claude/
 CLAUDE.md
-docs/decisions/
-docs/formularios-sst/
+**/CLAUDE.md
+**/docs/decisions/
+**/docs/formularios-sst/
+
+# archivos temporales de revisión (capturas, PDF de prueba)
+tmp/
 
 # metadatos de Windows al copiar archivos desde descargas
 *:Zone.Identifier

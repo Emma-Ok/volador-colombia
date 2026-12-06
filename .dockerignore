@@ -1,14 +1,27 @@
-node_modules
-.pnpm-store
-dist
-.astro
-.git
-*.log
-.env*
-test-results
-playwright-report
-blob-report
-tests/e2e/__screenshots__
-.claude
-CLAUDE.md
-docs/decisions
+# Contexto de build = raíz del monorepo, para las dos imágenes:
+#   Dockerfile.dev       (compose.yaml)               → solo los manifiestos; el código se monta como volumen.
+#   frontend/Dockerfile  (frontend/docker-compose.yml) → manifiestos + shared/ + frontend/ (sin backend).
+# Lista de permitidos: se excluye todo y se reincluye solo lo que alguna de las dos copia.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!shared
+!frontend
+!backend/package.json
+
+# Nunca, aunque esté dentro de lo permitido.
+**/node_modules
+**/dist
+**/.astro
+**/.wrangler
+**/*.log
+**/.env*
+**/.dev.vars
+**/test-results
+**/playwright-report
+**/blob-report
+frontend/tests
+**/CLAUDE.md
+**/docs/decisions
