@@ -50,7 +50,7 @@ import type {
   TrabajadoresRepository,
 } from '../repositories/types.ts';
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
-import { fechaBogota } from './certificadoService.ts';
+import { enmascararCedula, fechaBogota } from './certificadoService.ts';
 import { aIdentificacionResumen } from './peligrosService.ts';
 import { actividadesEnOrden, type ProgramaService } from './programaService.ts';
 
@@ -572,7 +572,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     async crear(admin, payload) {
       const creado = await trabajadores.crear(admin.empresaId, payload);
       if (creado === 'cedula_duplicada') throw errores.cedulaDuplicada();
-      await auditar(admin, { accion: 'crear_trabajador', entidad: 'trabajador', entidadId: creado.id, detalle: { cedula: creado.cedula } });
+      await auditar(admin, { accion: 'crear_trabajador', entidad: 'trabajador', entidadId: creado.id, detalle: { cedula: enmascararCedula(creado.cedula) } });
       return aBasico(creado);
     },
 
@@ -585,7 +585,11 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
         accion: 'editar_trabajador',
         entidad: 'trabajador',
         entidadId: actualizado.id,
-        detalle: { campos: Object.keys(cambios).join(','), cedulaAnterior: anterior.cedula, cedula: actualizado.cedula },
+        detalle: {
+          campos: Object.keys(cambios).join(','),
+          cedulaAnterior: enmascararCedula(anterior.cedula),
+          cedula: enmascararCedula(actualizado.cedula),
+        },
       });
       return aBasico(actualizado);
     },
@@ -622,7 +626,8 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       await auditar(admin, {
         accion: 'revocar_certificado',
         entidad: 'certificado',
-        entidadId: revocado.codigo,
+        // El id, no el código: la auditoría no guarda códigos de certificado.
+        entidadId: revocado.id,
         detalle: { motivo, trabajadorId: revocado.trabajadorId },
       });
     },

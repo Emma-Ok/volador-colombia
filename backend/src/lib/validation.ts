@@ -1,6 +1,16 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import { AppError } from './errors.ts';
+import { AppError, errores } from './errors.ts';
+
+/** `VC-<año>-<8 de ABCDEFGHJKLMNPQRSTUVWXYZ23456789>` (ver certificadoService). Admite minúsculas (QR tecleados). */
+const CODIGO_CERTIFICADO = /^VC-\d{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
+
+/** Código de certificado de la URL, normalizado; 404 sin consultar la base si no tiene la forma esperada. */
+export function codigoCertificado(raw: string): string {
+  const codigo = raw.trim().toUpperCase();
+  if (!CODIGO_CERTIFICADO.test(codigo)) throw errores.certificadoNoEncontrado();
+  return codigo;
+}
 
 /**
  * Lee y valida un cuerpo JSON. Exige `Content-Type: application/json` (un formulario de otro sitio no puede

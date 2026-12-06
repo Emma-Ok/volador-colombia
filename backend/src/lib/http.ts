@@ -1,5 +1,13 @@
 import type { Context } from 'hono';
 
+/**
+ * IP del visitante para los límites de intentos: `CF-Connecting-IP` (Cloudflare la fija en el borde y el proxy
+ * `/api` del frontend la reenvía). Sin ella (pruebas, `wrangler dev`), una clave común.
+ */
+export function origenDe(c: Context): string {
+  return c.req.header('cf-connecting-ip')?.trim() || 'desconocida';
+}
+
 /** PDF como descarga o, con `vista`, `inline` para la vista previa (iframe). */
 export function responderPdf(c: Context, pdf: { contenido: Uint8Array; nombreArchivo: string }, vista: boolean): Response {
   // Copia con `ArrayBuffer` propio (el tipo que acepta `c.body`).

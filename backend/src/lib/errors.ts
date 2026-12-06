@@ -21,6 +21,8 @@ export class AppError extends Error {
 export const errores = {
   noAutenticado: () => new AppError(401, 'no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu cédula.'),
   noRegistrado: () => new AppError(404, 'no_registrado', 'No estás registrado, contacta al responsable SST'),
+  demasiadosIngresos: () =>
+    new AppError(429, 'demasiados_intentos', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
   videoPendiente: () => new AppError(409, 'video_pendiente', 'Primero completa el video de la capacitación.'),
   evaluacionNoDisponible: () =>

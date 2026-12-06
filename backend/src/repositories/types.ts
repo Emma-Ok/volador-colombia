@@ -342,6 +342,13 @@ export interface SesionesRepository {
   deleteVencidas(trabajadorId: string, ahora: string): Promise<void>;
 }
 
+/** Logins fallidos del trabajador por SHA-256 de la IP (límite anti fuerza bruta). */
+export interface LoginEventosRepository {
+  /** Registra un fallo y purga los de más de 24 h. */
+  registrarFallo(claveHash: string, momento: string): Promise<void>;
+  contarFallosDesde(claveHash: string, desde: string): Promise<number>;
+}
+
 export interface CursosRepository {
   /** Curso activo que pertenece a la empresa, o `null` (inexistente, inactivo o de otra empresa). */
   findActivoDeEmpresa(cursoId: string, empresaId: string): Promise<Curso | null>;
@@ -485,6 +492,7 @@ export interface Repositories {
   readonly admins: AdminsRepository;
   readonly adminSesiones: AdminSesionesRepository;
   readonly otpEventos: OtpEventosRepository;
+  readonly loginEventos: LoginEventosRepository;
   readonly codigoCorreo: CodigoCorreoRepository;
   readonly auditoria: AuditoriaRepository;
   readonly consultasAdmin: ConsultasAdminRepository;

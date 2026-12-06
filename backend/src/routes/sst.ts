@@ -9,8 +9,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env.ts';
 import { errores } from '../lib/errors.ts';
-import { responderPdf } from '../lib/http.ts';
-import { leerJson } from '../lib/validation.ts';
+import { origenDe, responderPdf } from '../lib/http.ts';
+import { codigoCertificado, leerJson } from '../lib/validation.ts';
 import { leerTokenAdmin } from '../middleware/admin.ts';
 import { borrarCookieSesion, escribirCookieSesion, leerTokenSesion, requireSesion } from '../middleware/auth.ts';
 
@@ -22,7 +22,7 @@ const SinDatosSchema = z.object({}).strict();
 export const sstRoutes = new Hono<AppEnv>()
   .post('/login', async (c) => {
     const payload = await leerJson(c, LoginPayloadSchema);
-    const { token, expiresAt, sesion } = await c.var.services.auth.login(payload);
+    const { token, expiresAt, sesion } = await c.var.services.auth.login(payload, origenDe(c));
     escribirCookieSesion(c, token, expiresAt);
     return c.json(sesion);
   })
@@ -100,6 +100,6 @@ export const sstRoutes = new Hono<AppEnv>()
   })
 
   .get('/certificados/:codigo/pdf', requireSesion, async (c) => {
-    const pdf = await c.var.services.certificado.pdfDelDueno(c.var.sesion, c.req.param('codigo'));
+    const pdf = await c.var.services.certificado.pdfDelDueno(c.var.sesion, codigoCertificado(c.req.param('codigo')));
     return responderPdf(c, pdf, c.req.query('vista') === '1');
   });

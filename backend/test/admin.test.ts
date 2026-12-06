@@ -223,11 +223,14 @@ describe('API /api/admin', () => {
   });
 
   it('crear y editar: cédula única por empresa (409); la misma cédula sí existe en otra empresa', async () => {
-    const { request, loginAdmin } = montar();
+    const { request, loginAdmin, auditoria } = montar();
     const { cookie } = await loginAdmin();
     const nuevo = await request('/api/admin/trabajadores', json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista' }, cookie));
     expect(nuevo.status).toBe(201);
     expect(await nuevo.json()).toMatchObject({ cedula: '1111222', nombre: 'Ana Ruiz', cargo: null, tipo: 'Contratista' });
+    // La bitácora no guarda la cédula completa.
+    expect(auditoria.at(-1)).toMatchObject({ accion: 'crear_trabajador', detalle: { cedula: '****1222' } });
+    expect(JSON.stringify(auditoria)).not.toContain('1111222');
 
     const duplicado = await request('/api/admin/trabajadores', json({ cedula: CEDULA, nombre: 'Otro', tipo: 'Trabajador' }, cookie));
     expect(duplicado.status).toBe(409);
@@ -268,8 +271,9 @@ describe('API /api/admin', () => {
   });
 
   it('revocar: /api/publico muestra "revocado"; no se repite; el motivo es obligatorio; queda en la bitácora', async () => {
-    const { request, loginAdmin, certificadoDelTrabajador, auditoria } = montar();
+    const { request, loginAdmin, certificadoDelTrabajador, auditoria, certificados } = montar();
     const codigo = await certificadoDelTrabajador();
+    const certificadoId = certificados.find((c) => c.codigo === codigo)?.id;
     const { cookie } = await loginAdmin();
 
     expect((await request(`/api/admin/certificados/${codigo}/revocar`, json({ motivo: 'no' }, cookie))).status).toBe(400);
@@ -279,7 +283,9 @@ describe('API /api/admin', () => {
 
     const publico = await request(`/api/publico/certificados/${codigo}`);
     expect(await publico.json()).toMatchObject({ codigo, valido: false, revocadoFecha: '2026-12-05' });
-    expect(auditoria.at(-1)).toMatchObject({ accion: 'revocar_certificado', entidadId: codigo, detalle: { motivo: 'Suplantación detectada' } });
+    // La bitácora guarda el id del certificado, no su código.
+    expect(auditoria.at(-1)).toMatchObject({ accion: 'revocar_certificado', entidadId: certificadoId, detalle: { motivo: 'Suplantación detectada' } });
+    expect(JSON.stringify(auditoria)).not.toContain(codigo);
 
     // El admin conserva el PDF (historial); el trabajador ya no lo descarga.
     const pdf = await request(`/api/admin/certificados/${codigo}/pdf`, { headers: { cookie } });

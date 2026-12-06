@@ -13,6 +13,9 @@ export const REGLAS_PROGRESO = {
   toleranciaAdelantarSeg: 2,
   /** Duración de la sesión del trabajador. */
   sesionHoras: 12,
+  /** Logins fallidos por IP dentro de la ventana antes de responder 429 (anti enumeración de cédulas). */
+  maxFallosLogin: 10,
+  ventanaLoginMinutos: 15,
 } as const;
 
 /** Nombre de la cookie httpOnly de la sesión del trabajador. */

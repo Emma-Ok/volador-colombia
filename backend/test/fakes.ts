@@ -287,6 +287,7 @@ export function crearRepositoriosEnMemoria(
   const admins = [ADMIN, ADMIN_OTRA_EMPRESA];
   const adminSesiones = new Map<string, { adminId: string; expiresAt: string }>();
   const otpEventos: { email: string; tipo: TipoEventoOtp; createdAt: string }[] = [];
+  const loginFallos: { claveHash: string; createdAt: string }[] = [];
   const correosEnviados: string[] = [];
   const auditoria: EntradaAuditoria[] = [];
   const empresas = [
@@ -339,7 +340,9 @@ export function crearRepositoriosEnMemoria(
   const repos: Repositories = {
     empresas: {
       async findByCodigoAcceso(codigo) {
-        return codigo === CODIGO ? { id: EMPRESA.id, nombre: EMPRESA.nombre } : null;
+        if (codigo === CODIGO) return { id: EMPRESA.id, nombre: EMPRESA.nombre };
+        // La otra empresa (sin programa ni cursos): para las pruebas de aislamiento (IDOR).
+        return codigo === OTRA_EMPRESA.codigo ? { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre } : null;
       },
       async findParaCertificado(empresaId) {
         return empresaId === EMPRESA.id ? EMPRESA : null;
@@ -620,6 +623,14 @@ export function crearRepositoriosEnMemoria(
       },
       async contarDesde(email, tipo, desde) {
         return otpEventos.filter((e) => e.email === email && e.tipo === tipo && e.createdAt >= desde).length;
+      },
+    },
+    loginEventos: {
+      async registrarFallo(claveHash, momento) {
+        loginFallos.push({ claveHash, createdAt: momento });
+      },
+      async contarFallosDesde(claveHash, desde) {
+        return loginFallos.filter((e) => e.claveHash === claveHash && e.createdAt >= desde).length;
       },
     },
     codigoCorreo: {

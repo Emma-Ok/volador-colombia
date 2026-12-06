@@ -11,9 +11,9 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env.ts';
-import { errores } from '../lib/errors.ts';
+import { AppError, errores } from '../lib/errors.ts';
 import { responderDescarga, responderPdf } from '../lib/http.ts';
-import { leerJson } from '../lib/validation.ts';
+import { codigoCertificado, leerJson } from '../lib/validation.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { DatosTrabajador } from '../repositories/types.ts';
 
@@ -66,8 +66,9 @@ export const adminRoutes = new Hono<AppEnv>()
   .get('/resumen', requireAdmin, async (c) => c.json(await c.var.services.admin.resumen(c.var.admin)))
 
   .get('/trabajadores', requireAdmin, async (c) => {
-    const filtros = FiltrosTrabajadoresSchema.parse(c.req.query());
-    return c.json(await c.var.services.admin.listar(c.var.admin, filtros));
+    const filtros = FiltrosTrabajadoresSchema.safeParse(c.req.query());
+    if (!filtros.success) throw new AppError(400, 'datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
+    return c.json(await c.var.services.admin.listar(c.var.admin, filtros.data));
   })
 
   .post('/trabajadores', requireAdmin, async (c) => {
@@ -97,13 +98,14 @@ export const adminRoutes = new Hono<AppEnv>()
   })
 
   .post('/certificados/:codigo/revocar', requireAdmin, async (c) => {
+    const codigo = codigoCertificado(c.req.param('codigo'));
     const { motivo } = await leerJson(c, RevocarPayloadSchema);
-    await c.var.services.admin.revocar(c.var.admin, c.req.param('codigo'), motivo);
+    await c.var.services.admin.revocar(c.var.admin, codigo, motivo);
     return c.body(null, 204);
   })
 
   .get('/certificados/:codigo/pdf', requireAdmin, async (c) => {
-    const pdf = await c.var.services.admin.pdf(c.var.admin, c.req.param('codigo'));
+    const pdf = await c.var.services.admin.pdf(c.var.admin, codigoCertificado(c.req.param('codigo')));
     return responderPdf(c, pdf, c.req.query('vista') === '1');
   })
 

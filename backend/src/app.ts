@@ -1,5 +1,6 @@
 import type { ApiError } from '@volador/shared';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './lib/errors.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -20,6 +21,16 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
     // Respuestas personales: nunca en caché (navegador, CDN ni Worker del frontend).
     c.header('Cache-Control', 'no-store');
   });
+
+  // Cuerpos de más de 2 MB (la importación CSV admite 1 MB de texto) se rechazan antes de leerlos.
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: 2 * 1024 * 1024,
+      onError: (c) =>
+        c.json<ApiError>({ error: { code: 'cuerpo_demasiado_grande', message: 'La solicitud es demasiado grande.' } }, 413),
+    }),
+  );
 
   app.route('/api/sst', sstRoutes);
   app.route('/api/publico', publicoRoutes);

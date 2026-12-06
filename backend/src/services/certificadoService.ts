@@ -202,7 +202,8 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
           return { ...resultado.certificado, pdfPath: rutaPdf(empresa.id, resultado.certificado.codigo) };
         } catch (error) {
           // El certificado ya está emitido (es la evidencia); el PDF se regenera al descargarlo.
-          console.error(`[certificado] ${resultado.certificado.codigo}: no se pudo publicar el PDF`, error);
+          // Sin el código en el log: identifica el certificado por su id interno.
+          console.error(`[certificado] ${resultado.certificado.id}: no se pudo publicar el PDF`, error);
           return resultado.certificado;
         }
       }

@@ -22,6 +22,7 @@ import type {
   FilaCumplimiento,
   IdentificacionConTrabajador,
   IdentificacionGuardada,
+  LoginEventosRepository,
   OtpEventosRepository,
   PeligroCatalogo,
   PeligrosRepository,
@@ -517,7 +518,7 @@ type CertificadoRow = Pick<
 function toCertificado(row: CertificadoRow): Certificado {
   const datos = DatosCertificadoSchema.safeParse(row.datos);
   if (!datos.success) {
-    console.error(`[db] certificado ${row.codigo}: datos con forma inesperada`, datos.error.issues[0]);
+    console.error(`[db] certificado ${row.id}: datos con forma inesperada`, datos.error.issues[0]);
     throw errores.baseDeDatos();
   }
   return {
@@ -600,7 +601,7 @@ function archivosRepository(db: Db): ArchivosRepository {
         .from(BUCKET_CERTIFICADOS)
         .upload(path, contenido, { contentType: 'application/pdf', upsert: true });
       if (error) {
-        console.error(`[storage] subirPdf ${path}: ${error.message}`);
+        console.error(`[storage] subirPdf: ${error.message}`);
         throw errores.baseDeDatos();
       }
     },
@@ -610,7 +611,7 @@ function archivosRepository(db: Db): ArchivosRepository {
         // Inexistente (404, o 400 "Object not found" en algunas versiones): el servicio lo regenera.
         const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
         if (status === 404 || status === 400) return null;
-        console.error(`[storage] descargarPdf ${path}: ${error.message}`);
+        console.error(`[storage] descargarPdf: ${error.message}`);
         throw errores.baseDeDatos();
       }
       return new Uint8Array(await data.arrayBuffer());
@@ -828,6 +829,27 @@ function adminSesionesRepository(db: Db): AdminSesionesRepository {
     async deleteVencidas(adminId, ahora) {
       const { error } = await db.from('admin_sesiones').delete().eq('admin_id', adminId).lte('expires_at', ahora);
       if (error) fallo('adminSesiones.deleteVencidas', error);
+    },
+  };
+}
+
+function loginEventosRepository(db: Db): LoginEventosRepository {
+  return {
+    async registrarFallo(claveHash, momento) {
+      const { error } = await db.from('login_eventos').insert({ clave_hash: claveHash, created_at: momento });
+      if (error) fallo('loginEventos.registrarFallo', error);
+      const limite = new Date(new Date(momento).getTime() - 24 * 60 * 60 * 1000).toISOString();
+      const purga = await db.from('login_eventos').delete().lt('created_at', limite);
+      if (purga.error) console.error(`[db] loginEventos.purga: ${purga.error.code} ${purga.error.message}`);
+    },
+    async contarFallosDesde(claveHash, desde) {
+      const { count, error } = await db
+        .from('login_eventos')
+        .select('id', { count: 'exact', head: true })
+        .eq('clave_hash', claveHash)
+        .gte('created_at', desde);
+      if (error) fallo('loginEventos.contarFallosDesde', error);
+      return count ?? 0;
     },
   };
 }
@@ -1200,6 +1222,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: () => Db): Repos
     admins: adminsRepository(db),
     adminSesiones: adminSesionesRepository(db),
     otpEventos: otpEventosRepository(db),
+    loginEventos: loginEventosRepository(db),
     codigoCorreo: codigoCorreoRepository(db, clienteAuth),
     auditoria: auditoriaRepository(db),
     consultasAdmin: consultasAdminRepository(db),

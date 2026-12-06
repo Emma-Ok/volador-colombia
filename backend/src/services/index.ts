@@ -56,7 +56,13 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
   });
   const progreso = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, programa, ahora });
   return {
-    auth: createAuthService({ empresas: repos.empresas, trabajadores: repos.trabajadores, sesiones: repos.sesiones, ahora }),
+    auth: createAuthService({
+      empresas: repos.empresas,
+      trabajadores: repos.trabajadores,
+      sesiones: repos.sesiones,
+      loginEventos: repos.loginEventos,
+      ahora,
+    }),
     cursos: createCursosService({ cursos: repos.cursos, progreso }),
     progreso,
     evaluacion: createEvaluacionService({
