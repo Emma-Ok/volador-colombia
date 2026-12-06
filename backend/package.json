@@ -9,7 +9,8 @@
     "check": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "deploy:qa": "wrangler deploy --env qa"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -9,6 +9,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "deploy": "astro build && wrangler deploy",
+    "build:qa": "CLOUDFLARE_ENV=qa astro build",
+    "deploy:qa": "CLOUDFLARE_ENV=qa astro build && wrangler deploy --env qa",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "qr:display": "node scripts/qr-display.mjs",

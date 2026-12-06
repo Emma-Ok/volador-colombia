@@ -1,0 +1,6 @@
+# Credenciales de la BD de QA para los scripts locales (`pnpm qa:demo reiniciar`, `pnpm admin:crear -- --ambiente qa`).
+# Copia este archivo como backend/.dev.vars.qa (ignorado por git). El Worker volador-api-qa NO lo lee en la nube:
+# allí van con `pnpm exec wrangler secret put <NOMBRE> --env qa` (desde backend/).
+SUPABASE_URL=https://<proyecto-qa>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<secret-key-de-qa>
+PUBLIC_SITE_URL=https://volador-qa.emmanuel-bustamante.workers.dev

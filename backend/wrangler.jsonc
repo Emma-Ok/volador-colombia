@@ -1,5 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
+  // Producción. QA: `--env qa` (Worker `volador-api-qa`).
   "name": "volador-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
@@ -12,6 +13,19 @@
   "vars": {
     // Portal público: el QR del certificado apunta a `${PUBLIC_SITE_URL}/verificar/<codigo>`.
     "PUBLIC_SITE_URL": "https://volador-colombia.emmanuel-bustamante.workers.dev"
+  },
+  "env": {
+    // QA: la llama el Worker `volador-qa` por su Service Binding. Secretos propios del ambiente:
+    //   pnpm exec wrangler secret put SUPABASE_URL --env qa
+    //   pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env qa
+    "qa": {
+      "name": "volador-api-qa",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": {
+        "PUBLIC_SITE_URL": "https://volador-qa.emmanuel-bustamante.workers.dev"
+      }
+    }
   }
   // Secretos (no van aquí): SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.
   //   Local: backend/.dev.vars (ver .dev.vars.example). Producción: `npx wrangler secret put <NOMBRE>`.

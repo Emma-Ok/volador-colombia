@@ -15,7 +15,9 @@ dist/
 **/.env
 **/.env.*
 .env*
+**/.dev.vars.*
 !**/.dev.vars.example
+!**/.dev.vars.*.example
 
 # logs
 npm-debug.log*

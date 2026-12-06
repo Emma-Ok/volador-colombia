@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  // Mismo nombre del Worker que ya sirve el sitio (volador-colombia.<cuenta>.workers.dev).
+  // Producción: el Worker que ya sirve el sitio (volador-colombia.<cuenta>.workers.dev). No cambia.
   "name": "volador-colombia",
   "main": "@astrojs/cloudflare/entrypoints/server",
   "compatibility_date": "2026-12-01",
@@ -9,5 +9,22 @@
   "assets": { "binding": "ASSETS" },
   "observability": { "enabled": true },
   // `/api/*` se reenvía a este Worker (llamada interna, sin pasar por internet ni CORS).
-  "services": [{ "binding": "API", "service": "volador-api" }]
+  "services": [{ "binding": "API", "service": "volador-api" }],
+  // Públicas (no secretas). `astro.config.mjs` las lee al compilar según `CLOUDFLARE_ENV`: URL del sitio (`site`)
+  // y ambiente (noindex, robots.txt y X-Robots-Tag fuera de producción).
+  "vars": {
+    "PUBLIC_SITE_URL": "https://volador-colombia.emmanuel-bustamante.workers.dev",
+    "PUBLIC_DEPLOY_ENV": "production"
+  },
+  "env": {
+    // QA: `pnpm deploy:qa` (compila con CLOUDFLARE_ENV=qa). Worker propio y su propia API (volador-api-qa).
+    "qa": {
+      "name": "volador-qa",
+      "services": [{ "binding": "API", "service": "volador-api-qa" }],
+      "vars": {
+        "PUBLIC_SITE_URL": "https://volador-qa.emmanuel-bustamante.workers.dev",
+        "PUBLIC_DEPLOY_ENV": "qa"
+      }
+    }
+  }
 }

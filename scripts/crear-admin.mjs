@@ -3,6 +3,7 @@
 //
 //   pnpm admin:crear                                   # ADMIN_SEED_EMAIL de backend/.dev.vars, empresa VOLADOR
 //   pnpm admin:crear -- --email sst@empresa.co --empresa ACME --nombre "Laura Gómez"
+//   pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>   # BD de QA (backend/.dev.vars.qa)
 //
 // Lee SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY de backend/.dev.vars (o del entorno) y escribe en `public.admins`
 // por la API REST con la service role (la tabla no tiene grants para anon/authenticated). Idempotente: si el
@@ -14,9 +15,10 @@ import { parseArgs } from 'node:util';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-function leerDevVars() {
+function leerDevVars(ambiente) {
   try {
-    const texto = readFileSync(join(raiz, 'backend', '.dev.vars'), 'utf8');
+    const archivo = ambiente ? `.dev.vars.${ambiente}` : '.dev.vars';
+    const texto = readFileSync(join(raiz, 'backend', archivo), 'utf8');
     const vars = {};
     for (const linea of texto.split(/\r?\n/)) {
       const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(linea);
@@ -28,14 +30,20 @@ function leerDevVars() {
   }
 }
 
-const vars = { ...leerDevVars(), ...process.env };
 const { values } = parseArgs({
   options: {
     email: { type: 'string' },
     empresa: { type: 'string', default: 'VOLADOR' },
     nombre: { type: 'string' },
+    // `qa` → backend/.dev.vars.qa (credenciales de la BD de QA). Sin él, backend/.dev.vars (dev).
+    ambiente: { type: 'string' },
   },
 });
+if (values.ambiente !== undefined && !/^[a-z]+$/.test(values.ambiente)) {
+  console.error('✗ --ambiente solo admite letras minúsculas (p. ej. qa).');
+  process.exit(1);
+}
+const vars = { ...leerDevVars(values.ambiente), ...process.env };
 
 const email = (values.email ?? vars.ADMIN_SEED_EMAIL ?? '').trim().toLowerCase();
 const codigoEmpresa = values.empresa.trim().toUpperCase();

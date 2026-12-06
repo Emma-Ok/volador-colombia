@@ -15,7 +15,9 @@
     "docs:capturas": "node scripts/capturas-docs.mjs",
     "docs:verificar": "node scripts/verificar-docs.mjs",
     "deploy:api": "pnpm --filter backend run deploy",
-    "deploy:web": "pnpm --filter frontend run deploy"
+    "deploy:web": "pnpm --filter frontend run deploy",
+    "deploy:qa": "pnpm --filter backend run deploy:qa && pnpm --filter frontend run deploy:qa",
+    "qa:demo": "node scripts/qa-demo.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
