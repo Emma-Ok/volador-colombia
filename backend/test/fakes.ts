@@ -17,6 +17,7 @@ import type {
   Curso,
   EmpresaCertificado,
   EvaluacionVersion,
+  VideoRegistro,
   EmpresaContratista,
   EntradaAuditoria,
   FalloLogin,
@@ -135,6 +136,8 @@ export const CURSO: CursoPrueba = {
   titulo: 'Tu trabajo tiene riesgos.',
   subtitulo: 'Tu voz puede evitar el próximo accidente.',
   videoUrl: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+  streamId: null,
+  videoId: null,
   duracionSeg: 100,
   porcentajeMinimo: 95,
   preguntasPorIntento: 10,
@@ -564,6 +567,21 @@ export function crearRepositoriosEnMemoria(
   }));
   const preguntasDe = new Map<string, PreguntaConOpciones[]>(versiones.map((v) => [v.id, [...preguntas]]));
   const asignaciones = new Map<string, string>();
+  /** Videos de Stream (0018) y el video asignado a cada curso. */
+  const videos: VideoRegistro[] = [];
+  const videoDeCurso = new Map<string, string | null>();
+  /** Curso con su video efectivo, como `toCurso` del repositorio de Supabase. */
+  const conVideo = (c: CursoPrueba): CursoPrueba => {
+    const videoId = videoDeCurso.has(c.id) ? (videoDeCurso.get(c.id) ?? null) : c.videoId;
+    const v = videos.find((x) => x.id === videoId && x.estado === 'listo' && x.duracionSeg !== null);
+    return {
+      ...c,
+      videoId,
+      streamId: v?.streamUid ?? null,
+      duracionSeg: v?.duracionSeg ?? c.duracionSeg,
+      porcentajeMinimo: v?.porcentajeMinimo ?? c.porcentajeMinimo,
+    };
+  };
   /** Versiones de los programas (las publicadas de prueba) e inscripciones (`trabajador:audiencia` → programa). */
   const conClaves = (p: ProgramaEmpresa): ProgramaEmpresa =>
     Object.keys(p.claves).length > 0
@@ -739,10 +757,35 @@ export function crearRepositoriosEnMemoria(
     },
     cursos: {
       async findActivoDeEmpresa(cursoId, empresaId) {
-        return cursos.find((c) => c.id === cursoId && c.empresaId === empresaId) ?? null;
+        const curso = cursos.find((c) => c.id === cursoId && c.empresaId === empresaId);
+        return curso ? conVideo(curso) : null;
       },
       async listActivosDeEmpresa(empresaId) {
-        return cursos.filter((c) => c.empresaId === empresaId);
+        return cursos.filter((c) => c.empresaId === empresaId).map(conVideo);
+      },
+    },
+    videos: {
+      async listar(empresaId) {
+        return videos.filter((v) => v.empresaId === empresaId);
+      },
+      async find(id, empresaId) {
+        return videos.find((v) => v.id === id && v.empresaId === empresaId) ?? null;
+      },
+      async crear({ creadoPor: _creadoPor, ...v }) {
+        if (videos.some((x) => x.empresaId === v.empresaId && x.streamUid === v.streamUid)) return 'duplicado';
+        const nuevo: VideoRegistro = { ...v, id: crypto.randomUUID(), createdAt: ahora().toISOString() };
+        videos.push(nuevo);
+        return nuevo;
+      },
+      async actualizar(id, cambios) {
+        const i = videos.findIndex((v) => v.id === id);
+        const actual = videos[i];
+        if (!actual) throw new Error('video inexistente');
+        videos[i] = { ...actual, ...cambios };
+        return videos[i] ?? actual;
+      },
+      async asignarACurso(cursoId, videoId) {
+        videoDeCurso.set(cursoId, videoId);
       },
     },
     progreso: {
@@ -1439,6 +1482,7 @@ export function crearRepositoriosEnMemoria(
 
   return {
     repos,
+    videos,
     versiones,
     preguntasDe,
     programas,

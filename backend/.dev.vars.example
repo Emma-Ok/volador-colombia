@@ -17,3 +17,8 @@ CF_STREAM_VIDEO_ID=
 # de configurar") y el panel solo permite la descarga. RESEND_FROM: remitente de un dominio verificado en Resend.
 RESEND_API_KEY=
 RESEND_FROM=
+# Gestor de videos (/admin/contenido/videos): cuenta de Cloudflare y token de API con permiso "Stream: Edit". El
+# backend pide la URL de subida directa (el navegador sube a Stream) y consulta el estado. Sin ellos: "Stream
+# pendiente de configurar" y solo se puede pegar un Video ID con su duración.
+CF_ACCOUNT_ID=
+CF_STREAM_API_TOKEN=

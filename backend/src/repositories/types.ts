@@ -7,6 +7,7 @@ import type {
   EstadoRequisito,
   EstadoTrabajador,
   EstadoVersion,
+  EstadoVideo,
   GrupoPregunta,
   ModalidadVinculacion,
   ModoNota,
@@ -54,6 +55,10 @@ export interface Curso {
   readonly subtitulo: string | null;
   /** Video propio del curso (`null` en los cursos nuevos: el módulo le asigna uno). */
   readonly videoUrl: string | null;
+  /** Video de Cloudflare Stream asignado y listo (0018): tiene prioridad sobre `videoUrl`. */
+  readonly streamId: string | null;
+  /** Video asignado (aunque aún no esté listo). */
+  readonly videoId: string | null;
   readonly duracionSeg: number | null;
   readonly porcentajeMinimo: number;
   /** Paso 3 (identificación de peligros, Fase 3). */
@@ -844,6 +849,35 @@ export interface ProgramasRepository {
   guardarProgreso(registros: readonly RegistroActividad[]): Promise<void>;
 }
 
+/** Video de Cloudflare Stream registrado en el gestor (0018). */
+export interface VideoRegistro {
+  readonly id: string;
+  readonly empresaId: string;
+  readonly titulo: string;
+  readonly streamUid: string;
+  readonly estado: EstadoVideo;
+  readonly duracionSeg: number | null;
+  readonly miniaturaUrl: string | null;
+  readonly porcentajeMinimo: number;
+  readonly origen: 'subida' | 'manual';
+  readonly createdAt: string;
+}
+
+export interface VideosRepository {
+  listar(empresaId: string): Promise<readonly VideoRegistro[]>;
+  find(id: string, empresaId: string): Promise<VideoRegistro | null>;
+  /** `'duplicado'` si la empresa ya tiene ese Video ID. */
+  crear(
+    video: Omit<VideoRegistro, 'id' | 'createdAt'> & { readonly creadoPor: string },
+  ): Promise<VideoRegistro | 'duplicado'>;
+  actualizar(
+    id: string,
+    cambios: Partial<Pick<VideoRegistro, 'titulo' | 'estado' | 'duracionSeg' | 'miniaturaUrl' | 'porcentajeMinimo'>>,
+  ): Promise<VideoRegistro>;
+  /** Asigna (o quita con `null`) el video del módulo (curso). */
+  asignarACurso(cursoId: string, videoId: string | null): Promise<void>;
+}
+
 /** Resumen de una versión del programa (lista de versiones del gestor de contenido). */
 export interface VersionPrograma {
   readonly id: string;
@@ -910,6 +944,7 @@ export interface Repositories {
   readonly consultasAdmin: ConsultasAdminRepository;
   readonly programas: ProgramasRepository;
   readonly contenido: ContenidoRepository;
+  readonly videos: VideosRepository;
   readonly formatos: FormatosRepository;
   readonly empresasContratistas: EmpresasContratistasRepository;
   readonly contratistas: ContratistasRepository;

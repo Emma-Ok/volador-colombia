@@ -1,5 +1,6 @@
 import { createApp } from './app.ts';
 import { crearClienteAuth, getSupabase } from './db/supabase.ts';
+import { crearStreamCloudflare } from './lib/cloudflareStream.ts';
 import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './repositories/supabaseRepositories.ts';
 import { crearCorreoResend } from './services/correoService.ts';
@@ -26,6 +27,7 @@ const app = createApp((env) =>
     notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
     videoContratistas: videoContratistas(env),
     correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
+    stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
   }),
 );
 

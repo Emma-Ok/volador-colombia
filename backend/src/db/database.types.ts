@@ -479,6 +479,7 @@ export type Database = {
           requiere_peligros: boolean
           subtitulo: string | null
           titulo: string
+          video_id: string | null
           video_url: string | null
         }
         ComputedFields: never
@@ -492,6 +493,7 @@ export type Database = {
           requiere_peligros?: boolean
           subtitulo?: string | null
           titulo: string
+          video_id?: string | null
           video_url?: string | null
         }
         Update: {
@@ -504,6 +506,7 @@ export type Database = {
           requiere_peligros?: boolean
           subtitulo?: string | null
           titulo?: string
+          video_id?: string | null
           video_url?: string | null
         }
         Relationships: [
@@ -512,6 +515,13 @@ export type Database = {
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cursos_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
             referencedColumns: ["id"]
           },
         ]
@@ -1534,6 +1544,67 @@ export type Database = {
           },
           {
             foreignKeyName: "trabajadores_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      videos: {
+        Row: {
+          creado_por: string | null
+          created_at: string
+          duracion_seg: number | null
+          empresa_id: string
+          estado: string
+          id: string
+          miniatura_url: string | null
+          origen: string
+          porcentaje_minimo: number
+          stream_uid: string
+          titulo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          creado_por?: string | null
+          created_at?: string
+          duracion_seg?: number | null
+          empresa_id: string
+          estado?: string
+          id?: string
+          miniatura_url?: string | null
+          origen: string
+          porcentaje_minimo?: number
+          stream_uid: string
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          creado_por?: string | null
+          created_at?: string
+          duracion_seg?: number | null
+          empresa_id?: string
+          estado?: string
+          id?: string
+          miniatura_url?: string | null
+          origen?: string
+          porcentaje_minimo?: number
+          stream_uid?: string
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "videos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "videos_empresa_id_fkey"
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"

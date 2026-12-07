@@ -8,8 +8,15 @@ import {
   type PreguntaEditable,
   type PreguntaPayload,
   type ResumenCambios,
+  type SubidaVideo,
+  type VideoAdmin,
+  type VideoCambios,
+  type VideoManualPayload,
+  type VideosContenido,
   type VistaPreviaEvaluacion,
 } from '@volador/shared';
+import { REGLAS_VIDEO } from '@volador/shared/reglas';
+import type { StreamCliente } from '../lib/cloudflareStream.ts';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
   AdminSesionActiva,
@@ -21,6 +28,8 @@ import type {
   EvaluacionRepository,
   EvaluacionVersion,
   PreguntaConOpciones,
+  VideoRegistro,
+  VideosRepository,
 } from '../repositories/types.ts';
 import { aPreguntaPublica } from './evaluacionService.ts';
 
@@ -34,6 +43,9 @@ export interface ContenidoServiceDeps {
   readonly evaluacion: EvaluacionRepository;
   readonly contenido: ContenidoRepository;
   readonly auditoria: AuditoriaRepository;
+  readonly videos: VideosRepository;
+  /** `null`: faltan CF_ACCOUNT_ID / CF_STREAM_API_TOKEN (solo se puede pegar un Video ID con su duración). */
+  readonly stream: StreamCliente | null;
   readonly aleatorio: () => number;
 }
 
@@ -51,6 +63,15 @@ export interface ContenidoService {
   resumen(admin: AdminSesionActiva, cursoId: string): Promise<ResumenCambios>;
   publicar(admin: AdminSesionActiva, cursoId: string): Promise<EvaluacionContenido>;
   descartar(admin: AdminSesionActiva, cursoId: string): Promise<EvaluacionContenido>;
+  // Videos (0018)
+  /** Lista los videos (y consulta a Stream los que siguen procesando) y los módulos con su video. */
+  listarVideos(admin: AdminSesionActiva): Promise<VideosContenido>;
+  /** URL de subida directa de un solo uso (el navegador sube el archivo a Stream). */
+  crearSubida(admin: AdminSesionActiva, titulo: string): Promise<SubidaVideo>;
+  registrarManual(admin: AdminSesionActiva, payload: VideoManualPayload): Promise<VideosContenido>;
+  editarVideo(admin: AdminSesionActiva, videoId: string, cambios: VideoCambios): Promise<VideosContenido>;
+  refrescarVideo(admin: AdminSesionActiva, videoId: string): Promise<VideosContenido>;
+  asignarVideo(admin: AdminSesionActiva, cursoId: string, videoId: string | null): Promise<VideosContenido>;
 }
 
 /** Máximo de caracteres del antes/después en `audit_log` (la auditoría no guarda evaluaciones enteras). */
@@ -68,7 +89,30 @@ export const erroresContenido = {
   preguntaNoEncontrada: () => new AppError(404, 'pregunta_no_encontrada', 'Esta pregunta no está en el borrador.'),
   versionCambio: () =>
     new AppError(409, 'version_cambio', 'Otro responsable publicó o descartó este borrador. Recarga la página.'),
+  streamNoConfigurado: () =>
+    new AppError(409, 'stream_no_configurado', 'Stream pendiente de configurar: pega el Video ID y la duración a mano.'),
+  videoNoEncontrado: () => new AppError(404, 'video_no_encontrado', 'Este video no existe en la empresa.'),
+  videoNoEnStream: () => new AppError(404, 'video_no_en_stream', 'Ese Video ID no existe en la cuenta de Cloudflare Stream.'),
+  videoDuplicado: () => new AppError(409, 'video_duplicado', 'Ese Video ID ya está registrado.'),
+  videoNoListo: () => new AppError(409, 'video_no_listo', 'El video aún no está listo: espera a que Stream termine de procesarlo.'),
+  duracionRequerida: () =>
+    new AppError(400, 'duracion_requerida', 'Sin Stream configurado, escribe la duración del video en segundos.'),
 };
+
+function aVideoAdmin(v: VideoRegistro, cursosConVideo: readonly { readonly id: string; readonly videoId: string | null }[]): VideoAdmin {
+  return {
+    id: v.id,
+    titulo: v.titulo,
+    streamUid: v.streamUid,
+    estado: v.estado,
+    duracionSeg: v.duracionSeg,
+    miniaturaUrl: v.miniaturaUrl,
+    porcentajeMinimo: v.porcentajeMinimo,
+    origen: v.origen,
+    createdAt: v.createdAt,
+    cursos: cursosConVideo.filter((c) => c.videoId === v.id).map((c) => c.id),
+  };
+}
 
 /** Pregunta del repositorio → forma del editor (con la clave). */
 export function aEditable(p: PreguntaConOpciones, i: number): PreguntaEditable {
@@ -143,7 +187,36 @@ export function resumirCambios(publicada: EvaluacionVersionAdmin | null, borrado
 }
 
 export function createContenidoService(deps: ContenidoServiceDeps): ContenidoService {
-  const { cursos, evaluacion, contenido, auditoria, aleatorio } = deps;
+  const { cursos, evaluacion, contenido, auditoria, videos, stream, aleatorio } = deps;
+
+  /** Estado del video según Stream (si está configurado); los errores de Stream no bloquean la lista. */
+  async function sincronizarVideo(v: VideoRegistro): Promise<VideoRegistro> {
+    if (!stream || v.estado === 'listo' || v.estado === 'error') return v;
+    const d = await stream.detalle(v.streamUid).catch(() => undefined);
+    if (d === undefined || d === null) return v;
+    if (d.estado === v.estado && d.duracionSeg === v.duracionSeg && d.miniaturaUrl === v.miniaturaUrl) return v;
+    return videos.actualizar(v.id, { estado: d.estado, duracionSeg: d.duracionSeg, miniaturaUrl: d.miniaturaUrl });
+  }
+
+  async function videosDe(admin: AdminSesionActiva): Promise<VideosContenido> {
+    const [lista, modulos] = await Promise.all([videos.listar(admin.empresaId), cursos.listActivosDeEmpresa(admin.empresaId)]);
+    const actuales = await Promise.all(lista.map(sincronizarVideo));
+    return {
+      streamConfigurado: stream !== null,
+      videos: actuales.map((v) => aVideoAdmin(v, modulos)),
+      modulos: modulos.map((c) => ({ cursoId: c.id, titulo: c.titulo, videoId: c.videoId })),
+      editable: admin.rol === 'sst',
+    };
+  }
+
+  async function videoDe(admin: AdminSesionActiva, videoId: string): Promise<VideoRegistro> {
+    const video = await videos.find(videoId, admin.empresaId);
+    if (!video) throw erroresContenido.videoNoEncontrado();
+    return video;
+  }
+
+  const datosVideo = (v: VideoRegistro) =>
+    json({ titulo: v.titulo, streamUid: v.streamUid, estado: v.estado, duracionSeg: v.duracionSeg, porcentajeMinimo: v.porcentajeMinimo });
 
   function exigirEditor(admin: AdminSesionActiva): void {
     if (admin.rol !== 'sst') throw erroresContenido.soloLectura();
@@ -367,6 +440,99 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
         },
       });
       return detalle(admin, curso);
+    },
+
+    listarVideos(admin) {
+      return videosDe(admin);
+    },
+
+    async crearSubida(admin, titulo) {
+      exigirEditor(admin);
+      if (!stream) throw erroresContenido.streamNoConfigurado();
+      const { uploadUrl, uid } = await stream.crearSubida({ maxDuracionSeg: REGLAS_VIDEO.maxDuracionSeg, nombre: titulo });
+      const creado = await videos.crear({
+        empresaId: admin.empresaId,
+        titulo,
+        streamUid: uid,
+        estado: 'subiendo',
+        duracionSeg: null,
+        miniaturaUrl: null,
+        porcentajeMinimo: REGLAS_VIDEO.porcentajeMinimo.defecto,
+        origen: 'subida',
+        creadoPor: admin.adminId,
+      });
+      if (creado === 'duplicado') throw erroresContenido.videoDuplicado();
+      await auditar(admin, { accion: 'contenido_video_subida', entidad: 'video', entidadId: creado.id, detalle: { antes: null, despues: datosVideo(creado) } });
+      // La URL de subida es de un solo uso: no va a la auditoría.
+      return { uploadUrl, video: aVideoAdmin(creado, []) };
+    },
+
+    async registrarManual(admin, payload) {
+      exigirEditor(admin);
+      let estado: VideoRegistro['estado'] = 'listo';
+      let duracionSeg = payload.duracionSeg;
+      let miniaturaUrl: string | null = null;
+      if (stream) {
+        const d = await stream.detalle(payload.streamUid);
+        if (!d) throw erroresContenido.videoNoEnStream();
+        estado = d.estado;
+        duracionSeg = d.duracionSeg ?? payload.duracionSeg;
+        miniaturaUrl = d.miniaturaUrl;
+      } else if (duracionSeg === null) {
+        throw erroresContenido.duracionRequerida();
+      }
+      const creado = await videos.crear({
+        empresaId: admin.empresaId,
+        titulo: payload.titulo,
+        streamUid: payload.streamUid,
+        estado: estado === 'listo' && duracionSeg === null ? 'procesando' : estado,
+        duracionSeg,
+        miniaturaUrl,
+        porcentajeMinimo: payload.porcentajeMinimo,
+        origen: 'manual',
+        creadoPor: admin.adminId,
+      });
+      if (creado === 'duplicado') throw erroresContenido.videoDuplicado();
+      await auditar(admin, { accion: 'contenido_video_manual', entidad: 'video', entidadId: creado.id, detalle: { antes: null, despues: datosVideo(creado) } });
+      return videosDe(admin);
+    },
+
+    async editarVideo(admin, videoId, cambios) {
+      exigirEditor(admin);
+      const antes = await videoDe(admin, videoId);
+      const despues = await videos.actualizar(antes.id, {
+        ...(cambios.titulo !== undefined ? { titulo: cambios.titulo } : {}),
+        ...(cambios.porcentajeMinimo !== undefined ? { porcentajeMinimo: cambios.porcentajeMinimo } : {}),
+      });
+      await auditar(admin, { accion: 'contenido_video_editar', entidad: 'video', entidadId: antes.id, detalle: { antes: datosVideo(antes), despues: datosVideo(despues) } });
+      return videosDe(admin);
+    },
+
+    async refrescarVideo(admin, videoId) {
+      exigirEditor(admin);
+      if (!stream) throw erroresContenido.streamNoConfigurado();
+      const video = await videoDe(admin, videoId);
+      const d = await stream.detalle(video.streamUid);
+      if (!d) throw erroresContenido.videoNoEnStream();
+      await videos.actualizar(video.id, { estado: d.estado, duracionSeg: d.duracionSeg, miniaturaUrl: d.miniaturaUrl });
+      return videosDe(admin);
+    },
+
+    async asignarVideo(admin, cursoId, videoId) {
+      exigirEditor(admin);
+      const curso = await cursoDe(admin, cursoId);
+      if (videoId !== null) {
+        const video = await videoDe(admin, videoId);
+        if (video.estado !== 'listo' || video.duracionSeg === null) throw erroresContenido.videoNoListo();
+      }
+      await videos.asignarACurso(curso.id, videoId);
+      await auditar(admin, {
+        accion: 'contenido_video_asignar',
+        entidad: 'curso',
+        entidadId: curso.id,
+        detalle: { antes: curso.videoId, despues: videoId },
+      });
+      return videosDe(admin);
     },
 
     async descartar(admin, cursoId) {

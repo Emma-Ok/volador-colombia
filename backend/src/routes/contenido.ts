@@ -1,4 +1,13 @@
-import { ConfigEvaluacionSchema, MoverPayloadSchema, PreguntaPayloadSchema, SinDatosPayloadSchema } from '@volador/shared';
+import {
+  AsignarVideoPayloadSchema,
+  ConfigEvaluacionSchema,
+  MoverPayloadSchema,
+  PreguntaPayloadSchema,
+  SinDatosPayloadSchema,
+  SubidaVideoPayloadSchema,
+  VideoCambiosSchema,
+  VideoManualPayloadSchema,
+} from '@volador/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env.ts';
@@ -12,6 +21,12 @@ const IdSchema = z.uuid();
 function cursoId(raw: string): string {
   const id = IdSchema.safeParse(raw);
   if (!id.success) throw errores.cursoNoEncontrado();
+  return id.data;
+}
+
+function videoId(raw: string): string {
+  const id = IdSchema.safeParse(raw);
+  if (!id.success) throw erroresContenido.videoNoEncontrado();
   return id.data;
 }
 
@@ -98,4 +113,32 @@ export const contenidoRoutes = new Hono<AppEnv>()
   .post('/evaluaciones/:cursoId/borrador/publicar', async (c) => {
     await leerJson(c, SinDatosPayloadSchema);
     return c.json(await c.var.services.contenido.publicar(c.var.admin, cursoId(c.req.param('cursoId'))));
+  })
+
+  // ── Videos (Cloudflare Stream) ────────────────────────────────────────────────────────────────────────────
+  .get('/videos', async (c) => c.json(await c.var.services.contenido.listarVideos(c.var.admin)))
+
+  .post('/videos/subida', async (c) => {
+    const { titulo } = await leerJson(c, SubidaVideoPayloadSchema);
+    return c.json(await c.var.services.contenido.crearSubida(c.var.admin, titulo));
+  })
+
+  .post('/videos/manual', async (c) => {
+    const payload = await leerJson(c, VideoManualPayloadSchema);
+    return c.json(await c.var.services.contenido.registrarManual(c.var.admin, payload));
+  })
+
+  .patch('/videos/:videoId', async (c) => {
+    const cambios = await leerJson(c, VideoCambiosSchema);
+    return c.json(await c.var.services.contenido.editarVideo(c.var.admin, videoId(c.req.param('videoId')), cambios));
+  })
+
+  .post('/videos/:videoId/actualizar', async (c) => {
+    await leerJson(c, SinDatosPayloadSchema);
+    return c.json(await c.var.services.contenido.refrescarVideo(c.var.admin, videoId(c.req.param('videoId'))));
+  })
+
+  .put('/modulos/:cursoId/video', async (c) => {
+    const { videoId: id } = await leerJson(c, AsignarVideoPayloadSchema);
+    return c.json(await c.var.services.contenido.asignarVideo(c.var.admin, cursoId(c.req.param('cursoId')), id));
   });

@@ -7,6 +7,7 @@ import {
   ContratistasAdminSchema,
   EvaluacionContenidoSchema,
   EvaluacionesContenidoSchema,
+  VideosContenidoSchema,
   ListaTrabajadoresSchema,
   ResumenAdminSchema,
   TrabajadorDetalleSchema,
@@ -74,6 +75,8 @@ export const loadEvaluaciones = (request: Request) => load(API_ADMIN.evaluacione
 
 export const loadEvaluacion = (request: Request, cursoId: string) =>
   load(API_ADMIN.evaluacion(cursoId), request, EvaluacionContenidoSchema);
+
+export const loadVideos = (request: Request) => load(API_ADMIN.videos, request, VideosContenidoSchema);
 
 export type ConfirmacionEnlace =
   | { readonly kind: 'ok'; readonly setCookie: string }

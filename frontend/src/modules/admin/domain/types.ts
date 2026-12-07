@@ -5,6 +5,7 @@ import type {
   EstadoTrabajador,
   EstadoVacuna,
   EstadoVersion,
+  EstadoVideo,
   ModoNota,
   NivelPeligro,
   RequisitoContratista,
@@ -70,12 +71,65 @@ export interface AdminContenidoTexts {
   readonly title: string;
   readonly intro: string;
   readonly subnavLabel: string;
-  readonly subnav: readonly { readonly id: 'evaluaciones'; readonly label: string; readonly href: string }[];
+  readonly subnav: readonly { readonly id: 'evaluaciones' | 'videos'; readonly label: string; readonly href: string }[];
   readonly soloLectura: string;
   readonly estados: Readonly<Record<EstadoVersion, string>>;
   /** "v{n}". */
   readonly version: string;
   readonly evaluaciones: AdminEvaluacionesTexts;
+  readonly videos: AdminVideosTexts;
+}
+
+export interface AdminVideosTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly streamPendiente: string;
+  readonly estados: Readonly<Record<EstadoVideo, string>>;
+  readonly subir: {
+    readonly title: string;
+    readonly titulo: string;
+    readonly archivo: string;
+    /** "MP4, MOV o WebM de hasta {mb} MB." */
+    readonly archivoHint: string;
+    readonly enviar: string;
+    /** "Subiendo… {p} %" */
+    readonly progreso: string;
+    readonly listo: string;
+    readonly muyGrande: string;
+    readonly sinArchivo: string;
+    readonly fallo: string;
+  };
+  readonly manual: {
+    readonly title: string;
+    readonly hint: string;
+    readonly titulo: string;
+    readonly streamUid: string;
+    readonly duracion: string;
+    readonly duracionHint: string;
+    readonly porcentaje: string;
+    readonly enviar: string;
+  };
+  readonly lista: {
+    readonly title: string;
+    readonly vacio: string;
+    readonly duracion: string;
+    readonly sinDuracion: string;
+    readonly porcentaje: string;
+    readonly guardarPorcentaje: string;
+    readonly actualizar: string;
+    readonly modulos: string;
+    readonly sinModulos: string;
+    readonly miniatura: string;
+  };
+  readonly modulos: {
+    readonly title: string;
+    readonly intro: string;
+    readonly sinVideo: string;
+    /** "Video de {modulo}". */
+    readonly etiqueta: string;
+    readonly asignar: string;
+  };
+  readonly guardado: string;
 }
 
 export interface AdminEvaluacionesTexts {

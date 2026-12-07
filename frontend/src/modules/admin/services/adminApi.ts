@@ -7,6 +7,10 @@ import type {
   EvaluacionContenido,
   PreguntaPayload,
   ResumenCambios,
+  SubidaVideo,
+  VideoCambios,
+  VideoManualPayload,
+  VideosContenido,
   VistaPreviaEvaluacion,
   ImportacionResultado,
   RevocarPayload,
@@ -24,6 +28,8 @@ import {
   isEvaluacionContenido,
   isImportacionResultado,
   isResumenCambios,
+  isSubidaVideo,
+  isVideosContenido,
   isVistaPrevia,
   isObjetoConTrabajador,
   isSolicitudCodigo,
@@ -56,7 +62,7 @@ async function send<T>(url: string, init: RequestInit, isT: ((value: unknown) =>
   return isT(body) ? { ok: true, data: body } : { ok: false, status: response.status, code: 'respuesta_invalida', message: '' };
 }
 
-function json(method: 'POST' | 'PATCH', body: unknown): RequestInit {
+function json(method: 'POST' | 'PATCH' | 'PUT', body: unknown): RequestInit {
   return { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
 }
 
@@ -149,3 +155,37 @@ export const contenidoApi = {
   publicar: (cursoId: string): Promise<AdminResult<EvaluacionContenido>> =>
     send(API_ADMIN.evaluacionPublicar(cursoId), json('POST', {}), isEvaluacionContenido),
 };
+
+// ── Gestor de contenido: videos (Cloudflare Stream) ─────────────────────────────────────────────────────────
+
+export const videosApi = {
+  listar: (): Promise<AdminResult<VideosContenido>> => send(API_ADMIN.videos, { method: 'GET' }, isVideosContenido),
+  crearSubida: (titulo: string): Promise<AdminResult<SubidaVideo>> => send(API_ADMIN.videoSubida, json('POST', { titulo }), isSubidaVideo),
+  registrarManual: (payload: VideoManualPayload): Promise<AdminResult<VideosContenido>> =>
+    send(API_ADMIN.videoManual, json('POST', payload), isVideosContenido),
+  editar: (videoId: string, cambios: VideoCambios): Promise<AdminResult<VideosContenido>> =>
+    send(API_ADMIN.video(videoId), json('PATCH', cambios), isVideosContenido),
+  actualizar: (videoId: string): Promise<AdminResult<VideosContenido>> =>
+    send(API_ADMIN.videoActualizar(videoId), json('POST', {}), isVideosContenido),
+  asignar: (cursoId: string, videoId: string | null): Promise<AdminResult<VideosContenido>> =>
+    send(API_ADMIN.moduloVideo(cursoId), json('PUT', { videoId }), isVideosContenido),
+};
+
+/**
+ * Sube el archivo directo a Cloudflare Stream (URL de un solo uso; POST multipart con el campo `file`). Usa XHR
+ * para informar el progreso. Sin credenciales: la URL ya autoriza la subida.
+ */
+export function subirAStream(uploadUrl: string, archivo: File, onProgreso: (porcentaje: number) => void): Promise<boolean> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', uploadUrl);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgreso(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+    xhr.onerror = () => resolve(false);
+    const datos = new FormData();
+    datos.append('file', archivo);
+    xhr.send(datos);
+  });
+}

@@ -373,6 +373,30 @@ export const API_ADMIN = {
   evaluacionResumen: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/resumen`,
   /** POST `{}`: publica el borrador (la publicada pasa a archivada). */
   evaluacionPublicar: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/publicar`,
+  /** GET: videos, módulos y si Stream está configurado. */
+  videos: '/api/admin/contenido/videos',
+  /** POST `{titulo}`: pide a Stream una URL de subida de un solo uso (el navegador sube directo a Stream). */
+  videoSubida: '/api/admin/contenido/videos/subida',
+  /** POST `{titulo, streamUid, duracionSeg?}`: registra un Video ID pegado a mano. */
+  videoManual: '/api/admin/contenido/videos/manual',
+  /** PATCH `{titulo?, porcentajeMinimo?}`. */
+  video: (videoId: string) => `/api/admin/contenido/videos/${encodeURIComponent(videoId)}`,
+  /** POST `{}`: consulta a Stream el estado (procesando → listo), la duración y la miniatura. */
+  videoActualizar: (videoId: string) => `/api/admin/contenido/videos/${encodeURIComponent(videoId)}/actualizar`,
+  /** PUT `{videoId | null}`: asigna (o quita) el video del módulo. */
+  moduloVideo: (cursoId: string) => `/api/admin/contenido/modulos/${encodeURIComponent(cursoId)}/video`,
+} as const;
+
+/** Estado de un video de Stream en el gestor. */
+export const ESTADOS_VIDEO = ['subiendo', 'procesando', 'listo', 'error'] as const;
+export type EstadoVideo = (typeof ESTADOS_VIDEO)[number];
+
+/** Subida directa a Cloudflare Stream (POST básico, sin tus: archivos de hasta 200 MB). */
+export const REGLAS_VIDEO = {
+  maxBytes: 200 * 1024 * 1024,
+  maxDuracionSeg: 3600,
+  tipos: ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska'],
+  porcentajeMinimo: { min: 50, max: 100, defecto: 95 },
 } as const;
 
 /** Dirección al reordenar (subir / bajar, sin arrastrar). */

@@ -45,16 +45,17 @@ export function createCursosService({ cursos, progreso, programa, videoContratis
       const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
       await programa.asegurarCurso(sesion, curso.id);
-      const stream = sesion.audiencia === 'contratista' ? videoContratistas : undefined;
+      // El video asignado al módulo en el gestor (0018) manda; si no, el de los contratistas por variables de entorno.
+      const streamId = curso.streamId ?? (sesion.audiencia === 'contratista' ? (videoContratistas?.streamId ?? null) : null);
       const duracionSeg = curso.duracionSeg;
-      if (duracionSeg === null || (curso.videoUrl === null && !stream)) throw errores.videoNoConfigurado();
+      if (duracionSeg === null || (curso.videoUrl === null && !streamId)) throw errores.videoNoConfigurado();
       const registro = await progreso.obtenerOIniciar(sesion.trabajadorId, curso);
       return {
         id: curso.id,
         titulo: curso.titulo,
         subtitulo: curso.subtitulo,
         videoUrl: curso.videoUrl,
-        streamId: stream?.streamId ?? null,
+        streamId,
         duracionSeg,
         porcentajeMinimo: curso.porcentajeMinimo,
         progreso: toProgresoVideo(registro),

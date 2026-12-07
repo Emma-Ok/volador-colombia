@@ -8,6 +8,8 @@ import type {
   EnvioCertificado,
   EvaluacionContenido,
   ResumenCambios,
+  SubidaVideo,
+  VideosContenido,
   VistaPreviaEvaluacion,
 } from '@volador/shared';
 import {
@@ -249,4 +251,26 @@ export function isResumenCambios(value: unknown): value is ResumenCambios {
     typeof value['version'] === 'number' &&
     ['agregadas', 'quitadas', 'modificadas', 'configuracion', 'errores'].every((k) => esArreglo(value[k]))
   );
+}
+
+export function isVideosContenido(value: unknown): value is VideosContenido {
+  return (
+    isRecord(value) &&
+    typeof value['streamConfigurado'] === 'boolean' &&
+    esArreglo(value['videos']) &&
+    esArreglo(value['modulos']) &&
+    typeof value['editable'] === 'boolean'
+  );
+}
+
+export function isSubidaVideo(value: unknown): value is SubidaVideo {
+  return isRecord(value) && typeof value['uploadUrl'] === 'string' && isRecord(value['video']);
+}
+
+/** Duración en `m:ss` (o `h:mm:ss`). */
+export function formatDuracion(segundos: number): string {
+  const h = Math.floor(segundos / 3600);
+  const m = Math.floor((segundos % 3600) / 60);
+  const s = String(segundos % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }

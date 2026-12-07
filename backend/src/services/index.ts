@@ -1,3 +1,4 @@
+import type { StreamCliente } from '../lib/cloudflareStream.ts';
 import type { Repositories } from '../repositories/types.ts';
 import { createAdminAuthService, type AdminAuthService } from './adminAuthService.ts';
 import { createAdminContratistasService, type AdminContratistasService } from './adminContratistasService.ts';
@@ -54,6 +55,8 @@ export interface ServicesConfig {
   readonly notificador?: NotificadorFormatos;
   /** Envío del certificado de ingreso por correo (Resend). Sin configurar: deshabilitado. */
   readonly correo?: CorreoService;
+  /** Cloudflare Stream del gestor de videos (`CF_ACCOUNT_ID` + `CF_STREAM_API_TOKEN`); sin ellos, `null`. */
+  readonly stream?: StreamCliente | null;
   readonly ahora?: () => Date;
   readonly aleatorio?: () => number;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
@@ -162,6 +165,8 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       evaluacion: repos.evaluacion,
       contenido: repos.contenido,
       auditoria: repos.auditoria,
+      videos: repos.videos,
+      stream: config.stream ?? null,
       aleatorio,
     }),
     adminContratistas: createAdminContratistasService({

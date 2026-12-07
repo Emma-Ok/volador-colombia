@@ -14,6 +14,9 @@ export interface Env {
   readonly VIDEO_PROVIDER?: string;
   /** Id (32 hex) del video en Cloudflare Stream. Sin él, el reproductor propio con el video del curso. */
   readonly CF_STREAM_VIDEO_ID?: string;
+  /** Cuenta de Cloudflare y token con permiso Stream Edit: el gestor pide URLs de subida directa y el estado. */
+  readonly CF_ACCOUNT_ID?: string;
+  readonly CF_STREAM_API_TOKEN?: string;
   /** Envío del certificado de ingreso por correo (Resend). Sin la clave, el panel deja solo la descarga. */
   readonly RESEND_API_KEY?: string;
   /** Remitente de Resend (dominio verificado), p. ej. `Volador Colombia SST <sst@voladorcolombia.co>`. */
