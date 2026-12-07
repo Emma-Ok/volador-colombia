@@ -54,8 +54,30 @@ const SESION_MS = REGLAS_ADMIN.sesionHoras * 60 * 60 * 1000;
 const VENTANA_MS = REGLAS_ADMIN.ventanaMinutos * 60 * 1000;
 const ENLACE_MS = REGLAS_ADMIN.enlaceMinutos * 60 * 1000;
 
+/** La misma sesión para el código y el enlace: cookie `sst_admin` + `audit_log` (`detalle.metodo`). */
+async function crearSesion(deps: AdminAuthServiceDeps, admin: AdminCuenta, metodo: 'codigo' | 'enlace'): Promise<SesionAdminCreada> {
+  const { adminSesiones, auditoria, ahora } = deps;
+  const momento = ahora();
+  const token = generarToken();
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(momento.getTime() + SESION_MS);
+  await adminSesiones.deleteVencidas(admin.id, momento.toISOString());
+  await adminSesiones.create({ adminId: admin.id, tokenHash, expiresAt: expiresAt.toISOString() });
+  const sesion = await adminSesiones.findActivaPorHash(tokenHash, momento.toISOString());
+  if (!sesion) throw errores.baseDeDatos();
+  await auditoria.registrar({
+    adminId: admin.id,
+    empresaId: admin.empresaId,
+    accion: 'login',
+    entidad: 'admin',
+    entidadId: admin.id,
+    detalle: { metodo },
+  });
+  return { token, expiresAt, sesion };
+}
+
 export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthService {
-  const { admins, adminSesiones, otpEventos, codigoCorreo, enlacesAdmin, auditoria, ahora } = deps;
+  const { admins, adminSesiones, otpEventos, codigoCorreo, enlacesAdmin, ahora } = deps;
   const nuevoId = deps.nuevoId ?? (() => crypto.randomUUID());
 
   const inicioVentana = () => new Date(ahora().getTime() - VENTANA_MS).toISOString();
@@ -64,27 +86,6 @@ export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthSer
     if ((await otpEventos.contarDesde(email, 'fallo', inicioVentana())) >= REGLAS_ADMIN.maxFallosCodigo) {
       throw errores.demasiadasSolicitudes();
     }
-  }
-
-  /** La misma sesión para el código y el enlace: cookie `sst_admin` + `audit_log` (`detalle.metodo`). */
-  async function crearSesion(admin: AdminCuenta, metodo: 'codigo' | 'enlace'): Promise<SesionAdminCreada> {
-    const momento = ahora();
-    const token = generarToken();
-    const tokenHash = await sha256Hex(token);
-    const expiresAt = new Date(momento.getTime() + SESION_MS);
-    await adminSesiones.deleteVencidas(admin.id, momento.toISOString());
-    await adminSesiones.create({ adminId: admin.id, tokenHash, expiresAt: expiresAt.toISOString() });
-    const sesion = await adminSesiones.findActivaPorHash(tokenHash, momento.toISOString());
-    if (!sesion) throw errores.baseDeDatos();
-    await auditoria.registrar({
-      adminId: admin.id,
-      empresaId: admin.empresaId,
-      accion: 'login',
-      entidad: 'admin',
-      entidadId: admin.id,
-      detalle: { metodo },
-    });
-    return { token, expiresAt, sesion };
   }
 
   return {
@@ -123,7 +124,7 @@ export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthSer
         await otpEventos.registrar(email, 'fallo', ahora().toISOString());
         throw errores.codigoInvalido();
       }
-      return crearSesion(admin, 'codigo');
+      return crearSesion(deps, admin, 'codigo');
     },
 
     async confirmarEnlace(solicitud, code) {
@@ -138,7 +139,7 @@ export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthSer
         await otpEventos.registrar(enlace.email, 'fallo', ahora().toISOString());
         throw errores.enlaceInvalido();
       }
-      return crearSesion(admin, 'enlace');
+      return crearSesion(deps, admin, 'enlace');
     },
 
     async sesionDesdeToken(token) {

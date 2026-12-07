@@ -79,17 +79,24 @@ function toIdentificacion(raw: unknown): IdentificacionGuardada {
   };
 }
 
+async function buscarIdentificacion(db: Db, trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null> {
+  const { data, error } = await db
+    .from('identificaciones_peligros')
+    .select(IDENTIFICACION_COLUMNAS)
+    .eq('trabajador_id', trabajadorId)
+    .eq('curso_id', cursoId)
+    .maybeSingle();
+  if (error) fallo('peligros.findIdentificacion', error);
+  return data && toIdentificacion(data);
+}
+
+/** Orden del catálogo: categoría GTC 45, luego `orden` (sin orden al final) y nombre. */
+function compararPeligros(a: PeligroCatalogo, b: PeligroCatalogo): number {
+  return ordenCategoria(a.categoria) - ordenCategoria(b.categoria) || (a.orden ?? 999) - (b.orden ?? 999) || a.nombre.localeCompare(b.nombre, 'es');
+}
+
 export function peligrosRepository(db: Db): PeligrosRepository {
-  async function findIdentificacion(trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null> {
-    const { data, error } = await db
-      .from('identificaciones_peligros')
-      .select(IDENTIFICACION_COLUMNAS)
-      .eq('trabajador_id', trabajadorId)
-      .eq('curso_id', cursoId)
-      .maybeSingle();
-    if (error) fallo('peligros.findIdentificacion', error);
-    return data && toIdentificacion(data);
-  }
+  const findIdentificacion = (trabajadorId: string, cursoId: string) => buscarIdentificacion(db, trabajadorId, cursoId);
 
   return {
     async listCatalogoActivo() {
@@ -102,12 +109,7 @@ export function peligrosRepository(db: Db): PeligrosRepository {
       }
       return filas.data
         .map((f): PeligroCatalogo => ({ id: f.id, categoria: f.categoria, nombre: f.nombre, orden: f.orden }))
-        .sort(
-          (a, b) =>
-            ordenCategoria(a.categoria) - ordenCategoria(b.categoria) ||
-            (a.orden ?? 999) - (b.orden ?? 999) ||
-            a.nombre.localeCompare(b.nombre, 'es'),
-        );
+        .sort(compararPeligros);
     },
     findIdentificacion,
     async crearIdentificacion(nueva) {

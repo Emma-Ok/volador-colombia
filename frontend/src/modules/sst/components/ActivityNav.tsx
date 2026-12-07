@@ -26,19 +26,7 @@ export interface ActivityNavProps {
 /** Barra Anterior / posición / Siguiente del detalle (enlaces). Deshabilitada en los extremos. */
 export function ActivityNav({ labels, index, total, prev, next, finishHref, compact = false, className }: ActivityNavProps) {
   const position = formatTemplate(labels.positionTemplate, { index: index + 1, total });
-  const nextButton = next ? (
-    <Button href={next.href} variant="outline" size="sm" icon="arrow-right" iconPosition="end" aria-keyshortcuts="ArrowRight J" data-nav-next>
-      {labels.next}
-    </Button>
-  ) : finishHref ? (
-    <Button href={finishHref} variant="primary" size="sm" icon="badge-check" iconPosition="end" data-nav-next>
-      {labels.finish}
-    </Button>
-  ) : (
-    <Button variant="outline" size="sm" icon="arrow-right" iconPosition="end" disabled>
-      {labels.next}
-    </Button>
-  );
+  const nextButton = <BotonSiguiente labels={labels} next={next} finishHref={finishHref} />;
 
   return (
     <nav
@@ -66,5 +54,28 @@ export function ActivityNav({ labels, index, total, prev, next, finishHref, comp
         {!compact && next && <span className="hidden max-w-full truncate text-right text-xs text-ink-subtle desk:block">{next.title}</span>}
       </div>
     </nav>
+  );
+}
+
+/** Siguiente actividad, "Finalizar" (al certificado) o Siguiente deshabilitado. */
+function BotonSiguiente({ labels, next, finishHref }: Pick<ActivityNavProps, 'labels' | 'next' | 'finishHref'>) {
+  if (next) {
+    return (
+      <Button href={next.href} variant="outline" size="sm" icon="arrow-right" iconPosition="end" aria-keyshortcuts="ArrowRight J" data-nav-next>
+        {labels.next}
+      </Button>
+    );
+  }
+  if (finishHref) {
+    return (
+      <Button href={finishHref} variant="primary" size="sm" icon="badge-check" iconPosition="end" data-nav-next>
+        {labels.finish}
+      </Button>
+    );
+  }
+  return (
+    <Button variant="outline" size="sm" icon="arrow-right" iconPosition="end" disabled>
+      {labels.next}
+    </Button>
   );
 }

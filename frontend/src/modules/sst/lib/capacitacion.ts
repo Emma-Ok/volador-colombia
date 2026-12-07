@@ -95,8 +95,12 @@ export function normalizeCodigoEmpresa(raw: string | null | undefined): string {
  */
 export function legacyRedirect(url: URL): string {
   const rest = url.pathname.slice(routes.legacyBase.length).replace(/\/+$/, '');
-  const destino = rest === '/ingresar' ? routes.ingresar : /^\/[^/]+\/certificado$/.test(rest) ? routes.certificado : routes.inicio;
-  return `${destino}${url.search}`;
+  return `${destinoLegacy(rest)}${url.search}`;
+}
+
+function destinoLegacy(rest: string): string {
+  if (rest === '/ingresar') return routes.ingresar;
+  return /^\/[^/]+\/certificado$/.test(rest) ? routes.certificado : routes.inicio;
 }
 
 // ── Guards de respuestas de la API (el navegador no carga zod) ───────────────────────────────────────────────

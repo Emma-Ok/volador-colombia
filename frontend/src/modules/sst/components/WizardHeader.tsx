@@ -39,6 +39,38 @@ export function WizardHeader({
   showLinks = true,
   titleId = 'induccion-titulo',
 }: WizardHeaderProps) {
+  return (
+    <header className="pt-4 pb-3 desk:pt-6 desk:pb-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0" data-align="hero">
+          <p id={titleId} className="text-base leading-tight font-semibold tracking-tight text-ink">
+            {title}
+          </p>
+          <p className="text-sm text-ink-subtle">{subtitle}</p>
+        </div>
+        {action}
+      </div>
+
+      <ProgresoPrograma labels={labels} summary={summary} ready={ready} />
+
+      {showLinks && (
+      <nav aria-label={labels.headerLinksLabel} className="mt-4">
+        {/* Dos columnas desde 380px; en celulares de 360px se apilan para no recortar el llamado a la acción. */}
+        <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+          {links.map((link) => (
+            <li key={link.id} className="min-w-0">
+              <ActionCard href={link.href} title={link.title} description={link.description} icon={link.icon} tone={link.tone} />
+            </li>
+          ))}
+        </ul>
+      </nav>
+      )}
+    </header>
+  );
+}
+
+/** Progreso global: contador en mono con "tick" al subir (no en la carga inicial) + barra que anima su ancho. */
+function ProgresoPrograma({ labels, summary, ready }: Pick<WizardHeaderProps, 'labels' | 'summary' | 'ready'>) {
   const reduced = useReducedMotion();
   const text = formatTemplate(labels.progressTemplate, {
     completed: summary.completed,
@@ -54,60 +86,35 @@ export function WizardHeader({
   }, [ready]);
 
   return (
-    <header className="pt-4 pb-3 desk:pt-6 desk:pb-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0" data-align="hero">
-          <p id={titleId} className="text-base leading-tight font-semibold tracking-tight text-ink">
-            {title}
-          </p>
-          <p className="text-sm text-ink-subtle">{subtitle}</p>
-        </div>
-        {action}
+    <div className="mt-3" data-program-progress>
+      <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
+        <span className="relative inline-flex overflow-hidden text-ink">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={counter}
+              initial={tick ? { y: '70%', opacity: 0 } : false}
+              animate={{ y: 0, opacity: 1 }}
+              exit={tick ? { y: '-70%', opacity: 0 } : { opacity: 0, transition: { duration: 0 } }}
+              transition={{ duration: MOTION.fast, ease: MOTION.ease }}
+            >
+              {counter}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+        <span className="text-ink-subtle">{ready ? formatTemplate(labels.percentTemplate, { percent: summary.percent }) : ''}</span>
       </div>
-
-      <div className="mt-3" data-program-progress>
-        <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
-          <span className="relative inline-flex overflow-hidden text-ink">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={counter}
-                initial={tick ? { y: '70%', opacity: 0 } : false}
-                animate={{ y: 0, opacity: 1 }}
-                exit={tick ? { y: '-70%', opacity: 0 } : { opacity: 0, transition: { duration: 0 } }}
-                transition={{ duration: MOTION.fast, ease: MOTION.ease }}
-              >
-                {counter}
-              </motion.span>
-            </AnimatePresence>
-          </span>
-          <span className="text-ink-subtle">{ready ? formatTemplate(labels.percentTemplate, { percent: summary.percent }) : ''}</span>
-        </div>
-        <Progress
-          value={ready ? summary.percent : null}
-          aria-label={labels.progressAriaLabel}
-          aria-valuenow={ready ? summary.percent : undefined}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuetext={ready ? text : labels.loading}
-          className={cn(
-            'mt-1.5 h-1.5 bg-zinc-200 [&>*]:duration-250 [&>*]:ease-out motion-reduce:[&>*]:transition-none',
-            summary.isComplete && ready ? '[&>*]:bg-success-graphic' : '[&>*]:bg-ink',
-          )}
-        />
-      </div>
-
-      {showLinks && (
-      <nav aria-label={labels.headerLinksLabel} className="mt-4">
-        {/* Dos columnas desde 380px; en celulares de 360px se apilan para no recortar el llamado a la acción. */}
-        <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
-          {links.map((link) => (
-            <li key={link.id} className="min-w-0">
-              <ActionCard href={link.href} title={link.title} description={link.description} icon={link.icon} tone={link.tone} />
-            </li>
-          ))}
-        </ul>
-      </nav>
-      )}
-    </header>
+      <Progress
+        value={ready ? summary.percent : null}
+        aria-label={labels.progressAriaLabel}
+        aria-valuenow={ready ? summary.percent : undefined}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={ready ? text : labels.loading}
+        className={cn(
+          'mt-1.5 h-1.5 bg-zinc-200 [&>*]:duration-250 [&>*]:ease-out motion-reduce:[&>*]:transition-none',
+          summary.isComplete && ready ? '[&>*]:bg-success-graphic' : '[&>*]:bg-ink',
+        )}
+      />
+    </div>
   );
 }

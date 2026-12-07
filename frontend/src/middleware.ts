@@ -1,3 +1,4 @@
+import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { aplicarCabeceras, esProduccion } from '@core/security/cabeceras';
 import { COOKIE_ADMIN } from '@volador/shared/reglas';
@@ -8,6 +9,20 @@ const { routes } = adminContent;
 
 function esPanel(pathname: string): boolean {
   return pathname === routes.inicio || pathname.startsWith(`${routes.inicio}/`);
+}
+
+const enRuta = (pathname: string, ruta: string) => pathname === ruta || pathname === `${ruta}/`;
+
+type SesionPanel = Awaited<ReturnType<typeof import('@modules/admin/services/adminServer').loadAdminSesion>> | { readonly kind: 'unauthenticated' };
+
+/** Ingreso con sesión → al panel; otra página sin sesión → a ingresar; si no, la página (con `locals.admin`). */
+async function respuestaPanel(context: APIContext, next: MiddlewareNext, sesion: SesionPanel, ingreso: boolean): Promise<Response> {
+  const { pathname } = context.url;
+  if (ingreso && sesion.kind === 'ok') return context.redirect(safeAdminNext(context.url.searchParams.get('next')));
+  if (!ingreso && sesion.kind === 'unauthenticated') return context.redirect(ingresarAdminHref(`${pathname}${context.url.search}`));
+  if (sesion.kind === 'ok') context.locals.admin = sesion.data;
+  // `unavailable`: la página muestra el aviso (sin `locals.admin`).
+  return next();
 }
 
 /**
@@ -26,23 +41,10 @@ const panelAdmin = defineMiddleware(async (context, next) => {
   if (!esPanel(pathname) || context.isPrerendered) return next();
 
   const { ADMIN_NO_STORE, loadAdminSesion } = await import('@modules/admin/services/adminServer');
-  const ingreso = pathname === routes.ingresar || pathname === `${routes.ingresar}/`;
-  const confirmar = pathname === routes.confirmar || pathname === `${routes.confirmar}/`;
+  const confirmar = enRuta(pathname, routes.confirmar);
   const conCookie = context.cookies.has(COOKIE_ADMIN) && !confirmar;
-  const sesion = conCookie ? await loadAdminSesion(context.request) : ({ kind: 'unauthenticated' } as const);
-
-  let response: Response;
-  if (confirmar) {
-    response = await next();
-  } else if (ingreso && sesion.kind === 'ok') {
-    response = context.redirect(safeAdminNext(context.url.searchParams.get('next')));
-  } else if (!ingreso && sesion.kind === 'unauthenticated') {
-    response = context.redirect(ingresarAdminHref(`${pathname}${context.url.search}`));
-  } else {
-    if (sesion.kind === 'ok') context.locals.admin = sesion.data;
-    // `unavailable`: la página muestra el aviso (sin `locals.admin`).
-    response = await next();
-  }
+  const sesion: SesionPanel = conCookie ? await loadAdminSesion(context.request) : { kind: 'unauthenticated' };
+  const response = confirmar ? await next() : await respuestaPanel(context, next, sesion, enRuta(pathname, routes.ingresar));
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   response.headers.set('Cache-Control', ADMIN_NO_STORE);
   response.headers.set('Referrer-Policy', confirmar ? 'no-referrer' : 'same-origin');

@@ -58,7 +58,8 @@ function celdaDe(campo: CampoFormato, valor: ValorCampo): CeldaMatriz {
   }
   if (Array.isArray(valor)) return texto(valor.join(', '));
   const conCual = valor as ValorConCual;
-  const base = campo.tipo === 'si_no_cual' ? (conCual.valor === 'si' ? 'Sí' : 'No') : conCual.valor;
+  const siNo = conCual.valor === 'si' ? 'Sí' : 'No';
+  const base = campo.tipo === 'si_no_cual' ? siNo : conCual.valor;
   return texto(conCual.cual ? `${base}: ${conCual.cual}` : base);
 }
 

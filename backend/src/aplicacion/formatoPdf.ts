@@ -309,6 +309,13 @@ async function incrustarPng(pdf: PDFDocument, bytes: Uint8Array | null): Promise
 }
 
 /** Respuesta de un campo como texto del PDF. */
+/** Una línea del texto legal: subtítulo (`## `), viñeta (`- `) o párrafo; las vacías no se dibujan. */
+function lineaLegal(lienzo: Lienzo, linea: string, legal: Estilo, negrita: PDFFont): void {
+  if (linea.startsWith('## ')) lienzo.parrafo(linea.slice(3), { ...legal, font: negrita, color: COLOR.zinc900 }, { despues: 1 });
+  else if (linea.startsWith('- ')) lienzo.parrafo(`•  ${linea.slice(2)}`, legal, { sangria: 8 });
+  else if (linea.trim() !== '') lienzo.parrafo(linea, legal, { despues: 2 });
+}
+
 function respuesta(campo: CampoFormato, datos: DatosFormato): string {
   return textoValor(campo, datos[campo.id], TEXTOS_PDF);
 }
@@ -339,11 +346,7 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
     if (seccion.descripcion) lienzo.parrafo(seccion.descripcion, { ...cuerpo, color: COLOR.zinc500 }, { despues: 4 });
     for (const campo of seccion.campos) {
       if (campo.tipo === 'texto_legal') {
-        for (const linea of (campo.texto ?? '').split('\n')) {
-          if (linea.startsWith('## ')) lienzo.parrafo(linea.slice(3), { ...legal, font: negrita, color: COLOR.zinc900 }, { despues: 1 });
-          else if (linea.startsWith('- ')) lienzo.parrafo(`•  ${linea.slice(2)}`, legal, { sangria: 8 });
-          else if (linea.trim() !== '') lienzo.parrafo(linea, legal, { despues: 2 });
-        }
+        for (const linea of (campo.texto ?? '').split('\n')) lineaLegal(lienzo, linea, legal, negrita);
         continue;
       }
       if (!conValor.has(campo.id)) continue;

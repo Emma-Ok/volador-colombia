@@ -45,6 +45,22 @@ function leerItem(value: unknown): PeligroDraftItem | null {
   };
 }
 
+/** Ids elegidos que siguen en el catálogo (sin repetir). */
+function seleccionValida(seleccionRaw: unknown, validos: ReadonlySet<string>): string[] {
+  if (!Array.isArray(seleccionRaw)) return [];
+  return [...new Set(seleccionRaw.filter((id): id is string => typeof id === 'string' && validos.has(id)))];
+}
+
+/** Detalle de cada peligro elegido (vacío si falta o es inválido). */
+function itemsDe(itemsRaw: unknown, seleccion: readonly string[]): Record<string, PeligroDraftItem> {
+  const fuente = typeof itemsRaw === 'object' && itemsRaw !== null ? (itemsRaw as Record<string, unknown>) : {};
+  const items: Record<string, PeligroDraftItem> = {};
+  for (const id of seleccion) items[id] = leerItem(fuente[id]) ?? { nivel: null, descripcion: '', control: '' };
+  return items;
+}
+
+const parteValida = (parte: unknown) => (typeof parte === 'number' && Number.isInteger(parte) && parte >= 0 && parte <= 3 ? parte : 0);
+
 /** Lee el borrador; `validos` = ids del catálogo actual (descarta peligros que ya no existen). */
 export function loadPeligrosDraft(cursoId: string, validos: ReadonlySet<string>): PeligrosDraft | null {
   const raw = storage()?.getItem(PREFIJO + cursoId);
@@ -53,25 +69,14 @@ export function loadPeligrosDraft(cursoId: string, validos: ReadonlySet<string>)
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return null;
     const get = (key: string): unknown => (key in parsed ? (parsed as Record<string, unknown>)[key] : undefined);
-    const seleccionRaw = get('seleccion');
-    const itemsRaw = get('items');
-    const seleccion = Array.isArray(seleccionRaw)
-      ? [...new Set(seleccionRaw.filter((id): id is string => typeof id === 'string' && validos.has(id)))]
-      : [];
-    const items: Record<string, PeligroDraftItem> = {};
-    for (const id of seleccion) {
-      const item =
-        typeof itemsRaw === 'object' && itemsRaw !== null ? leerItem((itemsRaw as Record<string, unknown>)[id]) : null;
-      items[id] = item ?? { nivel: null, descripcion: '', control: '' };
-    }
-    const parte = get('parte');
+    const seleccion = seleccionValida(get('seleccion'), validos);
     return {
       area: texto(get('area')),
       actividad: texto(get('actividad')),
       observaciones: texto(get('observaciones')),
       seleccion,
-      items,
-      parte: typeof parte === 'number' && Number.isInteger(parte) && parte >= 0 && parte <= 3 ? parte : 0,
+      items: itemsDe(get('items'), seleccion),
+      parte: parteValida(get('parte')),
     };
   } catch {
     return null;
