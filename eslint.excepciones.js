@@ -53,7 +53,6 @@ export const EXCEPCIONES = {
   'frontend/src/modules/sst/components/capacitacion/CertificadoViewer.tsx': { 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/capacitacion/LoginForm.tsx': { 'max-lines-per-function': 116, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/capacitacion/PeligrosWizard.tsx': { 'max-lines': 456, 'max-lines-per-function': 175, 'complexity': 26, 'no-nested-ternary': 'off' },
-  'frontend/src/modules/sst/components/programa/DocumentoPanel.tsx': { 'max-lines': 421, 'max-lines-per-function': 167, 'complexity': 23, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/programa/FirmaCanvas.tsx': { 'max-lines-per-function': 155 },
   'frontend/src/modules/sst/components/programa/FormatoDigital.tsx': { 'max-lines': 665, 'max-lines-per-function': 216, 'complexity': 47, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/programa/ModuloPanel.tsx': { 'max-lines-per-function': 181, 'complexity': 19, 'no-nested-ternary': 'off' },
