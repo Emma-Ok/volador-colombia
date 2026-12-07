@@ -70,23 +70,28 @@ export function preguntaValida(pregunta: PreguntaConOpciones): boolean {
       return opciones.length >= 2 && correctas.length === 1;
     case 'multiple_exacta':
       return opciones.length >= 2 && (!seCalifica(pregunta) || correctas.length >= 1);
-    case 'multiple_n': {
-      const n = pregunta.seleccionar ?? 0;
-      return n >= 1 && opciones.length >= n && (!seCalifica(pregunta) || correctas.length >= n);
-    }
-    case 'grupos': {
-      const grupos = pregunta.grupos ?? [];
-      if (grupos.length === 0 || new Set(grupos.map((g) => g.id)).size !== grupos.length) return false;
-      const requeridas = grupos.reduce((t, g) => t + g.seleccionar, 0);
-      if (opciones.length < requeridas) return false;
-      return (
-        !seCalifica(pregunta) ||
-        grupos.every((g) => correctas.filter((o) => o.grupo === g.id).length >= g.seleccionar)
-      );
-    }
+    case 'multiple_n':
+      return elegirNValida(pregunta, correctas.length);
+    case 'grupos':
+      return gruposValidos(pregunta, correctas);
     case 'abierta':
       return opciones.length === 0 && !seCalifica(pregunta);
   }
+}
+
+/** Elegir N: N ≥ 1, al menos N opciones y, si se califica, al menos N correctas. */
+function elegirNValida(pregunta: PreguntaConOpciones, correctas: number): boolean {
+  const n = pregunta.seleccionar ?? 0;
+  return n >= 1 && pregunta.opciones.length >= n && (!seCalifica(pregunta) || correctas >= n);
+}
+
+/** Grupos sin ids repetidos, opciones suficientes para todos y, si se califica, sus correctas en cada grupo. */
+function gruposValidos(pregunta: PreguntaConOpciones, correctas: readonly PreguntaConOpciones['opciones'][number][]): boolean {
+  const grupos = pregunta.grupos ?? [];
+  if (grupos.length === 0 || new Set(grupos.map((g) => g.id)).size !== grupos.length) return false;
+  const requeridas = grupos.reduce((t, g) => t + g.seleccionar, 0);
+  if (pregunta.opciones.length < requeridas) return false;
+  return !seCalifica(pregunta) || grupos.every((g) => correctas.filter((o) => o.grupo === g.id).length >= g.seleccionar);
 }
 
 /**
@@ -116,42 +121,53 @@ function idsValidos(ids: readonly string[], pregunta: PreguntaConOpciones): bool
 
 /** Valida una respuesta contra su pregunta y la normaliza; `null` si no encaja con el tipo. */
 export function validarRespuesta(pregunta: PreguntaConOpciones, r: RespuestaPayload): RespuestaElegida | null {
-  const opcionIds = r.opcionIds ?? [];
-  const base = { preguntaId: pregunta.id };
   const tipo = tipoDe(pregunta);
   switch (tipo) {
     case 'unica':
     case 'multiple_exacta':
-    case 'multiple_n': {
-      if (r.grupos || r.texto !== undefined || !seleccionCompleta(tipo, opcionIds.length, pregunta.seleccionar ?? null)) return null;
-      if (!idsValidos(opcionIds, pregunta)) return null;
-      return { ...base, opcionIds, grupos: null, texto: null };
-    }
-    case 'grupos': {
-      const grupos = pregunta.grupos ?? [];
-      const enviados = r.grupos;
-      if (!enviados || r.texto !== undefined || opcionIds.length > 0) return null;
-      if (Object.keys(enviados).length !== grupos.length) return null;
-      // Un grupo ausente cuenta -1: nunca completa.
-      if (!gruposCompletos(grupos, (id) => enviados[id]?.length ?? -1)) return null;
-      const porGrupo: Record<string, readonly string[]> = {};
-      const todas: string[] = [];
-      for (const g of grupos) {
-        const ids = enviados[g.id];
-        if (!ids) return null;
-        porGrupo[g.id] = ids;
-        todas.push(...ids);
-      }
-      // Una opción no puede ir en dos grupos.
-      if (!idsValidos(todas, pregunta)) return null;
-      return { ...base, opcionIds: todas, grupos: porGrupo, texto: null };
-    }
-    case 'abierta': {
-      const texto = r.texto?.trim() ?? '';
-      if (r.grupos || opcionIds.length > 0 || !textoAbiertoCompleto(texto)) return null;
-      return { ...base, opcionIds: [], grupos: null, texto };
-    }
+    case 'multiple_n':
+      return respuestaDeOpciones(pregunta, tipo, r);
+    case 'grupos':
+      return respuestaDeGrupos(pregunta, r);
+    case 'abierta':
+      return respuestaAbierta(pregunta, r);
   }
+}
+
+/** Única, múltiple exacta y elegir N: solo `opcionIds`, en la cantidad que pide el tipo y todas de la pregunta. */
+function respuestaDeOpciones(pregunta: PreguntaConOpciones, tipo: 'unica' | 'multiple_exacta' | 'multiple_n', r: RespuestaPayload): RespuestaElegida | null {
+  const opcionIds = r.opcionIds ?? [];
+  if (r.grupos || r.texto !== undefined) return null;
+  if (!seleccionCompleta(tipo, opcionIds.length, pregunta.seleccionar ?? null) || !idsValidos(opcionIds, pregunta)) return null;
+  return { preguntaId: pregunta.id, opcionIds, grupos: null, texto: null };
+}
+
+/** Grupos: solo `grupos`, uno por cada grupo de la pregunta con exactamente sus opciones, sin repetir opciones. */
+function respuestaDeGrupos(pregunta: PreguntaConOpciones, r: RespuestaPayload): RespuestaElegida | null {
+  const grupos = pregunta.grupos ?? [];
+  const enviados = r.grupos;
+  if (!enviados || r.texto !== undefined || (r.opcionIds ?? []).length > 0) return null;
+  if (Object.keys(enviados).length !== grupos.length) return null;
+  // Un grupo ausente cuenta -1: nunca completa.
+  if (!gruposCompletos(grupos, (id) => enviados[id]?.length ?? -1)) return null;
+  const porGrupo: Record<string, readonly string[]> = {};
+  const todas: string[] = [];
+  for (const g of grupos) {
+    const ids = enviados[g.id];
+    if (!ids) return null;
+    porGrupo[g.id] = ids;
+    todas.push(...ids);
+  }
+  // Una opción no puede ir en dos grupos.
+  if (!idsValidos(todas, pregunta)) return null;
+  return { preguntaId: pregunta.id, opcionIds: todas, grupos: porGrupo, texto: null };
+}
+
+/** Abierta: solo texto, no vacío. */
+function respuestaAbierta(pregunta: PreguntaConOpciones, r: RespuestaPayload): RespuestaElegida | null {
+  const texto = r.texto?.trim() ?? '';
+  if (r.grupos || (r.opcionIds ?? []).length > 0 || !textoAbiertoCompleto(texto)) return null;
+  return { preguntaId: pregunta.id, opcionIds: [], grupos: null, texto };
 }
 
 /**

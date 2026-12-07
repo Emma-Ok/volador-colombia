@@ -39,43 +39,14 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
     () => (filter === ALL ? categories : categories.filter((c) => c.id === filter)),
     [categories, filter],
   );
-  const total = categories.reduce((n, c) => n + c.resources.length, 0);
   const chips = [
-    { id: ALL, title: labels.filterAll, count: total },
+    { id: ALL, title: labels.filterAll, count: categories.reduce((n, c) => n + c.resources.length, 0) },
     ...categories.map((c) => ({ id: c.id, title: c.title, count: c.resources.length })),
   ];
 
   return (
     <div>
-      <div
-        role="group"
-        aria-label={labels.filterGroup}
-        className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
-      >
-        {chips.map((chip) => {
-          const pressed = filter === chip.id;
-          return (
-            <button
-              key={chip.id}
-              type="button"
-              aria-pressed={pressed}
-              onClick={() => setFilter(chip.id)}
-              className={cn(
-                'inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors md:h-9',
-                pressed
-                  ? 'border-ink bg-ink text-white'
-                  : 'border-line bg-surface text-zinc-700 hover:bg-surface-muted hover:text-ink',
-                focusRing,
-              )}
-            >
-              {chip.title}
-              <span className={cn('font-mono text-xs tabular-nums', pressed ? 'text-zinc-200' : 'text-ink-subtle')}>
-                {chip.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <FiltroCategorias labels={labels} chips={chips} filter={filter} onFilter={setFilter} />
 
       <MotionList as="div" className="mt-6 flex flex-col gap-8 md:mt-10 md:gap-12">
         {visible.map((category) => {
@@ -121,6 +92,52 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
           />
         )}
       </DetailSheet>
+    </div>
+  );
+}
+
+interface Chip {
+  readonly id: string;
+  readonly title: string;
+  readonly count: number;
+}
+
+/** Filtro por categoría: chips con su conteo (desplazables en móvil). */
+function FiltroCategorias({ labels, chips, filter, onFilter }: {
+  readonly labels: TrainingLibraryProps['library']['labels'];
+  readonly chips: readonly Chip[];
+  readonly filter: string;
+  readonly onFilter: (id: string) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={labels.filterGroup}
+      className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0"
+    >
+      {chips.map((chip) => {
+        const pressed = filter === chip.id;
+        return (
+          <button
+            key={chip.id}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onFilter(chip.id)}
+            className={cn(
+              'inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors md:h-9',
+              pressed
+                ? 'border-ink bg-ink text-white'
+                : 'border-line bg-surface text-zinc-700 hover:bg-surface-muted hover:text-ink',
+              focusRing,
+            )}
+          >
+            {chip.title}
+            <span className={cn('font-mono text-xs tabular-nums', pressed ? 'text-zinc-200' : 'text-ink-subtle')}>
+              {chip.count}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

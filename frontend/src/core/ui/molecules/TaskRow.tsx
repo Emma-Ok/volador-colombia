@@ -45,25 +45,9 @@ export interface TaskRowProps {
  * Botón (abre un detalle en la misma página) o enlace (`href`: el detalle es otra página).
  * Sin texto de negocio: todo llega por props.
  */
-export function TaskRow({
-  id,
-  title,
-  meta,
-  state,
-  stateText,
-  busy = false,
-  disabled = false,
-  href,
-  hint,
-  selected = false,
-  opensDialog = false,
-  tooltip = false,
-  onSelect,
-  buttonRef,
-  indicatorLayoutId,
-}: TaskRowProps) {
-  const sharedIndicator = selected && indicatorLayoutId !== undefined;
-  const className = cn(
+/** Clases de la fila: actual (fondo + filete verde, salvo con indicador compartido), normal o deshabilitada. */
+function claseFila(selected: boolean, sharedIndicator: boolean, disabled: boolean): string {
+  return cn(
     'group relative isolate flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
     'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
     selected
@@ -72,9 +56,14 @@ export function TaskRow({
       : cn('text-zinc-700', !disabled && 'hover:bg-surface-subtle hover:text-ink'),
     focusRing,
   );
-  const content = (
+}
+
+type ContenidoProps = Pick<TaskRowProps, 'title' | 'meta' | 'state' | 'stateText' | 'busy' | 'disabled' | 'hint' | 'selected' | 'indicatorLayoutId'>;
+
+function ContenidoFila({ title, meta, state, stateText, busy = false, disabled = false, hint, selected = false, indicatorLayoutId }: ContenidoProps) {
+  return (
     <>
-      {sharedIndicator && (
+      {selected && indicatorLayoutId !== undefined && (
         <motion.span
           aria-hidden="true"
           layoutId={indicatorLayoutId}
@@ -96,19 +85,23 @@ export function TaskRow({
       )}
     </>
   );
+}
+
+/**
+ * Ítem compacto de tarea: `StatusDot`, título (2 líneas en móvil, truncado con tooltip en escritorio) y chevron.
+ * Botón (abre un detalle en la misma página) o enlace (`href`: el detalle es otra página).
+ * Sin texto de negocio: todo llega por props.
+ */
+export function TaskRow(props: TaskRowProps) {
+  const { id, title, state, disabled = false, href, selected = false, opensDialog = false, tooltip = false, onSelect, buttonRef } = props;
+  const sharedIndicator = selected && props.indicatorLayoutId !== undefined;
+  const className = claseFila(selected, sharedIndicator, disabled);
+  const content = <ContenidoFila {...props} />;
   const row =
     href !== undefined ? (
-      <a
-        id={id}
-        data-state={state}
-        href={disabled ? undefined : href}
-        role={disabled ? 'link' : undefined}
-        aria-disabled={disabled ? true : undefined}
-        aria-current={selected ? 'page' : undefined}
-        className={className}
-      >
+      <FilaEnlace id={id} state={state} href={href} disabled={disabled} selected={selected} className={className}>
         {content}
-      </a>
+      </FilaEnlace>
     ) : (
       <button
         ref={buttonRef}
@@ -133,5 +126,28 @@ export function TaskRow({
         {title}
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+/** Fila enlace (el detalle es otra página); deshabilitada, sin `href` y con `aria-disabled`. */
+function FilaEnlace({ id, state, href, disabled, selected, className, children }: Pick<TaskRowProps, 'id' | 'state'> & {
+  readonly href: string;
+  readonly disabled: boolean;
+  readonly selected: boolean;
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <a
+      id={id}
+      data-state={state}
+      href={disabled ? undefined : href}
+      role={disabled ? 'link' : undefined}
+      aria-disabled={disabled ? true : undefined}
+      aria-current={selected ? 'page' : undefined}
+      className={className}
+    >
+      {children}
+    </a>
   );
 }

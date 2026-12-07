@@ -69,7 +69,8 @@ export function estadoVacuna(
 ): EstadoVacuna {
   const conSoporte = new Set(archivos.filter((a) => a.requisito === vacuna && a.dosis !== null).map((a) => a.dosis));
   const cubiertas = Array.from({ length: requeridas }, (_, i) => i + 1).filter((d) => conSoporte.has(d)).length;
-  return cubiertas === requeridas ? 'completo' : cubiertas > 0 ? 'parcial' : 'sin_soporte';
+  if (cubiertas === requeridas) return 'completo';
+  return cubiertas > 0 ? 'parcial' : 'sin_soporte';
 }
 
 /** Vista del contratista (y del panel) de un requisito: su estado y su historial de archivos. */
@@ -83,16 +84,24 @@ export function aRequisitoEstado(
   const propios = archivos.filter((a) => a.requisito === requisito);
   return {
     requisito,
-    estado: registro?.estado ?? 'pendiente',
-    fechaVigencia: registro?.fechaVigencia ?? null,
-    noPoseeMotivo: registro?.noPoseeMotivo ?? null,
-    novedadAceptada: registro?.estado === 'no_posee' && registro.novedadAceptadaAt !== null,
-    rechazoMotivo: registro?.estado === 'rechazado' ? registro.rechazoMotivo : null,
+    ...estadoDelRegistro(registro),
     archivos: propios.map(aArchivoPublico),
     permiteNoPosee: regla.permiteNoPosee,
     vigenciaDias: regla.vigenciaDias,
     dosisRequeridas: dosis,
     estadoVacuna: esVacuna(requisito) && dosis !== null ? estadoVacuna(requisito, propios, dosis) : null,
+  };
+}
+
+/** Estado, vigencia, novedad y rechazo del registro (pendiente si aún no hay registro). */
+function estadoDelRegistro(registro: RequisitoRegistro | undefined) {
+  if (!registro) return { estado: 'pendiente', fechaVigencia: null, noPoseeMotivo: null, novedadAceptada: false, rechazoMotivo: null } as const;
+  return {
+    estado: registro.estado,
+    fechaVigencia: registro.fechaVigencia,
+    noPoseeMotivo: registro.noPoseeMotivo,
+    novedadAceptada: registro.estado === 'no_posee' && registro.novedadAceptadaAt !== null,
+    rechazoMotivo: registro.estado === 'rechazado' ? registro.rechazoMotivo : null,
   };
 }
 
@@ -107,35 +116,38 @@ export function limpiarNombre(nombre: string | null, tipo: TipoArchivoDocumento)
   return limpio || `documento.${EXTENSION[tipo]}`;
 }
 
+type DatosSubida = { readonly dosis: number | null; readonly fechaDosis: string | null; readonly vigencia: string | null };
+
 /** Datos de la subida según el requisito: dosis y fecha (vacunas), vigencia (seguridad social). */
-export function validarSubida(
-  regla: ReglaRequisito,
-  query: SubidaQuery,
-  hoy: string,
-): { readonly dosis: number | null; readonly fechaDosis: string | null; readonly vigencia: string | null } {
+export function validarSubida(regla: ReglaRequisito, query: SubidaQuery, hoy: string): DatosSubida {
   const { requisito } = regla;
-  if (esVacuna(requisito)) {
-    const requeridas = regla.dosis ?? VACUNAS_CONTRATISTA[requisito];
-    if (query.dosis === undefined || query.dosis > requeridas) {
-      throw errores.datosDocumentoInvalidos(`Indica la dosis (1 a ${requeridas}).`);
-    }
-    if (!query.fecha || !fechaReal(query.fecha) || query.fecha > hoy) {
-      throw errores.datosDocumentoInvalidos('Indica la fecha de aplicación de la dosis (no puede ser futura).');
-    }
-    if (query.vigencia) throw errores.datosDocumentoInvalidos('Las vacunas no llevan fecha de vigencia.');
-    return { dosis: query.dosis, fechaDosis: query.fecha, vigencia: null };
-  }
+  if (esVacuna(requisito)) return subidaDeVacuna(regla.dosis ?? VACUNAS_CONTRATISTA[requisito], query, hoy);
   if (query.dosis !== undefined || query.fecha) throw errores.datosDocumentoInvalidos('Este documento no lleva dosis.');
-  if (requisito === 'seguridad_social') {
-    if (!query.vigencia || !fechaReal(query.vigencia)) {
-      throw errores.datosDocumentoInvalidos('Indica hasta qué fecha está vigente tu seguridad social / ARL.');
-    }
-    if (query.vigencia < hoy) throw errores.datosDocumentoInvalidos('Tu seguridad social / ARL está vencida: sube un certificado vigente.');
-    return { dosis: null, fechaDosis: null, vigencia: query.vigencia };
-  }
+  if (requisito === 'seguridad_social') return subidaDeSeguridadSocial(query, hoy);
   if (query.vigencia) throw errores.datosDocumentoInvalidos('Este documento no lleva fecha de vigencia.');
   // Vigencia configurada en el programa: vence tantos días después del envío.
   return { dosis: null, fechaDosis: null, vigencia: regla.vigenciaDias !== null ? sumarDias(hoy, regla.vigenciaDias) : null };
+}
+
+/** Vacuna: dosis entre 1 y las requeridas, fecha de aplicación real y no futura, sin vigencia. */
+function subidaDeVacuna(requeridas: number, query: SubidaQuery, hoy: string): DatosSubida {
+  if (query.dosis === undefined || query.dosis > requeridas) {
+    throw errores.datosDocumentoInvalidos(`Indica la dosis (1 a ${requeridas}).`);
+  }
+  if (!query.fecha || !fechaReal(query.fecha) || query.fecha > hoy) {
+    throw errores.datosDocumentoInvalidos('Indica la fecha de aplicación de la dosis (no puede ser futura).');
+  }
+  if (query.vigencia) throw errores.datosDocumentoInvalidos('Las vacunas no llevan fecha de vigencia.');
+  return { dosis: query.dosis, fechaDosis: query.fecha, vigencia: null };
+}
+
+/** Seguridad social / ARL: vigencia real y no vencida. */
+function subidaDeSeguridadSocial(query: SubidaQuery, hoy: string): DatosSubida {
+  if (!query.vigencia || !fechaReal(query.vigencia)) {
+    throw errores.datosDocumentoInvalidos('Indica hasta qué fecha está vigente tu seguridad social / ARL.');
+  }
+  if (query.vigencia < hoy) throw errores.datosDocumentoInvalidos('Tu seguridad social / ARL está vencida: sube un certificado vigente.');
+  return { dosis: null, fechaDosis: null, vigencia: query.vigencia };
 }
 
 function fechaReal(fecha: string): boolean {

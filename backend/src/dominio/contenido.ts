@@ -128,19 +128,27 @@ function describirCambio(antes: Actividad, despues: Actividad): string | null {
   if (antes.titulo !== despues.titulo) partes.push(`título «${antes.titulo}» → «${despues.titulo}»`);
   if (antes.descripcion !== despues.descripcion) partes.push('descripción');
   if (antes.obligatoria !== despues.obligatoria) partes.push(despues.obligatoria ? 'ahora obligatoria' : 'ahora opcional');
-  if (antes.tipo === 'modulo' && despues.tipo === 'modulo') {
-    if (antes.cursoId !== despues.cursoId) partes.push('otro curso (video y evaluación)');
-    if (antes.config.evaluacion !== despues.config.evaluacion) partes.push(despues.config.evaluacion ? 'con evaluación' : 'sin evaluación');
-    if (antes.config.peligros !== despues.config.peligros) partes.push(despues.config.peligros ? 'con peligros' : 'sin peligros');
-  }
-  if (antes.tipo === 'documento' && despues.tipo === 'documento') {
-    const a = antes.config;
-    const d = despues.config;
-    if (a.vigenciaDias !== d.vigenciaDias) partes.push(d.vigenciaDias === null ? 'sin vigencia' : `vigencia ${d.vigenciaDias} días`);
-    if (a.permiteNoPosee !== d.permiteNoPosee) partes.push(d.permiteNoPosee ? 'permite "No poseo"' : 'sin "No poseo"');
-    if (JSON.stringify(a.dosis) !== JSON.stringify(d.dosis)) partes.push('vacunas / dosis');
-  }
+  if (antes.tipo === 'modulo' && despues.tipo === 'modulo') partes.push(...cambiosModulo(antes, despues));
+  if (antes.tipo === 'documento' && despues.tipo === 'documento') partes.push(...cambiosDocumento(antes.config, despues.config));
   return partes.length > 0 ? `${despues.titulo}: ${partes.join(', ')}` : null;
+}
+
+function cambiosModulo(antes: Extract<Actividad, { tipo: 'modulo' }>, despues: Extract<Actividad, { tipo: 'modulo' }>): string[] {
+  const partes: string[] = [];
+  if (antes.cursoId !== despues.cursoId) partes.push('otro curso (video y evaluación)');
+  if (antes.config.evaluacion !== despues.config.evaluacion) partes.push(despues.config.evaluacion ? 'con evaluación' : 'sin evaluación');
+  if (antes.config.peligros !== despues.config.peligros) partes.push(despues.config.peligros ? 'con peligros' : 'sin peligros');
+  return partes;
+}
+
+type ConfigDocumento = Extract<Actividad, { tipo: 'documento' }>['config'];
+
+function cambiosDocumento(a: ConfigDocumento, d: ConfigDocumento): string[] {
+  const partes: string[] = [];
+  if (a.vigenciaDias !== d.vigenciaDias) partes.push(d.vigenciaDias === null ? 'sin vigencia' : `vigencia ${d.vigenciaDias} días`);
+  if (a.permiteNoPosee !== d.permiteNoPosee) partes.push(d.permiteNoPosee ? 'permite "No poseo"' : 'sin "No poseo"');
+  if (JSON.stringify(a.dosis) !== JSON.stringify(d.dosis)) partes.push('vacunas / dosis');
+  return partes;
 }
 
 /** Diferencias del borrador frente a la publicada, por la clave estable de cada actividad. */

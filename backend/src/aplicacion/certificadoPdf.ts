@@ -188,6 +188,20 @@ function dibujarQr(page: PDFPage, contenido: string, x: number, y: number, lado:
   }
 }
 
+/** "Cargo: …  ·  Tipo: …" (o la empresa contratista con su NIT en el certificado de ingreso). */
+function lineaCargoTipo(datos: EntradaPdf['datos']): string {
+  const cargo = datos.cargo ? `Cargo: ${datos.cargo}` : null;
+  if (datos.clase !== 'ingreso_contratista') return [cargo, datos.tipo ? `Tipo: ${datos.tipo}` : null].filter(Boolean).join('  ·  ');
+  const nit = datos.nit_contratista ? ` (NIT ${datos.nit_contratista})` : '';
+  const contratista = datos.empresa_contratista ? `Empresa contratista: ${datos.empresa_contratista}${nit}` : null;
+  return [cargo, contratista].filter(Boolean).join('  ·  ');
+}
+
+function textoCertificaDe(datos: EntradaPdf['datos']): string {
+  if (datos.clase === 'ingreso_contratista') return TEXTO_CERTIFICA_INGRESO;
+  return datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
+}
+
 export async function generarPdfCertificado({ codigo, datos, urlVerificacion, imagenes }: EntradaPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   // Metadatos en UTF-16 (sin límite de la codificación WinAnsi de la fuente).
@@ -234,19 +248,12 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
     color: COLOR.brand,
   });
   centrado(page, `Identificación: ${formatearCedula(datos.cedula)}`, CENTRO, 311, { font: regular, size: 11, color: COLOR.zinc700 });
-  const ingreso = datos.clase === 'ingreso_contratista';
-  const contratista = datos.empresa_contratista
-    ? `Empresa contratista: ${datos.empresa_contratista}${datos.nit_contratista ? ` (NIT ${datos.nit_contratista})` : ''}`
-    : null;
-  const cargoTipo = [datos.cargo && `Cargo: ${datos.cargo}`, ingreso ? contratista : datos.tipo && `Tipo: ${datos.tipo}`]
-    .filter(Boolean)
-    .join('  ·  ');
+  const cargoTipo = lineaCargoTipo(datos);
   if (cargoTipo) centrado(page, cargoTipo, CENTRO, 295, ajustar(cargoTipo, 680, { font: regular, size: 11, color: COLOR.zinc700 }, 8));
 
   // ── Texto de la certificación ────────────────────────────────────────────────────────────────────────────
   const parrafo: Estilo = { font: regular, size: 11, color: COLOR.zinc600 };
-  const textoCertifica = ingreso ? TEXTO_CERTIFICA_INGRESO : datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
-  lineas(textoCertifica, 600, parrafo).forEach((linea, i) => centrado(page, linea, CENTRO, 266 - i * 15.5, parrafo));
+  lineas(textoCertificaDe(datos), 600, parrafo).forEach((linea, i) => centrado(page, linea, CENTRO, 266 - i * 15.5, parrafo));
 
   // ── Firmas ───────────────────────────────────────────────────────────────────────────────────────────────
   const firmas = [

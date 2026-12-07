@@ -28,51 +28,70 @@ export function detectarSeparador(texto: string): ';' | ',' {
   return comas > puntoYComa ? ',' : ';';
 }
 
+/** Estado del lector mientras recorre el texto. */
+interface Lector {
+  readonly filas: FilaCsv[];
+  campos: string[];
+  campo: string;
+  enComillas: boolean;
+  linea: number;
+  inicioFila: number;
+}
+
+function cerrarFila(l: Lector): void {
+  l.campos.push(l.campo);
+  if (l.campos.some((c) => c.trim() !== '')) l.filas.push({ linea: l.inicioFila, campos: l.campos });
+  l.campos = [];
+  l.campo = '';
+}
+
+/** Dentro de comillas: `""` es una comilla, `"` cierra y lo demás (saltos incluidos) es del campo. */
+function leerEnComillas(l: Lector, texto: string, i: number): number {
+  const ch = texto.charAt(i);
+  if (ch === '"' && texto[i + 1] === '"') {
+    l.campo += '"';
+    return i + 2;
+  }
+  if (ch === '"') {
+    l.enComillas = false;
+    return i + 1;
+  }
+  if (ch === '\n') l.linea++;
+  l.campo += ch;
+  return i + 1;
+}
+
+/** Fuera de comillas: abre comillas al inicio del campo, separa campos o cierra la fila (CRLF, LF o CR). */
+function leerFuera(l: Lector, texto: string, i: number, separador: string): number {
+  const ch = texto.charAt(i);
+  if (ch === '"' && l.campo === '') {
+    l.enComillas = true;
+    return i + 1;
+  }
+  if (ch === separador) {
+    l.campos.push(l.campo);
+    l.campo = '';
+    return i + 1;
+  }
+  if (ch !== '\r' && ch !== '\n') {
+    l.campo += ch;
+    return i + 1;
+  }
+  cerrarFila(l);
+  l.linea++;
+  l.inicioFila = l.linea;
+  return ch === '\r' && texto[i + 1] === '\n' ? i + 2 : i + 1;
+}
+
 /** Lee el CSV completo. Las líneas en blanco se omiten (conservan su número para los mensajes de error). */
 export function leerCsv(entrada: string): FilaCsv[] {
   const texto = entrada.startsWith(BOM) ? entrada.slice(1) : entrada;
   const separador = detectarSeparador(texto);
-  const filas: FilaCsv[] = [];
-  let campos: string[] = [];
-  let campo = '';
-  let enComillas = false;
-  let linea = 1;
-  let inicioFila = 1;
-
-  const cerrarFila = () => {
-    campos.push(campo);
-    if (campos.some((c) => c.trim() !== '')) filas.push({ linea: inicioFila, campos });
-    campos = [];
-    campo = '';
-  };
-
-  for (let i = 0; i < texto.length; i++) {
-    const ch = texto[i];
-    if (enComillas) {
-      if (ch === '"' && texto[i + 1] === '"') {
-        campo += '"';
-        i++;
-      } else if (ch === '"') {
-        enComillas = false;
-      } else {
-        if (ch === '\n') linea++;
-        campo += ch;
-      }
-      continue;
-    }
-    if (ch === '"' && campo === '') enComillas = true;
-    else if (ch === separador) {
-      campos.push(campo);
-      campo = '';
-    } else if (ch === '\r' || ch === '\n') {
-      if (ch === '\r' && texto[i + 1] === '\n') i++;
-      cerrarFila();
-      linea++;
-      inicioFila = linea;
-    } else campo += ch;
-  }
-  if (campo !== '' || campos.length > 0) cerrarFila();
-  return filas;
+  const l: Lector = { filas: [], campos: [], campo: '', enComillas: false, linea: 1, inicioFila: 1 };
+  let i = 0;
+  while (i < texto.length) i = l.enComillas ? leerEnComillas(l, texto, i) : leerFuera(l, texto, i, separador);
+  if (l.campo !== '' || l.campos.length > 0) cerrarFila(l);
+  return l.filas;
 }
 
 export type ValorCsv = string | number | boolean | null | undefined;
@@ -83,7 +102,8 @@ export type ValorCsv = string | number | boolean | null | undefined;
  */
 export function celdaCsv(valor: ValorCsv): string {
   if (valor === null || valor === undefined) return '';
-  let texto = typeof valor === 'boolean' ? (valor ? 'Sí' : 'No') : String(valor);
+  const siNo = valor === true ? 'Sí' : 'No';
+  let texto = typeof valor === 'boolean' ? siNo : String(valor);
   if (typeof valor === 'string' && /^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;
   return /[";\r\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
 }

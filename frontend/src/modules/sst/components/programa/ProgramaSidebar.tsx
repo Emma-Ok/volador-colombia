@@ -9,7 +9,7 @@ import { MOTION } from '@core/ui/motion/MotionList';
 import { TaskRow } from '@core/ui/molecules/TaskRow';
 import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible';
 import { focusRing } from '@core/ui/tokens';
-import type { InduccionContent, TipoActividadUi } from '@modules/sst/domain/types';
+import type { InduccionContent, ProgramaTexts, TipoActividadUi } from '@modules/sst/domain/types';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { dependenciaDe, estadoDe, resumenPasos } from '@modules/sst/lib/programa';
@@ -36,7 +36,7 @@ export interface ProgramaSidebarProps {
   /** `layoutId` del fondo compartido de la fila abierta. */
   readonly indicatorLayoutId?: string | undefined;
   /** `false` en la copia del drawer (móvil): sin ids repetidos en la página. */
-  readonly domIds?: boolean;
+  readonly domIds?: boolean | undefined;
 }
 
 /** Estado visual de una fila a partir del estado que calcula el servidor. */
@@ -102,9 +102,7 @@ interface SeccionGrupoProps extends Omit<ProgramaSidebarProps, 'programa'> {
 }
 
 function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicatorLayoutId, domIds }: SeccionGrupoProps) {
-  const { rutas } = useRecorrido();
   const reduced = useReducedMotion();
-  const texts = content.programa;
   const completadas = seccion.actividades.filter((a) => estadoDe(programa, a.id).estado === 'completada').length;
   const total = seccion.actividades.length;
   const completa = completadas === total;
@@ -154,46 +152,60 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
         <CollapseContent open={open} animate className="desk:-mx-3">
           {seccion.descripcion && <p className="mt-0.5 text-sm text-ink-secondary desk:hidden">{seccion.descripcion}</p>}
           <ul className="mt-3 divide-y divide-line-soft rounded-xl border border-line bg-surface p-1 desk:mt-1 desk:divide-y-0 desk:border-0 desk:bg-transparent desk:p-0">
-            {seccion.actividades.map((actividad) => {
-              const e = estadoDe(programa, actividad.id);
-              const state = estadoFila(programa, actividad);
-              const dependencia = e.bloqueada ? dependenciaDe(programa, actividad) : undefined;
-              // Módulo: mini-progreso de sus pasos ("Video ✓ · Evaluación pendiente").
-              const hint = dependencia
-                ? formatTemplate(texts.lockedHint, { titulo: dependencia.titulo })
-                : e.pasos
-                  ? resumenPasos(e.pasos, texts.modulo)
-                  : actividad.obligatoria
-                    ? undefined
-                    : texts.optional;
-              const stateText = e.bloqueada && e.estado !== 'completada' ? texts.status.bloqueada : texts.status[e.estado];
-              return (
-                <li key={actividad.id} className="py-0.5 desk:py-0">
-                  <TaskRow
-                    id={domIds ? activityDomId(actividad.id) : undefined}
-                    title={actividad.titulo}
-                    href={actividadHref(actividad.id, rutas)}
-                    disabled={state === 'locked'}
-                    hint={hint}
-                    meta={
-                      <>
-                        <Icon name={tipoIcon[actividad.tipo]} className="size-3" />
-                        <span>{texts.kinds[actividad.tipo]}</span>
-                        {actividad.codigo && <span className="font-mono">{actividad.codigo}</span>}
-                      </>
-                    }
-                    state={state}
-                    stateText={stateText}
-                    selected={actividad.id === abierta}
-                    tooltip={tooltips}
-                    indicatorLayoutId={indicatorLayoutId}
-                  />
-                </li>
-              );
-            })}
+            {seccion.actividades.map((actividad) => (
+              <li key={actividad.id} className="py-0.5 desk:py-0">
+                <FilaActividad
+                  actividad={actividad}
+                  programa={programa}
+                  content={content}
+                  abierta={abierta}
+                  tooltips={tooltips}
+                  indicatorLayoutId={indicatorLayoutId}
+                  domIds={domIds}
+                />
+              </li>
+            ))}
           </ul>
         </CollapseContent>
       </section>
     </Collapsible>
+  );
+}
+
+/** Línea secundaria: de qué depende (bloqueada), mini-progreso del módulo ("Video ✓ · Evaluación pendiente") u "Opcional". */
+function hintDe(programa: ProgramaTrabajador, actividad: Actividad, texts: ProgramaTexts): string | undefined {
+  const e = estadoDe(programa, actividad.id);
+  const dependencia = e.bloqueada ? dependenciaDe(programa, actividad) : undefined;
+  if (dependencia) return formatTemplate(texts.lockedHint, { titulo: dependencia.titulo });
+  if (e.pasos) return resumenPasos(e.pasos, texts.modulo);
+  return actividad.obligatoria ? undefined : texts.optional;
+}
+
+function FilaActividad({ actividad, programa, content, abierta, tooltips, indicatorLayoutId, domIds }: Omit<SeccionGrupoProps, 'seccion'> & { readonly actividad: Actividad }) {
+  const { rutas } = useRecorrido();
+  const texts = content.programa;
+  const e = estadoDe(programa, actividad.id);
+  const state = estadoFila(programa, actividad);
+  const stateText = e.bloqueada && e.estado !== 'completada' ? texts.status.bloqueada : texts.status[e.estado];
+  return (
+    <TaskRow
+      id={domIds ? activityDomId(actividad.id) : undefined}
+      title={actividad.titulo}
+      href={actividadHref(actividad.id, rutas)}
+      disabled={state === 'locked'}
+      hint={hintDe(programa, actividad, texts)}
+      meta={
+        <>
+          <Icon name={tipoIcon[actividad.tipo]} className="size-3" />
+          <span>{texts.kinds[actividad.tipo]}</span>
+          {actividad.codigo && <span className="font-mono">{actividad.codigo}</span>}
+        </>
+      }
+      state={state}
+      stateText={stateText}
+      selected={actividad.id === abierta}
+      tooltip={tooltips}
+      indicatorLayoutId={indicatorLayoutId}
+    />
   );
 }

@@ -5,6 +5,8 @@ import { combinarSemaforos } from '../src/dominio/contratistas.ts';
 import { urlHlsStream } from '../src/dominio/cursos.ts';
 import { igualesHex } from '../src/lib/crypto.ts';
 import { escaparHtml } from '../src/lib/html.ts';
+import { resumirPrograma } from '../src/dominio/contenido.ts';
+import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
 
 describe('reglas puras del dominio', () => {
   it('importación CSV: fechas dd/mm/aaaa → aaaa-mm-dd y NIT sin espacios', () => {
@@ -78,5 +80,38 @@ describe('pasoActual (shared/reglas: retoma de un módulo en el servidor y en el
     expect(pasoActual([paso('video', 'completada'), paso('asistencia', 'pendiente')])).toBe('completado');
     expect(pasoActual([paso('video', 'completada'), paso('asistencia', 'completada')])).toBe('completado');
     expect(pasoActual([])).toBe('completado');
+  });
+});
+
+describe('resumirPrograma: cambios de módulos y documentos entre versiones', () => {
+  const base = { seccionId: 's', codigo: null, descripcion: null, orden: 1, obligatoria: true, dependeDe: null } as const;
+  const modulo = (id: string, config: { evaluacion: boolean; peligros: boolean }, cursoId = '00000000-0000-4000-8000-000000000001') =>
+    ({ ...base, id, tipo: 'modulo', titulo: 'Inducción', cursoId, config }) as const;
+  const documento = (id: string, config: { vigenciaDias: number | null; permiteNoPosee: boolean; dosis: { vacuna_tetano?: number } | null }) =>
+    ({ ...base, id, tipo: 'documento', titulo: 'Vacunas', config: { requisito: 'vacunas', ...config } }) as const;
+  const programa = (version: number, actividades: ProgramaEmpresa['secciones'][number]['actividades']): ProgramaEmpresa => ({
+    id: `p${version}`,
+    nombre: 'Ingreso',
+    proyecto: null,
+    empresaId: 'e',
+    audiencia: 'contratista',
+    version,
+    estado: version === 1 ? 'publicado' : 'borrador',
+    publicadoAt: null,
+    secciones: [{ id: 's', nombre: 'Sección', descripcion: null, orden: 1, actividades }],
+    claves: Object.fromEntries(actividades.map((a) => [a.id, a.id.slice(1)])),
+  });
+
+  it('módulo: otro curso, con/sin evaluación y peligros', () => {
+    const antes = programa(1, [modulo('am', { evaluacion: true, peligros: false })]);
+    const despues = programa(2, [modulo('bm', { evaluacion: false, peligros: true }, '00000000-0000-4000-8000-000000000002')]);
+    expect(resumirPrograma(antes, despues, []).modificadas).toEqual(['Inducción: otro curso (video y evaluación), sin evaluación, con peligros']);
+  });
+
+  it('documento: vigencia, "No poseo" y dosis; sin cambios no aparece', () => {
+    const antes = programa(1, [documento('ad', { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } })]);
+    const despues = programa(2, [documento('bd', { vigenciaDias: 30, permiteNoPosee: false, dosis: { vacuna_tetano: 2 } })]);
+    expect(resumirPrograma(antes, despues, []).modificadas).toEqual(['Vacunas: vigencia 30 días, sin "No poseo", vacunas / dosis']);
+    expect(resumirPrograma(antes, programa(2, [documento('bd', { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } })]), []).modificadas).toEqual([]);
   });
 });

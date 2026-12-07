@@ -34,6 +34,34 @@ function supportsPopover(el: HTMLElement): boolean {
  *
  * La entrada de la capa es un fundido de 200ms; con `prefers-reduced-motion` aparece sin transición.
  */
+/** Pantalla completa nativa (y horizontal si se puede); `false` si no existe o el navegador la rechaza. */
+async function pedirNativa(stage: HTMLElement): Promise<boolean> {
+  if (typeof stage.requestFullscreen !== 'function' || !document.fullscreenEnabled) return false;
+  try {
+    await stage.requestFullscreen({ navigationUI: 'hide' });
+  } catch {
+    // Sin permiso o sin soporte real: sigue con la capa.
+    return false;
+  }
+  try {
+    lockableOrientation()
+      ?.lock('landscape')
+      .catch(() => undefined);
+  } catch {
+    // Bloquear la orientación es opcional.
+  }
+  return true;
+}
+
+/** Fundido de 200ms al abrir la capa (sin transición con `prefers-reduced-motion`). */
+function fundidoDeEntrada(stage: HTMLElement): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof stage.animate !== 'function') return;
+  stage.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: MOTION.duration * 1000,
+    easing: `cubic-bezier(${MOTION.ease.join(',')})`,
+  });
+}
+
 export function useFullscreenStage<T extends HTMLElement>() {
   const stageRef = useRef<T>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -45,19 +73,7 @@ export function useFullscreenStage<T extends HTMLElement>() {
   const enter = useCallback(async () => {
     const stage = stageRef.current;
     if (!stage || modeRef.current !== 'inline') return;
-    if (typeof stage.requestFullscreen === 'function' && document.fullscreenEnabled) {
-      try {
-        await stage.requestFullscreen({ navigationUI: 'hide' });
-        setMode('native');
-        lockableOrientation()
-          ?.lock('landscape')
-          .catch(() => undefined);
-        return;
-      } catch {
-        // Sin permiso o sin soporte real: sigue con la capa.
-      }
-    }
-    setMode('overlay');
+    setMode((await pedirNativa(stage)) ? 'native' : 'overlay');
   }, []);
 
   const exit = useCallback(() => {
@@ -107,12 +123,7 @@ export function useFullscreenStage<T extends HTMLElement>() {
     };
     window.addEventListener('keydown', onKey, { capture: true });
 
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof stage.animate === 'function') {
-      stage.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: MOTION.duration * 1000,
-        easing: `cubic-bezier(${MOTION.ease.join(',')})`,
-      });
-    }
+    fundidoDeEntrada(stage);
     closeRef.current?.focus({ preventScroll: true });
 
     return () => {

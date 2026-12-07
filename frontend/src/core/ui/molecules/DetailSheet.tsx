@@ -73,22 +73,7 @@ export function DetailSheet({
     </div>
   );
 
-  const body = (
-    <>
-      {/* Enfocable: si el contenido desborda, también se desplaza con el teclado (WCAG 2.1.1). */}
-      <div
-        tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none focus-visible:ring-inset md:px-6"
-      >
-        {children}
-      </div>
-      {footer && (
-        <div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:px-6 md:pb-6">
-          {footer}
-        </div>
-      )}
-    </>
-  );
+  const body = <CuerpoHoja footer={footer}>{children}</CuerpoHoja>;
 
   if (variant === 'dialog') {
     return (
@@ -117,5 +102,25 @@ export function DetailSheet({
         {body}
       </DrawerContent>
     </Drawer>
+  );
+}
+
+/** Contenido desplazable (enfocable con el teclado) y pie fijo opcional. */
+function CuerpoHoja({ children, footer }: Pick<DetailSheetProps, 'children' | 'footer'>) {
+  return (
+    <>
+      {/* Enfocable: si el contenido desborda, también se desplaza con el teclado (WCAG 2.1.1). */}
+      <div
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none focus-visible:ring-inset md:px-6"
+      >
+        {children}
+      </div>
+      {footer && (
+        <div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:px-6 md:pb-6">
+          {footer}
+        </div>
+      )}
+    </>
   );
 }
