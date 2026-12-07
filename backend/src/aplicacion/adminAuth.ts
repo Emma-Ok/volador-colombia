@@ -1,4 +1,4 @@
-import { REGLAS_ADMIN, RUTA_CONFIRMAR_ENLACE_ADMIN, type SolicitudCodigo } from '@volador/shared';
+import { REGLAS_ADMIN, type SolicitudCodigo } from '@volador/shared';
 import { generarToken, sha256Hex } from '../lib/crypto.ts';
 import { errores } from '../lib/errors.ts';
 import type {
@@ -10,7 +10,8 @@ import type {
   CodigoCorreoRepository,
   EnlacesAdminRepository,
   OtpEventosRepository,
-} from '../puertos/index.ts';
+} from '../puertos/admin.ts';
+import { urlRetornoEnlace } from '../dominio/admin.ts';
 
 export interface AdminAuthServiceDeps {
   readonly admins: AdminsRepository;
@@ -52,14 +53,6 @@ export interface AdminAuthService {
 const SESION_MS = REGLAS_ADMIN.sesionHoras * 60 * 60 * 1000;
 const VENTANA_MS = REGLAS_ADMIN.ventanaMinutos * 60 * 1000;
 const ENLACE_MS = REGLAS_ADMIN.enlaceMinutos * 60 * 1000;
-
-/**
- * URL de retorno del enlace: SIEMPRE la ruta fija del portal más el id de la solicitud. Nada que llegue del
- * cliente entra aquí (sin redirecciones abiertas); el destino final tras ingresar también es fijo (`/admin`).
- */
-export function urlRetornoEnlace(publicSiteUrl: string, solicitud: string): string {
-  return `${publicSiteUrl.replace(/\/+$/, '')}${RUTA_CONFIRMAR_ENLACE_ADMIN}?solicitud=${encodeURIComponent(solicitud)}`;
-}
 
 export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthService {
   const { admins, adminSesiones, otpEventos, codigoCorreo, enlacesAdmin, auditoria, ahora } = deps;

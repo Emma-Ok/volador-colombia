@@ -28,3 +28,11 @@ export async function hmacSha256Hex(clave: string, value: string): Promise<strin
 export function bytesSeguros(n: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(n));
 }
+
+/** Comparación en tiempo constante de dos hex de igual largo. */
+export function igualesHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diferencia = 0;
+  for (let i = 0; i < a.length; i++) diferencia |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diferencia === 0;
+}

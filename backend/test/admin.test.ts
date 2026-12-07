@@ -2,7 +2,7 @@ import type { ImportacionResultado, ListaTrabajadores, ResumenAdmin, TrabajadorD
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { celdaCsv, leerCsv } from '../src/lib/csv.ts';
-import { prepararImportacion } from '../src/services/adminService.ts';
+import { prepararImportacion } from '../src/dominio/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ACT,

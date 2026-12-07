@@ -1,7 +1,7 @@
 import { audienciaDeTipo } from '@volador/shared';
 import type { Db } from './cliente.ts';
 import type { Tables, TablesInsert, TablesUpdate } from './database.types.ts';
-import type { DatosTrabajador, FilaImportacion } from '../../puertos/index.ts';
+import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
 import type { TrabajadorCertificado } from '../../puertos/certificados.ts';
 import type {
   LoginEventosRepository,

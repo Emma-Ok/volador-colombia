@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { combinarSemaforos, requisitoCumple } from '../src/dominio/contratistas.ts';
 import { venceTras } from '../src/dominio/certificados.ts';
-import type { CorreoService, MensajeCorreo } from '../src/services/correoService.ts';
+import type { CorreoService, MensajeCorreo } from '../src/puertos/correo.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import type { RequisitoRegistro } from '../src/puertos/contratistas.ts';
 import {

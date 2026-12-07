@@ -2,7 +2,7 @@ import { PreguntaPayloadSchema, erroresVersion, type PreguntaPayload, type Sesio
 import { REGLAS_CONTENIDO } from '@volador/shared/reglas';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import type { AdminSesionActiva } from '../src/puertos/index.ts';
+import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ADMIN,

@@ -21,10 +21,10 @@ import {
   type Semaforo,
   type TipoArchivoDocumento,
 } from '@volador/shared';
-import { hmacSha256Hex } from '../lib/crypto.ts';
+import { hmacSha256Hex, igualesHex } from '../lib/crypto.ts';
 import { escribirCsv } from '../lib/csv.ts';
 import { errores } from '../lib/errors.ts';
-import type { AdminSesionActiva, EntradaAuditoria, AuditoriaRepository } from '../puertos/index.ts';
+import type { AdminSesionActiva, EntradaAuditoria, AuditoriaRepository } from '../puertos/admin.ts';
 import type {
   ContratistaBase,
   ContratistasRepository,
@@ -35,7 +35,6 @@ import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.t
 import type { CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
-import { igualesHex } from '../services/adminService.ts';
 import type { CertificadoService, PdfCertificado } from './certificados.ts';
 import { diasEntre, fechaBogota } from '../dominio/certificados.ts';
 import {
@@ -47,7 +46,8 @@ import {
   estadoContratista,
   faltantesCertificado,
 } from '../dominio/contratistas.ts';
-import { escaparHtml, type CorreoService } from '../services/correoService.ts';
+import { escaparHtml } from '../lib/html.ts';
+import type { CorreoService } from '../puertos/correo.ts';
 import type { Persona, ProgramaService } from './programa.ts';
 import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
 

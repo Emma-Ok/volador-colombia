@@ -8,13 +8,8 @@ import {
   type PreguntaPublica,
   type RolAdmin,
 } from '@volador/shared';
-import type {
-  AdminCuenta,
-  EntradaAuditoria,
-  FilaCumplimiento,
-  Repositories,
-  TipoEventoOtp,
-} from '../src/puertos/index.ts';
+import type { Repositories } from '../src/puertos/index.ts';
+import type { AdminCuenta, EntradaAuditoria, FilaCumplimiento, TipoEventoOtp } from '../src/puertos/admin.ts';
 import type { ArchivoContratista, RequisitoRegistro, EmpresaContratista } from '../src/puertos/contratistas.ts';
 import type { FormatoDefinicion, RespuestaFormato, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { VideoRegistro } from '../src/puertos/contenido.ts';
@@ -32,7 +27,7 @@ import type { Curso, RegistroProgreso } from '../src/puertos/cursos.ts';
 import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
-import { estadoTrabajador } from '../src/services/adminService.ts';
+import { estadoTrabajador } from '../src/dominio/admin.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
 
 export const EMPRESA: EmpresaCertificado = {

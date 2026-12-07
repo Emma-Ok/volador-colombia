@@ -17,11 +17,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PLANTILLA_SST011_XLSX_BASE64 } from '../src/assets/plantillaSst011.ts';
 import { AppError } from '../src/lib/errors.ts';
-import type { AdminSesionActiva } from '../src/puertos/index.ts';
+import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import type { FormatoDefinicion, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
-import { prepararImportacion } from '../src/services/adminService.ts';
+import { prepararImportacion } from '../src/dominio/admin.ts';
 import { calcularPrellenado, dividirNombre, prepararDatos } from '../src/dominio/formatos.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {

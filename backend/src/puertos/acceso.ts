@@ -1,5 +1,5 @@
 import type { Audiencia } from '@volador/shared';
-import type { DatosTrabajador, FilaImportacion } from './index.ts';
+import type { DatosTrabajador, FilaImportacion } from './admin.ts';
 import type { EmpresaCertificado, TrabajadorCertificado } from './certificados.ts';
 
 export interface Empresa {

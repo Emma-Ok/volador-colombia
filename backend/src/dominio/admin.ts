@@ -1,0 +1,365 @@
+import {
+  FechaExpedicionSchema,
+  REGLAS_ADMIN,
+  TIPOS_TRABAJADOR,
+  TrabajadorPayloadSchema,
+  type Actividad,
+  type EstadoActividad,
+  type EstadoTrabajador,
+  type ImportacionResultado,
+  type TipoTrabajador,
+  RUTA_CONFIRMAR_ENLACE_ADMIN,
+} from '@volador/shared';
+import { leerCsv, escribirCsv } from '../lib/csv.ts';
+import { AppError } from '../lib/errors.ts';
+import type { FilaCumplimiento, FilaImportacion } from '../puertos/admin.ts';
+import type { ProgramaEmpresa, RegistroActividad } from '../puertos/programa.ts';
+import type { IdentificacionConTrabajador } from '../puertos/peligros.ts';
+import type { Certificado } from '../puertos/certificados.ts';
+import type { Intento } from '../puertos/evaluacion.ts';
+import type { RegistroProgreso } from '../puertos/cursos.ts';
+import { fechaBogota } from './certificados.ts';
+
+// ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Misma regla que la función SQL `admin_estado_trabajadores`: completado = certificado del programa vigente. */
+export function estadoTrabajador(input: {
+  /** Alguna actividad del programa con registro (o un video con avance). */
+  readonly actividadIniciada: boolean;
+  readonly progreso: RegistroProgreso | null;
+  readonly intentos: readonly Intento[];
+  readonly identificacion: boolean;
+  readonly certificado: Certificado | null;
+}): EstadoTrabajador {
+  if (input.certificado && !input.certificado.revocado) return 'completado';
+  const sinActividad =
+    !input.actividadIniciada &&
+    (input.progreso?.segundosVistos ?? 0) === 0 &&
+    input.intentos.length === 0 &&
+    !input.identificacion &&
+    !input.certificado;
+  return sinActividad ? 'sin_iniciar' : 'en_progreso';
+}
+
+export function porcentajeCumplimiento(completados: number, total: number): number {
+  return total === 0 ? 0 : Math.round((completados / total) * 1000) / 10;
+}
+
+export function tipoValido(valor: string | null): TipoTrabajador | null {
+  return (TIPOS_TRABAJADOR as readonly (string | null)[]).includes(valor) ? (valor as TipoTrabajador) : null;
+}
+
+/** Encabezados aceptados (sin tildes ni mayúsculas): `cedula,nombre,cargo,tipo`. */
+const COLUMNAS_IMPORTACION = [
+  'cedula',
+  'nombre',
+  'cargo',
+  'tipo',
+  'fecha_expedicion',
+  // Perfil laboral (opcional): prellena y bloquea la encuesta sociodemográfica.
+  'tipo_documento',
+  'area',
+  'sede',
+  'fecha_ingreso',
+  'relacion_laboral',
+  'forma_vinculacion',
+  // Contratistas (0012): su empresa contratista (nombre y NIT; se crea si no existe).
+  'empresa_contratista',
+  'nit',
+] as const;
+
+/** Columnas de texto del perfil laboral → clave de `FilaImportacion.perfil`. */
+const PERFIL_CSV = {
+  tipo_documento: 'tipoDocumento',
+  area: 'area',
+  sede: 'sede',
+  relacion_laboral: 'relacionLaboral',
+  forma_vinculacion: 'formaVinculacion',
+} as const;
+
+const fechaCalendarioValida = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+type ColumnaImportacion = (typeof COLUMNAS_IMPORTACION)[number];
+
+/** `Fecha de expedición` / `fecha_expedicion` / `FECHA EXPEDICION` → `fecha_expedicion`. */
+function normalizarEncabezado(valor: string): string {
+  const base = valor.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s-]+/g, '_');
+  const alias: Record<string, string> = {
+    fecha_de_expedicion: 'fecha_expedicion',
+    tipo_de_documento: 'tipo_documento',
+    tipo_de_identificacion: 'tipo_documento',
+    fecha_de_ingreso: 'fecha_ingreso',
+    fecha_inicio_contrato: 'fecha_ingreso',
+    forma_de_vinculacion: 'forma_vinculacion',
+    sede_de_trabajo: 'sede',
+    // Sin `empresa` ni `nit_empresa`: en las nóminas suelen ser la empresa propia (no la contratista).
+    empresa_contratista_nombre: 'empresa_contratista',
+    nit_contratista: 'nit',
+    nit_empresa_contratista: 'nit',
+  };
+  return alias[base] ?? base;
+}
+
+/** `aaaa-mm-dd` o `dd/mm/aaaa` (como la muestra Excel en español) → `aaaa-mm-dd`; otro formato queda igual. */
+export function normalizarFechaCsv(valor: string): string {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(valor.trim());
+  return m ? `${m[3]}-${(m[2] ?? '').padStart(2, '0')}-${(m[1] ?? '').padStart(2, '0')}` : valor.trim();
+}
+
+const FilaImportacionSchema = TrabajadorPayloadSchema.omit({ fechaExpedicion: true });
+
+/** Fila válida con su empresa contratista aún por resolver (nombre + NIT → id). */
+export type FilaImportacionPreparada = FilaImportacion & {
+  readonly empresaContratista?: { readonly nombre: string; readonly nit: string } | undefined;
+  /** Línea del archivo (para reportar un error posterior a la validación, p. ej. sin programa de contratistas). */
+  readonly linea: number;
+};
+
+/** NIT con dígitos, puntos y guion ("900.123.456-7"); los espacios se quitan. */
+export function normalizarNit(valor: string): string | null {
+  const nit = valor.replace(/\s+/g, '');
+  return /^[0-9][0-9.-]{4,19}$/.test(nit) ? nit : null;
+}
+
+export interface ImportacionPreparada {
+  readonly validas: readonly FilaImportacionPreparada[];
+  readonly errores: ImportacionResultado['errores'];
+}
+
+/**
+ * Valida un CSV `cedula,nombre,cargo,tipo` fila por fila (el número de fila es la línea del archivo). Una cédula
+ * repetida dentro del archivo es error en la segunda aparición. El tipo acepta mayúsculas/minúsculas.
+ */
+export function prepararImportacion(csv: string): ImportacionPreparada {
+  const filas = leerCsv(csv);
+  const [encabezado, ...datos] = filas;
+  if (!encabezado) throw new AppError(400, 'csv_vacio', 'El archivo no tiene filas.');
+
+  const indices = new Map<ColumnaImportacion, number>();
+  encabezado.campos.forEach((campo, i) => {
+    const nombre = normalizarEncabezado(campo);
+    if ((COLUMNAS_IMPORTACION as readonly string[]).includes(nombre)) indices.set(nombre as ColumnaImportacion, i);
+  });
+  if (!indices.has('cedula') || !indices.has('nombre') || !indices.has('tipo')) {
+    throw new AppError(
+      400,
+      'csv_encabezado',
+      'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).',
+    );
+  }
+  if (datos.length === 0) throw new AppError(400, 'csv_vacio', 'El archivo no tiene trabajadores (solo el encabezado).');
+  if (datos.length > REGLAS_ADMIN.maxFilasCsv) {
+    throw new AppError(400, 'csv_grande', `Máximo ${REGLAS_ADMIN.maxFilasCsv} trabajadores por archivo.`);
+  }
+
+  const valor = (fila: readonly string[], columna: ColumnaImportacion): string => {
+    const i = indices.get(columna);
+    return i === undefined ? '' : (fila[i] ?? '').trim();
+  };
+
+  const validas: FilaImportacionPreparada[] = [];
+  const erroresFila: { fila: number; cedula: string | null; mensaje: string }[] = [];
+  const vistas = new Map<string, number>();
+  for (const { linea, campos } of datos) {
+    const tipoTexto = valor(campos, 'tipo');
+    const tipo = TIPOS_TRABAJADOR.find((t) => t.toLowerCase() === tipoTexto.toLowerCase()) ?? tipoTexto;
+    const parsed = FilaImportacionSchema.safeParse({
+      cedula: valor(campos, 'cedula'),
+      nombre: valor(campos, 'nombre'),
+      cargo: valor(campos, 'cargo'),
+      tipo,
+    });
+    const cedulaTexto = valor(campos, 'cedula') || null;
+    if (!parsed.success) {
+      erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: parsed.error.issues[0]?.message ?? 'Fila inválida.' });
+      continue;
+    }
+    // Fecha opcional: vacía no cambia la registrada; con valor, debe ser válida.
+    const fechaTexto = valor(campos, 'fecha_expedicion');
+    const fecha = fechaTexto ? FechaExpedicionSchema.safeParse(normalizarFechaCsv(fechaTexto)) : null;
+    if (fecha && !fecha.success) {
+      erroresFila.push({
+        fila: linea,
+        cedula: cedulaTexto,
+        mensaje: `Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa). ${fecha.error.issues[0]?.message ?? ''}`.trim(),
+      });
+      continue;
+    }
+    // Perfil laboral (opcional): texto de hasta 120 caracteres; la fecha de ingreso, una fecha válida.
+    const perfil: { -readonly [K in keyof NonNullable<FilaImportacion['perfil']>]?: string } = {};
+    let errorPerfil: string | null = null;
+    for (const [columna, clave] of Object.entries(PERFIL_CSV) as [keyof typeof PERFIL_CSV, (typeof PERFIL_CSV)[keyof typeof PERFIL_CSV]][]) {
+      const texto = valor(campos, columna);
+      if (texto.length > 120) errorPerfil = `El campo ${columna} es muy largo (máx. 120 caracteres).`;
+      else if (texto) perfil[clave] = texto;
+    }
+    const ingresoTexto = valor(campos, 'fecha_ingreso');
+    if (ingresoTexto) {
+      const ingreso = normalizarFechaCsv(ingresoTexto);
+      if (fechaCalendarioValida(ingreso)) perfil.fechaIngreso = ingreso;
+      else errorPerfil = 'Fecha de ingreso inválida (usa aaaa-mm-dd o dd/mm/aaaa).';
+    }
+    if (errorPerfil) {
+      erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: errorPerfil });
+      continue;
+    }
+    // Empresa contratista (solo contratistas): nombre y NIT juntos. En una fila de tipo Trabajador se ignoran
+    // (no se rechaza la fila: la columna puede venir llena para toda la nómina).
+    const esContratista = parsed.data.tipo === 'Contratista';
+    const empresaTexto = esContratista ? valor(campos, 'empresa_contratista') : '';
+    const nitTexto = esContratista ? valor(campos, 'nit') : '';
+    let empresaContratista: FilaImportacionPreparada['empresaContratista'];
+    if (empresaTexto || nitTexto) {
+      const nit = normalizarNit(nitTexto);
+      const error =
+        !empresaTexto || !nitTexto
+            ? 'La empresa contratista necesita nombre y NIT.'
+            : empresaTexto.length > 160
+              ? 'El nombre de la empresa contratista es muy largo (máx. 160 caracteres).'
+              : !nit
+                ? 'NIT inválido (solo números, puntos y guion; p. ej. 900.123.456-7).'
+                : null;
+      if (error || !nit) {
+        erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: error ?? 'NIT inválido.' });
+        continue;
+      }
+      empresaContratista = { nombre: empresaTexto, nit };
+    }
+    const repetida = vistas.get(parsed.data.cedula);
+    if (repetida !== undefined) {
+      erroresFila.push({ fila: linea, cedula: parsed.data.cedula, mensaje: `Cédula repetida (ya está en la fila ${repetida}).` });
+      continue;
+    }
+    vistas.set(parsed.data.cedula, linea);
+    validas.push({
+      linea,
+      ...parsed.data,
+      ...(empresaContratista ? { empresaContratista } : {}),
+      ...(fecha?.success ? { fechaExpedicion: fecha.data } : {}),
+      ...(Object.keys(perfil).length > 0 ? { perfil } : {}),
+    });
+  }
+  return { validas, errores: erroresFila };
+}
+
+const ETIQUETA_ESTADO: Record<EstadoTrabajador, string> = {
+  sin_iniciar: 'Sin iniciar',
+  en_progreso: 'En progreso',
+  completado: 'Completado',
+};
+
+const ETIQUETA_ACTIVIDAD: Record<Exclude<EstadoActividad['estado'], 'completada'>, string> = {
+  pendiente: 'Pendiente',
+  en_progreso: 'En progreso',
+};
+
+/** Encabezado de la columna de una actividad: "SST-FOR-093 Formato de evaluación". */
+export function columnaActividad(actividad: Pick<Actividad, 'codigo' | 'titulo'>): string {
+  return actividad.codigo ? `${actividad.codigo} ${actividad.titulo}` : actividad.titulo;
+}
+
+/**
+ * Exportación de cumplimiento: una fila por trabajador y una columna por actividad del programa (fecha de
+ * completado en Bogotá, "En progreso" o "Pendiente").
+ */
+export function csvCumplimiento(
+  filas: readonly FilaCumplimiento[],
+  programa: Pick<ProgramaEmpresa, 'nombre' | 'proyecto'> | null,
+  actividades: readonly Actividad[],
+  registros: readonly RegistroActividad[],
+): string {
+  const porTrabajador = new Map<string, Map<string, RegistroActividad>>();
+  for (const r of registros) {
+    const propios = porTrabajador.get(r.trabajadorId) ?? new Map<string, RegistroActividad>();
+    propios.set(r.actividadId, r);
+    porTrabajador.set(r.trabajadorId, propios);
+  }
+  const nombrePrograma = programa ? [programa.nombre, programa.proyecto].filter(Boolean).join(' · ') : '';
+  return escribirCsv(
+    [
+      'Cédula',
+      'Nombre',
+      'Cargo',
+      'Tipo',
+      'Programa',
+      'Estado',
+      'Actividades completadas',
+      ...actividades.map(columnaActividad),
+      '% video',
+      'Intentos usados',
+      'Mejor puntaje',
+      'Identificación de peligros',
+      'Código certificado',
+      'Fecha certificado',
+      'Certificado revocado',
+    ],
+    filas.map((f) => {
+      const propios = porTrabajador.get(f.trabajadorId);
+      return [
+        f.cedula,
+        f.nombre,
+        f.cargo,
+        f.tipo,
+        nombrePrograma,
+        ETIQUETA_ESTADO[f.estado],
+        `${f.actividadesCompletadas}/${f.actividadesTotal}`,
+        ...actividades.map((a) => {
+          const r = propios?.get(a.id);
+          if (r?.estado === 'completada' && r.completadaAt) return fechaBogota(new Date(r.completadaAt));
+          return ETIQUETA_ACTIVIDAD[r?.estado === 'en_progreso' ? 'en_progreso' : 'pendiente'];
+        }),
+        // Coma decimal, como lo espera Excel en español.
+        String(f.porcentajeVideo).replace('.', ','),
+        f.intentosUsados,
+        f.mejorPuntaje !== null && f.totalPreguntas !== null ? `${f.mejorPuntaje}/${f.totalPreguntas}` : '',
+        f.peligros,
+        f.certificadoCodigo,
+        f.certificadoFecha,
+        f.certificadoCodigo ? f.certificadoRevocado : '',
+      ];
+    }),
+  );
+}
+
+/** Exportación de peligros (una fila por peligro reportado): insumo para la matriz de peligros (GTC 45). */
+export function csvPeligros(identificaciones: readonly IdentificacionConTrabajador[]): string {
+  return escribirCsv(
+    [
+      'Fecha',
+      'Cédula',
+      'Nombre',
+      'Cargo',
+      'Área',
+      'Actividad',
+      'Categoría (GTC 45)',
+      'Peligro',
+      'Descripción',
+      'Nivel percibido',
+      'Control sugerido',
+      'Observaciones',
+    ],
+    identificaciones.flatMap((i) =>
+      i.items.map((item) => [
+        fechaBogota(new Date(i.createdAt)),
+        i.trabajador.cedula,
+        i.trabajador.nombre,
+        i.trabajador.cargo,
+        i.area,
+        i.actividad,
+        item.categoria,
+        item.peligro,
+        item.descripcion,
+        item.nivelPercibido,
+        item.controlSugerido,
+        i.observaciones,
+      ]),
+    ),
+  );
+}
+
+/**
+ * URL de retorno del enlace: SIEMPRE la ruta fija del portal más el id de la solicitud. Nada que llegue del
+ * cliente entra aquí (sin redirecciones abiertas); el destino final tras ingresar también es fijo (`/admin`).
+ */
+export function urlRetornoEnlace(publicSiteUrl: string, solicitud: string): string {
+  return `${publicSiteUrl.replace(/\/+$/, '')}${RUTA_CONFIRMAR_ENLACE_ADMIN}?solicitud=${encodeURIComponent(solicitud)}`;
+}

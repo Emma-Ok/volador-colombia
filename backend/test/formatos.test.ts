@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import type { AdminSesionActiva } from '../src/puertos/index.ts';
+import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import type { FormatoDefinicion } from '../src/puertos/formatos.ts';
 import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';

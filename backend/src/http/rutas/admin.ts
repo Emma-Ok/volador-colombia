@@ -20,7 +20,7 @@ import { AppError, errores } from '../../lib/errors.ts';
 import { cabecerasArchivoSubido, responderDescarga, responderPdf } from '../respuestas.ts';
 import { codigoCertificado, leerJson } from '../validacion.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
-import type { DatosTrabajador } from '../../puertos/index.ts';
+import type { DatosTrabajador } from '../../puertos/admin.ts';
 import { contenidoRoutes } from './contenido.ts';
 
 const IdSchema = z.uuid();

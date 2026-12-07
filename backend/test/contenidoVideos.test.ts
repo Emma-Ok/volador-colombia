@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import { crearStreamCloudflare, estadoDeStream } from '../src/adaptadores/stream/cloudflareStream.ts';
 import type { DetalleStream, StreamCliente } from '../src/puertos/stream.ts';
-import type { AdminSesionActiva } from '../src/puertos/index.ts';
+import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ADMIN,

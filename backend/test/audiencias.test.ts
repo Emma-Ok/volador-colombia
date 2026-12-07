@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { AppError } from '../src/lib/errors.ts';
 import { aColumnasTrabajador, filaUpsertTrabajador } from '../src/adaptadores/supabase/acceso.ts';
-import { prepararImportacion } from '../src/services/adminService.ts';
+import { prepararImportacion } from '../src/dominio/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ADMIN,

@@ -1,5 +1,5 @@
 import type { SesionTrabajador } from '@volador/shared';
-import type { AdminSesionActiva } from './puertos/index.ts';
+import type { AdminSesionActiva } from './puertos/admin.ts';
 import type { Services } from './aplicacion/index.ts';
 
 /** Bindings del Worker `volador-api` (secretos: `.dev.vars` en local, `wrangler secret put` en producción). */

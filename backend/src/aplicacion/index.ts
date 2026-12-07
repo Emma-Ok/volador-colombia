@@ -1,9 +1,9 @@
 import type { StreamCliente } from '../puertos/stream.ts';
 import type { Repositories } from '../puertos/index.ts';
-import { createAdminAuthService, type AdminAuthService } from '../services/adminAuthService.ts';
+import { createAdminAuthService, type AdminAuthService } from './adminAuth.ts';
 import { createAdminContratistasService, type AdminContratistasService } from './adminContratistas.ts';
-import { createAdminService, type AdminService } from '../services/adminService.ts';
-import { correoDeshabilitado, type CorreoService } from '../services/correoService.ts';
+import { createAdminService, type AdminService } from './admin.ts';
+import { correoDeshabilitado, type CorreoService } from '../puertos/correo.ts';
 import { createContenidoProgramasService, type ContenidoProgramasService } from './contenidoProgramas.ts';
 import { createContenidoService, type ContenidoService } from './contenido.ts';
 import { createAuthService, type AuthService } from './acceso.ts';
