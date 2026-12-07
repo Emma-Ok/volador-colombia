@@ -8,6 +8,8 @@ import type {
   EnvioCertificado,
   EvaluacionContenido,
   ResumenCambios,
+  FormatoAyudas,
+  ProgramaContenido,
   SubidaVideo,
   VideosContenido,
   VistaPreviaEvaluacion,
@@ -28,6 +30,10 @@ const { routes } = adminContent;
 
 export function evaluacionHref(cursoId: string): string {
   return `${routes.evaluaciones}/${encodeURIComponent(cursoId)}`;
+}
+
+export function programaHref(audiencia: string): string {
+  return `${routes.programas}/${encodeURIComponent(audiencia)}`;
 }
 
 export function contratistaHref(id: string): string {
@@ -273,4 +279,19 @@ export function formatDuracion(segundos: number): string {
   const m = Math.floor((segundos % 3600) / 60);
   const s = String(segundos % 60).padStart(2, '0');
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+export function isProgramaContenido(value: unknown): value is ProgramaContenido {
+  return (
+    isRecord(value) &&
+    typeof value['audiencia'] === 'string' &&
+    esArreglo(value['versiones']) &&
+    esArreglo(value['cursos']) &&
+    esArreglo(value['formatos']) &&
+    typeof value['editable'] === 'boolean'
+  );
+}
+
+export function isFormatoAyudas(value: unknown): value is FormatoAyudas {
+  return isRecord(value) && typeof value['formatoId'] === 'string' && esArreglo(value['campos']);
 }

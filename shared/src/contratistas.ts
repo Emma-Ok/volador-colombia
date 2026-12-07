@@ -46,6 +46,10 @@ export const RequisitoEstadoSchema = z.object({
   rechazoMotivo: z.string().nullable(),
   /** Archivos del más reciente al más antiguo. */
   archivos: z.array(ArchivoRequisitoSchema),
+  /** La versión del programa permite declarar "No poseo este documento". */
+  permiteNoPosee: z.boolean(),
+  /** Días de vigencia desde el envío (`null`: no vence; la seguridad social pide su fecha). */
+  vigenciaDias: z.number().int().nullable(),
   /** Solo vacunas: dosis exigidas y estado del esquema según las dosis con soporte. */
   dosisRequeridas: z.number().int().min(1).nullable(),
   estadoVacuna: z.enum(ESTADOS_VACUNA).nullable(),

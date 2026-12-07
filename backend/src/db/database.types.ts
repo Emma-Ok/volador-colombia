@@ -1682,6 +1682,19 @@ export type Database = {
           trabajadores: number
         }[]
       }
+      contenido_agregar_actividad: {
+        Args: {
+          p_clave?: string
+          p_codigo?: string
+          p_config: Json
+          p_descripcion?: string
+          p_formato_id?: string
+          p_seccion_id: string
+          p_tipo: string
+          p_titulo: string
+        }
+        Returns: string
+      }
       contenido_borrador_evaluacion: {
         Args: { p_admin_id: string; p_curso_id: string }
         Returns: string
@@ -1698,12 +1711,35 @@ export type Database = {
         Args: { p_programa_id: string }
         Returns: undefined
       }
+      contenido_editar_actividad: {
+        Args: {
+          p_actividad_id: string
+          p_config?: Json
+          p_curso_id?: string
+          p_descripcion: string
+          p_obligatoria: boolean
+          p_titulo: string
+        }
+        Returns: undefined
+      }
+      contenido_mover_actividad: {
+        Args: { p_actividad_id: string; p_direccion: number }
+        Returns: boolean
+      }
+      contenido_programa_borrador_de_seccion: {
+        Args: { p_seccion_id: string }
+        Returns: string
+      }
       contenido_publicar_evaluacion: {
         Args: { p_admin_id: string; p_version_id: string }
         Returns: undefined
       }
       contenido_publicar_programa: {
         Args: { p_admin_id: string; p_programa_id: string }
+        Returns: undefined
+      }
+      contenido_quitar_actividad: {
+        Args: { p_actividad_id: string }
         Returns: undefined
       }
     }

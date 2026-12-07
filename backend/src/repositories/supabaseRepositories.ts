@@ -1498,7 +1498,15 @@ function toActividad(row: ActividadRow): Actividad {
           : row.tipo === 'modulo'
             ? { ...base, cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }
             : row.tipo === 'documento'
-              ? { ...base, config: { requisito: c['requisito'] } }
+              ? {
+                  ...base,
+                  config: {
+                    requisito: c['requisito'],
+                    vigenciaDias: c['vigencia_dias'] ?? null,
+                    permiteNoPosee: c['permite_no_posee'] ?? true,
+                    dosis: c['dosis'] ?? null,
+                  },
+                }
               : { ...base, cursoId: row.curso_id };
   const actividad = ActividadSchema.safeParse(candidata);
   if (!actividad.success) {
@@ -1783,6 +1791,33 @@ function videosRepository(db: Db): VideosRepository {
 
 /** `raise ... using errcode = 'P0002'` de las funciones `contenido_*`: la versión ya no es un borrador. */
 const NO_ES_BORRADOR = 'P0002';
+const FOREIGN_KEY_VIOLATION = '23503';
+
+const ActividadCatalogoRowSchema = z.object({
+  id: z.string(),
+  clave: z.string(),
+  tipo: z.enum(['formato', 'documento']),
+  titulo: z.string(),
+  codigo: z.string().nullable(),
+  descripcion: z.string().nullable(),
+  config: z.record(z.string(), z.unknown()),
+  formato_id: z.string().nullable(),
+  secciones: z.object({ programas: z.object({ empresa_id: z.string(), audiencia: z.enum(AUDIENCIAS), version: z.number().int() }) }),
+});
+
+/** Objeto ya validado → `Json` de la base (pasa por JSON: sin `undefined` ni prototipos). */
+function aJson(valor: object): NonNullable<Json> {
+  const parsed: unknown = JSON.parse(JSON.stringify(valor));
+  if (parsed === null || !esJson(parsed)) throw errores.baseDeDatos();
+  return parsed;
+}
+
+function esJson(v: unknown): v is Json {
+  if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return true;
+  if (Array.isArray(v)) return v.every(esJson);
+  if (typeof v === 'object') return Object.values(v).every(esJson);
+  return false;
+}
 
 const VersionProgramaRowSchema = z.object({
   id: z.string(),
@@ -1879,6 +1914,78 @@ function contenidoRepository(db: Db): ContenidoRepository {
     },
     descartarPrograma(programaId) {
       return sobreBorrador('contenido.descartarPrograma', db.rpc('contenido_descartar_programa', { p_programa_id: programaId }));
+    },
+    async catalogoActividades(empresaId) {
+      const { data, error } = await db
+        .from('actividades')
+        .select('id, clave, tipo, titulo, codigo, descripcion, config, formato_id, secciones!inner(programas!inner(empresa_id, audiencia, version))')
+        .in('tipo', ['formato', 'documento'])
+        .eq('secciones.programas.empresa_id', empresaId)
+        .limit(2000);
+      if (error) fallo('contenido.catalogoActividades', error);
+      const filas = z.array(ActividadCatalogoRowSchema).safeParse(data);
+      if (!filas.success) {
+        console.error('[db] contenido.catalogoActividades: forma inesperada', filas.error.issues[0]);
+        throw errores.baseDeDatos();
+      }
+      return filas.data.map((r) => ({
+        id: r.id,
+        clave: r.clave,
+        audiencia: r.secciones.programas.audiencia,
+        programaVersion: r.secciones.programas.version,
+        tipo: r.tipo,
+        titulo: r.titulo,
+        codigo: r.codigo,
+        descripcion: r.descripcion,
+        config: r.config,
+        formatoId: r.formato_id,
+      }));
+    },
+    editarActividad(actividadId, d) {
+      return sobreBorrador(
+        'contenido.editarActividad',
+        db.rpc('contenido_editar_actividad', {
+          p_actividad_id: actividadId,
+          p_titulo: d.titulo,
+          p_descripcion: d.descripcion ?? '',
+          p_obligatoria: d.obligatoria,
+          ...(d.config !== undefined ? { p_config: aJson(d.config) } : {}),
+          ...(d.cursoId !== undefined ? { p_curso_id: d.cursoId } : {}),
+        }),
+      );
+    },
+    async moverActividad(actividadId, direccion) {
+      const { data, error } = await db.rpc('contenido_mover_actividad', { p_actividad_id: actividadId, p_direccion: direccion });
+      if (error?.code === NO_ES_BORRADOR) return 'no_borrador';
+      if (error) fallo('contenido.moverActividad', error);
+      return data === true ? 'ok' : 'extremo';
+    },
+    async agregarActividad(n) {
+      const { data, error } = await db.rpc('contenido_agregar_actividad', {
+        p_seccion_id: n.seccionId,
+        p_tipo: n.tipo,
+        p_titulo: n.titulo,
+        p_config: aJson(n.config),
+        ...(n.codigo !== null ? { p_codigo: n.codigo } : {}),
+        ...(n.descripcion !== null ? { p_descripcion: n.descripcion } : {}),
+        ...(n.formatoId !== null ? { p_formato_id: n.formatoId } : {}),
+        ...(n.clave !== null ? { p_clave: n.clave } : {}),
+      });
+      if (error?.code === NO_ES_BORRADOR) return 'no_borrador';
+      if (error?.code === UNIQUE_VIOLATION) return 'duplicada';
+      if (error) fallo('contenido.agregarActividad', error);
+      return { id: idDe('contenido.agregarActividad', data) };
+    },
+    async quitarActividad(actividadId) {
+      const { error } = await db.rpc('contenido_quitar_actividad', { p_actividad_id: actividadId });
+      if (error?.code === NO_ES_BORRADOR) return 'no_borrador';
+      if (error?.code === FOREIGN_KEY_VIOLATION) return 'dependida';
+      if (error) fallo('contenido.quitarActividad', error);
+      return 'ok';
+    },
+    async guardarEsquemaFormato(formatoId, empresaId, esquema) {
+      const { error } = await db.from('formatos').update({ esquema: aJson(esquema) }).eq('id', formatoId).eq('empresa_id', empresaId);
+      if (error) fallo('contenido.guardarEsquemaFormato', error);
     },
     async actualizarConfigEvaluacion(versionId, config) {
       const { data, error } = await db

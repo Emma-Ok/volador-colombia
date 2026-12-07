@@ -7,7 +7,20 @@
 import { z } from 'zod';
 import { GrupoPreguntaSchema, PreguntaPublicaSchema } from './evaluacion.ts';
 import { erroresPregunta } from './contenidoReglas.ts';
-import { DIRECCIONES, ESTADOS_VERSION, ESTADOS_VIDEO, MODOS_NOTA, REGLAS_CONTENIDO, REGLAS_VIDEO, TIPOS_PREGUNTA } from './reglas.ts';
+import {
+  ACTIVIDADES_DOCUMENTO,
+  AUDIENCIAS,
+  DIRECCIONES,
+  ESTADOS_VERSION,
+  ESTADOS_VIDEO,
+  MODOS_NOTA,
+  REGLAS_CONTENIDO,
+  REGLAS_REQUISITO,
+  REGLAS_VIDEO,
+  TIPOS_PREGUNTA,
+  VACUNAS,
+} from './reglas.ts';
+import { SeccionSchema } from './programa.ts';
 
 export { erroresPregunta, erroresVersion } from './contenidoReglas.ts';
 
@@ -192,3 +205,110 @@ export type VideoCambios = z.infer<typeof VideoCambiosSchema>;
 
 export const AsignarVideoPayloadSchema = z.object({ videoId: z.uuid().nullable() });
 export type AsignarVideoPayload = z.infer<typeof AsignarVideoPayloadSchema>;
+
+// ── Programas (por audiencia) ────────────────────────────────────────────────────────────────────────────────
+
+export const ProgramaVersionAdminSchema = VersionResumenSchema.extend({
+  nombre: z.string(),
+  secciones: z.array(SeccionSchema),
+});
+export type ProgramaVersionAdmin = z.infer<typeof ProgramaVersionAdminSchema>;
+
+/** Formato que se puede activar (agregar) en el borrador: uno que ya existió en algún programa de la empresa. */
+export const FormatoCatalogoSchema = z.object({
+  /** Actividad de la que se copia (de cualquier versión). */
+  origenId: z.uuid(),
+  titulo: z.string(),
+  codigo: z.string().nullable(),
+  /** Se diligencia en la app (formato digital) o se descarga. */
+  digital: z.boolean(),
+});
+export type FormatoCatalogo = z.infer<typeof FormatoCatalogoSchema>;
+
+export const RequisitoCatalogoSchema = z.object({ requisito: z.enum(ACTIVIDADES_DOCUMENTO), titulo: z.string() });
+export type RequisitoCatalogo = z.infer<typeof RequisitoCatalogoSchema>;
+
+/** Curso que puede recorrer un módulo: su video y su evaluación publicada. */
+export const CursoOpcionSchema = z.object({
+  id: z.uuid(),
+  titulo: z.string(),
+  /** Duración conocida: hay un video que medir. */
+  videoListo: z.boolean(),
+  videoTitulo: z.string().nullable(),
+  /** Versión publicada de su evaluación (`null`: sin evaluación publicada). */
+  evaluacionVersion: z.number().int().nullable(),
+});
+export type CursoOpcion = z.infer<typeof CursoOpcionSchema>;
+
+/** Campos de un formato digital con su texto de ayuda (lo único editable del formato en esta fase). */
+export const FormatoAyudasSchema = z.object({
+  formatoId: z.uuid(),
+  codigo: z.string(),
+  titulo: z.string(),
+  campos: z.array(z.object({ campoId: z.string(), seccion: z.string(), etiqueta: z.string(), ayuda: z.string().nullable() })),
+});
+export type FormatoAyudas = z.infer<typeof FormatoAyudasSchema>;
+
+export const ProgramaContenidoSchema = z.object({
+  audiencia: z.enum(AUDIENCIAS),
+  publicada: ProgramaVersionAdminSchema.nullable(),
+  borrador: ProgramaVersionAdminSchema.nullable(),
+  versiones: z.array(VersionResumenSchema),
+  /** Formatos que no están en el borrador y se pueden activar. */
+  formatosDisponibles: z.array(FormatoCatalogoSchema),
+  /** Requisitos del catálogo que no están en el borrador (solo contratistas). */
+  requisitosDisponibles: z.array(RequisitoCatalogoSchema),
+  cursos: z.array(CursoOpcionSchema),
+  /** Formatos digitales del programa (borrador o publicada) con sus textos de ayuda. */
+  formatos: z.array(FormatoAyudasSchema),
+  editable: z.boolean(),
+});
+export type ProgramaContenido = z.infer<typeof ProgramaContenidoSchema>;
+
+export const ProgramaFilaSchema = z.object({
+  audiencia: z.enum(AUDIENCIAS),
+  nombre: z.string(),
+  publicada: z.object({ version: z.number().int(), actividades: z.number().int(), publicadoAt: z.string().nullable() }).nullable(),
+  borrador: z.object({ version: z.number().int() }).nullable(),
+});
+export type ProgramaFila = z.infer<typeof ProgramaFilaSchema>;
+
+export const ProgramasContenidoSchema = z.object({ programas: z.array(ProgramaFilaSchema), editable: z.boolean() });
+export type ProgramasContenido = z.infer<typeof ProgramasContenidoSchema>;
+
+export const DocumentoCambiosSchema = z.object({
+  vigenciaDias: z.number().int().min(1).max(REGLAS_REQUISITO.maxVigenciaDias).nullable(),
+  permiteNoPosee: z.boolean(),
+  /** Solo el esquema de vacunación: vacunas exigidas y dosis de cada una. */
+  dosis: z
+    .partialRecord(z.enum(VACUNAS), z.number().int().min(1).max(REGLAS_REQUISITO.maxDosis))
+    .refine((d) => Object.keys(d).length > 0, 'Elige al menos una vacuna.')
+    .nullable(),
+});
+export type DocumentoCambios = z.infer<typeof DocumentoCambiosSchema>;
+
+/** Cambios de una actividad del borrador (estado completo de lo editable). */
+export const ActividadCambiosSchema = z.object({
+  titulo: z.string().trim().min(1, 'Escribe el título.').max(200),
+  descripcion: z.string().trim().max(600).nullable(),
+  obligatoria: z.boolean(),
+  /** Solo módulos: el curso (su video y su evaluación) y los pasos. */
+  modulo: z.object({ cursoId: z.uuid(), evaluacion: z.boolean(), peligros: z.boolean() }).optional(),
+  /** Solo requisitos de documentos (contratistas). */
+  documento: DocumentoCambiosSchema.optional(),
+});
+export type ActividadCambios = z.infer<typeof ActividadCambiosSchema>;
+
+export const AgregarActividadPayloadSchema = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('formato'), seccionId: z.uuid(), origenId: z.uuid() }),
+  z.object({ tipo: z.literal('documento'), seccionId: z.uuid(), requisito: z.enum(ACTIVIDADES_DOCUMENTO) }),
+]);
+export type AgregarActividadPayload = z.infer<typeof AgregarActividadPayloadSchema>;
+
+export const AyudasFormatoPayloadSchema = z.object({
+  ayudas: z
+    .array(z.object({ campoId: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/), ayuda: z.string().trim().max(500) }))
+    .min(1)
+    .max(300),
+});
+export type AyudasFormatoPayload = z.infer<typeof AyudasFormatoPayloadSchema>;

@@ -7,6 +7,8 @@ import {
   ContratistasAdminSchema,
   EvaluacionContenidoSchema,
   EvaluacionesContenidoSchema,
+  ProgramaContenidoSchema,
+  ProgramasContenidoSchema,
   VideosContenidoSchema,
   ListaTrabajadoresSchema,
   ResumenAdminSchema,
@@ -75,6 +77,11 @@ export const loadEvaluaciones = (request: Request) => load(API_ADMIN.evaluacione
 
 export const loadEvaluacion = (request: Request, cursoId: string) =>
   load(API_ADMIN.evaluacion(cursoId), request, EvaluacionContenidoSchema);
+
+export const loadProgramas = (request: Request) => load(API_ADMIN.programas, request, ProgramasContenidoSchema);
+
+export const loadPrograma = (request: Request, audiencia: string) =>
+  load(API_ADMIN.programa(audiencia), request, ProgramaContenidoSchema);
 
 export const loadVideos = (request: Request) => load(API_ADMIN.videos, request, VideosContenidoSchema);
 

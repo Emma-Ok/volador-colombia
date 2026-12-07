@@ -134,9 +134,45 @@ export type RequisitoContratista = (typeof REQUISITOS_CONTRATISTA)[number];
 export const ACTIVIDADES_DOCUMENTO = [...DOCUMENTOS_CONTRATISTA, 'vacunas'] as const;
 export type ActividadDocumentoRequisito = (typeof ACTIVIDADES_DOCUMENTO)[number];
 
+/**
+ * Configuración de una actividad `documento` (0013; editable por versión del programa desde el gestor, 0019):
+ * - `vigenciaDias`: el documento vence tantos días después de enviarlo (`null`: no vence; la seguridad social / ARL
+ *   siempre pide su fecha de vigencia al subirla).
+ * - `permiteNoPosee`: muestra "No poseo este documento" (novedad para el responsable SST).
+ * - `dosis` (solo `vacunas`): vacunas exigidas y número de dosis de cada una (`null`: el esquema por defecto).
+ */
+export interface ConfigDocumento {
+  readonly requisito: ActividadDocumentoRequisito;
+  readonly vigenciaDias: number | null;
+  readonly permiteNoPosee: boolean;
+  readonly dosis: Readonly<Partial<Record<VacunaContratista, number>>> | null;
+}
+
+export const REGLAS_REQUISITO = { maxDosis: 5, maxVigenciaDias: 3650 } as const;
+
+/** Lo que pide cada requisito según la versión del programa. */
+export interface ReglaRequisito {
+  readonly requisito: RequisitoContratista;
+  /** Solo vacunas. */
+  readonly dosis: number | null;
+  readonly vigenciaDias: number | null;
+  readonly permiteNoPosee: boolean;
+}
+
+/** Requisitos (con sus reglas) que cubre una actividad `documento`. */
+export function reglasDeActividad(config: ConfigDocumento): readonly ReglaRequisito[] {
+  const comunes = { vigenciaDias: config.vigenciaDias, permiteNoPosee: config.permiteNoPosee };
+  if (config.requisito !== 'vacunas') return [{ requisito: config.requisito, dosis: null, ...comunes }];
+  const esquema = config.dosis ?? VACUNAS_CONTRATISTA;
+  return VACUNAS.flatMap((v) => {
+    const dosis = esquema[v];
+    return dosis === undefined ? [] : [{ requisito: v, dosis, ...comunes, vigenciaDias: null }];
+  });
+}
+
 /** Requisitos que cubre una actividad `documento`. */
-export function requisitosDeActividad(requisito: ActividadDocumentoRequisito): readonly RequisitoContratista[] {
-  return requisito === 'vacunas' ? VACUNAS : [requisito];
+export function requisitosDeActividad(config: ConfigDocumento): readonly RequisitoContratista[] {
+  return reglasDeActividad(config).map((r) => r.requisito);
 }
 
 /**
@@ -373,6 +409,26 @@ export const API_ADMIN = {
   evaluacionResumen: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/resumen`,
   /** POST `{}`: publica el borrador (la publicada pasa a archivada). */
   evaluacionPublicar: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/publicar`,
+  /** GET: los programas de la empresa (uno por audiencia) con su versión publicada y su borrador. */
+  programas: '/api/admin/contenido/programas',
+  /** GET: detalle del programa de la audiencia (publicada, borrador, catálogo, cursos y formatos). */
+  programa: (audiencia: string) => `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}`,
+  /** POST `{}`: crea el borrador (copia de la publicada) · DELETE: lo descarta. */
+  programaBorrador: (audiencia: string) => `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/borrador`,
+  /** POST: agrega un formato existente o un requisito al borrador. */
+  programaActividades: (audiencia: string) => `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/borrador/actividades`,
+  /** PATCH: textos, obligatoria, módulo o requisito · DELETE: la quita del borrador. */
+  programaActividad: (audiencia: string, actividadId: string) =>
+    `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/borrador/actividades/${encodeURIComponent(actividadId)}`,
+  /** POST `{direccion}`: sube o baja la actividad dentro de su sección. */
+  programaActividadMover: (audiencia: string, actividadId: string) =>
+    `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/borrador/actividades/${encodeURIComponent(actividadId)}/mover`,
+  /** GET: resumen de cambios del borrador frente a la publicada. */
+  programaResumen: (audiencia: string) => `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/borrador/resumen`,
+  /** POST `{}`: publica el borrador (quien ya empezó sigue con su versión). */
+  programaPublicar: (audiencia: string) => `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/borrador/publicar`,
+  /** PATCH `{ayudas}`: textos de ayuda de los campos de un formato digital existente. */
+  formatoAyudas: (formatoId: string) => `/api/admin/contenido/formatos/${encodeURIComponent(formatoId)}/ayudas`,
   /** GET: videos, módulos y si Stream está configurado. */
   videos: '/api/admin/contenido/videos',
   /** POST `{titulo}`: pide a Stream una URL de subida de un solo uso (el navegador sube directo a Stream). */

@@ -6,7 +6,16 @@
  * En el navegador: `import type` de estos tipos y constantes de `@volador/shared/reglas` (sin cargar zod).
  */
 import { z } from 'zod';
-import { ACTIVIDADES_DOCUMENTO, ESTADOS_ACTIVIDAD, FORMATOS_ARCHIVO, MODALIDADES_ACTIVIDAD, PASOS_MODULO } from './reglas.ts';
+import {
+  ACTIVIDADES_DOCUMENTO,
+  ESTADOS_ACTIVIDAD,
+  FORMATOS_ARCHIVO,
+  MODALIDADES_ACTIVIDAD,
+  PASOS_MODULO,
+  REGLAS_REQUISITO,
+  VACUNAS,
+  type ConfigDocumento,
+} from './reglas.ts';
 
 // ── Actividades (unión discriminada por `tipo`) ──────────────────────────────────────────────────────────────
 
@@ -77,7 +86,15 @@ export const ActividadModuloSchema = ActividadBaseSchema.extend({
  */
 export const ActividadDocumentoSchema = ActividadBaseSchema.extend({
   tipo: z.literal('documento'),
-  config: z.object({ requisito: z.enum(ACTIVIDADES_DOCUMENTO) }),
+  config: z.object({
+    requisito: z.enum(ACTIVIDADES_DOCUMENTO),
+    vigenciaDias: z.number().int().min(1).max(REGLAS_REQUISITO.maxVigenciaDias).nullable(),
+    permiteNoPosee: z.boolean(),
+    dosis: z
+      .partialRecord(z.enum(VACUNAS), z.number().int().min(1).max(REGLAS_REQUISITO.maxDosis))
+      .refine((d) => Object.keys(d).length > 0, 'Al menos una vacuna.')
+      .nullable(),
+  }) satisfies z.ZodType<ConfigDocumento>,
 });
 
 export const ActividadSchema = z.discriminatedUnion('tipo', [

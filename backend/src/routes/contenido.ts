@@ -1,5 +1,9 @@
 import {
+  ActividadCambiosSchema,
+  AgregarActividadPayloadSchema,
   AsignarVideoPayloadSchema,
+  AUDIENCIAS,
+  AyudasFormatoPayloadSchema,
   ConfigEvaluacionSchema,
   MoverPayloadSchema,
   PreguntaPayloadSchema,
@@ -27,6 +31,24 @@ function cursoId(raw: string): string {
 function videoId(raw: string): string {
   const id = IdSchema.safeParse(raw);
   if (!id.success) throw erroresContenido.videoNoEncontrado();
+  return id.data;
+}
+
+function audiencia(raw: string) {
+  const a = z.enum(AUDIENCIAS).safeParse(raw);
+  if (!a.success) throw errores.programaNoEncontrado();
+  return a.data;
+}
+
+function actividadId(raw: string): string {
+  const id = IdSchema.safeParse(raw);
+  if (!id.success) throw erroresContenido.actividadNoEncontrada();
+  return id.data;
+}
+
+function formatoId(raw: string): string {
+  const id = IdSchema.safeParse(raw);
+  if (!id.success) throw erroresContenido.formatoNoEncontrado();
   return id.data;
 }
 
@@ -113,6 +135,75 @@ export const contenidoRoutes = new Hono<AppEnv>()
   .post('/evaluaciones/:cursoId/borrador/publicar', async (c) => {
     await leerJson(c, SinDatosPayloadSchema);
     return c.json(await c.var.services.contenido.publicar(c.var.admin, cursoId(c.req.param('cursoId'))));
+  })
+
+  // ── Programas (borrador por audiencia) ─────────────────────────────────────────────────────────────────────
+  .get('/programas', async (c) => c.json(await c.var.services.contenidoProgramas.listar(c.var.admin)))
+
+  .get('/programas/:audiencia', async (c) =>
+    c.json(await c.var.services.contenidoProgramas.detalle(c.var.admin, audiencia(c.req.param('audiencia')))),
+  )
+
+  .post('/programas/:audiencia/borrador', async (c) => {
+    await leerJson(c, SinDatosPayloadSchema);
+    return c.json(await c.var.services.contenidoProgramas.crearBorrador(c.var.admin, audiencia(c.req.param('audiencia'))));
+  })
+
+  .delete('/programas/:audiencia/borrador', async (c) =>
+    c.json(await c.var.services.contenidoProgramas.descartar(c.var.admin, audiencia(c.req.param('audiencia')))),
+  )
+
+  .post('/programas/:audiencia/borrador/actividades', async (c) => {
+    const payload = await leerJson(c, AgregarActividadPayloadSchema);
+    return c.json(await c.var.services.contenidoProgramas.agregarActividad(c.var.admin, audiencia(c.req.param('audiencia')), payload));
+  })
+
+  .patch('/programas/:audiencia/borrador/actividades/:actividadId', async (c) => {
+    const cambios = await leerJson(c, ActividadCambiosSchema);
+    return c.json(
+      await c.var.services.contenidoProgramas.editarActividad(
+        c.var.admin,
+        audiencia(c.req.param('audiencia')),
+        actividadId(c.req.param('actividadId')),
+        cambios,
+      ),
+    );
+  })
+
+  .delete('/programas/:audiencia/borrador/actividades/:actividadId', async (c) =>
+    c.json(
+      await c.var.services.contenidoProgramas.quitarActividad(
+        c.var.admin,
+        audiencia(c.req.param('audiencia')),
+        actividadId(c.req.param('actividadId')),
+      ),
+    ),
+  )
+
+  .post('/programas/:audiencia/borrador/actividades/:actividadId/mover', async (c) => {
+    const { direccion } = await leerJson(c, MoverPayloadSchema);
+    return c.json(
+      await c.var.services.contenidoProgramas.moverActividad(
+        c.var.admin,
+        audiencia(c.req.param('audiencia')),
+        actividadId(c.req.param('actividadId')),
+        direccion,
+      ),
+    );
+  })
+
+  .get('/programas/:audiencia/borrador/resumen', async (c) =>
+    c.json(await c.var.services.contenidoProgramas.resumen(c.var.admin, audiencia(c.req.param('audiencia')))),
+  )
+
+  .post('/programas/:audiencia/borrador/publicar', async (c) => {
+    await leerJson(c, SinDatosPayloadSchema);
+    return c.json(await c.var.services.contenidoProgramas.publicar(c.var.admin, audiencia(c.req.param('audiencia'))));
+  })
+
+  .patch('/formatos/:formatoId/ayudas', async (c) => {
+    const payload = await leerJson(c, AyudasFormatoPayloadSchema);
+    return c.json(await c.var.services.contenidoProgramas.editarAyudas(c.var.admin, formatoId(c.req.param('formatoId')), payload));
   })
 
   // ── Videos (Cloudflare Stream) ────────────────────────────────────────────────────────────────────────────

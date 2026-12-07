@@ -1,6 +1,8 @@
 import {
   audienciaDeTipo,
+  type Actividad,
   type DatosFormato,
+  type EsquemaFormato,
   type IntentoActivo,
   type PreguntaPayload,
   type PreguntaPublica,
@@ -36,7 +38,7 @@ import type {
   PerfilLaboral,
 } from '../src/repositories/types.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/repositories/types.ts';
-import type { ModoNota } from '@volador/shared/reglas';
+import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/services/adminService.ts';
 import { actividadesEnOrden } from '../src/services/programaService.ts';
 
@@ -402,7 +404,7 @@ const documento = (id: string, orden: number, titulo: string, requisito: 'cedula
   obligatoria: true,
   dependeDe: null,
   tipo: 'documento' as const,
-  config: { requisito },
+  config: { requisito, vigenciaDias: null, permiteNoPosee: true, dosis: null },
 });
 
 /** Programa de ingreso de contratistas (audiencia `contratista`): el módulo de visitantes (video → evaluación). */
@@ -567,6 +569,8 @@ export function crearRepositoriosEnMemoria(
   }));
   const preguntasDe = new Map<string, PreguntaConOpciones[]>(versiones.map((v) => [v.id, [...preguntas]]));
   const asignaciones = new Map<string, string>();
+  /** Esquemas de formato guardados por el gestor (textos de ayuda). */
+  const esquemasGuardados = new Map<string, EsquemaFormato>();
   /** Videos de Stream (0018) y el video asignado a cada curso. */
   const videos: VideoRegistro[] = [];
   const videoDeCurso = new Map<string, string | null>();
@@ -1412,6 +1416,111 @@ export function crearRepositoriosEnMemoria(
         const lista = preguntasDe.get(versionId) ?? [];
         preguntasDe.set(versionId, preguntaIds.flatMap((id) => lista.filter((p) => p.id === id)));
       },
+      async catalogoActividades(empresaId) {
+        return programas
+          .filter((p) => p.empresaId === empresaId)
+          .flatMap((p) =>
+            actividadesEnOrden(p).flatMap((a) =>
+              a.tipo === 'formato' || a.tipo === 'documento'
+                ? [
+                    {
+                      id: a.id,
+                      clave: p.claves[a.id] ?? a.id,
+                      audiencia: p.audiencia,
+                      programaVersion: p.version,
+                      tipo: a.tipo,
+                      titulo: a.titulo,
+                      codigo: a.codigo,
+                      descripcion: a.descripcion,
+                      config: configCruda(a),
+                      formatoId: a.tipo === 'formato' ? a.formatoId : null,
+                    },
+                  ]
+                : [],
+            ),
+          );
+      },
+      async editarActividad(actividadId, d) {
+        return enBorrador(actividadId, (a) => {
+          const base = { ...a, titulo: d.titulo, descripcion: d.descripcion?.trim() || null, obligatoria: d.obligatoria };
+          if (base.tipo === 'modulo' && d.config) {
+            return { ...base, cursoId: d.cursoId ?? base.cursoId, config: { evaluacion: d.config['evaluacion'] === true, peligros: d.config['peligros'] === true } };
+          }
+          if (base.tipo === 'documento' && d.config) return { ...base, config: configDocumento(d.config) };
+          return base;
+        });
+      },
+      async moverActividad(actividadId, direccion) {
+        const lugar = ubicar(actividadId);
+        if (!lugar || lugar.programa.estado !== 'borrador') return 'no_borrador';
+        const lista = [...lugar.seccion.actividades].sort((x, y) => x.orden - y.orden);
+        const i = lista.findIndex((x) => x.id === actividadId);
+        const vecina = lista[i + direccion];
+        const actual = lista[i];
+        if (!vecina || !actual) return 'extremo';
+        reemplazarSeccion(lugar, lista.map((x) => (x.id === actual.id ? { ...x, orden: vecina.orden } : x.id === vecina.id ? { ...x, orden: actual.orden } : x)));
+        return 'ok';
+      },
+      async agregarActividad(n) {
+        const pi = programas.findIndex((p) => p.secciones.some((x) => x.id === n.seccionId));
+        const programa = programas[pi];
+        const seccion = programa?.secciones.find((x) => x.id === n.seccionId);
+        if (!programa || !seccion || programa.estado !== 'borrador') return 'no_borrador';
+        if (n.clave !== null && Object.values(programa.claves).includes(n.clave)) return 'duplicada';
+        const id = crypto.randomUUID();
+        const comunes = {
+          id,
+          seccionId: n.seccionId,
+          codigo: n.codigo,
+          titulo: n.titulo,
+          descripcion: n.descripcion,
+          orden: Math.max(0, ...seccion.actividades.map((x) => x.orden)) + 1,
+          obligatoria: true,
+          dependeDe: null,
+        };
+        const nueva: Actividad =
+          n.tipo === 'documento'
+            ? { ...comunes, tipo: 'documento', config: configDocumento(n.config) }
+            : {
+                ...comunes,
+                tipo: 'formato',
+                formatoId: n.formatoId,
+                config: {
+                  archivoUrl: String(n.config['archivo_url']),
+                  formato: 'pdf',
+                  peso: Number(n.config['peso'] ?? 0),
+                  requiereFirma: n.config['requiere_firma'] === true,
+                  modalidad: null,
+                  duracion: null,
+                  nombreArchivo: null,
+                },
+              };
+        programas[pi] = {
+          ...programa,
+          claves: { ...programa.claves, [id]: n.clave ?? crypto.randomUUID() },
+          secciones: programa.secciones.map((x) => (x.id === seccion.id ? { ...x, actividades: [...x.actividades, nueva] } : x)),
+        };
+        return { id };
+      },
+      async quitarActividad(actividadId) {
+        const lugar = ubicar(actividadId);
+        if (!lugar || lugar.programa.estado !== 'borrador') return 'no_borrador';
+        const dependida = actividadesEnOrden(lugar.programa).some(
+          (x) => x.dependeDe === actividadId || (x.tipo === 'asistencia' && x.config.actividadOrigenId === actividadId),
+        );
+        if (dependida) return 'dependida';
+        const quitada = lugar.seccion.actividades.find((x) => x.id === actividadId);
+        reemplazarSeccion(
+          lugar,
+          lugar.seccion.actividades
+            .filter((x) => x.id !== actividadId)
+            .map((x) => (quitada && x.orden > quitada.orden ? { ...x, orden: x.orden - 1 } : x)),
+        );
+        return 'ok';
+      },
+      async guardarEsquemaFormato(formatoId, empresaId, esquema) {
+        esquemasGuardados.set(`${empresaId}:${formatoId}`, esquema);
+      },
       async listVersionesPrograma(empresaId, audiencia) {
         return programas
           .filter((p) => p.empresaId === empresaId && p.audiencia === audiencia)
@@ -1420,6 +1529,55 @@ export function crearRepositoriosEnMemoria(
       },
     },
   };
+
+  /** Programa y sección de una actividad. */
+  function ubicar(actividadId: string) {
+    for (const [pi, programa] of programas.entries()) {
+      const seccion = programa.secciones.find((x) => x.actividades.some((a) => a.id === actividadId));
+      if (seccion) return { pi, programa, seccion };
+    }
+    return null;
+  }
+
+  function reemplazarSeccion(lugar: NonNullable<ReturnType<typeof ubicar>>, actividades: readonly Actividad[]) {
+    programas[lugar.pi] = {
+      ...lugar.programa,
+      secciones: lugar.programa.secciones.map((x) =>
+        x.id === lugar.seccion.id ? { ...x, actividades: [...actividades].sort((m, n) => m.orden - n.orden) } : x,
+      ),
+    };
+  }
+
+  /** Cambia una actividad si su programa es un borrador (como las funciones de 0019). */
+  function enBorrador(actividadId: string, cambio: (a: Actividad) => Actividad): boolean {
+    const lugar = ubicar(actividadId);
+    if (!lugar || lugar.programa.estado !== 'borrador') return false;
+    reemplazarSeccion(lugar, lugar.seccion.actividades.map((a) => (a.id === actividadId ? cambio(a) : a)));
+    return true;
+  }
+
+  /** `config` en jsonb (snake_case), como la devuelve la base. */
+  function configCruda(a: Actividad): Record<string, unknown> {
+    if (a.tipo === 'formato') return { archivo_url: a.config.archivoUrl, peso: a.config.peso, requiere_firma: a.config.requiereFirma };
+    if (a.tipo === 'documento') {
+      return { requisito: a.config.requisito, vigencia_dias: a.config.vigenciaDias, permite_no_posee: a.config.permiteNoPosee, dosis: a.config.dosis };
+    }
+    return {};
+  }
+
+  function configDocumento(raw: Readonly<Record<string, unknown>>): ConfigDocumento {
+    const requisito = ACTIVIDADES_DOCUMENTO.find((r) => r === raw['requisito']) ?? 'cedula';
+    const dosis = raw['dosis'];
+    return {
+      requisito,
+      vigenciaDias: typeof raw['vigencia_dias'] === 'number' ? raw['vigencia_dias'] : null,
+      permiteNoPosee: raw['permite_no_posee'] !== false,
+      dosis:
+        dosis !== null && typeof dosis === 'object'
+          ? Object.fromEntries(VACUNAS.flatMap((v) => (v in dosis ? [[v, Number(Reflect.get(dosis, v))]] : [])))
+          : null,
+    };
+  }
 
   /** Copia del programa con ids nuevos (misma clave por actividad; dependencias y asistencias reapuntadas). */
   function copiarPrograma(origen: ProgramaEmpresa, version: number): ProgramaEmpresa {
@@ -1483,6 +1641,7 @@ export function crearRepositoriosEnMemoria(
   return {
     repos,
     videos,
+    esquemasGuardados,
     versiones,
     preguntasDe,
     programas,

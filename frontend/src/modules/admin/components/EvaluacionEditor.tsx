@@ -514,7 +514,7 @@ function NumeroCampo({
   );
 }
 
-function ResumenPublicacion({
+export function ResumenPublicacion({
   resumen,
   texts,
 }: {

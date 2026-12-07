@@ -849,6 +849,42 @@ export interface ProgramasRepository {
   guardarProgreso(registros: readonly RegistroActividad[]): Promise<void>;
 }
 
+/** Actividad de cualquier versión de un programa de la empresa (catálogo del editor de programas). */
+export interface ActividadCatalogo {
+  readonly id: string;
+  readonly clave: string;
+  readonly audiencia: Audiencia;
+  readonly programaVersion: number;
+  readonly tipo: 'formato' | 'documento';
+  readonly titulo: string;
+  readonly codigo: string | null;
+  readonly descripcion: string | null;
+  /** `config` tal cual está en la base (jsonb, snake_case): se copia al activar. */
+  readonly config: Readonly<Record<string, unknown>>;
+  readonly formatoId: string | null;
+}
+
+export interface EdicionActividad {
+  readonly titulo: string;
+  readonly descripcion: string | null;
+  readonly obligatoria: boolean;
+  /** jsonb completo (snake_case); `undefined` conserva el actual. */
+  readonly config?: Readonly<Record<string, unknown>>;
+  readonly cursoId?: string;
+}
+
+export interface NuevaActividad {
+  readonly seccionId: string;
+  readonly tipo: 'formato' | 'documento';
+  readonly titulo: string;
+  readonly codigo: string | null;
+  readonly descripcion: string | null;
+  readonly config: Readonly<Record<string, unknown>>;
+  readonly formatoId: string | null;
+  /** Identidad de la actividad en otras versiones (el avance sigue contando); `null` = nueva. */
+  readonly clave: string | null;
+}
+
 /** Video de Cloudflare Stream registrado en el gestor (0018). */
 export interface VideoRegistro {
   readonly id: string;
@@ -905,6 +941,18 @@ export interface ContenidoRepository {
   descartarPrograma(programaId: string): Promise<boolean>;
   listVersionesPrograma(empresaId: string, audiencia: Audiencia): Promise<readonly VersionPrograma[]>;
   // Edición del borrador de una evaluación (el servicio verifica antes que la versión sea un borrador).
+  // ── Programas (0019): todo exige que la actividad o la sección sean de un borrador ───────────────────────
+  /** Formatos y documentos de todas las versiones de los programas de la empresa (catálogo para activarlos). */
+  catalogoActividades(empresaId: string): Promise<readonly ActividadCatalogo[]>;
+  /** Textos, obligatoria y (si vienen) `config` en jsonb y curso. `false` si ya no es un borrador. */
+  editarActividad(actividadId: string, datos: EdicionActividad): Promise<boolean>;
+  moverActividad(actividadId: string, direccion: -1 | 1): Promise<'ok' | 'extremo' | 'no_borrador'>;
+  /** Al final de la sección. `duplicada`: esa clave ya está en el borrador. */
+  agregarActividad(datos: NuevaActividad): Promise<{ readonly id: string } | 'no_borrador' | 'duplicada'>;
+  /** `dependida`: otra actividad depende de ella. */
+  quitarActividad(actividadId: string): Promise<'ok' | 'no_borrador' | 'dependida'>;
+  /** Reemplaza el esquema de un formato existente (solo cambian los textos de ayuda). */
+  guardarEsquemaFormato(formatoId: string, empresaId: string, esquema: EsquemaFormato): Promise<void>;
   /** Cambia la configuración; `false` si la versión ya no es un borrador. */
   actualizarConfigEvaluacion(versionId: string, config: ConfigEvaluacion): Promise<boolean>;
   /** Agrega la pregunta (con sus opciones) al final de la versión y devuelve su id. */

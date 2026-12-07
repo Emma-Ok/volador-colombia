@@ -101,7 +101,7 @@ function estadoEvaluacion(cursoId: string, fuentes: FuentesLogros): Estado {
  * novedad o aprobados; un rechazo (o una vacuna con dosis faltantes) lo deja en progreso.
  */
 function estadoDocumento(actividad: ActividadDocumento, fuentes: FuentesLogros): Estado {
-  const registros = requisitosDeActividad(actividad.config.requisito).map((r) => fuentes.requisitos?.get(r));
+  const registros = requisitosDeActividad(actividad.config).map((r) => fuentes.requisitos?.get(r));
   if (registros.every((r) => r !== undefined && REQUISITO_HECHO.includes(r.estado))) {
     return { estado: 'completada', completadaAt: masReciente(registros.map((r) => r?.updatedAt ?? null)) };
   }

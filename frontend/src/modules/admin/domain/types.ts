@@ -1,4 +1,5 @@
 import type {
+  Audiencia,
   ColumnaContratista,
   EstadoContratista,
   EstadoRequisito,
@@ -10,8 +11,10 @@ import type {
   NivelPeligro,
   RequisitoContratista,
   Semaforo,
+  TipoActividad,
   TipoPregunta,
   TipoTrabajador,
+  VacunaContratista,
 } from '@volador/shared/reglas';
 
 /** Textos del panel admin del responsable SST (`/admin`). */
@@ -26,6 +29,7 @@ export interface AdminContent {
     /** Gestor de contenido (rol `sst` edita; `consulta` solo ve). */
     readonly contenido: string;
     readonly evaluaciones: string;
+    readonly programas: string;
     /** Destino del enlace del correo (`RUTA_CONFIRMAR_ENLACE_ADMIN`): se abre sin sesión. */
     readonly confirmar: string;
   };
@@ -71,13 +75,96 @@ export interface AdminContenidoTexts {
   readonly title: string;
   readonly intro: string;
   readonly subnavLabel: string;
-  readonly subnav: readonly { readonly id: 'evaluaciones' | 'videos'; readonly label: string; readonly href: string }[];
+  readonly subnav: readonly { readonly id: 'evaluaciones' | 'videos' | 'programas'; readonly label: string; readonly href: string }[];
   readonly soloLectura: string;
   readonly estados: Readonly<Record<EstadoVersion, string>>;
   /** "v{n}". */
   readonly version: string;
   readonly evaluaciones: AdminEvaluacionesTexts;
   readonly videos: AdminVideosTexts;
+  readonly programas: AdminProgramasTexts;
+}
+
+export interface AdminProgramasTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly audiencias: Readonly<Record<Audiencia, string>>;
+  readonly columnas: { readonly programa: string; readonly audiencia: string; readonly publicada: string; readonly actividades: string; readonly borrador: string };
+  readonly sinPublicar: string;
+  readonly sinBorrador: string;
+  readonly vacio: string;
+  readonly volver: string;
+  readonly tipos: Readonly<Record<TipoActividad, string>>;
+  readonly obligatoria: string;
+  readonly opcional: string;
+  readonly digital: string;
+  readonly acciones: {
+    readonly crearBorrador: string;
+    readonly publicar: string;
+    readonly descartar: string;
+    readonly agregar: string;
+    readonly subir: string;
+    readonly bajar: string;
+    readonly editar: string;
+    readonly quitar: string;
+    readonly ayudas: string;
+  };
+  readonly sinBorradorAviso: string;
+  readonly enBorradorAviso: string;
+  readonly seccionVacia: string;
+  readonly editarDialog: {
+    readonly title: string;
+    readonly titulo: string;
+    readonly descripcion: string;
+    readonly obligatoria: string;
+    readonly obligatoriaHint: string;
+    readonly curso: string;
+    readonly cursoHint: string;
+    /** "Video: {video} · Evaluación: {evaluacion}" */
+    readonly cursoInfo: string;
+    readonly videoPropio: string;
+    readonly sinVideo: string;
+    readonly sinEvaluacion: string;
+    /** "v{n} publicada" */
+    readonly evaluacionVersion: string;
+    readonly conEvaluacion: string;
+    readonly conPeligros: string;
+    readonly irVideos: string;
+    readonly irEvaluacion: string;
+    readonly vigencia: string;
+    readonly vigenciaHint: string;
+    readonly vigenciaSeguridadSocial: string;
+    readonly permiteNoPosee: string;
+    readonly permiteNoPoseeHint: string;
+    readonly vacunas: string;
+    readonly vacunasHint: string;
+    readonly dosis: string;
+    readonly nombresVacuna: Readonly<Record<VacunaContratista, string>>;
+    readonly guardar: string;
+    readonly cancelar: string;
+  };
+  readonly agregarDialog: {
+    readonly title: string;
+    readonly seccion: string;
+    readonly que: string;
+    readonly formatos: string;
+    readonly requisitos: string;
+    readonly nada: string;
+    readonly agregar: string;
+    readonly cancelar: string;
+  };
+  readonly quitarDialog: { readonly title: string; readonly message: string; readonly confirmar: string; readonly cancelar: string };
+  readonly ayudasDialog: {
+    readonly title: string;
+    readonly intro: string;
+    readonly guardar: string;
+    readonly cancelar: string;
+    readonly guardado: string;
+  };
+  readonly publicarDialog: AdminEvaluacionesTexts['publicarDialog'];
+  readonly descartarDialog: AdminEvaluacionesTexts['descartarDialog'];
+  readonly guardado: string;
+  readonly publicado: string;
 }
 
 export interface AdminVideosTexts {

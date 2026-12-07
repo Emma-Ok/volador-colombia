@@ -2,7 +2,8 @@ import {
   REGLAS_DOCUMENTOS,
   REQUISITOS_CONTRATISTA,
   VACUNAS_CONTRATISTA,
-  requisitosDeActividad,
+  reglasDeActividad,
+  type ReglaRequisito,
   type ArchivoRequisito,
   type DocumentosContratista,
   type EstadoRequisito,
@@ -40,13 +41,33 @@ export function esVacuna(requisito: RequisitoContratista): requisito is VacunaCo
   return requisito in VACUNAS_CONTRATISTA;
 }
 
+/** Regla por defecto (programas sin configuración: el esquema de 0013). */
+export function reglaPorDefecto(requisito: RequisitoContratista): ReglaRequisito {
+  return {
+    requisito,
+    dosis: esVacuna(requisito) ? VACUNAS_CONTRATISTA[requisito] : null,
+    vigenciaDias: null,
+    permiteNoPosee: true,
+  };
+}
+
+/** Suma días a una fecha aaaa-mm-dd. */
+export function sumarDias(fecha: string, dias: number): string {
+  const d = new Date(`${fecha}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
 export function esRequisito(valor: string): valor is RequisitoContratista {
   return (REQUISITOS_CONTRATISTA as readonly string[]).includes(valor);
 }
 
 /** Dosis con al menos un carné → completo, parcial o sin soporte. */
-export function estadoVacuna(vacuna: VacunaContratista, archivos: readonly Pick<ArchivoContratista, 'requisito' | 'dosis'>[]): EstadoVacuna {
-  const requeridas = VACUNAS_CONTRATISTA[vacuna];
+export function estadoVacuna(
+  vacuna: VacunaContratista,
+  archivos: readonly Pick<ArchivoContratista, 'requisito' | 'dosis'>[],
+  requeridas: number = VACUNAS_CONTRATISTA[vacuna],
+): EstadoVacuna {
   const conSoporte = new Set(archivos.filter((a) => a.requisito === vacuna && a.dosis !== null).map((a) => a.dosis));
   const cubiertas = Array.from({ length: requeridas }, (_, i) => i + 1).filter((d) => conSoporte.has(d)).length;
   return cubiertas === requeridas ? 'completo' : cubiertas > 0 ? 'parcial' : 'sin_soporte';
@@ -54,10 +75,12 @@ export function estadoVacuna(vacuna: VacunaContratista, archivos: readonly Pick<
 
 /** Vista del contratista (y del panel) de un requisito: su estado y su historial de archivos. */
 export function aRequisitoEstado(
-  requisito: RequisitoContratista,
+  regla: ReglaRequisito,
   registro: RequisitoRegistro | undefined,
   archivos: readonly ArchivoContratista[],
 ): RequisitoEstado {
+  const { requisito } = regla;
+  const dosis = esVacuna(requisito) ? (regla.dosis ?? VACUNAS_CONTRATISTA[requisito]) : null;
   const propios = archivos.filter((a) => a.requisito === requisito);
   return {
     requisito,
@@ -67,8 +90,10 @@ export function aRequisitoEstado(
     novedadAceptada: registro?.estado === 'no_posee' && registro.novedadAceptadaAt !== null,
     rechazoMotivo: registro?.estado === 'rechazado' ? registro.rechazoMotivo : null,
     archivos: propios.map(aArchivoPublico),
-    dosisRequeridas: esVacuna(requisito) ? VACUNAS_CONTRATISTA[requisito] : null,
-    estadoVacuna: esVacuna(requisito) ? estadoVacuna(requisito, propios) : null,
+    permiteNoPosee: regla.permiteNoPosee,
+    vigenciaDias: regla.vigenciaDias,
+    dosisRequeridas: dosis,
+    estadoVacuna: esVacuna(requisito) && dosis !== null ? estadoVacuna(requisito, propios, dosis) : null,
   };
 }
 
@@ -85,12 +110,13 @@ export function limpiarNombre(nombre: string | null, tipo: TipoArchivoDocumento)
 
 /** Datos de la subida según el requisito: dosis y fecha (vacunas), vigencia (seguridad social). */
 export function validarSubida(
-  requisito: RequisitoContratista,
+  regla: ReglaRequisito,
   query: SubidaQuery,
   hoy: string,
 ): { readonly dosis: number | null; readonly fechaDosis: string | null; readonly vigencia: string | null } {
+  const { requisito } = regla;
   if (esVacuna(requisito)) {
-    const requeridas = VACUNAS_CONTRATISTA[requisito];
+    const requeridas = regla.dosis ?? VACUNAS_CONTRATISTA[requisito];
     if (query.dosis === undefined || query.dosis > requeridas) {
       throw errores.datosDocumentoInvalidos(`Indica la dosis (1 a ${requeridas}).`);
     }
@@ -109,7 +135,8 @@ export function validarSubida(
     return { dosis: null, fechaDosis: null, vigencia: query.vigencia };
   }
   if (query.vigencia) throw errores.datosDocumentoInvalidos('Este documento no lleva fecha de vigencia.');
-  return { dosis: null, fechaDosis: null, vigencia: null };
+  // Vigencia configurada en el programa: vence tantos días después del envío.
+  return { dosis: null, fechaDosis: null, vigencia: regla.vigenciaDias !== null ? sumarDias(hoy, regla.vigenciaDias) : null };
 }
 
 function fechaReal(fecha: string): boolean {
@@ -118,9 +145,10 @@ function fechaReal(fecha: string): boolean {
 }
 
 /** Estado tras subir: un documento queda enviado; una vacuna, cuando tiene el carné de todas sus dosis. */
-export function estadoTrasSubir(requisito: RequisitoContratista, archivos: readonly ArchivoContratista[]): EstadoRequisito {
+export function estadoTrasSubir(regla: ReglaRequisito, archivos: readonly ArchivoContratista[]): EstadoRequisito {
+  const { requisito } = regla;
   if (!esVacuna(requisito)) return 'enviado';
-  return estadoVacuna(requisito, archivos) === 'completo' ? 'enviado' : 'pendiente';
+  return estadoVacuna(requisito, archivos, regla.dosis ?? VACUNAS_CONTRATISTA[requisito]) === 'completo' ? 'enviado' : 'pendiente';
 }
 
 async function sha256Bytes(bytes: Uint8Array): Promise<string> {
@@ -163,21 +191,23 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
   const aleatorios = deps.bytesAleatorios ?? ((n: number) => crypto.getRandomValues(new Uint8Array(n)));
 
   /** Requisitos que pide el programa de la persona, en el orden de sus actividades. */
-  async function requisitosDelPrograma(persona: Persona): Promise<RequisitoContratista[]> {
+  /** Requisitos (y sus reglas) que pide la versión del programa de la persona, en el orden de sus actividades. */
+  async function requisitosDelPrograma(persona: Persona): Promise<ReglaRequisito[]> {
     const calculo = await programa.consultar(persona);
     if (!calculo) throw errores.programaNoEncontrado();
-    return calculo.actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config.requisito) : []));
+    return calculo.actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : []));
   }
 
-  async function requisitoDelPrograma(sesion: SesionTrabajador, valor: string): Promise<RequisitoContratista> {
-    if (!esRequisito(valor) || !(await requisitosDelPrograma(sesion)).includes(valor)) throw errores.requisitoNoEncontrado();
-    return valor;
+  async function requisitoDelPrograma(sesion: SesionTrabajador, valor: string): Promise<ReglaRequisito> {
+    const regla = esRequisito(valor) ? (await requisitosDelPrograma(sesion)).find((r) => r.requisito === valor) : undefined;
+    if (!regla) throw errores.requisitoNoEncontrado();
+    return regla;
   }
 
-  async function vista(trabajadorId: string, requisitos: readonly RequisitoContratista[]): Promise<DocumentosContratista> {
+  async function vista(trabajadorId: string, requisitos: readonly ReglaRequisito[]): Promise<DocumentosContratista> {
     const [registros, archivos] = await Promise.all([contratistas.listRequisitos(trabajadorId), contratistas.listArchivos(trabajadorId)]);
     const porRequisito = new Map(registros.map((r) => [r.requisito, r]));
-    return { requisitos: requisitos.map((r) => aRequisitoEstado(r, porRequisito.get(r), archivos)) };
+    return { requisitos: requisitos.map((r) => aRequisitoEstado(r, porRequisito.get(r.requisito), archivos)) };
   }
 
   async function registroDe(trabajadorId: string, requisito: RequisitoContratista) {
@@ -190,7 +220,8 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
     },
 
     async subir(sesion, valor, archivo, query) {
-      const requisito = await requisitoDelPrograma(sesion, valor);
+      const regla = await requisitoDelPrograma(sesion, valor);
+      const { requisito } = regla;
       const { contenido } = archivo;
       if (contenido.byteLength === 0) throw errores.archivoVacio();
       if (contenido.byteLength > REGLAS_DOCUMENTOS.maxBytes) throw errores.archivoDemasiadoGrande();
@@ -202,7 +233,7 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
       const registro = await registroDe(sesion.trabajadorId, requisito);
       if (registro?.estado === 'aprobado') throw errores.requisitoAprobado();
       const momento = ahora();
-      const datos = validarSubida(requisito, query, fechaBogota(momento));
+      const datos = validarSubida(regla, query, fechaBogota(momento));
 
       const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
       const path = `${sesion.empresaId}/${sesion.trabajadorId}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
@@ -220,7 +251,7 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
       });
 
       const archivos = await contratistas.listArchivos(sesion.trabajadorId);
-      const estado = estadoTrasSubir(requisito, archivos);
+      const estado = estadoTrasSubir(regla, archivos);
       const iso = momento.toISOString();
       // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión.
       await contratistas.guardarRequisito(
@@ -245,7 +276,9 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
     },
 
     async noPosee(sesion, valor, motivo) {
-      const requisito = await requisitoDelPrograma(sesion, valor);
+      const regla = await requisitoDelPrograma(sesion, valor);
+      if (!regla.permiteNoPosee) throw errores.noPoseeNoPermitido();
+      const { requisito } = regla;
       const registro = await registroDe(sesion.trabajadorId, requisito);
       if (registro?.estado === 'aprobado') throw errores.requisitoAprobado();
       const iso = ahora().toISOString();

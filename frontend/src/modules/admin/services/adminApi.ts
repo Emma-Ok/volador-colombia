@@ -7,6 +7,11 @@ import type {
   EvaluacionContenido,
   PreguntaPayload,
   ResumenCambios,
+  ActividadCambios,
+  AgregarActividadPayload,
+  Audiencia,
+  FormatoAyudas,
+  ProgramaContenido,
   SubidaVideo,
   VideoCambios,
   VideoManualPayload,
@@ -28,6 +33,8 @@ import {
   isEvaluacionContenido,
   isImportacionResultado,
   isResumenCambios,
+  isFormatoAyudas,
+  isProgramaContenido,
   isSubidaVideo,
   isVideosContenido,
   isVistaPrevia,
@@ -189,3 +196,24 @@ export function subirAStream(uploadUrl: string, archivo: File, onProgreso: (porc
     xhr.send(datos);
   });
 }
+
+// ── Gestor de contenido: programas ──────────────────────────────────────────────────────────────────────────
+
+export const programasApi = {
+  crearBorrador: (a: Audiencia): Promise<AdminResult<ProgramaContenido>> =>
+    send(API_ADMIN.programaBorrador(a), json('POST', {}), isProgramaContenido),
+  descartar: (a: Audiencia): Promise<AdminResult<ProgramaContenido>> => send(API_ADMIN.programaBorrador(a), borrar, isProgramaContenido),
+  agregar: (a: Audiencia, payload: AgregarActividadPayload): Promise<AdminResult<ProgramaContenido>> =>
+    send(API_ADMIN.programaActividades(a), json('POST', payload), isProgramaContenido),
+  editar: (a: Audiencia, actividadId: string, cambios: ActividadCambios): Promise<AdminResult<ProgramaContenido>> =>
+    send(API_ADMIN.programaActividad(a, actividadId), json('PATCH', cambios), isProgramaContenido),
+  quitar: (a: Audiencia, actividadId: string): Promise<AdminResult<ProgramaContenido>> =>
+    send(API_ADMIN.programaActividad(a, actividadId), borrar, isProgramaContenido),
+  mover: (a: Audiencia, actividadId: string, direccion: 'subir' | 'bajar'): Promise<AdminResult<ProgramaContenido>> =>
+    send(API_ADMIN.programaActividadMover(a, actividadId), json('POST', { direccion }), isProgramaContenido),
+  resumen: (a: Audiencia): Promise<AdminResult<ResumenCambios>> => send(API_ADMIN.programaResumen(a), { method: 'GET' }, isResumenCambios),
+  publicar: (a: Audiencia): Promise<AdminResult<ProgramaContenido>> =>
+    send(API_ADMIN.programaPublicar(a), json('POST', {}), isProgramaContenido),
+  ayudas: (formatoId: string, ayudas: readonly { readonly campoId: string; readonly ayuda: string }[]): Promise<AdminResult<FormatoAyudas>> =>
+    send(API_ADMIN.formatoAyudas(formatoId), json('PATCH', { ayudas }), isFormatoAyudas),
+};

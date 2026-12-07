@@ -48,7 +48,7 @@ const fechaLocal = (fecha: string) => fecha.split('-').reverse().join('/');
  */
 export function DocumentoPanel({ actividad, documentos, texts, loginHref, onCambio, accion }: DocumentoPanelProps) {
   const [docs, setDocs] = useState(documentos);
-  const requisitos = requisitosDeActividad(actividad.config.requisito);
+  const requisitos = requisitosDeActividad(actividad.config);
   const varios = requisitos.length > 1;
 
   const aplicar = (result: ApiResult<DocumentosContratista>, exito: string): string | null => {
@@ -151,7 +151,7 @@ function RequisitoCard({ estado, titulo, texts, aplicar }: RequisitoCardProps) {
         </>
       )}
 
-      {editable && estado.estado !== 'no_posee' && <NoPoseeForm requisito={requisito} texts={texts} aplicar={aplicar} />}
+      {editable && estado.permiteNoPosee && estado.estado !== 'no_posee' && <NoPoseeForm requisito={requisito} texts={texts} aplicar={aplicar} />}
     </section>
   );
 }

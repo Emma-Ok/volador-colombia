@@ -77,7 +77,8 @@ export interface ContenidoService {
 /** Máximo de caracteres del antes/después en `audit_log` (la auditoría no guarda evaluaciones enteras). */
 const MAX_DETALLE = 4000;
 
-function json(valor: unknown): string {
+/** Antes/después para `audit_log.detalle` (texto JSON acotado). */
+export function json(valor: unknown): string {
   const texto = JSON.stringify(valor);
   return texto.length > MAX_DETALLE ? `${texto.slice(0, MAX_DETALLE)}…` : texto;
 }
@@ -97,6 +98,14 @@ export const erroresContenido = {
   videoNoListo: () => new AppError(409, 'video_no_listo', 'El video aún no está listo: espera a que Stream termine de procesarlo.'),
   duracionRequerida: () =>
     new AppError(400, 'duracion_requerida', 'Sin Stream configurado, escribe la duración del video en segundos.'),
+  actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no está en el borrador.'),
+  actividadDependida: () =>
+    new AppError(409, 'actividad_dependida', 'Otra actividad depende de esta: quita o cambia primero esa actividad.'),
+  actividadDuplicada: () => new AppError(409, 'actividad_duplicada', 'Esa actividad ya está en el programa.'),
+  origenNoEncontrado: () => new AppError(404, 'origen_no_encontrado', 'Ese formato o requisito no existe en la empresa.'),
+  requisitoNoAplica: () => new AppError(409, 'requisito_no_aplica', 'Los requisitos de documentos son solo del programa de contratistas.'),
+  cambiosNoAplican: (detalle: string) => new AppError(400, 'cambios_no_aplican', detalle),
+  formatoNoEncontrado: () => new AppError(404, 'formato_no_encontrado', 'Este formato no existe en la empresa.'),
 };
 
 function aVideoAdmin(v: VideoRegistro, cursosConVideo: readonly { readonly id: string; readonly videoId: string | null }[]): VideoAdmin {

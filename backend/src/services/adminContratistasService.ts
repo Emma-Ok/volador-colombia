@@ -2,7 +2,9 @@ import {
   API_ADMIN,
   REGLAS_ADMIN,
   REGLAS_CONTRATISTAS,
+  reglasDeActividad,
   requisitosDeActividad,
+  type ReglaRequisito,
   tieneDatosSensibles,
   type Actividad,
   type AlertaVencimiento,
@@ -42,7 +44,7 @@ import type {
 } from '../repositories/types.ts';
 import { igualesHex } from './adminService.ts';
 import { diasEntre, fechaBogota, type CertificadoService, type PdfCertificado } from './certificadoService.ts';
-import { aRequisitoEstado } from './contratistasService.ts';
+import { aRequisitoEstado, reglaPorDefecto } from './contratistasService.ts';
 import { escaparHtml, type CorreoService } from './correoService.ts';
 import { actividadDeEvaluacion, actividadesEnOrden, type Persona, type ProgramaService } from './programaService.ts';
 
@@ -212,6 +214,8 @@ interface Contexto {
   readonly cursoId: string | null;
   readonly evaluacionActividadId: string | null;
   readonly requisitos: readonly RequisitoContratista[];
+  /** Reglas de cada requisito según la versión (dosis, vigencia, "No poseo"). */
+  readonly reglas: ReadonlyMap<RequisitoContratista, ReglaRequisito>;
   readonly formatoActividades: readonly Extract<Actividad, { tipo: 'formato' }>[];
   /** Formatos digitales que exige el certificado de ingreso (todos los del programa). */
   readonly formatosRequeridos: readonly { readonly formatoId: string; readonly codigo: string }[];
@@ -240,7 +244,10 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
       actividades,
       cursoId: evaluacionDelPrograma?.cursoId ?? null,
       evaluacionActividadId: evaluacionDelPrograma?.id ?? null,
-      requisitos: actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config.requisito) : [])),
+      requisitos: actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config) : [])),
+      reglas: new Map(
+        actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : [])).map((r) => [r.requisito, r] as const),
+      ),
       formatoActividades: actividades.filter((a): a is Extract<Actividad, { tipo: 'formato' }> => a.tipo === 'formato'),
       formatosRequeridos: actividades.flatMap((a) =>
         a.tipo === 'formato' && a.formatoId ? [{ formatoId: a.formatoId, codigo: a.codigo ?? a.titulo }] : [],
@@ -316,7 +323,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
       requisitos: requisitos.map((r): RequisitoAdmin => {
         const registro = porRequisito.get(r);
         return {
-          ...aRequisitoEstado(r, registro, archivos),
+          ...aRequisitoEstado(ctx?.reglas.get(r) ?? reglaPorDefecto(r), registro, archivos),
           // El panel ve el motivo aunque el contratista ya haya vuelto a subir (historial).
           rechazoMotivo: registro?.rechazoMotivo ?? null,
           novedadAt: registro?.novedadAt ?? null,

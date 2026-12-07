@@ -42,6 +42,8 @@ export const errores = {
   videoNoConfigurado: () => new AppError(409, 'video_no_configurado', 'El video de esta capacitación aún no está publicado.'),
   // Documentos del contratista (0013)
   requisitoNoEncontrado: () => new AppError(404, 'requisito_no_encontrado', 'Este documento no hace parte de tu ingreso.'),
+  noPoseeNoPermitido: () =>
+    new AppError(409, 'no_posee_no_permitido', 'Este documento es obligatorio: no se puede declarar "No poseo".'),
   requisitoAprobado: () =>
     new AppError(409, 'requisito_aprobado', 'Este documento ya fue aprobado por el responsable SST.'),
   archivoVacio: () => new AppError(400, 'archivo_vacio', 'El archivo está vacío.'),
