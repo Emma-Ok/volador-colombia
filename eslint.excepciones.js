@@ -9,7 +9,6 @@ export const EXCEPCIONES = {
   'frontend/src/modules/admin/components/TrabajadorForm.tsx': { 'max-lines-per-function': 169, 'complexity': 18 },
   'frontend/src/modules/admin/components/VideosPanel.tsx': { 'max-lines-per-function': 237 },
   'frontend/src/modules/sst/components/capacitacion/PeligrosWizard.tsx': { 'max-lines': 456, 'max-lines-per-function': 175, 'complexity': 26, 'no-nested-ternary': 'off' },
-  'frontend/src/modules/sst/components/programa/FirmaCanvas.tsx': { 'max-lines-per-function': 155 },
   'frontend/src/modules/sst/components/programa/ModuloPanel.tsx': { 'max-lines-per-function': 181, 'complexity': 19, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/services/useVideoProgress.ts': { 'max-lines-per-function': 184, 'complexity': 15 },
 };
