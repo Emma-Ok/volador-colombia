@@ -27,8 +27,6 @@ import { escribirCsv } from '../lib/csv.ts';
 import { errores } from '../lib/errors.ts';
 import type {
   AdminSesionActiva,
-  Certificado,
-  CertificadosRepository,
   ContratistaBase,
   ContratistasRepository,
   EmpresasContratistasRepository,
@@ -39,10 +37,12 @@ import type {
   RequisitoRegistro,
   AuditoriaRepository,
 } from '../puertos/index.ts';
+import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import { igualesHex } from './adminService.ts';
-import { diasEntre, fechaBogota, type CertificadoService, type PdfCertificado } from './certificadoService.ts';
+import type { CertificadoService, PdfCertificado } from '../aplicacion/certificados.ts';
+import { diasEntre, fechaBogota } from '../dominio/certificados.ts';
 import { aRequisitoEstado, reglaPorDefecto } from './contratistasService.ts';
 import { escaparHtml, type CorreoService } from './correoService.ts';
 import { actividadDeEvaluacion, actividadesEnOrden, type Persona, type ProgramaService } from './programaService.ts';

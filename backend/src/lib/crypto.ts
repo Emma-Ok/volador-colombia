@@ -24,3 +24,7 @@ export async function hmacSha256Hex(clave: string, value: string): Promise<strin
   const firma = await crypto.subtle.sign('HMAC', llave, new TextEncoder().encode(value));
   return Array.from(new Uint8Array(firma), (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+export function bytesSeguros(n: number): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(n));
+}

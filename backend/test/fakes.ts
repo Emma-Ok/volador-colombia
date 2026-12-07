@@ -14,8 +14,6 @@ import type {
   AdminCuenta,
   ProgramaEmpresa,
   RegistroActividad,
-  Certificado,
-  EmpresaCertificado,
   VideoRegistro,
   EmpresaContratista,
   EntradaAuditoria,
@@ -26,9 +24,9 @@ import type {
   RespuestaFormato,
   Repositories,
   TipoEventoOtp,
-  TrabajadorCertificado,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { Certificado, EmpresaCertificado, TrabajadorCertificado } from '../src/puertos/certificados.ts';
 import type {
   ConfigEvaluacion,
   EvaluacionVersion,

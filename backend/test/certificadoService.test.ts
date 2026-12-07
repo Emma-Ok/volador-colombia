@@ -7,8 +7,8 @@ import {
   fechaBogota,
   generarCodigoCertificado,
   urlVerificacion,
-} from '../src/services/certificadoService.ts';
-import { fechaDDMMAAAA, formatearCedula } from '../src/services/certificadoPdf.ts';
+} from '../src/dominio/certificados.ts';
+import { fechaDDMMAAAA, formatearCedula } from '../src/aplicacion/certificadoPdf.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   CONFIG_PRUEBAS,

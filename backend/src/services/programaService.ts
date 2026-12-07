@@ -19,8 +19,6 @@ import {
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
-  Certificado,
-  CertificadosRepository,
   ContratistasRepository,
   FormatosRepository,
   PeligrosRepository,
@@ -29,9 +27,10 @@ import type {
   RegistroActividad,
   RequisitoRegistro,
 } from '../puertos/index.ts';
+import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { ProgresoRepository } from '../puertos/cursos.ts';
-import type { CertificadoService } from './certificadoService.ts';
+import type { CertificadoService } from '../aplicacion/certificados.ts';
 
 // ── Lógica pura (sin E/S): el servidor decide el estado de cada actividad ────────────────────────────────────
 

@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import qrcode from 'qrcode-generator';
-import type { DatosCertificado } from '../puertos/index.ts';
+import type { DatosCertificado } from '../puertos/certificados.ts';
 
 /**
  * PDF del certificado con pdf-lib (JS puro: funciona en Workers, sin Puppeteer ni APIs de Node).

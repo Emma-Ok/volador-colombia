@@ -2,7 +2,7 @@ import type { CertificadoPublico, ContratistaDetalle, ContratistasAdmin, EnlaceF
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { combinarSemaforos, requisitoCumple } from '../src/services/adminContratistasService.ts';
-import { venceTras } from '../src/services/certificadoService.ts';
+import { venceTras } from '../src/dominio/certificados.ts';
 import type { CorreoService, MensajeCorreo } from '../src/services/correoService.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import type { RequisitoRegistro } from '../src/puertos/index.ts';

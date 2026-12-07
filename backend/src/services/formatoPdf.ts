@@ -1,13 +1,7 @@
-import {
-  camposConValor,
-  textoValor,
-  type CampoFormato,
-  type DatosFormato,
-  type EsquemaFormato,
-} from '@volador/shared';
+import { camposConValor, textoValor, type CampoFormato, type DatosFormato, type EsquemaFormato } from '@volador/shared';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import { LOGO_FORMATOS_PNG_BASE64 } from '../assets/logoFormatos.ts';
-import { fechaDDMMAAAA, formatearCedula } from './certificadoPdf.ts';
+import { fechaDDMMAAAA, formatearCedula } from '../aplicacion/certificadoPdf.ts';
 
 /**
  * PDF de un formato diligenciado (pdf-lib, JS puro para Workers). A4 vertical con el encabezado oficial en cada

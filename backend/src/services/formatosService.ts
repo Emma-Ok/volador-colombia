@@ -28,7 +28,7 @@ import type {
   RespuestaFormato,
 } from '../puertos/index.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
-import { fechaBogota } from './certificadoService.ts';
+import { fechaBogota } from '../dominio/certificados.ts';
 import { enmascararIp, generarPdfFormato } from './formatoPdf.ts';
 import type { ProgramaService } from './programaService.ts';
 

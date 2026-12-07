@@ -1,0 +1,112 @@
+
+/** Datos de la empresa que van en el certificado. */
+export interface EmpresaCertificado {
+  readonly id: string;
+  readonly nombre: string;
+  readonly nit: string | null;
+  readonly responsableSst: string | null;
+  readonly representanteLegal: string | null;
+  readonly logoUrl: string | null;
+  readonly firmaSstUrl: string | null;
+  readonly firmaRepresentanteUrl: string | null;
+}
+
+export interface TrabajadorCertificado {
+  readonly id: string;
+  readonly empresaId: string;
+  readonly nombre: string;
+  readonly cedula: string;
+  readonly cargo: string | null;
+  readonly tipo: string | null;
+  /** `aaaa-mm-dd` o `null`. Nunca entra al snapshot del certificado ni a las exportaciones. */
+  readonly fechaExpedicion: string | null;
+}
+
+/**
+ * Snapshot inmutable guardado en `certificados.datos` al emitir: lo que se certificó, aunque después cambien la
+ * empresa, el trabajador o el curso. Claves en snake_case, tal como quedan en el jsonb.
+ */
+export interface DatosCertificado {
+  readonly empresa: string;
+  readonly nit: string | null;
+  readonly nombre: string;
+  readonly cedula: string;
+  readonly cargo: string | null;
+  readonly tipo: string | null;
+  readonly curso: string;
+  readonly puntaje: number;
+  readonly total: number;
+  /** Fecha de emisión en America/Bogota, `aaaa-mm-dd`. */
+  readonly fecha: string;
+  readonly responsable_sst: string | null;
+  readonly representante_legal: string | null;
+  /** Cambia el texto del certificado ("y participó en la identificación de peligros…"). */
+  readonly requiere_peligros: boolean;
+  /** Certificado de ingreso de contratistas (0014): cambia el título y el texto del PDF. */
+  readonly clase?: 'ingreso_contratista' | undefined;
+  readonly empresa_contratista?: string | null | undefined;
+  readonly nit_contratista?: string | null | undefined;
+  /** Último día de vigencia (`aaaa-mm-dd`). */
+  readonly vence_el?: string | null | undefined;
+  /** Versiones con las que se completó (0016): del programa y de su evaluación. */
+  readonly programa_version?: number | undefined;
+  readonly evaluacion_version?: number | null | undefined;
+}
+
+export interface Certificado {
+  readonly id: string;
+  readonly codigo: string;
+  readonly trabajadorId: string;
+  readonly cursoId: string;
+  /** Programa completado (`null` en los certificados por curso anteriores a la unificación). */
+  readonly programaId: string | null;
+  readonly intentoId: string;
+  readonly emitidoAt: string;
+  /** Último día de vigencia (certificado de ingreso de contratistas); `null` = sin vencimiento. */
+  readonly venceEl: string | null;
+  readonly pdfPath: string | null;
+  readonly datos: DatosCertificado;
+  readonly revocado: boolean;
+  readonly revocadoAt: string | null;
+  readonly revocadoMotivo: string | null;
+  /** Archivado al renovarlo (certificado de ingreso vencido o revocado); `null` = el actual. */
+  readonly archivadoAt: string | null;
+}
+
+export interface NuevoCertificado {
+  readonly codigo: string;
+  readonly trabajadorId: string;
+  readonly cursoId: string;
+  readonly programaId: string;
+  readonly intentoId: string;
+  readonly emitidoAt: string;
+  readonly venceEl?: string | null;
+  readonly datos: DatosCertificado;
+}
+
+/** Resultado de insertar un certificado (las restricciones únicas resuelven la idempotencia y las colisiones). */
+export type CreacionCertificado =
+  | { readonly kind: 'creado'; readonly certificado: Certificado }
+  /** Ya había uno para el trabajador y el programa (emisión concurrente). */
+  | { readonly kind: 'ya_existe' }
+  /** El código aleatorio ya estaba en uso: generar otro. */
+  | { readonly kind: 'codigo_repetido' };
+
+export interface CertificadosRepository {
+  /** Certificado actual del programa (uno no archivado por trabajador y programa). */
+  findByTrabajadorPrograma(trabajadorId: string, programaId: string): Promise<Certificado | null>;
+  findByCodigo(codigo: string): Promise<Certificado | null>;
+  crear(certificado: NuevoCertificado): Promise<CreacionCertificado>;
+  setPdfPath(id: string, pdfPath: string): Promise<void>;
+  /** Revoca si no estaba revocado. `false` si ya lo estaba (o lo revocó otra petición a la vez). */
+  revocar(id: string, revocadoAt: string, motivo: string): Promise<boolean>;
+  /** Archiva (renovación). `false` si ya estaba archivado (o lo archivó otra petición a la vez). */
+  archivar(id: string, archivadoAt: string): Promise<boolean>;
+}
+
+/** Bucket privado `certificados` de Storage. */
+export interface ArchivosRepository {
+  subirPdf(path: string, contenido: Uint8Array): Promise<void>;
+  /** `null` si el archivo no existe. */
+  descargarPdf(path: string): Promise<Uint8Array | null>;
+}

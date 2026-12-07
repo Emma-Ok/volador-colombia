@@ -8,7 +8,7 @@ import type {
   SesionesRepository,
   TrabajadoresRepository,
 } from '../puertos/acceso.ts';
-import { enmascararCedula } from '../services/certificadoService.ts';
+import { enmascararCedula } from '../dominio/certificados.ts';
 
 export interface AuthServiceDeps {
   readonly empresas: EmpresasRepository;

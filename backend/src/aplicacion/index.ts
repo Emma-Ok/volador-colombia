@@ -10,7 +10,7 @@ import {
 } from '../services/contenidoProgramasService.ts';
 import { createContenidoService, type ContenidoService } from '../services/contenidoService.ts';
 import { createAuthService, type AuthService } from './acceso.ts';
-import { createCertificadoService, type CertificadoService } from '../services/certificadoService.ts';
+import { createCertificadoService, type CertificadoService } from './certificados.ts';
 import { createContratistasService, type ContratistasService } from '../services/contratistasService.ts';
 import { createCursosService, type CursosService, type VideoProveedor } from './cursos.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacion.ts';

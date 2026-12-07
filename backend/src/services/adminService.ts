@@ -37,7 +37,6 @@ import { qrSvg } from '../lib/qr.ts';
 import type {
   AdminSesionActiva,
   AuditoriaRepository,
-  Certificado,
   ConsultasAdminRepository,
   FormatosRepository,
   DatosTrabajador,
@@ -50,13 +49,13 @@ import type {
   ProgramaEmpresa,
   ProgramasRepository,
   RegistroActividad,
-  TrabajadorCertificado,
 } from '../puertos/index.ts';
+import type { Certificado, TrabajadorCertificado } from '../puertos/certificados.ts';
 import type { EvaluacionVersion, EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/cursos.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
-import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
-import { enmascararCedula, fechaBogota } from './certificadoService.ts';
+import type { CertificadoService, PdfCertificado } from '../aplicacion/certificados.ts';
+import { enmascararCedula, fechaBogota } from '../dominio/certificados.ts';
 import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
 import { base64ABytes } from './formatoPdf.ts';
 import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
