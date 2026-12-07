@@ -45,9 +45,40 @@ const ProgramaRowSchema = z.object({
 });
 type ActividadRow = z.infer<typeof ProgramaRowSchema>['secciones'][number]['actividades'][number];
 
+type Config = ActividadRow['config'];
+
+/** Campos propios de cada tipo de actividad (`config` en camelCase y las FK que usa); los valida `ActividadSchema`. */
+const CAMPOS_POR_TIPO: Readonly<Partial<Record<string, (row: ActividadRow, c: Config) => object>>> = {
+  formato: (row, c) => ({
+    config: {
+      archivoUrl: c['archivo_url'],
+      formato: c['formato'],
+      peso: c['peso'],
+      requiereFirma: c['requiere_firma'] ?? false,
+      modalidad: c['modalidad'] ?? null,
+      duracion: c['duracion'] ?? null,
+      nombreArchivo: c['nombre_archivo'] ?? null,
+    },
+    formatoId: row.formato_id,
+  }),
+  asistencia: (_row, c) => ({ config: { actividadOrigenId: c['actividad_origen_id'] } }),
+  enlace: (_row, c) => ({ config: { url: c['url'] } }),
+  modulo: (row, c) => ({ cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }),
+  documento: (_row, c) => ({
+    config: {
+      requisito: c['requisito'],
+      vigenciaDias: c['vigencia_dias'] ?? null,
+      permiteNoPosee: c['permite_no_posee'] ?? true,
+      dosis: c['dosis'] ?? null,
+    },
+  }),
+};
+
+/** Video, evaluación y peligros: solo su curso. */
+const conCurso = (row: ActividadRow) => ({ cursoId: row.curso_id });
+
 /** `config` (jsonb en snake_case) → contrato de `shared` (camelCase), validado por tipo. */
 function toActividad(row: ActividadRow): Actividad {
-  const c = row.config;
   const base = {
     id: row.id,
     seccionId: row.seccion_id,
@@ -59,38 +90,8 @@ function toActividad(row: ActividadRow): Actividad {
     dependeDe: row.depende_de,
     tipo: row.tipo,
   };
-  const candidata =
-    row.tipo === 'formato'
-      ? {
-          ...base,
-          config: {
-            archivoUrl: c['archivo_url'],
-            formato: c['formato'],
-            peso: c['peso'],
-            requiereFirma: c['requiere_firma'] ?? false,
-            modalidad: c['modalidad'] ?? null,
-            duracion: c['duracion'] ?? null,
-            nombreArchivo: c['nombre_archivo'] ?? null,
-          },
-          formatoId: row.formato_id,
-        }
-      : row.tipo === 'asistencia'
-        ? { ...base, config: { actividadOrigenId: c['actividad_origen_id'] } }
-        : row.tipo === 'enlace'
-          ? { ...base, config: { url: c['url'] } }
-          : row.tipo === 'modulo'
-            ? { ...base, cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }
-            : row.tipo === 'documento'
-              ? {
-                  ...base,
-                  config: {
-                    requisito: c['requisito'],
-                    vigenciaDias: c['vigencia_dias'] ?? null,
-                    permiteNoPosee: c['permite_no_posee'] ?? true,
-                    dosis: c['dosis'] ?? null,
-                  },
-                }
-              : { ...base, cursoId: row.curso_id };
+  const campos = CAMPOS_POR_TIPO[row.tipo] ?? conCurso;
+  const candidata = { ...base, ...campos(row, row.config) };
   const actividad = ActividadSchema.safeParse(candidata);
   if (!actividad.success) {
     console.error(`[db] actividad ${row.id}: configuración inválida`, actividad.error.issues[0]);
@@ -156,7 +157,8 @@ export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
 
 const AUDIENCIA_ROW = z.object({ trabajador_id: z.string(), programa_id: z.string() });
 
-export function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
+/** ProgramasRepository: findActivoDeEmpresa, findPorId, findInscripcion, inscribir, listInscripciones. */
+function programasRepositoryGrupo1(db: Db): Pick<ProgramasRepository, 'findActivoDeEmpresa' | 'findPorId' | 'findInscripcion' | 'inscribir' | 'listInscripciones'> {
   return {
     async findActivoDeEmpresa(empresaId, audiencia) {
       const { data, error } = await db
@@ -219,6 +221,12 @@ export function programasRepository(db: Db, ahora: () => Date = () => new Date()
       });
       return filas.map((f) => ({ trabajadorId: f.trabajador_id, programaId: f.programa_id }));
     },
+  };
+}
+
+/** ProgramasRepository: listProgresoDeClaves, listProgreso, guardarProgreso. */
+function programasRepositoryGrupo2(db: Db, ahora: () => Date): Pick<ProgramasRepository, 'listProgresoDeClaves' | 'listProgreso' | 'guardarProgreso'> {
+  return {
     async listProgresoDeClaves(claves) {
       const registros: (RegistroActividad & { clave: string })[] = [];
       const Fila = RegistroActividadRowSchema.extend({ actividades: z.object({ clave: z.string() }) });
@@ -268,4 +276,8 @@ export function programasRepository(db: Db, ahora: () => Date = () => new Date()
       if (error) fallo('programas.guardarProgreso', error);
     },
   };
+}
+
+export function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
+  return { ...programasRepositoryGrupo1(db), ...programasRepositoryGrupo2(db, ahora) };
 }

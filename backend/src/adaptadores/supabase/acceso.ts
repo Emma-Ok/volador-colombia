@@ -93,7 +93,8 @@ export function empresasRepository(db: Db): EmpresasRepository {
   };
 }
 
-export function trabajadoresRepository(db: Db): TrabajadoresRepository {
+/** TrabajadoresRepository: findByEmpresaYCedula, findParaCertificado, findDeEmpresa, crear, actualizar. */
+function trabajadoresRepositoryGrupo1(db: Db): Pick<TrabajadoresRepository, 'findByEmpresaYCedula' | 'findParaCertificado' | 'findDeEmpresa' | 'crear' | 'actualizar'> {
   return {
     async findByEmpresaYCedula(empresaId, cedula) {
       const { data, error } = await db
@@ -155,6 +156,12 @@ export function trabajadoresRepository(db: Db): TrabajadoresRepository {
       if (error) fallo('trabajadores.actualizar', error);
       return data && toTrabajador(data);
     },
+  };
+}
+
+/** TrabajadoresRepository: listCedulas, upsertMuchos, idsSinFechaExpedicion, contarSinFechaExpedicion. */
+function trabajadoresRepositoryGrupo2(db: Db): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos' | 'idsSinFechaExpedicion' | 'contarSinFechaExpedicion'> {
+  return {
     async listCedulas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
         const { data, error } = await db
@@ -205,6 +212,10 @@ export function trabajadoresRepository(db: Db): TrabajadoresRepository {
       return count ?? 0;
     },
   };
+}
+
+export function trabajadoresRepository(db: Db): TrabajadoresRepository {
+  return { ...trabajadoresRepositoryGrupo1(db), ...trabajadoresRepositoryGrupo2(db) };
 }
 
 export function sesionesRepository(db: Db): SesionesRepository {

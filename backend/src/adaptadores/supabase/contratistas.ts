@@ -147,7 +147,8 @@ function columnasRequisito(c: CambioRequisito): TablesUpdate<'contratista_requis
   return fila;
 }
 
-export function contratistasRepository(db: Db): ContratistasRepository {
+/** ContratistasRepository: listRequisitos, listArchivos, findArchivo, guardarRequisito, crearArchivo, subirArchivo, descartarArchivo, descargarArchivo. */
+function contratistasRepositoryGrupo1(db: Db): Pick<ContratistasRepository, 'listRequisitos' | 'listArchivos' | 'findArchivo' | 'guardarRequisito' | 'crearArchivo' | 'subirArchivo' | 'descartarArchivo' | 'descargarArchivo'> {
   return {
     async listRequisitos(trabajadorId) {
       const { data, error } = await db.from('contratista_requisitos').select(REQUISITO_COLUMNAS).eq('trabajador_id', trabajadorId);
@@ -226,6 +227,12 @@ export function contratistasRepository(db: Db): ContratistasRepository {
     },
     // Lecturas de toda la empresa: paginadas (PostgREST corta cada respuesta en `max_rows`, 1000 por defecto) con
     // un orden total para que las páginas no se solapen.
+  };
+}
+
+/** ContratistasRepository: listContratistasEmpresa, listRequisitosEmpresa, listFormatosEnviados, listCertificadosContratistas. */
+function contratistasRepositoryGrupo2(db: Db): Pick<ContratistasRepository, 'listContratistasEmpresa' | 'listRequisitosEmpresa' | 'listFormatosEnviados' | 'listCertificadosContratistas'> {
+  return {
     async listContratistasEmpresa(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
         const { data, error } = await db
@@ -292,4 +299,8 @@ export function contratistasRepository(db: Db): ContratistasRepository {
       return filas.map(toCertificado);
     },
   };
+}
+
+export function contratistasRepository(db: Db): ContratistasRepository {
+  return { ...contratistasRepositoryGrupo1(db), ...contratistasRepositoryGrupo2(db) };
 }

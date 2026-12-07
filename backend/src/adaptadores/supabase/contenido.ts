@@ -48,22 +48,24 @@ function opcionesPregunta(p: PreguntaPayload) {
   return p.opciones.map((o) => ({ texto: o.texto, es_correcta: o.esCorrecta, grupo: p.tipo === 'grupos' ? (o.grupo ?? null) : null, fija: o.fija }));
 }
 
-export function contenidoRepository(db: Db): ContenidoRepository {
-  /** Ejecuta una operación que exige un borrador: `false` si ya no lo es. */
-  async function sobreBorrador(operacion: string, llamada: PromiseLike<{ error: PostgrestError | null }>): Promise<boolean> {
-    const { error } = await llamada;
-    if (error?.code === NO_ES_BORRADOR) return false;
-    if (error) fallo(operacion, error);
-    return true;
+/** Ejecuta una operación que exige un borrador: `false` si ya no lo es. */
+async function sobreBorrador(operacion: string, llamada: PromiseLike<{ error: PostgrestError | null }>): Promise<boolean> {
+  const { error } = await llamada;
+  if (error?.code === NO_ES_BORRADOR) return false;
+  if (error) fallo(operacion, error);
+  return true;
+}
+function idDe(operacion: string, data: unknown): string {
+  const id = z.uuid().safeParse(data);
+  if (!id.success) {
+    console.error(`[db] ${operacion}: no devolvió el borrador`);
+    throw errores.baseDeDatos();
   }
-  function idDe(operacion: string, data: unknown): string {
-    const id = z.uuid().safeParse(data);
-    if (!id.success) {
-      console.error(`[db] ${operacion}: no devolvió el borrador`);
-      throw errores.baseDeDatos();
-    }
-    return id.data;
-  }
+  return id.data;
+}
+
+/** ContenidoRepository: borradorEvaluacion, publicarEvaluacion, descartarEvaluacion, listVersionesEvaluacion, borradorPrograma, publicarPrograma, descartarPrograma, catalogoActividades. */
+function contenidoRepositoryGrupo1(db: Db): Pick<ContenidoRepository, 'borradorEvaluacion' | 'publicarEvaluacion' | 'descartarEvaluacion' | 'listVersionesEvaluacion' | 'borradorPrograma' | 'publicarPrograma' | 'descartarPrograma' | 'catalogoActividades'> {
   return {
     async borradorEvaluacion(cursoId, adminId) {
       const { data, error } = await db.rpc('contenido_borrador_evaluacion', { p_curso_id: cursoId, p_admin_id: adminId });
@@ -132,6 +134,12 @@ export function contenidoRepository(db: Db): ContenidoRepository {
         formatoId: r.formato_id,
       }));
     },
+  };
+}
+
+/** ContenidoRepository: editarActividad, moverActividad, agregarActividad, quitarActividad, guardarEsquemaFormato, actualizarConfigEvaluacion, crearPregunta. */
+function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'editarActividad' | 'moverActividad' | 'agregarActividad' | 'quitarActividad' | 'guardarEsquemaFormato' | 'actualizarConfigEvaluacion' | 'crearPregunta'> {
+  return {
     editarActividad(actividadId, d) {
       return sobreBorrador(
         'contenido.editarActividad',
@@ -206,6 +214,12 @@ export function contenidoRepository(db: Db): ContenidoRepository {
       if (error) fallo('contenido.crearPregunta', error);
       return idDe('contenido.crearPregunta', data);
     },
+  };
+}
+
+/** ContenidoRepository: reemplazarPregunta, eliminarPregunta, findVersionDePregunta, ordenarPreguntas, listVersionesPrograma. */
+function contenidoRepositoryGrupo3(db: Db): Pick<ContenidoRepository, 'reemplazarPregunta' | 'eliminarPregunta' | 'findVersionDePregunta' | 'ordenarPreguntas' | 'listVersionesPrograma'> {
+  return {
     reemplazarPregunta(versionId, cursoId, preguntaId, pregunta) {
       return sobreBorrador(
         'contenido.reemplazarPregunta',
@@ -254,4 +268,8 @@ export function contenidoRepository(db: Db): ContenidoRepository {
       );
     },
   };
+}
+
+export function contenidoRepository(db: Db): ContenidoRepository {
+  return { ...contenidoRepositoryGrupo1(db), ...contenidoRepositoryGrupo2(db), ...contenidoRepositoryGrupo3(db) };
 }

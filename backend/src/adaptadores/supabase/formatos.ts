@@ -112,23 +112,23 @@ function toRespuestaFormato(row: {
 
 const esLista = (v: ValorCampo): v is readonly string[] => Array.isArray(v);
 
+function valorJson(valor: ValorCampo): Json {
+  if (typeof valor === 'string' || typeof valor === 'number') return valor;
+  if (esLista(valor)) return [...valor];
+  return valor.cual === undefined ? { valor: valor.valor } : { valor: valor.valor, cual: valor.cual };
+}
+
 /** `DatosFormato` (strings, números, listas y {valor, cual}) → jsonb. */
 function datosJson(datos: DatosFormato): { [clave: string]: Json } {
   const salida: { [clave: string]: Json } = {};
   for (const [clave, valor] of Object.entries(datos)) {
-    salida[clave] =
-      typeof valor === 'string' || typeof valor === 'number'
-        ? valor
-        : esLista(valor)
-          ? [...valor]
-          : valor.cual === undefined
-            ? { valor: valor.valor }
-            : { valor: valor.valor, cual: valor.cual };
+    salida[clave] = valorJson(valor);
   }
   return salida;
 }
 
-export function formatosRepository(db: Db): FormatosRepository {
+/** FormatosRepository: findFormato, findFormatoPorCodigo, findRespuesta, listEnviados, crearRespuesta, findPerfilLaboral. */
+function formatosRepositoryGrupo1(db: Db): Pick<FormatosRepository, 'findFormato' | 'findFormatoPorCodigo' | 'findRespuesta' | 'listEnviados' | 'crearRespuesta' | 'findPerfilLaboral'> {
   return {
     async findFormato(id, empresaId) {
       const { data, error } = await db
@@ -198,6 +198,12 @@ export function formatosRepository(db: Db): FormatosRepository {
       if (error) fallo('formatos.findPerfilLaboral', error);
       return data ? toPerfilLaboral(data) : PERFIL_LABORAL_VACIO;
     },
+  };
+}
+
+/** FormatosRepository: completarPerfilLaboral, respuestasPorCodigo, listRespuestasDeFormato, listTrabajadoresConPerfil, subirArchivo, descargarArchivo. */
+function formatosRepositoryGrupo2(db: Db): Pick<FormatosRepository, 'completarPerfilLaboral' | 'respuestasPorCodigo' | 'listRespuestasDeFormato' | 'listTrabajadoresConPerfil' | 'subirArchivo' | 'descargarArchivo'> {
+  return {
     async completarPerfilLaboral(trabajadorId, datos) {
       // Una actualización por dato, cada una solo si la columna sigue vacía (nunca sobrescribe el perfil).
       for (const clave of Object.keys(COLUMNA_PERFIL) as (keyof PerfilLaboral)[]) {
@@ -264,4 +270,8 @@ export function formatosRepository(db: Db): FormatosRepository {
       return new Uint8Array(await data.arrayBuffer());
     },
   };
+}
+
+export function formatosRepository(db: Db): FormatosRepository {
+  return { ...formatosRepositoryGrupo1(db), ...formatosRepositoryGrupo2(db) };
 }

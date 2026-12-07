@@ -137,7 +137,8 @@ export function toVersionEvaluacion(raw: unknown): EvaluacionVersion {
   };
 }
 
-export function evaluacionRepository(db: Db): EvaluacionRepository {
+/** EvaluacionRepository: findVersion, findVersionPublicada, findAsignacion, asignar, listPreguntasActivas, findPreguntas, listIntentos. */
+function evaluacionRepositoryGrupo1(db: Db): Pick<EvaluacionRepository, 'findVersion' | 'findVersionPublicada' | 'findAsignacion' | 'asignar' | 'listPreguntasActivas' | 'findPreguntas' | 'listIntentos'> {
   return {
     async findVersion(versionId) {
       const { data, error } = await db.from('evaluacion_versiones').select(VERSION_EVALUACION_COLUMNAS).eq('id', versionId).maybeSingle();
@@ -206,6 +207,12 @@ export function evaluacionRepository(db: Db): EvaluacionRepository {
       if (error) fallo('evaluacion.listIntentos', error);
       return data.map(toIntento);
     },
+  };
+}
+
+/** EvaluacionRepository: listIntentosVigentes, findIntento, crearIntento, cerrarIntento, archivarIntentos. */
+function evaluacionRepositoryGrupo2(db: Db): Pick<EvaluacionRepository, 'listIntentosVigentes' | 'findIntento' | 'crearIntento' | 'cerrarIntento' | 'archivarIntentos'> {
+  return {
     async listIntentosVigentes(trabajadorId, cursoId) {
       const { data, error } = await db
         .from('intentos')
@@ -270,6 +277,12 @@ export function evaluacionRepository(db: Db): EvaluacionRepository {
         .eq('archivado', false);
       if (error) fallo('evaluacion.archivarIntentos', error);
     },
+  };
+}
+
+/** EvaluacionRepository: listRespuestasParaRevision. */
+function evaluacionRepositoryGrupo3(db: Db): Pick<EvaluacionRepository, 'listRespuestasParaRevision'> {
+  return {
     async listRespuestasParaRevision(trabajadorId, cursoId) {
       const ultimo = await db
         .from('intentos')
@@ -310,4 +323,8 @@ export function evaluacionRepository(db: Db): EvaluacionRepository {
         .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
     },
   };
+}
+
+export function evaluacionRepository(db: Db): EvaluacionRepository {
+  return { ...evaluacionRepositoryGrupo1(db), ...evaluacionRepositoryGrupo2(db), ...evaluacionRepositoryGrupo3(db) };
 }
