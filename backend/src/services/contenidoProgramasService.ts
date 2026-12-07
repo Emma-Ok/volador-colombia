@@ -23,13 +23,13 @@ import type {
   AuditoriaRepository,
   ContenidoRepository,
   EntradaAuditoria,
-  EvaluacionRepository,
   FormatoDefinicion,
   FormatosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
   VideosRepository,
 } from '../puertos/index.ts';
+import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
 import { erroresContenido, json } from './contenidoService.ts';
 import { actividadesEnOrden } from './programaService.ts';

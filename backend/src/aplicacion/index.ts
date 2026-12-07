@@ -13,7 +13,7 @@ import { createAuthService, type AuthService } from './acceso.ts';
 import { createCertificadoService, type CertificadoService } from '../services/certificadoService.ts';
 import { createContratistasService, type ContratistasService } from '../services/contratistasService.ts';
 import { createCursosService, type CursosService, type VideoProveedor } from './cursos.ts';
-import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from '../services/evaluacionService.ts';
+import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacion.ts';
 import {
   createFormatosService,
   crearNotificadorCorreo,

@@ -22,15 +22,14 @@ import type {
   Certificado,
   CertificadosRepository,
   ContratistasRepository,
-  EvaluacionRepository,
   FormatosRepository,
-  Intento,
   PeligrosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
   RegistroActividad,
   RequisitoRegistro,
 } from '../puertos/index.ts';
+import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { ProgresoRepository } from '../puertos/cursos.ts';
 import type { CertificadoService } from './certificadoService.ts';
 

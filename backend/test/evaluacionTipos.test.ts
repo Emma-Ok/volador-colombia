@@ -9,8 +9,8 @@ import {
   nota,
   preguntaValida,
   validarRespuesta,
-} from '../src/services/evaluacionService.ts';
-import type { PreguntaConOpciones } from '../src/puertos/index.ts';
+} from '../src/dominio/evaluacion.ts';
+import type { PreguntaConOpciones } from '../src/puertos/evaluacion.ts';
 import {
   ADMIN,
   CONFIG_PRUEBAS,

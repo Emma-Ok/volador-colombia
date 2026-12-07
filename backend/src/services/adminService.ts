@@ -43,18 +43,16 @@ import type {
   DatosTrabajador,
   EmpresasContratistasRepository,
   EntradaAuditoria,
-  EvaluacionVersion,
-  EvaluacionRepository,
   FilaCumplimiento,
   FilaImportacion,
   IdentificacionConTrabajador,
-  Intento,
   PeligrosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
   RegistroActividad,
   TrabajadorCertificado,
 } from '../puertos/index.ts';
+import type { EvaluacionVersion, EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/cursos.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';

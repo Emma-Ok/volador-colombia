@@ -23,15 +23,13 @@ import type {
   AuditoriaRepository,
   ContenidoRepository,
   EntradaAuditoria,
-  EvaluacionRepository,
-  EvaluacionVersion,
-  PreguntaConOpciones,
   ProgramasRepository,
   VideoRegistro,
   VideosRepository,
 } from '../puertos/index.ts';
+import type { EvaluacionRepository, EvaluacionVersion, PreguntaConOpciones } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository } from '../puertos/cursos.ts';
-import { aPreguntaPublica } from './evaluacionService.ts';
+import { aPreguntaPublica } from '../dominio/evaluacion.ts';
 import { actividadesEnOrden } from './programaService.ts';
 
 /**

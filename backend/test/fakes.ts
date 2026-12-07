@@ -15,25 +15,27 @@ import type {
   ProgramaEmpresa,
   RegistroActividad,
   Certificado,
-  ConfigEvaluacion,
   EmpresaCertificado,
-  EvaluacionVersion,
   VideoRegistro,
   EmpresaContratista,
   EntradaAuditoria,
   FilaCumplimiento,
   FormatoDefinicion,
   IdentificacionGuardada,
-  Intento,
   PeligroCatalogo,
-  PreguntaConOpciones,
-  RespuestaCalificada,
   RespuestaFormato,
   Repositories,
   TipoEventoOtp,
   TrabajadorCertificado,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type {
+  ConfigEvaluacion,
+  EvaluacionVersion,
+  Intento,
+  PreguntaConOpciones,
+  RespuestaCalificada,
+} from '../src/puertos/evaluacion.ts';
 import type { Curso, RegistroProgreso } from '../src/puertos/cursos.ts';
 import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';

@@ -9,7 +9,7 @@ import {
   pasosModulo,
   type FuentesLogros,
 } from '../src/services/programaService.ts';
-import type { Intento } from '../src/puertos/index.ts';
+import type { Intento } from '../src/puertos/evaluacion.ts';
 import {
   CATALOGO,
   CONFIG_PRUEBAS,
