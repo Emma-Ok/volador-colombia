@@ -14,7 +14,7 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 | 3 · Políticas de código | hecha | `4efe79f` (ESLint + 57 excepciones con tope); skills y CLAUDE.md: locales (ver notas) |
 | 4 · Backend hexagonal | hecha | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido, `a97751e` formatos, `3c7f10c` contratistas, `6d1a91c` admin + correo, `ad87d7a` pruebas |
 | 5 · Frontend | hecha | `547443c` CursoVideo, `568141f` regla de respuesta a shared, `395a3b7` EvaluacionWizard, `8b89815` DocumentoPanel, `3d13761` FormatoDigital, `0c79558` hoyBogota único, `c45e5a4` ProgramaShell, `5ebaeac` pasoActual a shared |
-| 6 · Cierre | pendiente | |
+| 6 · Cierre | en curso | `9b85e16` excepciones 61 → 51, `ca09a69` 51 → 39, ADR y reporte (ver abajo) |
 
 ## Pendientes y notas
 
@@ -51,3 +51,9 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
   de dev tiene 6) y la de celular (busca "Marcar como firmado"): ambas por los datos de dev, no por el refactor.
   Humo temporal (no commiteado) contra dev en celular y escritorio, 4/4: pasos del formato digital, errores,
   borrador restaurado, dock oculto a medias, drawer, sin scroll horizontal, atajo →, certificado bloqueado y módulo.
+
+- Fase 6: ADR en `docs/decisiones/ADR-arquitectura-hexagonal.md` (es el único archivo de esa carpeta que se
+  commitea; los demás son del usuario). Reporte en `docs/metricas/reporte-final.md` con las líneas de antes y
+  después (`lineas-antes.txt` / `lineas-despues.txt`). E2E en dev: la biblioteca falla de forma intermitente por la
+  hidratación lenta; contra preview pasa 16/16. Al retomar: seguir con `eslint.excepciones.js` (regenerar con el
+  script de excepciones o `ESLINT_SIN_EXCEPCIONES=1 pnpm exec eslint <archivo>`) y volver a generar el reporte.
