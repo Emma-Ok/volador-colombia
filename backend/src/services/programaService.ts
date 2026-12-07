@@ -28,10 +28,10 @@ import type {
   PeligrosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
-  ProgresoRepository,
   RegistroActividad,
   RequisitoRegistro,
 } from '../puertos/index.ts';
+import type { ProgresoRepository } from '../puertos/cursos.ts';
 import type { CertificadoService } from './certificadoService.ts';
 
 // ── Lógica pura (sin E/S): el servidor decide el estado de cada actividad ────────────────────────────────────

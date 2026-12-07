@@ -40,8 +40,6 @@ import type {
   Certificado,
   ConsultasAdminRepository,
   FormatosRepository,
-  Curso,
-  CursosRepository,
   DatosTrabajador,
   EmpresasContratistasRepository,
   EntradaAuditoria,
@@ -54,11 +52,10 @@ import type {
   PeligrosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
-  ProgresoRepository,
   RegistroActividad,
-  RegistroProgreso,
   TrabajadorCertificado,
 } from '../puertos/index.ts';
+import type { Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/cursos.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
 import { enmascararCedula, fechaBogota } from './certificadoService.ts';

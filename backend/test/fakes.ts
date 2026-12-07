@@ -16,7 +16,6 @@ import type {
   RegistroActividad,
   Certificado,
   ConfigEvaluacion,
-  Curso,
   EmpresaCertificado,
   EvaluacionVersion,
   VideoRegistro,
@@ -30,12 +29,12 @@ import type {
   PreguntaConOpciones,
   RespuestaCalificada,
   RespuestaFormato,
-  RegistroProgreso,
   Repositories,
   TipoEventoOtp,
   TrabajadorCertificado,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { Curso, RegistroProgreso } from '../src/puertos/cursos.ts';
 import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';

@@ -22,8 +22,6 @@ import type {
   AdminSesionActiva,
   AuditoriaRepository,
   ContenidoRepository,
-  Curso,
-  CursosRepository,
   EntradaAuditoria,
   EvaluacionRepository,
   EvaluacionVersion,
@@ -32,6 +30,7 @@ import type {
   VideoRegistro,
   VideosRepository,
 } from '../puertos/index.ts';
+import type { Curso, CursosRepository } from '../puertos/cursos.ts';
 import { aPreguntaPublica } from './evaluacionService.ts';
 import { actividadesEnOrden } from './programaService.ts';
 

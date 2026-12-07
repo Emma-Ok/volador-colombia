@@ -12,7 +12,7 @@ import { createContenidoService, type ContenidoService } from '../services/conte
 import { createAuthService, type AuthService } from './acceso.ts';
 import { createCertificadoService, type CertificadoService } from '../services/certificadoService.ts';
 import { createContratistasService, type ContratistasService } from '../services/contratistasService.ts';
-import { createCursosService, type CursosService, type VideoProveedor } from '../services/cursosService.ts';
+import { createCursosService, type CursosService, type VideoProveedor } from './cursos.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from '../services/evaluacionService.ts';
 import {
   createFormatosService,
@@ -22,7 +22,7 @@ import {
 } from '../services/formatosService.ts';
 import { createPeligrosService, type PeligrosService } from '../services/peligrosService.ts';
 import { createProgramaService, type ProgramaService } from '../services/programaService.ts';
-import { createProgresoService, type ProgresoService } from '../services/progresoService.ts';
+import { createProgresoService, type ProgresoService } from './progreso.ts';
 
 export interface Services {
   readonly auth: AuthService;

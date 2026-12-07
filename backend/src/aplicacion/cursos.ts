@@ -1,8 +1,10 @@
 import type { CursoDetalle, CursoResumen, SesionTrabajador } from '@volador/shared';
 import { errores } from '../lib/errors.ts';
-import type { CursosRepository } from '../puertos/index.ts';
-import type { ProgramaService } from './programaService.ts';
-import { toProgresoVideo, type ProgresoService } from './progresoService.ts';
+import type { CursosRepository } from '../puertos/cursos.ts';
+import type { ProgramaService } from '../services/programaService.ts';
+import type { ProgresoService } from './progreso.ts';
+import { toProgresoVideo } from '../dominio/progreso.ts';
+import { urlHlsStream } from '../dominio/cursos.ts';
 
 export interface CursosServiceDeps {
   readonly cursos: CursosRepository;
@@ -13,11 +15,6 @@ export interface CursosServiceDeps {
   readonly videoContratistas?: VideoProveedor | undefined;
   /** Código de cliente de Stream (`customer-…`): con él se entrega la URL HLS del video. */
   readonly streamCustomerCode?: string | undefined;
-}
-
-/** Manifiesto HLS público de un video de Stream (reproductor propio con hls.js o HLS nativo). */
-export function urlHlsStream(codigoCliente: string, streamId: string): string {
-  return `https://${codigoCliente}.cloudflarestream.com/${streamId}/manifest/video.m3u8`;
 }
 
 /** `VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`: el video de los contratistas se sirve desde Cloudflare Stream. */

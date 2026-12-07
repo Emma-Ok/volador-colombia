@@ -22,7 +22,6 @@ import type {
   AdminSesionActiva,
   AuditoriaRepository,
   ContenidoRepository,
-  CursosRepository,
   EntradaAuditoria,
   EvaluacionRepository,
   FormatoDefinicion,
@@ -31,6 +30,7 @@ import type {
   ProgramasRepository,
   VideosRepository,
 } from '../puertos/index.ts';
+import type { CursosRepository } from '../puertos/cursos.ts';
 import { erroresContenido, json } from './contenidoService.ts';
 import { actividadesEnOrden } from './programaService.ts';
 

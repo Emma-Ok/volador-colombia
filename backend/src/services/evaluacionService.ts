@@ -9,16 +9,14 @@ import type {
 import { ESCALA_DESEMPENO, type Desempeno, type ModoNota, type TipoPregunta } from '@volador/shared/reglas';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
-  Curso,
-  CursosRepository,
   EvaluacionRepository,
   EvaluacionVersion,
   Intento,
   PreguntaConOpciones,
-  ProgresoRepository,
   RespuestaCalificada,
   RespuestaElegida,
 } from '../puertos/index.ts';
+import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cursos.ts';
 import type { ProgramaService } from './programaService.ts';
 
 // ── Lógica pura (sin E/S): el servidor elige, baraja y califica ──────────────────────────────────────────────
