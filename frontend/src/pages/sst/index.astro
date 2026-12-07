@@ -4,7 +4,7 @@ import { accountMenu, navItems } from '@app/modules.config';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 import { sstManifest } from '@modules/sst/manifest';
-import { actividadHref, certificadoHref, ingresarHref, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
+import { actividadHref, certificadoHref, ingresarHref, inicioDeOtraAudiencia, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
 import { actividadesEnOrden } from '@modules/sst/lib/programa';
 import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
@@ -21,6 +21,8 @@ if (programa.kind === 'unauthenticated') {
   const empresa = normalizeCodigoEmpresa(Astro.url.searchParams.get('empresa')) || undefined;
   return Astro.redirect(ingresarHref({ empresa, next: capacitacionContent.routes.inicio }));
 }
+// Sesión de contratista: su recorrido es otro.
+if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('trabajador'));
 if (programa.kind === 'ok') {
   const { progreso } = programa.data;
   const primera = actividadesEnOrden(programa.data)[0];

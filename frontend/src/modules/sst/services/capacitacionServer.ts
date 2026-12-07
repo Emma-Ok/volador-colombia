@@ -9,6 +9,7 @@ import {
   ProgramaTrabajadorSchema,
   SesionTrabajadorSchema,
 } from '@volador/shared';
+import type { ApiRecorrido } from '@volador/shared/reglas';
 import { getFromApi, getPublicFromApi } from '@core/api/apiBinding';
 
 /**
@@ -19,6 +20,8 @@ export type ApiLoad<T> =
   | { readonly kind: 'ok'; readonly data: T }
   | { readonly kind: 'unauthenticated' }
   | { readonly kind: 'not-found' }
+  /** 403 `audiencia_no_permitida`: la sesión es de la otra audiencia (contratista en `/sst` o al revés). */
+  | { readonly kind: 'otra-audiencia' }
   | { readonly kind: 'unavailable' };
 
 async function load<S extends z.ZodType>(
@@ -36,6 +39,12 @@ async function load<S extends z.ZodType>(
   }
   if (response.status === 401) return { kind: 'unauthenticated' };
   if (response.status === 404) return { kind: 'not-found' };
+  if (response.status === 403) {
+    const cuerpo: unknown = await response.json().catch(() => null);
+    const code = typeof cuerpo === 'object' && cuerpo !== null && 'error' in cuerpo ? JSON.stringify(cuerpo.error) : '';
+    if (code.includes('"audiencia_no_permitida"')) return { kind: 'otra-audiencia' };
+    return { kind: 'unavailable' };
+  }
   if (!response.ok) return { kind: 'unavailable' };
   const parsed = schema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) {
@@ -48,19 +57,19 @@ async function load<S extends z.ZodType>(
 export const loadSesion = (request: Request) => load(API_SST.me, request, SesionTrabajadorSchema);
 
 /** Programa del trabajador (secciones, actividades, estado de cada una y progreso). */
-export const loadPrograma = (request: Request) => load(API_SST.programa, request, ProgramaTrabajadorSchema);
+export const loadPrograma = (request: Request, api: ApiRecorrido = API_SST) => load(api.programa, request, ProgramaTrabajadorSchema);
 
 /** Detalle del curso de una actividad de video (crea su registro de progreso en cero: ancla del heartbeat). */
-export const loadCurso = (request: Request, cursoId: string) =>
-  load(API_SST.curso(cursoId), request, CursoDetalleSchema);
+export const loadCurso = (request: Request, cursoId: string, api: ApiRecorrido = API_SST) =>
+  load(api.curso(cursoId), request, CursoDetalleSchema);
 
 /** Catálogo GTC 45 activo (identificación de peligros), cargado con la página: la isla no espera otra petición. */
-export const loadCatalogoPeligros = (request: Request) =>
-  load(API_SST.peligrosCatalogo, request, z.array(PeligroCatalogoSchema));
+export const loadCatalogoPeligros = (request: Request, api: ApiRecorrido = API_SST) =>
+  load(api.peligrosCatalogo, request, z.array(PeligroCatalogoSchema));
 
 /** Formato digital de la actividad (esquema, prellenado y respuesta enviada). */
-export const loadFormato = (request: Request, actividadId: string) =>
-  load(API_SST.formato(actividadId), request, FormatoTrabajadorSchema);
+export const loadFormato = (request: Request, actividadId: string, api: ApiRecorrido = API_SST) =>
+  load(api.formato(actividadId), request, FormatoTrabajadorSchema);
 
 /** Verificación pública: no reenvía la cookie del visitante. */
 export const loadCertificadoPublico = (request: Request, codigo: string) =>

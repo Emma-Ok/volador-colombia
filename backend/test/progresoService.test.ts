@@ -10,7 +10,7 @@ const CURSO_REGLAS = { duracionSeg: 100, porcentajeMinimo: 95 };
 const ESTADO_INICIAL = { segundosVistos: 0, maxPosicion: 0, completadoAt: null, updatedAt: T0 };
 const segDespues = (s: number) => new Date(Date.parse(T0) + s * 1000);
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 
 describe('calcularHeartbeat — casos válidos', () => {
   it('suma el delta y calcula el porcentaje', () => {

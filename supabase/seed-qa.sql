@@ -1,5 +1,5 @@
 -- Seed de la DEMO de QA (generado con `pnpm qa:demo sql > supabase/seed-qa.sql` desde supabase/seed.sql).
--- Empresa DEMO y 3 trabajadores ficticios; sin datos reales. Idempotente. Se aplica en la BD de QA después de
+-- Empresa DEMO, 3 trabajadores y 2 contratistas ficticios; sin datos reales. Idempotente. Se aplica en la BD de QA después de
 -- las migraciones (SQL Editor de Supabase). Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
 -- No editar a mano: cambia supabase/seed.sql o scripts/qa-demo.mjs y regenera.
 
@@ -37,7 +37,7 @@ cross join (
   values
     ('1000000001', 'Ana Demo Pérez', 'Auxiliar de obra', 'Trabajador', '2012-01-10'),
     ('1000000002', 'Bruno Demo Gómez', 'Oficial de construcción', 'Trabajador', '2014-05-20'),
-    ('1000000003', 'Carla Demo Ruiz', 'Electricista', 'Contratista', '2016-09-30')
+    ('1000000003', 'Carla Demo Ruiz', 'Electricista', 'Trabajador', '2016-09-30')
 ) as t (cedula, nombre, cargo, tipo, fecha_expedicion)
 on conflict (empresa_id, cedula) do update
   set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
@@ -274,7 +274,7 @@ begin
   end if;
 
   -- El programa anterior (12 actividades) queda inactivo: sus certificados y su avance se conservan.
-  update public.programas set activo = false where empresa_id = v_empresa and activo;
+  update public.programas set activo = false where empresa_id = v_empresa and activo and audiencia = 'trabajador';
 
   insert into public.programas (empresa_id, nombre, proyecto)
   values (v_empresa, 'Inducción SG-SST', 'Proyecto Demo')
@@ -382,3 +382,36 @@ set tipo_documento = 'Cedula ciudadanía', area = 'Gestión SST', sede = 'Quibd�
     relacion_laboral = 'Volador (empleado directo de Volador)', forma_vinculacion = 'Indefinido'
 from public.empresas e
 where e.id = t.empresa_id and e.codigo_acceso = 'DEMO' and t.cedula = '123456789' and t.tipo_documento is null;
+
+-- ── Contratistas (0012) ─────────────────────────────────────────────────────────────────────────────────────
+-- Programa propio ("Ingreso de contratistas"; sus actividades las agrega 0013), una empresa contratista y dos
+-- contratistas de prueba con fechas de expedición FICTICIAS: Julián (recorrido completo) y Marcela (con novedades).
+do $$
+declare
+  v_empresa uuid;
+begin
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  if v_empresa is null then return; end if;
+  if not exists (select 1 from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'contratista') then
+    insert into public.programas (empresa_id, nombre, proyecto, audiencia)
+    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Demo', 'contratista');
+  end if;
+  insert into public.empresas_contratistas (empresa_id, nombre, nit)
+  values (v_empresa, 'Contratista Demo SAS', '000.000.001-0')
+  on conflict (empresa_id, nit) do nothing;
+end;
+$$;
+
+insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo, fecha_expedicion, empresa_contratista_id)
+select e.id, t.cedula, t.nombre, t.cargo, 'Contratista', t.fecha_expedicion::date, ec.id
+from public.empresas e
+join public.empresas_contratistas ec on ec.empresa_id = e.id and ec.nit = '000.000.001-0'
+cross join (
+  values
+    ('1000000004', 'Diego Demo Mena', 'Perforador', '2011-04-18'),
+    ('1000000005', 'Elena Demo Lozano', 'Ayudante de sondeo', '2013-09-02')
+) as t (cedula, nombre, cargo, fecha_expedicion)
+where e.codigo_acceso = 'DEMO'
+on conflict (empresa_id, cedula) do update
+  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
+      fecha_expedicion = excluded.fecha_expedicion, empresa_contratista_id = excluded.empresa_contratista_id;

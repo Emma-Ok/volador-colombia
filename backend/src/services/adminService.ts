@@ -27,6 +27,7 @@ import {
   type TrabajadorDetalle,
   type TrabajadorPayloadValidado,
   API_ADMIN,
+  audienciaDeTipo,
   tieneDatosSensibles,
 } from '@volador/shared';
 import { hmacSha256Hex } from '../lib/crypto.ts';
@@ -42,6 +43,7 @@ import type {
   Curso,
   CursosRepository,
   DatosTrabajador,
+  EmpresasContratistasRepository,
   EntradaAuditoria,
   EvaluacionRepository,
   FilaCumplimiento,
@@ -64,7 +66,7 @@ import { base64ABytes } from './formatoPdf.ts';
 import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
 import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
 import { aIdentificacionResumen } from './peligrosService.ts';
-import { actividadDeEvaluacion, actividadesEnOrden, type ProgramaService } from './programaService.ts';
+import { actividadDeEvaluacion, actividadesEnOrden, type Persona, type ProgramaService } from './programaService.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -109,6 +111,9 @@ const COLUMNAS_IMPORTACION = [
   'fecha_ingreso',
   'relacion_laboral',
   'forma_vinculacion',
+  // Contratistas (0012): su empresa contratista (nombre y NIT; se crea si no existe).
+  'empresa_contratista',
+  'nit',
 ] as const;
 
 /** Columnas de texto del perfil laboral → clave de `FilaImportacion.perfil`. */
@@ -134,6 +139,11 @@ function normalizarEncabezado(valor: string): string {
     fecha_inicio_contrato: 'fecha_ingreso',
     forma_de_vinculacion: 'forma_vinculacion',
     sede_de_trabajo: 'sede',
+    empresa: 'empresa_contratista',
+    empresa_contratista_nombre: 'empresa_contratista',
+    nit_empresa: 'nit',
+    nit_contratista: 'nit',
+    nit_empresa_contratista: 'nit',
   };
   return alias[base] ?? base;
 }
@@ -146,8 +156,19 @@ export function normalizarFechaCsv(valor: string): string {
 
 const FilaImportacionSchema = TrabajadorPayloadSchema.omit({ fechaExpedicion: true });
 
+/** Fila válida con su empresa contratista aún por resolver (nombre + NIT → id). */
+export type FilaImportacionPreparada = FilaImportacion & {
+  readonly empresaContratista?: { readonly nombre: string; readonly nit: string } | undefined;
+};
+
+/** NIT con dígitos, puntos y guion ("900.123.456-7"); los espacios se quitan. */
+export function normalizarNit(valor: string): string | null {
+  const nit = valor.replace(/\s+/g, '');
+  return /^[0-9][0-9.-]{4,19}$/.test(nit) ? nit : null;
+}
+
 export interface ImportacionPreparada {
-  readonly validas: readonly FilaImportacion[];
+  readonly validas: readonly FilaImportacionPreparada[];
   readonly errores: ImportacionResultado['errores'];
 }
 
@@ -182,7 +203,7 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
     return i === undefined ? '' : (fila[i] ?? '').trim();
   };
 
-  const validas: FilaImportacion[] = [];
+  const validas: FilaImportacionPreparada[] = [];
   const erroresFila: { fila: number; cedula: string | null; mensaje: string }[] = [];
   const vistas = new Map<string, number>();
   for (const { linea, campos } of datos) {
@@ -228,6 +249,28 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
       erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: errorPerfil });
       continue;
     }
+    // Empresa contratista (solo contratistas): nombre y NIT juntos.
+    const empresaTexto = valor(campos, 'empresa_contratista');
+    const nitTexto = valor(campos, 'nit');
+    let empresaContratista: FilaImportacionPreparada['empresaContratista'];
+    if (empresaTexto || nitTexto) {
+      const nit = normalizarNit(nitTexto);
+      const error =
+        parsed.data.tipo !== 'Contratista'
+          ? 'Solo los contratistas llevan empresa contratista y NIT.'
+          : !empresaTexto || !nitTexto
+            ? 'La empresa contratista necesita nombre y NIT.'
+            : empresaTexto.length > 160
+              ? 'El nombre de la empresa contratista es muy largo (máx. 160 caracteres).'
+              : !nit
+                ? 'NIT inválido (solo números, puntos y guion; p. ej. 900.123.456-7).'
+                : null;
+      if (error || !nit) {
+        erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: error ?? 'NIT inválido.' });
+        continue;
+      }
+      empresaContratista = { nombre: empresaTexto, nit };
+    }
     const repetida = vistas.get(parsed.data.cedula);
     if (repetida !== undefined) {
       erroresFila.push({ fila: linea, cedula: parsed.data.cedula, mensaje: `Cédula repetida (ya está en la fila ${repetida}).` });
@@ -236,6 +279,7 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
     vistas.set(parsed.data.cedula, linea);
     validas.push({
       ...parsed.data,
+      ...(empresaContratista ? { empresaContratista } : {}),
       ...(fecha?.success ? { fechaExpedicion: fecha.data } : {}),
       ...(Object.keys(perfil).length > 0 ? { perfil } : {}),
     });
@@ -434,6 +478,7 @@ export interface AdminServiceDeps {
   readonly programas: ProgramasRepository;
   readonly programa: ProgramaService;
   readonly formatos: FormatosRepository;
+  readonly empresasContratistas: EmpresasContratistasRepository;
   readonly ahora: () => Date;
   readonly publicSiteUrl: string;
   /** Clave de los enlaces firmados a los formatos (secreto del backend). */
@@ -518,6 +563,11 @@ function aProgramaAdmin(programa: ProgramaEmpresa | null): ProgramaAdmin | null 
   );
 }
 
+/** El trabajador visto desde el panel, con su audiencia (programa) según su tipo. */
+function personaDe(t: TrabajadorCertificado): Persona {
+  return { trabajadorId: t.id, empresaId: t.empresaId, audiencia: audienciaDeTipo(t.tipo) };
+}
+
 function aBasico(t: TrabajadorCertificado): TrabajadorBasico {
   return {
     id: t.id,
@@ -531,13 +581,14 @@ function aBasico(t: TrabajadorCertificado): TrabajadorBasico {
 
 export function createAdminService(deps: AdminServiceDeps): AdminService {
   const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora } = deps;
+  const { empresasContratistas } = deps;
 
   /**
    * El panel mide el programa activo de la empresa. Su "curso principal" es el de la evaluación del programa: de
    * él salen el % del video, los intentos, la identificación de peligros y el reinicio.
    */
   async function contexto(empresaId: string): Promise<{ programa: ProgramaEmpresa | null; curso: Curso | null }> {
-    const activo = await programas.findActivoDeEmpresa(empresaId);
+    const activo = await programas.findActivoDeEmpresa(empresaId, 'trabajador');
     const evaluacionDelPrograma = activo && actividadDeEvaluacion(actividadesEnOrden(activo));
     const curso = evaluacionDelPrograma ? await cursos.findActivoDeEmpresa(evaluacionDelPrograma.cursoId, empresaId) : null;
     return { programa: activo, curso };
@@ -565,7 +616,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     const trabajador = await trabajadorDe(admin, trabajadorId);
     const { curso } = await contexto(admin.empresaId);
     const [calculo, registro, intentos, identificacion, revision] = await Promise.all([
-      programa.consultar(trabajador.id, admin.empresaId),
+      programa.consultar(personaDe(trabajador)),
       curso ? progreso.find(trabajador.id, curso.id) : Promise.resolve(null),
       curso ? evaluacion.listIntentos(trabajador.id, curso.id) : Promise.resolve([]),
       curso ? peligros.findIdentificacion(trabajador.id, curso.id) : Promise.resolve(null),
@@ -710,7 +761,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     },
 
     async listar(admin, filtros) {
-      const activo = await programas.findActivoDeEmpresa(admin.empresaId);
+      const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
       const porPagina = REGLAS_ADMIN.porPagina;
       const { filas, total } = await consultas.listar({
         empresaId: admin.empresaId,
@@ -781,7 +832,15 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     },
 
     async importar(admin, csv) {
-      const { validas, errores: erroresFila } = prepararImportacion(csv);
+      const { validas: preparadas, errores: erroresFila } = prepararImportacion(csv);
+      // Empresas contratistas nuevas (por NIT; manda el nombre de la primera fila) y el id de cada una.
+      const porNit = new Map<string, { readonly nombre: string; readonly nit: string }>();
+      for (const f of preparadas) if (f.empresaContratista && !porNit.has(f.empresaContratista.nit)) porNit.set(f.empresaContratista.nit, f.empresaContratista);
+      const ids = porNit.size > 0 ? await empresasContratistas.asegurar(admin.empresaId, [...porNit.values()]) : new Map<string, string>();
+      const validas: FilaImportacion[] = preparadas.map(({ empresaContratista, ...fila }) => {
+        const id = empresaContratista && ids.get(empresaContratista.nit);
+        return id ? { ...fila, empresaContratistaId: id } : fila;
+      });
       const existentes = await trabajadores.listCedulas(admin.empresaId);
       if (validas.length > 0) await trabajadores.upsertMuchos(admin.empresaId, validas);
       const actualizados = validas.filter((v) => existentes.has(v.cedula)).length;
@@ -802,7 +861,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       await progreso.reiniciar(trabajador.id, curso.id, ahora().toISOString());
       await evaluacion.archivarIntentos(trabajador.id, curso.id);
       // El video y la evaluación (y la asistencia que depende del video) vuelven a pendiente en el programa.
-      await programa.sincronizar(trabajador.id, admin.empresaId);
+      await programa.sincronizar(personaDe(trabajador));
       await auditar(admin, { accion: 'reiniciar_trabajador', entidad: 'trabajador', entidadId: trabajador.id, detalle: { cursoId: curso.id } });
       return detalle(admin, trabajador.id);
     },
@@ -823,7 +882,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     },
 
     async exportarCumplimiento(admin) {
-      const activo = await programas.findActivoDeEmpresa(admin.empresaId);
+      const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
       const actividades = activo ? actividadesEnOrden(activo) : [];
       const [{ filas }, registros] = await Promise.all([
         consultas.listar({ empresaId: admin.empresaId, programaId: activo?.id ?? null }),

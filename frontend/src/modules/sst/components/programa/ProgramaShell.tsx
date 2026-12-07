@@ -1,5 +1,5 @@
 import type { Actividad, CursoDetalle, FormatoTrabajador, PeligroCatalogo, ProgramaTrabajador } from '@volador/shared';
-import { API_SST } from '@volador/shared/reglas';
+import type { Audiencia } from '@volador/shared/reglas';
 import { LayoutGroup, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -29,6 +29,7 @@ import { FormatoDigital } from '@modules/sst/components/programa/FormatoDigital'
 import { ModuloPanel } from '@modules/sst/components/programa/ModuloPanel';
 import { ProgramaSidebar, tipoIcon } from '@modules/sst/components/programa/ProgramaSidebar';
 import { actividadHref, certificadoHref, verificarHref } from '@modules/sst/lib/capacitacion';
+import { RECORRIDOS, RecorridoContext, useRecorrido } from '@modules/sst/lib/recorrido';
 import {
   adyacentes,
   buscarActividad,
@@ -78,7 +79,16 @@ const DOCK_TOAST_OFFSET = 88;
  * progreso y el botón que abre el panel lateral en un drawer; el detalle ocupa la pantalla y "Continuar" queda
  * en la barra inferior. El estado lo calcula el servidor: tras cada logro se vuelve a pedir el programa.
  */
-export function ProgramaShell({ programa: inicial, vista, content, capacitacion, quickLinks, loginHref }: ProgramaShellProps) {
+export function ProgramaShell({ audiencia = 'trabajador', ...props }: ProgramaShellProps & { readonly audiencia?: Audiencia }) {
+  return (
+    <RecorridoContext.Provider value={RECORRIDOS[audiencia]}>
+      <ProgramaShellContenido {...props} />
+    </RecorridoContext.Provider>
+  );
+}
+
+function ProgramaShellContenido({ programa: inicial, vista, content, capacitacion, quickLinks, loginHref }: ProgramaShellProps) {
+  const { api, rutas } = useRecorrido();
   const [programa, setPrograma] = useState(inicial);
   const [saving, setSaving] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -109,7 +119,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
 
   /** Tras un logro automático (video, evaluación, peligros): el servidor ya lo registró; se pide el programa. */
   const refrescar = useCallback(async () => {
-    const result = await fetchPrograma();
+    const result = await fetchPrograma(api);
     if (result.ok) setPrograma(result.data);
     else if (result.status === 401) irAIngresar();
   }, [irAIngresar]);
@@ -119,7 +129,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
     async (actividadId: string) => {
       if (saving) return;
       setSaving(true);
-      const result = await completarActividad(actividadId);
+      const result = await completarActividad(api, actividadId);
       setSaving(false);
       if (result.ok) {
         setPrograma(result.data);
@@ -133,15 +143,15 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
 
   // --- Navegación: Anterior / Siguiente y "Continuar" -------------------------------------------------------
   const vecinas = actividad ? adyacentes(programa, actividad.id) : undefined;
-  const destinoDe = (a: Actividad | undefined) => (a ? { title: a.titulo, href: actividadHref(a.id) } : undefined);
+  const destinoDe = (a: Actividad | undefined) => (a ? { title: a.titulo, href: actividadHref(a.id, rutas) } : undefined);
   const ultima = programa.programa.secciones.flatMap((s) => s.actividades).at(-1);
   const sugerido = siguienteDestino(programa, vista.kind === 'actividad' ? vista.actividadId : null);
   // En la entrada del certificado no se ofrece "Ver mi certificado" (ya está en pantalla).
   const destino = vista.kind === 'certificado' && sugerido?.kind === 'certificado' ? null : sugerido;
   const continuar =
     destino === null ? null : destino.kind === 'certificado'
-      ? { label: texts.viewCertificate, href: certificadoHref(), icon: 'badge-check' as const }
-      : { label: formatTemplate(texts.continue, { title: destino.actividad.titulo }), href: actividadHref(destino.actividad.id), icon: 'arrow-right' as const };
+      ? { label: texts.viewCertificate, href: certificadoHref(rutas), icon: 'badge-check' as const }
+      : { label: formatTemplate(texts.continue, { title: destino.actividad.titulo }), href: actividadHref(destino.actividad.id, rutas), icon: 'arrow-right' as const };
   const accionContinuar = continuar && (
     <Button href={continuar.href} icon={continuar.icon} iconPosition="end" className="max-w-full min-w-0" data-continue>
       <span className="truncate">{continuar.label}</span>
@@ -151,8 +161,8 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
   // Atajos de escritorio: ←/→ (o j/k) cambian de actividad.
   const atajos = useRef<{ prev?: string | undefined; next?: string | undefined }>({});
   atajos.current = {
-    prev: vecinas?.prev ? actividadHref(vecinas.prev.id) : vista.kind === 'certificado' && ultima ? actividadHref(ultima.id) : undefined,
-    next: vecinas?.next ? actividadHref(vecinas.next.id) : vecinas && programa.progreso.certificado.disponible ? certificadoHref() : undefined,
+    prev: vecinas?.prev ? actividadHref(vecinas.prev.id, rutas) : vista.kind === 'certificado' && ultima ? actividadHref(ultima.id, rutas) : undefined,
+    next: vecinas?.next ? actividadHref(vecinas.next.id, rutas) : vecinas && programa.progreso.certificado.disponible ? certificadoHref(rutas) : undefined,
   };
   useEffect(() => {
     if (!isDesktop) return;
@@ -198,8 +208,8 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
             </span>
           </p>
           <CertificadoViewer
-            previewUrl={API_SST.certificadoPdf(codigo, true)}
-            downloadUrl={API_SST.certificadoPdf(codigo)}
+            previewUrl={api.certificadoPdf(codigo, true)}
+            downloadUrl={api.certificadoPdf(codigo)}
             texts={capacitacion.certificado}
           />
           <div>
@@ -229,7 +239,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
           message={dependencia ? `${formatTemplate(texts.lockedHint, { titulo: dependencia.titulo })}.` : undefined}
         >
           {dependencia && (
-            <Button href={actividadHref(dependencia.id)} icon="arrow-right" iconPosition="end" className="max-w-full min-w-0">
+            <Button href={actividadHref(dependencia.id, rutas)} icon="arrow-right" iconPosition="end" className="max-w-full min-w-0">
               <span className="truncate">{formatTemplate(texts.goTo, { titulo: dependencia.titulo })}</span>
             </Button>
           )}
@@ -300,7 +310,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
           <EvaluacionWizard
             cursoId={actividad.cursoId}
             texts={capacitacion.evaluacion}
-            hrefs={{ login: loginHref, video: video ? actividadHref(video.id) : actividadHref(actividad.id) }}
+            hrefs={{ login: loginHref, video: video ? actividadHref(video.id, rutas) : actividadHref(actividad.id, rutas) }}
             onResultado={() => void refrescar()}
             accion={accionContinuar}
           />
@@ -335,7 +345,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
             texts={texts.modulo}
             capacitacion={capacitacion}
             loginHref={loginHref}
-            moduloHref={actividadHref(actividad.id)}
+            moduloHref={actividadHref(actividad.id, rutas)}
             onLogro={() => void refrescar()}
             continuar={accionContinuar}
           />
@@ -354,7 +364,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
         ) : (
           <EstadoCard icon="clock" tone="neutral" title={actividad.titulo} message={formatTemplate(texts.asistenciaPending, { titulo: origen })}>
             {dependencia && (
-              <Button href={actividadHref(dependencia.id)} icon="arrow-right" iconPosition="end" className="max-w-full min-w-0">
+              <Button href={actividadHref(dependencia.id, rutas)} icon="arrow-right" iconPosition="end" className="max-w-full min-w-0">
                 <span className="truncate">{formatTemplate(texts.goTo, { titulo: origen })}</span>
               </Button>
             )}
@@ -403,7 +413,7 @@ export function ProgramaShell({ programa: inicial, vista, content, capacitacion,
         total={vecinas.total}
         prev={destinoDe(vecinas.prev)}
         next={destinoDe(vecinas.next)}
-        finishHref={certificadoHref()}
+        finishHref={certificadoHref(rutas)}
       />
     ) : null;
 

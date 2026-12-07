@@ -13,7 +13,7 @@ import type {
   SesionTrabajador,
   VistaPreviaFormatoPayload,
 } from '@volador/shared';
-import { API_SST } from '@volador/shared/reglas';
+import { API_SST, type ApiRecorrido } from '@volador/shared/reglas';
 import {
   isApiError,
   isIntentoActivo,
@@ -68,45 +68,45 @@ export function logout(): Promise<ApiResult<void>> {
 }
 
 /** `keepalive`: el envío sobrevive al cierre o cambio de pestaña (heartbeat al ocultar la página). */
-export function sendHeartbeat(payload: HeartbeatPayload, keepalive = false): Promise<ApiResult<ProgresoVideo>> {
-  return send(API_SST.progreso, postJson(payload, keepalive), isProgresoVideo);
+export function sendHeartbeat(api: ApiRecorrido, payload: HeartbeatPayload, keepalive = false): Promise<ApiResult<ProgresoVideo>> {
+  return send(api.progreso, postJson(payload, keepalive), isProgresoVideo);
 }
 
 /** Estado actual del programa (tras un logro automático: video, evaluación o peligros). */
-export function fetchPrograma(): Promise<ApiResult<ProgramaTrabajador>> {
-  return send(API_SST.programa, { method: 'GET', headers: { accept: 'application/json' } }, isProgramaTrabajador);
+export function fetchPrograma(api: ApiRecorrido): Promise<ApiResult<ProgramaTrabajador>> {
+  return send(api.programa, { method: 'GET', headers: { accept: 'application/json' } }, isProgramaTrabajador);
 }
 
 /** Marca un formato o enlace como hecho; responde el programa ya recalculado. */
-export function completarActividad(actividadId: string): Promise<ApiResult<ProgramaTrabajador>> {
-  return send(API_SST.completar(actividadId), postJson({}), isProgramaTrabajador);
+export function completarActividad(api: ApiRecorrido, actividadId: string): Promise<ApiResult<ProgramaTrabajador>> {
+  return send(api.completar(actividadId), postJson({}), isProgramaTrabajador);
 }
 
 /** Abre un intento o retoma el abierto (mismas preguntas). */
-export function iniciarIntento(cursoId: string): Promise<ApiResult<IntentoActivo>> {
-  return send(API_SST.intentos(cursoId), postJson({}), isIntentoActivo);
+export function iniciarIntento(api: ApiRecorrido, cursoId: string): Promise<ApiResult<IntentoActivo>> {
+  return send(api.intentos(cursoId), postJson({}), isIntentoActivo);
 }
 
 /** El servidor califica; la respuesta no revela cuáles opciones eran las correctas. */
-export function enviarRespuestas(payload: EnviarRespuestasPayload): Promise<ApiResult<ResultadoIntento>> {
-  return send(API_SST.respuestas(payload.intentoId), postJson(payload), isResultadoIntento);
+export function enviarRespuestas(api: ApiRecorrido, payload: EnviarRespuestasPayload): Promise<ApiResult<ResultadoIntento>> {
+  return send(api.respuestas(payload.intentoId), postJson(payload), isResultadoIntento);
 }
 
 /** Se guarda una sola vez; si con ella el programa queda completo, el servidor emite el certificado. */
-export function registrarPeligros(payload: IdentificacionPayload): Promise<ApiResult<RegistroPeligrosResultado>> {
-  return send(API_SST.peligros(payload.cursoId), postJson(payload), isRegistroPeligrosResultado);
+export function registrarPeligros(api: ApiRecorrido, payload: IdentificacionPayload): Promise<ApiResult<RegistroPeligrosResultado>> {
+  return send(api.peligros(payload.cursoId), postJson(payload), isRegistroPeligrosResultado);
 }
 
 /** Envía el formato firmado (queda inmutable). Si con él el programa queda completo, trae el certificado. */
-export function enviarFormato(actividadId: string, payload: EnviarFormatoPayload): Promise<ApiResult<ResultadoEnvioFormato>> {
-  return send(API_SST.formatoEnviar(actividadId), postJson(payload), isResultadoEnvioFormato);
+export function enviarFormato(api: ApiRecorrido, actividadId: string, payload: EnviarFormatoPayload): Promise<ApiResult<ResultadoEnvioFormato>> {
+  return send(api.formatoEnviar(actividadId), postJson(payload), isResultadoEnvioFormato);
 }
 
 /** PDF de vista previa (no se guarda). */
-export async function vistaPreviaFormato(actividadId: string, payload: VistaPreviaFormatoPayload): Promise<ApiResult<Blob>> {
+export async function vistaPreviaFormato(api: ApiRecorrido, actividadId: string, payload: VistaPreviaFormatoPayload): Promise<ApiResult<Blob>> {
   let response: Response;
   try {
-    response = await fetch(API_SST.formatoVistaPrevia(actividadId), { credentials: 'same-origin', ...postJson(payload) });
+    response = await fetch(api.formatoVistaPrevia(actividadId), { credentials: 'same-origin', ...postJson(payload) });
   } catch {
     return { ok: false, status: 0, code: 'sin_red', message: '' };
   }

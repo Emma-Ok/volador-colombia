@@ -163,7 +163,7 @@ const PROGRAMA_ENCUESTA: ProgramaEmpresa = {
   })),
 };
 
-const sesionDe = (t: { id: string; empresaId: string; nombre: string }): SesionTrabajador => ({ trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre });
+const sesionDe = (t: { id: string; empresaId: string; nombre: string }): SesionTrabajador => ({ trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre, audiencia: 'trabajador' });
 
 const adminDe = (rol: 'sst' | 'consulta'): AdminSesionActiva => ({
   adminId: ADMIN.id,

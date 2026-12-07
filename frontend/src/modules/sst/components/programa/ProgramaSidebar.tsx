@@ -11,6 +11,7 @@ import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible
 import { focusRing } from '@core/ui/tokens';
 import type { InduccionContent, TipoActividadUi } from '@modules/sst/domain/types';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
+import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { dependenciaDe, estadoDe, resumenPasos } from '@modules/sst/lib/programa';
 import { activityDomId, formatTemplate } from '@modules/sst/services/progress';
 
@@ -52,6 +53,7 @@ function estadoFila(programa: ProgramaTrabajador, actividad: Actividad): StatusD
  * y, al final, la entrada "Certificado". Todo sale de `GET /api/sst/programa`.
  */
 export function ProgramaSidebar({ programa, content, abierta, tooltips, indicatorLayoutId, domIds = true }: ProgramaSidebarProps) {
+  const { rutas } = useRecorrido();
   const texts = content.programa;
   const { certificado } = programa.progreso;
   return (
@@ -73,7 +75,7 @@ export function ProgramaSidebar({ programa, content, abierta, tooltips, indicato
           <TaskRow
             id={domIds ? 'actividad-certificado' : undefined}
             title={texts.certificateEntry}
-            href={certificadoHref()}
+            href={certificadoHref(rutas)}
             hint={certificado.disponible ? undefined : texts.certificateLocked}
             meta={
               <>
@@ -99,6 +101,7 @@ interface SeccionGrupoProps extends Omit<ProgramaSidebarProps, 'programa'> {
 }
 
 function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicatorLayoutId, domIds }: SeccionGrupoProps) {
+  const { rutas } = useRecorrido();
   const reduced = useReducedMotion();
   const texts = content.programa;
   const completadas = seccion.actividades.filter((a) => estadoDe(programa, a.id).estado === 'completada').length;
@@ -168,7 +171,7 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
                   <TaskRow
                     id={domIds ? activityDomId(actividad.id) : undefined}
                     title={actividad.titulo}
-                    href={actividadHref(actividad.id)}
+                    href={actividadHref(actividad.id, rutas)}
                     disabled={state === 'locked'}
                     hint={hint}
                     meta={

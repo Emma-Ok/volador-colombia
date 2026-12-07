@@ -10,7 +10,7 @@ import type {
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
-import { CATEGORIAS_PELIGRO, ESTADOS_ACTIVIDAD, TIPOS_ACTIVIDAD } from '@volador/shared/reglas';
+import { AUDIENCIAS, CATEGORIAS_PELIGRO, ESTADOS_ACTIVIDAD, TIPOS_ACTIVIDAD, type Audiencia } from '@volador/shared/reglas';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 
 const { routes } = capacitacionContent;
@@ -18,13 +18,25 @@ const { routes } = capacitacionContent;
 // ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Detalle de una actividad del programa. */
-export function actividadHref(actividadId: string): string {
-  return `${routes.actividadBase}/${encodeURIComponent(actividadId)}`;
+/** Rutas del recorrido de una audiencia (por defecto, el de los trabajadores en `/sst`). */
+interface RutasBase {
+  readonly actividadBase: string;
+  readonly certificado: string;
+}
+const RUTAS_SST: RutasBase = routes;
+
+export function actividadHref(actividadId: string, rutas: RutasBase = RUTAS_SST): string {
+  return `${rutas.actividadBase}/${encodeURIComponent(actividadId)}`;
 }
 
 /** Entrada final del recorrido (vista y descarga del certificado). */
-export function certificadoHref(): string {
-  return routes.certificado;
+export function certificadoHref(rutas: RutasBase = RUTAS_SST): string {
+  return rutas.certificado;
+}
+
+/** Entrada del recorrido de la otra audiencia (una sesión de contratista que abre `/sst`, o al revés). */
+export function inicioDeOtraAudiencia(audiencia: Audiencia): string {
+  return audiencia === 'trabajador' ? routes.contratistas.inicio : routes.inicio;
 }
 
 /** Verificación pública del certificado (misma ruta que codifica el QR del PDF). */
@@ -52,8 +64,9 @@ export function safeNextPath(raw: string | null | undefined): string | undefined
     const url = new URL(raw, base);
     if (url.origin !== base) return undefined;
     const path = url.pathname;
-    const permitida =
-      path === routes.inicio || path === routes.certificado || path.startsWith(`${routes.actividadBase}/`);
+    const permitida = [routes, routes.contratistas].some(
+      (r) => path === r.inicio || path === r.certificado || path.startsWith(`${r.actividadBase}/`),
+    );
     if (!permitida) return undefined;
     return `${path}${url.search}`;
   } catch {
@@ -99,8 +112,20 @@ export function isSesionTrabajador(value: unknown): value is SesionTrabajador {
     isRecord(value) &&
     typeof value['trabajadorId'] === 'string' &&
     typeof value['empresaId'] === 'string' &&
-    typeof value['nombre'] === 'string'
+    typeof value['nombre'] === 'string' &&
+    isOneOf(value['audiencia'], AUDIENCIAS)
   );
+}
+
+/**
+ * A dónde ir después del login: el destino pedido si es del recorrido de su audiencia; si no (un contratista con
+ * `?next=/sst/...` o al revés), la entrada de su recorrido.
+ */
+export function destinoTrasLogin(destino: string, audiencia: Audiencia): string {
+  const propio = audiencia === 'contratista' ? routes.contratistas.inicio : routes.inicio;
+  const ajeno = audiencia === 'contratista' ? routes.inicio : routes.contratistas.inicio;
+  const esAjeno = destino === ajeno || destino.startsWith(`${ajeno}/`) || destino.startsWith(`${ajeno}?`);
+  return esAjeno ? propio : destino;
 }
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {

@@ -1,4 +1,4 @@
-import type { DatosFormato, IntentoActivo, PreguntaPublica, RolAdmin } from '@volador/shared';
+import { audienciaDeTipo, type DatosFormato, type IntentoActivo, type PreguntaPublica, type RolAdmin } from '@volador/shared';
 import type {
   AdminCuenta,
   ProgramaEmpresa,
@@ -6,6 +6,7 @@ import type {
   Certificado,
   Curso,
   EmpresaCertificado,
+  EmpresaContratista,
   EntradaAuditoria,
   FalloLogin,
   FilaCumplimiento,
@@ -58,10 +59,23 @@ export const OTRO_TRABAJADOR: TrabajadorCertificado = {
   nombre: 'Laura Peña Ruiz',
   cedula: CEDULA_OTRO,
   cargo: 'Auxiliar de obra',
-  tipo: 'Contratista',
+  tipo: 'Trabajador',
   fechaExpedicion: FECHA_OTRO,
 };
 /** Otra empresa, para probar el aislamiento del panel admin. */
+/** Contratista de VOLADOR (audiencia `contratista`, 0012): su programa es el de ingreso de contratistas. */
+export const CEDULA_CONTRATISTA = '7012345678';
+export const FECHA_CONTRATISTA = '2011-04-18';
+export const CONTRATISTA: TrabajadorCertificado = {
+  id: '88888888-8888-4888-8888-888888888888',
+  empresaId: EMPRESA.id,
+  nombre: 'Julián Ríos Mena',
+  cedula: CEDULA_CONTRATISTA,
+  cargo: 'Técnico de perforación',
+  tipo: 'Contratista',
+  fechaExpedicion: FECHA_CONTRATISTA,
+};
+
 export const OTRA_EMPRESA = { id: '99999999-9999-4999-8999-999999999999', nombre: 'Otra Empresa SAS', codigo: 'OTRA' } as const;
 export const TRABAJADOR_OTRA_EMPRESA: TrabajadorCertificado = {
   id: '55555555-5555-4555-8555-555555555555',
@@ -87,6 +101,7 @@ export const ADMIN_OTRA_EMPRESA: AdminCuenta = {
 };
 /** Fecha de expedición de una cédula de los datos de prueba (`2000-01-01` si no es de nadie). */
 export function fechaDe(cedula: string): string {
+  if (cedula === CEDULA_CONTRATISTA) return FECHA_CONTRATISTA;
   const limpia = cedula.replace(/\D/g, '');
   return [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA].find((t) => t.cedula === limpia)?.fechaExpedicion ?? '2000-01-01';
 }
@@ -119,6 +134,14 @@ export const CURSO_POLITICAS: Curso = {
   subtitulo: null,
 };
 
+/** Curso del recorrido de contratistas: "Inducción de seguridad para visitantes" (video + evaluación). */
+export const CURSO_VISITANTES: Curso = {
+  ...CURSO,
+  id: '33333333-3333-4333-8333-000000000003',
+  titulo: 'Inducción de seguridad para visitantes',
+  subtitulo: null,
+};
+
 /** Ids de las actividades del programa de prueba (`act(n)`). */
 const act = (n: number) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const ACT = {
@@ -143,6 +166,7 @@ const base = { descripcion: null, obligatoria: true, dependeDe: null, codigo: nu
 export const PROGRAMA: ProgramaEmpresa = {
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   empresaId: EMPRESA.id,
+  audiencia: 'trabajador',
   nombre: 'Inducción SG-SST',
   proyecto: 'Proyecto Cobrasco',
   secciones: [
@@ -262,6 +286,7 @@ export const MOD = {
 export const PROGRAMA_MODULOS: ProgramaEmpresa = {
   id: 'bbbbbbbb-bbbb-4bbb-8bbb-00000000000d',
   empresaId: EMPRESA.id,
+  audiencia: 'trabajador',
   nombre: 'Inducción SG-SST',
   proyecto: 'Proyecto Cobrasco',
   secciones: [
@@ -321,6 +346,45 @@ export const PROGRAMA_MODULOS: ProgramaEmpresa = {
   ],
 };
 
+const ctr = (n: number) => `eeeeeeee-0000-4000-8000-${String(n).padStart(12, '0')}`;
+/** Ids del programa de contratistas de prueba. */
+export const CTR = {
+  seccion: ctr(1),
+  modulo: ctr(2),
+} as const;
+
+/** Programa de ingreso de contratistas (audiencia `contratista`): el módulo de visitantes (video → evaluación). */
+export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
+  id: 'bbbbbbbb-bbbb-4bbb-8bbb-0000000000c7',
+  empresaId: EMPRESA.id,
+  audiencia: 'contratista',
+  nombre: 'Ingreso de contratistas',
+  proyecto: 'Proyecto Cobrasco',
+  secciones: [
+    {
+      id: CTR.seccion,
+      nombre: 'Inducción',
+      descripcion: null,
+      orden: 1,
+      actividades: [
+        {
+          id: CTR.modulo,
+          seccionId: CTR.seccion,
+          codigo: null,
+          titulo: 'Inducción de seguridad para visitantes',
+          descripcion: null,
+          orden: 1,
+          obligatoria: true,
+          dependeDe: null,
+          tipo: 'modulo',
+          cursoId: CURSO_VISITANTES.id,
+          config: { evaluacion: true, peligros: false },
+        },
+      ],
+    },
+  ],
+};
+
 export function uuid(pregunta: number, opcion = 0): string {
   return `${String(pregunta).padStart(8, '0')}-0000-4000-8000-${String(opcion).padStart(12, '0')}`;
 }
@@ -368,9 +432,10 @@ export function relojEn(iso: string) {
 /** Repositorios en memoria con el mismo contrato que los de Supabase. */
 export function crearRepositoriosEnMemoria(
   ahora: () => Date,
-  cursos: readonly Curso[] = [CURSO, CURSO_POLITICAS],
+  cursos: readonly Curso[] = [CURSO, CURSO_POLITICAS, CURSO_VISITANTES],
   preguntas: readonly PreguntaConOpciones[] = PREGUNTAS,
   programa: ProgramaEmpresa | null = PROGRAMA,
+  programaContratistas: ProgramaEmpresa | null = PROGRAMA_CONTRATISTAS,
 ) {
   const registrosActividad = new Map<string, RegistroActividad>();
   const sesiones = new Map<string, { trabajadorId: string; expiresAt: string }>();
@@ -379,7 +444,8 @@ export function crearRepositoriosEnMemoria(
   const respuestas: (RespuestaCalificada & { intentoId: string })[] = [];
   const certificados: Certificado[] = [];
   const archivos = new Map<string, Uint8Array>();
-  const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA];
+  const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA, CONTRATISTA];
+  const empresasContratistas: (EmpresaContratista & { empresaId: string })[] = [];
   const identificaciones: IdentificacionGuardada[] = [];
   const admins: (AdminCuenta & { rol?: RolAdmin })[] = [ADMIN, ADMIN_OTRA_EMPRESA];
   /** Formatos digitales (las pruebas agregan los suyos), respuestas, archivos del bucket y perfiles laborales. */
@@ -462,7 +528,7 @@ export function crearRepositoriosEnMemoria(
     trabajadores: {
       async findByEmpresaYCedula(empresaId, cedula) {
         const t = trabajadores.find((x) => x.empresaId === empresaId && x.cedula === cedula);
-        return t ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre, fechaExpedicion: t.fechaExpedicion } : null;
+        return t ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre, fechaExpedicion: t.fechaExpedicion, tipo: t.tipo ?? 'Trabajador' } : null;
       },
       async findParaCertificado(trabajadorId) {
         return trabajadores.find((t) => t.id === trabajadorId) ?? null;
@@ -522,7 +588,7 @@ export function crearRepositoriosEnMemoria(
         const s = sesiones.get(tokenHash);
         const t = s && trabajadores.find((x) => x.id === s.trabajadorId);
         if (!s || !t || s.expiresAt <= momento) return null;
-        return { trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre };
+        return { trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre, audiencia: audienciaDeTipo(t.tipo) };
       },
       async deleteByHash(tokenHash) {
         sesiones.delete(tokenHash);
@@ -817,7 +883,10 @@ export function crearRepositoriosEnMemoria(
     },
     consultasAdmin: {
       async resumen(empresaId, programaId) {
-        const filas = trabajadores.filter((t) => t.empresaId === empresaId).map((t) => filaCumplimiento(t, programaId));
+        // Igual que `admin_estado_trabajadores` (0012): solo la audiencia trabajador.
+        const filas = trabajadores
+          .filter((t) => t.empresaId === empresaId && t.tipo === 'Trabajador')
+          .map((t) => filaCumplimiento(t, programaId));
         return {
           trabajadores: filas.length,
           completados: filas.filter((f) => f.estado === 'completado').length,
@@ -829,7 +898,7 @@ export function crearRepositoriosEnMemoria(
       },
       async listar(consulta) {
         const filas = trabajadores
-          .filter((t) => t.empresaId === consulta.empresaId)
+          .filter((t) => t.empresaId === consulta.empresaId && t.tipo === 'Trabajador')
           .map((t) => filaCumplimiento(t, consulta.programaId))
           .filter(
             (f) =>
@@ -894,7 +963,7 @@ export function crearRepositoriosEnMemoria(
       },
       async listTrabajadoresConPerfil(empresaId) {
         return trabajadores
-          .filter((t) => t.empresaId === empresaId)
+          .filter((t) => t.empresaId === empresaId && t.tipo === 'Trabajador')
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
           .map((t) => ({ id: t.id, cedula: t.cedula, nombre: t.nombre, cargo: t.cargo, perfil: perfiles.get(t.id) ?? PERFIL_LABORAL_VACIO }));
       },
@@ -907,9 +976,23 @@ export function crearRepositoriosEnMemoria(
         return archivosFormatos.get(path)?.contenido ?? null;
       },
     },
+    empresasContratistas: {
+      async asegurar(empresaId, nuevas) {
+        for (const e of nuevas) {
+          if (!empresasContratistas.some((x) => x.empresaId === empresaId && x.nit === e.nit)) {
+            empresasContratistas.push({ id: uuid(8000 + empresasContratistas.length), empresaId, ...e });
+          }
+        }
+        return new Map(empresasContratistas.filter((x) => x.empresaId === empresaId).map((x) => [x.nit, x.id]));
+      },
+      async listar(empresaId) {
+        return empresasContratistas.filter((x) => x.empresaId === empresaId).map(({ id, nombre, nit }) => ({ id, nombre, nit }));
+      },
+    },
     programas: {
-      async findActivoDeEmpresa(empresaId) {
-        return programa && programa.empresaId === empresaId ? programa : null;
+      async findActivoDeEmpresa(empresaId, audiencia) {
+        const activo = audiencia === 'contratista' ? programaContratistas : programa;
+        return activo && activo.empresaId === empresaId ? activo : null;
       },
       async listProgreso(trabajadorId, actividadIds) {
         return [...registrosActividad.values()].filter((r) => r.trabajadorId === trabajadorId && actividadIds.includes(r.actividadId));
@@ -967,6 +1050,7 @@ export function crearRepositoriosEnMemoria(
     certificados,
     archivos,
     trabajadores,
+    empresasContratistas,
     identificaciones,
     adminSesiones,
     otpEventos,

@@ -5,7 +5,7 @@ import { SectionHeader } from '@core/ui/molecules/SectionHeader';
 import { accountMenu, navItems } from '@app/modules.config';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { sstManifest } from '@modules/sst/manifest';
-import { normalizeCodigoEmpresa, safeNextPath } from '@modules/sst/lib/capacitacion';
+import { destinoTrasLogin, normalizeCodigoEmpresa, safeNextPath } from '@modules/sst/lib/capacitacion';
 import { loadSesion, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { LoginForm } from '@modules/sst/components/capacitacion/LoginForm';
 
@@ -19,8 +19,9 @@ const maxYear = new Date().getFullYear();
 
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
 // Ya tiene sesión: directo al recorrido.
-if (Astro.request.headers.has('cookie') && (await loadSesion(Astro.request)).kind === 'ok') {
-  return Astro.redirect(destination);
+if (Astro.request.headers.has('cookie')) {
+  const sesion = await loadSesion(Astro.request);
+  if (sesion.kind === 'ok') return Astro.redirect(destinoTrasLogin(destination, sesion.data.audiencia));
 }
 ---
 

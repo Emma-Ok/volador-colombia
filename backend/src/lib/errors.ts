@@ -35,6 +35,9 @@ export const errores = {
     ),
   demasiadosIngresos: () =>
     new AppError(429, 'demasiados_intentos', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
+  /** Un contratista llamando la API del programa SST (o al revés): mismo trato que un recurso ajeno. */
+  audienciaNoPermitida: () =>
+    new AppError(403, 'audiencia_no_permitida', 'Esta sección no corresponde a tu tipo de ingreso.'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
   videoPendiente: () => new AppError(409, 'video_pendiente', 'Primero completa el video de la capacitación.'),
   evaluacionNoDisponible: () =>

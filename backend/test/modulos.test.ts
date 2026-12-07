@@ -28,7 +28,7 @@ import {
  * actividad del programa. El paso en el que se retoma lo decide el servidor.
  */
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 const T1 = '2026-12-05T15:00:00.000Z';
 const T2 = '2026-12-05T15:20:00.000Z';
 const T3 = '2026-12-05T15:40:00.000Z';

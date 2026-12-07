@@ -485,7 +485,7 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
       const laboral = perfilDiligenciado(formato.esquema, datos);
       if (Object.keys(laboral).length > 0) await formatos.completarPerfilLaboral(sesion.trabajadorId, laboral);
 
-      const certificadoCodigo = await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+      const certificadoCodigo = await programa.sincronizar(sesion);
       try {
         await notificador.formatoEnviado({
           empresaId: sesion.empresaId,

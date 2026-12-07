@@ -193,8 +193,11 @@ describe('API /api/admin', () => {
 
     const filtrada = (await (await request('/api/admin/trabajadores?estado=en_progreso&buscar=laura', conCookie)).json()) as ListaTrabajadores;
     expect(filtrada.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
-    const tipo = (await (await request('/api/admin/trabajadores?tipo=Contratista&estado=invalido', conCookie)).json()) as ListaTrabajadores;
-    expect(tipo.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
+    const tipo = (await (await request('/api/admin/trabajadores?tipo=Trabajador&estado=invalido', conCookie)).json()) as ListaTrabajadores;
+    expect(tipo.filas.map((f) => f.id)).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id]);
+    // Los contratistas tienen su propia pestaña (0012): la de trabajadores no los lista.
+    const contratistas = (await (await request('/api/admin/trabajadores?tipo=Contratista', conCookie)).json()) as ListaTrabajadores;
+    expect(contratistas.filas).toEqual([]);
   });
 
   it('aislamiento: el admin de otra empresa recibe 404 en todo lo de esta empresa', async () => {

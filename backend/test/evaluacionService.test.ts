@@ -1,4 +1,4 @@
-import type { SesionTrabajador } from '@volador/shared';
+import type { Audiencia, SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import { barajar, calificar, preguntaValida, validarRespuestas } from '../src/services/evaluacionService.ts';
@@ -16,11 +16,12 @@ import {
   uuid,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 const SESION_OTRO: SesionTrabajador = {
   trabajadorId: OTRO_TRABAJADOR.id,
   empresaId: OTRO_TRABAJADOR.empresaId,
   nombre: OTRO_TRABAJADOR.nombre,
+  audiencia: 'trabajador',
 };
 
 /** Generador determinista (congruencial lineal) para barajar de forma reproducible. */
@@ -266,8 +267,8 @@ describe('evaluacionService', () => {
     const programa = memoria.repos.programas;
     const conDependencia = {
       ...programa,
-      async findActivoDeEmpresa(empresaId: string) {
-        const p = await programa.findActivoDeEmpresa(empresaId);
+      async findActivoDeEmpresa(empresaId: string, audiencia: Audiencia) {
+        const p = await programa.findActivoDeEmpresa(empresaId, audiencia);
         return (
           p && {
             ...p,

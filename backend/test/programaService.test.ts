@@ -24,7 +24,7 @@ import {
   relojEn,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 const ACTIVIDADES = actividadesEnOrden(PROGRAMA);
 const T = '2026-12-05T15:00:00.000Z';
 const SIN_LOGROS: FuentesLogros = { videos: new Map(), intentos: new Map(), peligros: new Map(), registros: new Map(), formatos: new Map() };
@@ -194,7 +194,7 @@ describe('programaService', () => {
     const { programa } = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     const error = await rechazo(programa.obtener(SESION));
     expect([error.status, error.code]).toEqual([404, 'programa_no_encontrado']);
-    expect(await programa.sincronizar(TRABAJADOR.id, TRABAJADOR.empresaId)).toBeNull();
+    expect(await programa.sincronizar(SESION)).toBeNull();
     expect(await programa.verificarDisponible(SESION, 'video', CURSO.id)).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe('programaService', () => {
       cursoId: CURSO.id,
       datos: { curso: 'Inducción SG-SST · Proyecto Cobrasco', requiere_peligros: true, puntaje: 10, total: 10 },
     });
-    expect(await servicio.sincronizar(TRABAJADOR.id, TRABAJADOR.empresaId)).toBe(final.progreso.certificado.codigo);
+    expect(await servicio.sincronizar(SESION)).toBe(final.progreso.certificado.codigo);
     expect(certificados).toHaveLength(1);
 
     // Revocado: deja de estar disponible y no se emite otro.

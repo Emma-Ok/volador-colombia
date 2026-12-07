@@ -13,3 +13,18 @@ export const sstManifest = defineModule({
   nav: sstNav,
   metrics: sstHubMetrics,
 });
+
+/**
+ * Ingreso de contratistas y visitantes (0012): el mismo motor del recorrido (`ProgramaShell`) con su propio
+ * programa, API (`/api/contratistas`) y rutas (`/contratistas`). Mismo ingreso con cédula + fecha + código.
+ */
+export const contratistasManifest = defineModule({
+  id: 'contratistas',
+  title: 'Contratistas',
+  shortTitle: 'Contratistas',
+  description: 'Ingreso de contratistas y visitantes: inducción de seguridad, formatos y documentos.',
+  href: '/contratistas',
+  status: 'active',
+  icon: 'id-card',
+  order: 2,
+});

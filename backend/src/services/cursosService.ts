@@ -1,11 +1,22 @@
 import type { CursoDetalle, CursoResumen, SesionTrabajador } from '@volador/shared';
 import { errores } from '../lib/errors.ts';
 import type { CursosRepository } from '../repositories/types.ts';
+import type { ProgramaService } from './programaService.ts';
 import { toProgresoVideo, type ProgresoService } from './progresoService.ts';
 
 export interface CursosServiceDeps {
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoService;
+  /** Aislamiento por audiencia: cada quien ve solo los cursos de su programa. */
+  readonly programa: Pick<ProgramaService, 'asegurarCurso'>;
+  /** Proveedor del video del recorrido de contratistas (Cloudflare Stream si está configurado). */
+  readonly videoContratistas?: VideoProveedor | undefined;
+}
+
+/** `VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`: el video de los contratistas se sirve desde Cloudflare Stream. */
+export interface VideoProveedor {
+  readonly proveedor: 'stream';
+  readonly streamId: string;
 }
 
 export interface CursosService {
@@ -13,22 +24,35 @@ export interface CursosService {
   obtenerDetalle(sesion: SesionTrabajador, cursoId: string): Promise<CursoDetalle>;
 }
 
-export function createCursosService({ cursos, progreso }: CursosServiceDeps): CursosService {
+export function createCursosService({ cursos, progreso, programa, videoContratistas }: CursosServiceDeps): CursosService {
   return {
     async listar(sesion) {
       const activos = await cursos.listActivosDeEmpresa(sesion.empresaId);
-      return activos.map(({ id, titulo, subtitulo }) => ({ id, titulo, subtitulo }));
+      const visibles = await Promise.all(
+        activos.map(async (c) => {
+          try {
+            await programa.asegurarCurso(sesion, c.id);
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+      );
+      return activos.filter((_, i) => visibles[i]).map(({ id, titulo, subtitulo }) => ({ id, titulo, subtitulo }));
     },
 
     async obtenerDetalle(sesion, cursoId) {
       const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
+      await programa.asegurarCurso(sesion, curso.id);
       const registro = await progreso.obtenerOIniciar(sesion.trabajadorId, curso);
+      const stream = sesion.audiencia === 'contratista' ? videoContratistas : undefined;
       return {
         id: curso.id,
         titulo: curso.titulo,
         subtitulo: curso.subtitulo,
         videoUrl: curso.videoUrl,
+        streamId: stream?.streamId ?? null,
         duracionSeg: curso.duracionSeg,
         porcentajeMinimo: curso.porcentajeMinimo,
         progreso: toProgresoVideo(registro),

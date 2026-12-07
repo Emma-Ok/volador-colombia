@@ -3,11 +3,12 @@ import { defineModule, sortModules, type ModuleManifest } from '@core/modules/re
 import type { AccountMenuConfig } from '@core/navigation/AccountMenu';
 import type { NavItem } from '@core/navigation/types';
 import { sstAccountMenu } from '@modules/sst/data/navigation.data';
-import { sstManifest } from '@modules/sst/manifest';
+import { contratistasManifest, sstManifest } from '@modules/sst/manifest';
 
 /** ÚNICO punto que une el core con los módulos. Nuevo módulo = una línea aquí. */
 export const modules: ModuleManifest[] = [
   sstManifest,
+  contratistasManifest,
   defineModule({
     id: 'talento-humano',
     title: 'Talento Humano',
@@ -16,7 +17,7 @@ export const modules: ModuleManifest[] = [
     href: '/talento-humano',
     status: 'coming-soon',
     icon: 'users',
-    order: 2,
+    order: 3,
   }),
   defineModule({
     id: 'operaciones',
@@ -26,7 +27,7 @@ export const modules: ModuleManifest[] = [
     href: '/operaciones',
     status: 'coming-soon',
     icon: 'cog',
-    order: 3,
+    order: 4,
   }),
   defineModule({
     id: 'calidad',
@@ -36,7 +37,7 @@ export const modules: ModuleManifest[] = [
     href: '/calidad',
     status: 'coming-soon',
     icon: 'badge-check',
-    order: 4,
+    order: 5,
   }),
 ];
 

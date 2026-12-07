@@ -11,6 +11,7 @@ import {
   type SesionTrabajador,
   type PasoModulo,
   type TipoActividad,
+  type Audiencia,
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
@@ -284,6 +285,14 @@ export function cursosCon(actividades: readonly Actividad[], tipo: TipoAutomatic
   ];
 }
 
+/** Quién recorre el programa: la sesión del trabajador o del contratista (o el trabajador visto desde el panel). */
+export type Persona = Pick<SesionTrabajador, 'trabajadorId' | 'empresaId' | 'audiencia'>;
+
+/** Cursos que el programa usa (actividades sueltas y módulos). */
+export function cursosDelPrograma(programa: Programa): Set<string> {
+  return new Set(actividadesEnOrden(programa).flatMap((a) => ('cursoId' in a ? [a.cursoId] : [])));
+}
+
 export interface ProgramaService {
   /** `GET /api/sst/programa`: calcula, guarda los cambios y emite el certificado si ya completó todo. */
   obtener(sesion: SesionTrabajador): Promise<ProgramaTrabajador>;
@@ -293,7 +302,12 @@ export interface ProgramaService {
    * Tras un logro automático (video completo, evaluación aprobada, peligros registrados) o un reinicio: guarda el
    * estado y emite el certificado si corresponde. Devuelve el código vigente (o `null`). Sin programa no hace nada.
    */
-  sincronizar(trabajadorId: string, empresaId: string): Promise<string | null>;
+  sincronizar(persona: Persona): Promise<string | null>;
+  /**
+   * El curso es del programa de la audiencia de la persona (o, para un trabajador, de ningún programa de
+   * contratistas). Si no, 404 `curso_no_encontrado`: un contratista no ve los cursos del programa SST ni al revés.
+   */
+  asegurarCurso(persona: Persona, cursoId: string): Promise<void>;
   /**
    * Actividad de ese tipo y curso en el programa (o `null` si no está). 409 `actividad_bloqueada` si su
    * dependencia no está completa.
@@ -304,8 +318,8 @@ export interface ProgramaService {
    * empresa) o no es digital; 409 `actividad_bloqueada` si su dependencia no está completa.
    */
   formatoDisponible(sesion: SesionTrabajador, actividadId: string): Promise<{ readonly actividadId: string; readonly formatoId: string }>;
-  /** Solo lectura (panel admin). `null` si la empresa no tiene programa activo. */
-  consultar(trabajadorId: string, empresaId: string): Promise<CalculoPrograma | null>;
+  /** Solo lectura (panel admin). `null` si la empresa no tiene programa activo para esa audiencia. */
+  consultar(persona: Persona): Promise<CalculoPrograma | null>;
 }
 
 export function createProgramaService(deps: ProgramaServiceDeps): ProgramaService {
@@ -342,8 +356,8 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     return { actividades, fuentes, estados: calcularEstados(actividades, fuentes), certificado: emitido };
   }
 
-  async function programaDe(empresaId: string): Promise<ProgramaEmpresa> {
-    const programa = await programas.findActivoDeEmpresa(empresaId);
+  async function programaDe(persona: Persona): Promise<ProgramaEmpresa> {
+    const programa = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
     if (!programa) throw errores.programaNoEncontrado();
     return programa;
   }
@@ -355,7 +369,11 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     if (cambios.length > 0) await programas.guardarProgreso(cambios);
 
     let vigente = emitido;
-    if (!emitido && programaCompleto(actividades, estados)) vigente = await emitir(trabajadorId, programa, actividades, fuentes);
+    // El certificado del trabajador sale solo al completar; el de ingreso del contratista lo genera el admin
+    // después de revisar sus documentos.
+    if (!emitido && programa.audiencia === 'trabajador' && programaCompleto(actividades, estados)) {
+      vigente = await emitir(trabajadorId, programa, actividades, fuentes);
+    }
     const { empresaId: _empresa, ...publico } = programa;
     return { programa: publico, estados, progreso: calcularProgreso(actividades, estados, vigente) };
   }
@@ -384,11 +402,11 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
 
   return {
     async obtener(sesion) {
-      return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion.empresaId));
+      return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
     },
 
     async completar(sesion, actividadId) {
-      const programa = await programaDe(sesion.empresaId);
+      const programa = await programaDe(sesion);
       const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
       const actividad = actividades.find((a) => a.id === actividadId);
       // Una actividad de otro programa (u otra empresa) responde igual que una inexistente.
@@ -405,14 +423,27 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       return sincronizarPrograma(sesion.trabajadorId, programa);
     },
 
-    async sincronizar(trabajadorId, empresaId) {
-      const programa = await programas.findActivoDeEmpresa(empresaId);
+    async sincronizar(persona) {
+      const programa = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
       if (!programa) return null;
-      return (await sincronizarPrograma(trabajadorId, programa)).progreso.certificado.codigo;
+      return (await sincronizarPrograma(persona.trabajadorId, programa)).progreso.certificado.codigo;
+    },
+
+    async asegurarCurso(persona, cursoId) {
+      const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
+      const [propio, ajeno] = await Promise.all([
+        programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia),
+        programas.findActivoDeEmpresa(persona.empresaId, otra),
+      ]);
+      if (propio && cursosDelPrograma(propio).has(cursoId)) return;
+      // El contratista solo ve los cursos de su programa; el trabajador, cualquiera que no sea de los contratistas.
+      if (persona.audiencia === 'contratista' || (ajeno && cursosDelPrograma(ajeno).has(cursoId))) {
+        throw errores.cursoNoEncontrado();
+      }
     },
 
     async verificarDisponible(sesion, tipo, cursoId) {
-      const programa = await programas.findActivoDeEmpresa(sesion.empresaId);
+      const programa = await programas.findActivoDeEmpresa(sesion.empresaId, sesion.audiencia);
       if (!programa) return null;
       const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
       // La actividad suelta de ese tipo, o el módulo del curso (sus pasos los ordenan los servicios del curso).
@@ -425,7 +456,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     },
 
     async formatoDisponible(sesion, actividadId) {
-      const programa = await programaDe(sesion.empresaId);
+      const programa = await programaDe(sesion);
       const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
       const actividad = actividades.find((a) => a.id === actividadId);
       if (!actividad || actividad.tipo !== 'formato' || actividad.formatoId === null) throw errores.actividadNoEncontrada();
@@ -433,10 +464,10 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       return { actividadId: actividad.id, formatoId: actividad.formatoId };
     },
 
-    async consultar(trabajadorId, empresaId) {
-      const programa = await programas.findActivoDeEmpresa(empresaId);
+    async consultar(persona) {
+      const programa = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
       if (!programa) return null;
-      const { actividades, estados, certificado: emitido } = await calcular(trabajadorId, programa);
+      const { actividades, estados, certificado: emitido } = await calcular(persona.trabajadorId, programa);
       return { programa, actividades, estados, certificado: emitido };
     },
   };

@@ -249,7 +249,7 @@ export interface EvaluacionServiceDeps {
   readonly progreso: ProgresoRepository;
   readonly evaluacion: EvaluacionRepository;
   /** Programa del trabajador: dependencias (`depende_de`), logros y certificado. */
-  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible'>;
+  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible' | 'asegurarCurso'>;
   readonly ahora: () => Date;
   /** Fuente de aleatoriedad en [0, 1) (criptográfica en el Worker; fija en las pruebas). */
   readonly aleatorio: () => number;
@@ -271,6 +271,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
   async function cursoDe(sesion: SesionTrabajador, cursoId: string): Promise<Curso> {
     const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
     if (!curso) throw errores.cursoNoEncontrado();
+    await programa.asegurarCurso(sesion, curso.id);
     return curso;
   }
 
@@ -373,7 +374,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
 
       if (aprobado) {
         // La actividad de evaluación queda completa; el certificado sale solo si ya completó todo el programa.
-        const codigo = await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+        const codigo = await programa.sincronizar(sesion);
         return {
           ...base,
           intentosRestantes: Math.max(0, curso.maxIntentos - finalizados),
@@ -387,7 +388,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
         await progreso.reiniciar(sesion.trabajadorId, curso.id, ahora().toISOString());
         await evaluacion.archivarIntentos(sesion.trabajadorId, curso.id);
         // La actividad del video vuelve a pendiente (y su registro de asistencia con ella).
-        await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+        await programa.sincronizar(sesion);
         return { ...base, intentosRestantes: 0, certificadoCodigo: null, debeReverVideo: true };
       }
 

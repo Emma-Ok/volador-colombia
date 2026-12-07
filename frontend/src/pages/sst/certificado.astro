@@ -5,7 +5,7 @@ import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 import { sstQuickLinks } from '@modules/sst/data/navigation.data';
 import { sstManifest } from '@modules/sst/manifest';
-import { certificadoHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { certificadoHref, ingresarHref, inicioDeOtraAudiencia } from '@modules/sst/lib/capacitacion';
 import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
@@ -16,6 +16,8 @@ export const prerender = false;
 const loginHref = ingresarHref({ next: certificadoHref() });
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
 const programa = await loadPrograma(Astro.request);
+// Sesión de contratista: su recorrido es otro.
+if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('trabajador'));
 if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
 const notice =
   programa.kind === 'ok' ? undefined : programa.kind === 'not-found' ? capacitacionContent.noProgram : capacitacionContent.apiUnavailable;

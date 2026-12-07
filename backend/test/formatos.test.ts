@@ -178,6 +178,7 @@ const sesionDe = (t: { id: string; empresaId: string; nombre: string }): SesionT
   trabajadorId: t.id,
   empresaId: t.empresaId,
   nombre: t.nombre,
+  audiencia: 'trabajador',
 });
 const SESION = sesionDe(TRABAJADOR);
 

@@ -84,7 +84,7 @@ export interface ProgresoServiceDeps {
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoRepository;
   /** Programa del trabajador: dependencias (`depende_de`) y actividad del video al completarlo. */
-  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible'>;
+  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible' | 'asegurarCurso'>;
   readonly ahora: () => Date;
 }
 
@@ -103,6 +103,7 @@ export function createProgresoService({ cursos, progreso, programa, ahora }: Pro
     async registrarHeartbeat(sesion, payload) {
       const curso = await cursos.findActivoDeEmpresa(payload.cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
+      await programa.asegurarCurso(sesion, curso.id);
 
       const registro = await progreso.ensure(sesion.trabajadorId, curso.id);
       // Primer avance: el video no puede empezar si su actividad está bloqueada (`depende_de`). Sin avance
@@ -120,7 +121,7 @@ export function createProgresoService({ cursos, progreso, programa, ahora }: Pro
       if (!actualizado) throw new AppError(409, 'progreso_concurrente', 'Hubo otro reporte al mismo tiempo. Reintenta.');
       // Acaba de completarse: la actividad del video (y su registro de asistencia) quedan completas.
       if (registro.completadoAt === null && actualizado.completadoAt !== null) {
-        await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+        await programa.sincronizar(sesion);
       }
       return toProgresoVideo(actualizado);
     },

@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './lib/errors.ts';
 import { adminRoutes } from './routes/admin.ts';
+import { contratistasRoutes } from './routes/contratistas.ts';
 import { publicoRoutes } from './routes/publico.ts';
 import { sstRoutes } from './routes/sst.ts';
 import type { Services } from './services/index.ts';
@@ -33,6 +34,7 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   );
 
   app.route('/api/sst', sstRoutes);
+  app.route('/api/contratistas', contratistasRoutes);
   app.route('/api/publico', publicoRoutes);
   app.route('/api/admin', adminRoutes);
 

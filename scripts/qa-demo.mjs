@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Demo de QA: empresa ficticia DEMO con 3 trabajadores ficticios y el mismo programa de inducción del seed de dev
+// Demo de QA: empresa ficticia DEMO con 3 trabajadores y 2 contratistas ficticios y el mismo programa de inducción del seed de dev
 // (12 actividades, cursos y 20 preguntas de ejemplo). Ningún dato real.
 //
 //   pnpm qa:demo sql > supabase/seed-qa.sql   # regenera el seed de QA a partir de supabase/seed.sql
@@ -7,7 +7,7 @@
 //   pnpm qa:demo reiniciar -- --ambiente dev  # lo mismo contra la BD de dev (backend/.dev.vars)
 //
 // `reiniciar` solo toca la empresa DEMO: borra avance, intentos, peligros, certificados (y sus PDF), sesiones y
-// los trabajadores que los testers hayan creado, y restaura los 3 trabajadores ficticios. Requiere que el seed de
+// los trabajadores que los testers hayan creado, y restaura los 3 trabajadores y los 2 contratistas ficticios. Requiere que el seed de
 // QA ya esté aplicado. Lee SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY del archivo del ambiente (nunca se imprimen).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -32,7 +32,14 @@ export const EMPRESA_DEMO = {
 export const TRABAJADORES_DEMO = [
   { cedula: '1000000001', nombre: 'Ana Demo Pérez', cargo: 'Auxiliar de obra', tipo: 'Trabajador', fecha_expedicion: '2012-01-10' },
   { cedula: '1000000002', nombre: 'Bruno Demo Gómez', cargo: 'Oficial de construcción', tipo: 'Trabajador', fecha_expedicion: '2014-05-20' },
-  { cedula: '1000000003', nombre: 'Carla Demo Ruiz', cargo: 'Electricista', tipo: 'Contratista', fecha_expedicion: '2016-09-30' },
+  { cedula: '1000000003', nombre: 'Carla Demo Ruiz', cargo: 'Electricista', tipo: 'Trabajador', fecha_expedicion: '2016-09-30' },
+];
+
+/** Empresa contratista y contratistas ficticios (0012): reemplazan a los del seed de dev. */
+export const EMPRESA_CONTRATISTA_DEMO = { nombre: 'Contratista Demo SAS', nit: '000.000.001-0' };
+export const CONTRATISTAS_DEMO = [
+  { cedula: '1000000004', nombre: 'Diego Demo Mena', cargo: 'Perforador', tipo: 'Contratista', fecha_expedicion: '2011-04-18' },
+  { cedula: '1000000005', nombre: 'Elena Demo Lozano', cargo: 'Ayudante de sondeo', tipo: 'Contratista', fecha_expedicion: '2013-09-02' },
 ];
 
 const sqlTexto = (v) => `'${v.replaceAll("'", "''")}'`;
@@ -51,6 +58,11 @@ function generarSql() {
   const filas = TRABAJADORES_DEMO.map((t) => `    (${[t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion].map(sqlTexto).join(', ')})`).join(',\n');
   sql = sql.replace(/  values\n    \('123456789'.*?\n    \('1020300777'.*?\)\n/s, `  values\n${filas}\n`);
   if (sql.includes('1020300777')) throw new Error('seed.sql cambió: no se reemplazaron los trabajadores de dev');
+  const filasContratistas = CONTRATISTAS_DEMO.map((t) => `    (${[t.cedula, t.nombre, t.cargo, t.fecha_expedicion].map(sqlTexto).join(', ')})`).join(',\n');
+  sql = sql.replace(/  values\n    \('7012345678'.*?\n    \('7098765432'.*?\)\n/s, `  values\n${filasContratistas}\n`);
+  if (sql.includes('7012345678')) throw new Error('seed.sql cambió: no se reemplazaron los contratistas de dev');
+  reemplazar("'Perforaciones del Pacífico SAS'", sqlTexto(EMPRESA_CONTRATISTA_DEMO.nombre));
+  reemplazar("'901.555.222-3'", sqlTexto(EMPRESA_CONTRATISTA_DEMO.nit));
   reemplazar("codigo_acceso = 'VOLADOR'", `codigo_acceso = '${EMPRESA_DEMO.codigo}'`);
   reemplazar("'Proyecto Cobrasco'", sqlTexto(EMPRESA_DEMO.proyecto));
   reemplazar('del SG-SST de Volador Colombia.', `del SG-SST de ${EMPRESA_DEMO.nombre}.`);
@@ -61,7 +73,7 @@ function generarSql() {
     .replace(/-- ── Administrador de prueba[\s\S]*$/, '');
   return [
     '-- Seed de la DEMO de QA (generado con `pnpm qa:demo sql > supabase/seed-qa.sql` desde supabase/seed.sql).',
-    '-- Empresa DEMO y 3 trabajadores ficticios; sin datos reales. Idempotente. Se aplica en la BD de QA después de',
+    '-- Empresa DEMO, 3 trabajadores y 2 contratistas ficticios; sin datos reales. Idempotente. Se aplica en la BD de QA después de',
     '-- las migraciones (SQL Editor de Supabase). Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.',
     '-- No editar a mano: cambia supabase/seed.sql o scripts/qa-demo.mjs y regenera.',
     '',
@@ -126,7 +138,7 @@ async function reiniciar(ambiente) {
     await rest(`progreso_actividad?trabajador_id=${lista}`, { method: 'DELETE' });
     await rest(`sesiones?trabajador_id=${lista}`, { method: 'DELETE' });
     // Trabajadores que crearon los testers (no son de la demo).
-    const demo = new Set(TRABAJADORES_DEMO.map((t) => t.cedula));
+    const demo = new Set([...TRABAJADORES_DEMO, ...CONTRATISTAS_DEMO].map((t) => t.cedula));
     const extra = trabajadores.filter((t) => !demo.has(t.cedula)).map((t) => t.id);
     if (extra.length) await rest(`trabajadores?id=${enLista(extra)}`, { method: 'DELETE' });
   }
@@ -135,7 +147,15 @@ async function reiniciar(ambiente) {
     prefer: 'resolution=merge-duplicates',
     body: TRABAJADORES_DEMO.map((t) => ({ empresa_id: empresa.id, ...t })),
   });
-  console.log(`✓ Demo reiniciada (${ambiente}): ${TRABAJADORES_DEMO.length} trabajadores ficticios en cero.`);
+  const [contratista] = await rest(
+    `empresas_contratistas?select=id&empresa_id=eq.${empresa.id}&nit=eq.${encodeURIComponent(EMPRESA_CONTRATISTA_DEMO.nit)}`,
+  );
+  await rest('trabajadores?on_conflict=empresa_id,cedula', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates',
+    body: CONTRATISTAS_DEMO.map((t) => ({ empresa_id: empresa.id, empresa_contratista_id: contratista?.id ?? null, ...t })),
+  });
+  console.log(`✓ Demo reiniciada (${ambiente}): ${TRABAJADORES_DEMO.length} trabajadores y ${CONTRATISTAS_DEMO.length} contratistas ficticios en cero.`);
 }
 
 const { positionals, values } = parseArgs({

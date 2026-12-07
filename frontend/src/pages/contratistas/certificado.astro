@@ -1,0 +1,53 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu, navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { contratistasManifest } from '@modules/sst/manifest';
+import { RECORRIDOS } from '@modules/sst/lib/recorrido';
+import { contratistasContent } from '@modules/sst/data/contratistas.data';
+import { certificadoHref, ingresarHref, inicioDeOtraAudiencia } from '@modules/sst/lib/capacitacion';
+import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+const { api, rutas } = RECORRIDOS.contratista;
+
+/** Entrada final del recorrido: vista previa y descarga del certificado (o qué falta para obtenerlo). */
+export const prerender = false;
+
+const loginHref = ingresarHref({ next: certificadoHref(rutas) });
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const programa = await loadPrograma(Astro.request, api);
+// Sesión de trabajador: su recorrido es `/sst`.
+if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('contratista'));
+if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
+const notice =
+  programa.kind === 'ok' ? undefined : programa.kind === 'not-found' ? capacitacionContent.noProgram : capacitacionContent.apiUnavailable;
+if (notice) Astro.response.status = programa.kind === 'not-found' ? 404 : 503;
+---
+
+<BaseLayout
+  title={capacitacionContent.certificado.title}
+  description={contratistasContent.intro}
+  navItems={navItems}
+  account={accountMenu}
+  module={contratistasManifest}
+  layout={notice ? 'page' : 'app'}
+>
+  {
+    programa.kind === 'ok' ? (
+      <ProgramaShell
+        client:load
+        programa={programa.data}
+        vista={{ kind: 'certificado' }}
+        audiencia="contratista"
+        content={contratistasContent.induccion}
+        capacitacion={capacitacionContent}
+        quickLinks={[]}
+        loginHref={loginHref}
+      />
+    ) : (
+      notice && <CapacitacionNotice title={notice.title} message={notice.message} />
+    )
+  }
+</BaseLayout>

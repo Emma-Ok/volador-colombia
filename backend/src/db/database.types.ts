@@ -434,6 +434,39 @@ export type Database = {
         }
         Relationships: []
       }
+      empresas_contratistas: {
+        Row: {
+          created_at: string
+          empresa_id: string
+          id: string
+          nit: string
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          empresa_id: string
+          id?: string
+          nit: string
+          nombre: string
+        }
+        Update: {
+          created_at?: string
+          empresa_id?: string
+          id?: string
+          nit?: string
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "empresas_contratistas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       formatos: {
         Row: {
           activo: boolean
@@ -827,6 +860,7 @@ export type Database = {
       programas: {
         Row: {
           activo: boolean
+          audiencia: string
           created_at: string
           empresa_id: string
           id: string
@@ -836,6 +870,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activo?: boolean
+          audiencia?: string
           created_at?: string
           empresa_id: string
           id?: string
@@ -844,6 +879,7 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          audiencia?: string
           created_at?: string
           empresa_id?: string
           id?: string
@@ -1077,6 +1113,7 @@ export type Database = {
           cargo: string | null
           cedula: string
           created_at: string
+          empresa_contratista_id: string | null
           empresa_id: string
           fecha_expedicion: string | null
           fecha_ingreso: string | null
@@ -1086,7 +1123,7 @@ export type Database = {
           nombre: string
           relacion_laboral: string | null
           sede: string | null
-          tipo: string | null
+          tipo: string
           tipo_documento: string | null
         }
         ComputedFields: never
@@ -1095,6 +1132,7 @@ export type Database = {
           cargo?: string | null
           cedula: string
           created_at?: string
+          empresa_contratista_id?: string | null
           empresa_id: string
           fecha_expedicion?: string | null
           fecha_ingreso?: string | null
@@ -1104,7 +1142,7 @@ export type Database = {
           nombre: string
           relacion_laboral?: string | null
           sede?: string | null
-          tipo?: string | null
+          tipo?: string
           tipo_documento?: string | null
         }
         Update: {
@@ -1112,6 +1150,7 @@ export type Database = {
           cargo?: string | null
           cedula?: string
           created_at?: string
+          empresa_contratista_id?: string | null
           empresa_id?: string
           fecha_expedicion?: string | null
           fecha_ingreso?: string | null
@@ -1121,10 +1160,17 @@ export type Database = {
           nombre?: string
           relacion_laboral?: string | null
           sede?: string | null
-          tipo?: string | null
+          tipo?: string
           tipo_documento?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "trabajadores_empresa_contratista_id_fkey"
+            columns: ["empresa_contratista_id"]
+            isOneToOne: false
+            referencedRelation: "empresas_contratistas"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "trabajadores_empresa_id_fkey"
             columns: ["empresa_id"]

@@ -8,6 +8,7 @@
  * `@volador/shared/reglas` (sin zod), para no cargar zod en el navegador.
  */
 import { z } from 'zod';
+import { AUDIENCIAS } from './reglas.ts';
 
 export * from './reglas.ts';
 
@@ -69,6 +70,8 @@ export const SesionTrabajadorSchema = z.object({
   trabajadorId: z.uuid(),
   empresaId: z.uuid(),
   nombre: z.string(),
+  /** Trabajador o contratista (0012): decide su programa, su API y a dónde va después del login. */
+  audiencia: z.enum(AUDIENCIAS),
 });
 export type SesionTrabajador = z.infer<typeof SesionTrabajadorSchema>;
 
@@ -91,6 +94,11 @@ export type CursoResumen = z.infer<typeof CursoResumenSchema>;
 
 export const CursoDetalleSchema = CursoResumenSchema.extend({
   videoUrl: z.url(),
+  /**
+   * Video en Cloudflare Stream (`VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`, recorrido de contratistas): el
+   * reproductor usa el iframe de Stream con el mismo seguimiento. `null` = el reproductor propio con `videoUrl`.
+   */
+  streamId: z.string().regex(/^[a-f0-9]{32}$/).nullable(),
   duracionSeg: z.number().int().positive(),
   porcentajeMinimo: z.number().int().min(1).max(100),
   progreso: ProgresoVideoSchema,

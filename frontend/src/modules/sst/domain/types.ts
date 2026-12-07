@@ -491,6 +491,12 @@ export interface CapacitacionContent {
     readonly verificarBase: string;
     /** Rutas de la capacitación por curso (F1–F3), redirigidas con 301 al recorrido. */
     readonly legacyBase: string;
+    /** Recorrido de contratistas y visitantes (0012): mismo shell sobre `/api/contratistas`. */
+    readonly contratistas: {
+      readonly inicio: string;
+      readonly actividadBase: string;
+      readonly certificado: string;
+    };
   };
   readonly login: CapacitacionLoginTexts;
   readonly player: CapacitacionPlayerTexts;

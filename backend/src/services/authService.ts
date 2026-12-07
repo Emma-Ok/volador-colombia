@@ -1,4 +1,4 @@
-import { REGLAS_PROGRESO, type LoginPayload, type SesionTrabajador } from '@volador/shared';
+import { audienciaDeTipo, REGLAS_PROGRESO, type LoginPayload, type SesionTrabajador } from '@volador/shared';
 import { generarToken, hmacSha256Hex, sha256Hex } from '../lib/crypto.ts';
 import { errores } from '../lib/errors.ts';
 import type {
@@ -93,13 +93,21 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return {
         token,
         expiresAt,
-        sesion: { trabajadorId: trabajador.id, empresaId: trabajador.empresaId, nombre: trabajador.nombre },
+        // La audiencia (trabajador o contratista) decide a dónde lleva el frontend y qué API puede llamar.
+        sesion: {
+          trabajadorId: trabajador.id,
+          empresaId: trabajador.empresaId,
+          nombre: trabajador.nombre,
+          audiencia: audienciaDeTipo(trabajador.tipo),
+        },
       };
     },
 
     async sesionDesdeToken(token) {
       const activa = await sesiones.findActivaPorHash(await sha256Hex(token), ahora().toISOString());
-      return activa && { trabajadorId: activa.trabajadorId, empresaId: activa.empresaId, nombre: activa.nombre };
+      return (
+        activa && { trabajadorId: activa.trabajadorId, empresaId: activa.empresaId, nombre: activa.nombre, audiencia: activa.audiencia }
+      );
     },
 
     async logout(token) {

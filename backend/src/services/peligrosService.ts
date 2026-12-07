@@ -32,7 +32,7 @@ export interface PeligrosServiceDeps {
   readonly evaluacion: EvaluacionRepository;
   readonly peligros: PeligrosRepository;
   /** Programa del trabajador: la actividad de peligros debe existir y estar disponible. */
-  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible'>;
+  readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible' | 'asegurarCurso'>;
 }
 
 export interface PeligrosService {
@@ -56,6 +56,7 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
       if (payload.cursoId !== cursoId) throw new AppError(400, 'datos_invalidos', 'La identificación no corresponde a este curso.');
       const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
+      await programa.asegurarCurso(sesion, curso.id);
 
       const [intentos, existente] = await Promise.all([
         evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id),
@@ -85,7 +86,7 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
       // Otra pestaña la guardó a la vez.
       if (!guardada) throw errores.peligrosRegistrados();
 
-      const codigo = await programa.sincronizar(sesion.trabajadorId, sesion.empresaId);
+      const codigo = await programa.sincronizar(sesion);
       return {
         identificacion: aIdentificacionResumen(guardada),
         certificadoCodigo: codigo,

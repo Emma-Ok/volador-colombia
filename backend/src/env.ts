@@ -10,6 +10,14 @@ export interface Env {
   readonly PUBLIC_SITE_URL: string;
   /** `"true"` activa el aviso por correo al responsable SST cuando llega un formato (por defecto apagado). */
   readonly EMAIL_ENABLED?: string;
+  /** `stream` sirve el video del recorrido de contratistas desde Cloudflare Stream (con `CF_STREAM_VIDEO_ID`). */
+  readonly VIDEO_PROVIDER?: string;
+  /** Id (32 hex) del video en Cloudflare Stream. Sin él, el reproductor propio con el video del curso. */
+  readonly CF_STREAM_VIDEO_ID?: string;
+  /** Envío del certificado de ingreso por correo (Resend). Sin la clave, el panel deja solo la descarga. */
+  readonly RESEND_API_KEY?: string;
+  /** Remitente de Resend (dominio verificado), p. ej. `Volador Colombia SST <sst@voladorcolombia.co>`. */
+  readonly RESEND_FROM?: string;
 }
 
 export interface AppVariables {

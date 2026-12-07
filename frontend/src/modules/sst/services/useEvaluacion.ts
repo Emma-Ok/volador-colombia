@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IntentoActivo, ResultadoIntento } from '@volador/shared';
 import { enviarRespuestas, iniciarIntento } from '@modules/sst/services/capacitacionApi';
+import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { clearDraft, loadDraft, saveDraft } from '@modules/sst/services/evaluacionDraft';
 import { aPayload, alternar, limpiarRespuesta, type RespuestaUi } from '@modules/sst/lib/evaluacion';
 
@@ -51,6 +52,7 @@ function respuestasValidas(
  * borrador en `sessionStorage` y envía las respuestas: la calificación la hace el backend.
  */
 export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluacionOptions) {
+  const { api } = useRecorrido();
   const [view, setView] = useState<EvaluacionView>({ kind: 'loading' });
   const cargando = useRef(false);
   const onResultadoRef = useRef(onResultado);
@@ -62,7 +64,7 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     if (cargando.current) return;
     cargando.current = true;
     setView({ kind: 'loading' });
-    const result = await iniciarIntento(cursoId);
+    const result = await iniciarIntento(api, cursoId);
     cargando.current = false;
     if (result.ok) {
       const intento = result.data;
@@ -87,7 +89,7 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     if (result.code === 'intentos_agotados') return setView({ kind: 'exhausted' });
     // Bloqueada por su dependencia u otro motivo: el mensaje del servidor dice qué falta.
     setView({ kind: 'load-error', message: result.message || texts.loadError });
-  }, [cursoId, redirigir, hrefs.login, hrefs.video, texts.loadError]);
+  }, [api, cursoId, redirigir, hrefs.login, hrefs.video, texts.loadError]);
 
   useEffect(() => {
     void cargar();
@@ -128,7 +130,7 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     if (view.kind !== 'answering' || view.submitting) return;
     const { intento, respuestas } = view;
     setView({ ...view, submitting: true, submitError: null });
-    const result = await enviarRespuestas({
+    const result = await enviarRespuestas(api, {
       intentoId: intento.intentoId,
       respuestas: intento.preguntas.map((p) => aPayload(p, respuestas[p.id])),
     });
@@ -150,7 +152,7 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
         ? { ...actual, submitting: false, submitError: result.status === 0 || !result.message ? texts.submitError : result.message }
         : actual,
     );
-  }, [view, cargar, redirigir, hrefs.login, texts.submitError]);
+  }, [api, view, cargar, redirigir, hrefs.login, texts.submitError]);
 
   return { view, cargar, elegir, escribir, irA, enviar };
 }

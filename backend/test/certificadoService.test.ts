@@ -22,11 +22,12 @@ import {
   uuid,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 const SESION_OTRO: SesionTrabajador = {
   trabajadorId: OTRO_TRABAJADOR.id,
   empresaId: OTRO_TRABAJADOR.empresaId,
   nombre: OTRO_TRABAJADOR.nombre,
+  audiencia: 'trabajador',
 };
 const INTENTO = { id: uuid(9000), puntaje: 9, total: 10 };
 /** Emisión por programa: el certificado sale al completar todas sus actividades obligatorias. */

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'r
 import type { CursoDetalle, ProgresoVideo } from '@volador/shared';
 import { REGLAS_PROGRESO } from '@volador/shared/reglas';
 import { sendHeartbeat } from '@modules/sst/services/capacitacionApi';
+import { useRecorrido } from '@modules/sst/lib/recorrido';
 
 /** Estado de la sincronización con el servidor (para el aviso discreto bajo el video). */
 export type SyncState = 'ok' | 'offline' | 'unauthenticated';
@@ -28,6 +29,7 @@ interface UseVideoProgressOptions {
  * - Pausa al perder la visibilidad.
  */
 export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressOptions) {
+  const { api } = useRecorrido();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [progreso, setProgreso] = useState<ProgresoVideo>(curso.progreso);
   const [playing, setPlaying] = useState(false);
@@ -54,7 +56,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
 
     pendingRef.current -= delta;
     inFlightRef.current = true;
-    const result = await sendHeartbeat({ cursoId: curso.id, posicion: video.currentTime, delta }, keepalive);
+    const result = await sendHeartbeat(api, { cursoId: curso.id, posicion: video.currentTime, delta }, keepalive);
     inFlightRef.current = false;
 
     if (result.ok) {
@@ -78,7 +80,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg || (video.paused && pendingRef.current >= 1 && result.ok)) {
       void flushPending(keepalive);
     }
-  }, [curso.id]);
+  }, [api, curso.id]);
 
   // Al ocultar la página: pausa (lo que dispara un heartbeat) y envío que sobrevive al cierre de la pestaña.
   useEffect(() => {

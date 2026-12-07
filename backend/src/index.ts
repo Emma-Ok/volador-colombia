@@ -3,18 +3,27 @@ import { crearClienteAuth, getSupabase } from './db/supabase.ts';
 import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './repositories/supabaseRepositories.ts';
 import { crearNotificadorCorreo } from './services/formatosService.ts';
+import type { Env } from './env.ts';
+import type { VideoProveedor } from './services/cursosService.ts';
 import { createServices } from './services/index.ts';
 
 /**
  * Worker `volador-api`. Sin URL pública (`workers_dev: false`): lo invoca el Worker del frontend por el
  * Service Binding `API`, que le reenvía `/api/*` con método, headers, cookies y cuerpo.
  */
+/** `VIDEO_PROVIDER=stream` con un `CF_STREAM_VIDEO_ID` válido; si no, el reproductor propio (placeholder). */
+function videoContratistas(env: Env): VideoProveedor | undefined {
+  const id = env.CF_STREAM_VIDEO_ID?.trim().toLowerCase() ?? '';
+  return env.VIDEO_PROVIDER === 'stream' && /^[a-f0-9]{32}$/.test(id) ? { proveedor: 'stream', streamId: id } : undefined;
+}
+
 const app = createApp((env) =>
   createServices(createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)), {
     publicSiteUrl: env.PUBLIC_SITE_URL,
     claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
     cargarImagen: cargarImagenRemota,
     notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
+    videoContratistas: videoContratistas(env),
   }),
 );
 

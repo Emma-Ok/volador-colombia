@@ -5,6 +5,7 @@ import { Button } from '@core/ui/atoms/Button';
 import { DateSelects, isRealDate } from '@core/ui/molecules/DateSelects';
 import { focusRing, fieldControl } from '@core/ui/tokens';
 import type { CapacitacionLoginTexts } from '@modules/sst/domain/types';
+import { destinoTrasLogin } from '@modules/sst/lib/capacitacion';
 import { login } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
 
@@ -45,7 +46,8 @@ export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginF
     setError(null);
     const result = await login({ cedula, fechaExpedicion: fecha, codigoEmpresa: codigo });
     if (result.ok) {
-      window.location.assign(destination);
+      // Cada audiencia a su recorrido: un contratista que llegó con `?next=/sst` va a `/contratistas` (y al revés).
+      window.location.assign(destinoTrasLogin(destination, result.data.audiencia));
       return;
     }
     setSubmitting(false);

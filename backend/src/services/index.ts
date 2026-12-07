@@ -3,7 +3,7 @@ import { createAdminAuthService, type AdminAuthService } from './adminAuthServic
 import { createAdminService, type AdminService } from './adminService.ts';
 import { createAuthService, type AuthService } from './authService.ts';
 import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
-import { createCursosService, type CursosService } from './cursosService.ts';
+import { createCursosService, type CursosService, type VideoProveedor } from './cursosService.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
 import {
   createFormatosService,
@@ -38,6 +38,8 @@ export interface ServicesConfig {
   readonly claveHmacLogin: string;
   /** Descarga de imágenes del certificado (logo y firmas). */
   readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
+  /** Video del recorrido de contratistas en Cloudflare Stream (`VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`). */
+  readonly videoContratistas?: VideoProveedor | undefined;
   /** Aviso al responsable SST cuando llega un formato (EMAIL_ENABLED; apagado por defecto). */
   readonly notificador?: NotificadorFormatos;
   readonly ahora?: () => Date;
@@ -79,7 +81,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       claveHmacLogin: config.claveHmacLogin,
       ahora,
     }),
-    cursos: createCursosService({ cursos: repos.cursos, progreso }),
+    cursos: createCursosService({ cursos: repos.cursos, progreso, programa, videoContratistas: config.videoContratistas }),
     progreso,
     evaluacion: createEvaluacionService({
       cursos: repos.cursos,
@@ -129,6 +131,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       programas: repos.programas,
       programa,
       formatos: repos.formatos,
+      empresasContratistas: repos.empresasContratistas,
       ahora,
       publicSiteUrl: config.publicSiteUrl,
       claveEnlaces: config.claveHmacLogin,

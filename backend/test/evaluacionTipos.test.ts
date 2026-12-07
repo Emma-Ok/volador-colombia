@@ -28,7 +28,7 @@ import {
 
 /** Evaluación real (SST-FOR-093, 0009): tipos de pregunta, orden fijo, umbral 10/12 y revisión del responsable. */
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 const P = (n: number): PreguntaConOpciones => {
   const p = PREGUNTAS_093[n - 1];
   if (!p) throw new Error(`falta la pregunta ${n}`);

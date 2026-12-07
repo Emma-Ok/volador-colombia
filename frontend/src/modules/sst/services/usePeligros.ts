@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IdentificacionPayload, PeligroCatalogo, RegistroPeligrosResultado } from '@volador/shared';
 import { registrarPeligros } from '@modules/sst/services/capacitacionApi';
+import { useRecorrido } from '@modules/sst/lib/recorrido';
 import {
   DRAFT_VACIO,
   clearPeligrosDraft,
@@ -57,6 +58,7 @@ export function aPayload(cursoId: string, draft: PeligrosDraft): IdentificacionP
  * por pantalla y envío único. Si con ella el programa queda completo, el servidor emite el certificado.
  */
 export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado }: UsePeligrosOptions) {
+  const { api } = useRecorrido();
   const onRegistradoRef = useRef(onRegistrado);
   onRegistradoRef.current = onRegistrado;
   const [draft, setDraft] = useState<PeligrosDraft>(DRAFT_VACIO);
@@ -119,7 +121,7 @@ export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado 
     enviando.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    const result = await registrarPeligros(aPayload(cursoId, draft));
+    const result = await registrarPeligros(api, aPayload(cursoId, draft));
     enviando.current = false;
     if (result.ok) {
       clearPeligrosDraft(cursoId);
@@ -137,7 +139,7 @@ export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado 
     }
     // Evaluación pendiente, actividad bloqueada…: el mensaje del servidor dice qué falta.
     setSubmitError(result.status === 0 || !result.message ? texts.submitError : result.message);
-  }, [cursoId, draft, loginHref, texts.submitError]);
+  }, [api, cursoId, draft, loginHref, texts.submitError]);
 
   return { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar };
 }

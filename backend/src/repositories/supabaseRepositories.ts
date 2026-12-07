@@ -1,6 +1,8 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import {
   ActividadSchema,
+  AUDIENCIAS,
+  audienciaDeTipo,
   CATEGORIAS_PELIGRO,
   EsquemaFormatoSchema,
   MODALIDADES_VINCULACION,
@@ -28,6 +30,8 @@ import type {
   CodigoCorreoRepository,
   ConsultasAdminRepository,
   DatosTrabajador,
+  EmpresaContratista,
+  EmpresasContratistasRepository,
   EnlacesAdminRepository,
   FilaCumplimiento,
   IdentificacionConTrabajador,
@@ -202,12 +206,14 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
     async findByEmpresaYCedula(empresaId, cedula) {
       const { data, error } = await db
         .from('trabajadores')
-        .select('id, empresa_id, nombre, fecha_expedicion')
+        .select('id, empresa_id, nombre, fecha_expedicion, tipo')
         .eq('empresa_id', empresaId)
         .eq('cedula', cedula)
         .maybeSingle();
       if (error) fallo('trabajadores.findByEmpresaYCedula', error);
-      return data && { id: data.id, empresaId: data.empresa_id, nombre: data.nombre, fechaExpedicion: data.fecha_expedicion };
+      return (
+        data && { id: data.id, empresaId: data.empresa_id, nombre: data.nombre, fechaExpedicion: data.fecha_expedicion, tipo: data.tipo }
+      );
     },
     async findParaCertificado(trabajadorId) {
       const { data, error } = await db
@@ -277,6 +283,7 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
       for (const f of filas) {
         const fila: TablesInsert<'trabajadores'> = { empresa_id: empresaId, cedula: f.cedula, nombre: f.nombre, cargo: f.cargo, tipo: f.tipo };
         if (f.fechaExpedicion) fila.fecha_expedicion = f.fechaExpedicion;
+        if (f.empresaContratistaId) fila.empresa_contratista_id = f.empresaContratistaId;
         const p = f.perfil ?? {};
         if (p.tipoDocumento) fila.tipo_documento = p.tipoDocumento;
         if (p.area) fila.area = p.area;
@@ -328,13 +335,19 @@ function sesionesRepository(db: Db): SesionesRepository {
     async findActivaPorHash(tokenHash, ahora) {
       const { data, error } = await db
         .from('sesiones')
-        .select('trabajador_id, trabajadores!inner(empresa_id, nombre)')
+        .select('trabajador_id, trabajadores!inner(empresa_id, nombre, tipo)')
         .eq('token_hash', tokenHash)
         .gt('expires_at', ahora)
         .maybeSingle();
       if (error) fallo('sesiones.findActivaPorHash', error);
       if (!data) return null;
-      return { trabajadorId: data.trabajador_id, empresaId: data.trabajadores.empresa_id, nombre: data.trabajadores.nombre };
+      return {
+        trabajadorId: data.trabajador_id,
+        empresaId: data.trabajadores.empresa_id,
+        nombre: data.trabajadores.nombre,
+        // El tipo se lee en cada petición: si el admin lo cambia, la siguiente petición ya usa la otra audiencia.
+        audiencia: audienciaDeTipo(data.trabajadores.tipo),
+      };
     },
     async deleteByHash(tokenHash) {
       const { error } = await db.from('sesiones').delete().eq('token_hash', tokenHash);
@@ -1297,6 +1310,7 @@ function consultasAdminRepository(db: Db): ConsultasAdminRepository {
 const ProgramaRowSchema = z.object({
   id: z.string(),
   empresa_id: z.string(),
+  audiencia: z.enum(AUDIENCIAS),
   nombre: z.string(),
   proyecto: z.string().nullable(),
   secciones: z.array(
@@ -1396,13 +1410,14 @@ const LOTE_IDS = 100;
 
 function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
   return {
-    async findActivoDeEmpresa(empresaId) {
+    async findActivoDeEmpresa(empresaId, audiencia) {
       const { data, error } = await db
         .from('programas')
         .select(
-          'id, empresa_id, nombre, proyecto, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id))',
+          'id, empresa_id, audiencia, nombre, proyecto, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id))',
         )
         .eq('empresa_id', empresaId)
+        .eq('audiencia', audiencia)
         .eq('activo', true)
         .maybeSingle();
       if (error) fallo('programas.findActivoDeEmpresa', error);
@@ -1415,6 +1430,7 @@ function programasRepository(db: Db, ahora: () => Date = () => new Date()): Prog
       const programa: ProgramaEmpresa = {
         id: row.data.id,
         empresaId: row.data.empresa_id,
+        audiencia: row.data.audiencia,
         nombre: row.data.nombre,
         proyecto: row.data.proyecto,
         secciones: [...row.data.secciones]
@@ -1701,6 +1717,8 @@ function formatosRepository(db: Db): FormatosRepository {
           .from('trabajadores')
           .select(`id, cedula, nombre, cargo, ${PERFIL_COLUMNAS}`)
           .eq('empresa_id', empresaId)
+          // La matriz es la de los trabajadores: los contratistas tienen su propio recorrido (0012).
+          .eq('tipo', 'Trabajador')
           .order('nombre')
           .order('id')
           .range(desde, hasta);
@@ -1749,5 +1767,36 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     consultasAdmin: consultasAdminRepository(db),
     programas: programasRepository(db),
     formatos: formatosRepository(db),
+    empresasContratistas: empresasContratistasRepository(db),
+  };
+}
+
+// ── Empresas contratistas (0012) ─────────────────────────────────────────────────────────────────────────────
+
+function empresasContratistasRepository(db: Db): EmpresasContratistasRepository {
+  async function listar(empresaId: string): Promise<EmpresaContratista[]> {
+    const { data, error } = await db
+      .from('empresas_contratistas')
+      .select('id, nombre, nit')
+      .eq('empresa_id', empresaId)
+      .order('nombre');
+    if (error) fallo('empresasContratistas.listar', error);
+    return data;
+  }
+  return {
+    listar,
+    async asegurar(empresaId, empresas) {
+      if (empresas.length > 0) {
+        // `ignoreDuplicates`: una empresa ya registrada conserva su nombre.
+        const { error } = await db
+          .from('empresas_contratistas')
+          .upsert(
+            empresas.map((e) => ({ empresa_id: empresaId, nombre: e.nombre, nit: e.nit })),
+            { onConflict: 'empresa_id,nit', ignoreDuplicates: true },
+          );
+        if (error) fallo('empresasContratistas.asegurar', error);
+      }
+      return new Map((await listar(empresaId)).map((e) => [e.nit, e.id]));
+    },
   };
 }

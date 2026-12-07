@@ -1,4 +1,5 @@
-import { COOKIE_SESION, REGLAS_PROGRESO } from '@volador/shared';
+import { COOKIE_SESION, REGLAS_PROGRESO, type Audiencia } from '@volador/shared';
+import type { MiddlewareHandler } from 'hono';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
@@ -37,3 +38,26 @@ export const requireSesion = createMiddleware<AppEnv>(async (c, next) => {
   await next();
   return undefined;
 });
+
+/**
+ * Exige la sesión y que sea de esa audiencia: un contratista nunca llama `/api/sst/*` del programa ni un trabajador
+ * `/api/contratistas/*` (403 `audiencia_no_permitida`). Los servicios además filtran por el programa de la audiencia.
+ */
+export function requireAudiencia(audiencia: Audiencia): MiddlewareHandler<AppEnv> {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const token = leerTokenSesion(c);
+    const sesion = token ? await c.var.services.auth.sesionDesdeToken(token) : null;
+    if (!sesion) {
+      if (token) borrarCookieSesion(c);
+      const error = errores.noAutenticado();
+      return c.json(error.toBody(), error.status);
+    }
+    if (sesion.audiencia !== audiencia) {
+      const error = errores.audienciaNoPermitida();
+      return c.json(error.toBody(), error.status);
+    }
+    c.set('sesion', sesion);
+    await next();
+    return undefined;
+  });
+}

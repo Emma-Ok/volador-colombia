@@ -214,11 +214,11 @@ export const adminContent = {
   importar: {
     title: 'Importar trabajadores',
     intro:
-      'Sube un CSV con las columnas cedula, nombre, cargo, tipo (Trabajador o Contratista) y fecha_expedicion (aaaa-mm-dd o dd/mm/aaaa). Si la cédula ya existe, se actualizan sus datos; una fecha vacía no borra la registrada.',
+      'Sube un CSV con las columnas cedula, nombre, cargo, tipo (Trabajador o Contratista) y fecha_expedicion (aaaa-mm-dd o dd/mm/aaaa). Para contratistas, opcionales y juntas: empresa_contratista y nit (se crea la empresa si no existe). Si la cédula ya existe, se actualizan sus datos; una fecha vacía no borra la registrada.',
     plantilla: 'Descargar plantilla',
     plantillaNombre: 'plantilla-trabajadores.csv',
     plantillaCsv:
-      'cedula;nombre;cargo;tipo;fecha_expedicion\r\n1020304050;Ana María Gómez;Auxiliar de obra;Trabajador;14/02/2009\r\n80123456;Luis Pérez;Electricista;Contratista;2001-08-23\r\n',
+      'cedula;nombre;cargo;tipo;fecha_expedicion;empresa_contratista;nit\r\n1020304050;Ana María Gómez;Auxiliar de obra;Trabajador;14/02/2009;;\r\n80123456;Luis Pérez;Electricista;Contratista;2001-08-23;Servicios Eléctricos del Chocó SAS;900.111.222-3\r\n',
     archivoLabel: 'Archivo CSV',
     archivoHint: 'Separado por punto y coma o coma, en UTF-8 (Excel: "CSV UTF-8"). Máximo 2000 filas.',
     importar: 'Importar',

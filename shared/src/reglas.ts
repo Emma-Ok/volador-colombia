@@ -23,40 +23,91 @@ export const REGLAS_PROGRESO = {
 /** Nombre de la cookie httpOnly de la sesión del trabajador. */
 export const COOKIE_SESION = 'sst_sesion';
 
-/** Rutas de la API de capacitación (mismo origen: el frontend las reenvía al Worker `volador-api`). */
+// ── Audiencias (0012): trabajadores y contratistas, cada uno con su programa ────────────────────────────────
+
+/** Audiencia de la persona (`trabajadores.tipo`): decide su programa y su API. */
+export const AUDIENCIAS = ['trabajador', 'contratista'] as const;
+export type Audiencia = (typeof AUDIENCIAS)[number];
+
+/** `trabajadores.tipo` → audiencia ('Contratista' → contratista; lo demás, trabajador). */
+export function audienciaDeTipo(tipo: string | null | undefined): Audiencia {
+  return tipo === 'Contratista' ? 'contratista' : 'trabajador';
+}
+
+/** Entrada del recorrido de cada audiencia (destino después del login). */
+export const INICIO_AUDIENCIA: Readonly<Record<Audiencia, string>> = {
+  trabajador: '/sst',
+  contratista: '/contratistas',
+};
+
+/**
+ * Rutas del recorrido (programa, video, evaluación, peligros, formatos, certificado) bajo una base: `/api/sst`
+ * para los trabajadores y `/api/contratistas` para los contratistas. Cada base solo responde a su audiencia.
+ */
+export function apiRecorrido<B extends string>(base: B) {
+  const e = encodeURIComponent;
+  return {
+    base,
+    curso: (cursoId: string) => `${base}/cursos/${e(cursoId)}`,
+    progreso: `${base}/progreso`,
+    /** GET: programa con el estado de cada actividad (`ProgramaTrabajador`). */
+    programa: `${base}/programa`,
+    /** POST `{}`: marca como hecho un formato o un enlace (`ProgramaTrabajador`). */
+    completar: (actividadId: string) => `${base}/actividades/${e(actividadId)}/completar`,
+    /** POST: abre (o retoma) un intento de la evaluación (`IntentoActivo`). */
+    intentos: (cursoId: string) => `${base}/cursos/${e(cursoId)}/intentos`,
+    /** POST: califica y cierra el intento (`ResultadoIntento`). */
+    respuestas: (intentoId: string) => `${base}/intentos/${e(intentoId)}/respuestas`,
+    /** GET: PDF del certificado (solo su dueño). `vista=1` lo sirve `inline` para la vista previa. */
+    certificadoPdf: (codigo: string, vista = false) => `${base}/certificados/${e(codigo)}/pdf${vista ? '?vista=1' : ''}`,
+    /** GET: catálogo de peligros GTC 45 activo (`PeligroCatalogo[]`). */
+    peligrosCatalogo: `${base}/peligros/catalogo`,
+    /** POST: registra la identificación de peligros (`RegistroPeligrosResultado`). */
+    peligros: (cursoId: string) => `${base}/cursos/${e(cursoId)}/peligros`,
+    /** GET: formato digital de la actividad (`FormatoTrabajador`). */
+    formato: (actividadId: string) => `${base}/formatos/${e(actividadId)}`,
+    /** POST `{datos, firma}`: PDF de vista previa (no se guarda). */
+    formatoVistaPrevia: (actividadId: string) => `${base}/formatos/${e(actividadId)}/vista-previa`,
+    /** POST `{datos, firma}`: envía el formato al responsable SST (`ResultadoEnvioFormato`); después es inmutable. */
+    formatoEnviar: (actividadId: string) => `${base}/formatos/${e(actividadId)}/enviar`,
+    /** GET: PDF enviado (solo su dueño). `vista=1` lo sirve `inline`. */
+    formatoPdf: (actividadId: string, vista = false) => `${base}/formatos/${e(actividadId)}/pdf${vista ? '?vista=1' : ''}`,
+  } as const;
+}
+export type ApiRecorrido = ReturnType<typeof apiRecorrido>;
+
+/** Rutas de la API de capacitación del trabajador (mismo origen: el frontend las reenvía al Worker `volador-api`). */
 export const API_SST = {
+  ...apiRecorrido('/api/sst'),
+  /** Login común a las dos audiencias: la respuesta trae la `audiencia` (a dónde ir después). */
   login: '/api/sst/login',
   logout: '/api/sst/logout',
   me: '/api/sst/me',
   cursos: '/api/sst/cursos',
-  curso: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}`,
-  progreso: '/api/sst/progreso',
-  /** GET: programa del trabajador con el estado de cada actividad (`ProgramaTrabajador`). */
-  programa: '/api/sst/programa',
-  /** POST `{}`: marca como hecho un formato o un enlace (`ProgramaTrabajador`). */
-  completar: (actividadId: string) => `/api/sst/actividades/${encodeURIComponent(actividadId)}/completar`,
   /** GET (sin exigir sesión, siempre 200): saludo del header (`Cuenta`). */
   cuenta: '/api/sst/cuenta',
-  /** POST: abre (o retoma) un intento de la evaluación (`IntentoActivo`). */
-  intentos: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/intentos`,
-  /** POST: califica y cierra el intento (`ResultadoIntento`). */
-  respuestas: (intentoId: string) => `/api/sst/intentos/${encodeURIComponent(intentoId)}/respuestas`,
-  /** GET: PDF del certificado (solo su dueño). `vista=1` lo sirve `inline` para la vista previa. */
-  certificadoPdf: (codigo: string, vista = false) =>
-    `/api/sst/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
-  /** GET: catálogo de peligros GTC 45 activo (`PeligroCatalogo[]`). */
-  peligrosCatalogo: '/api/sst/peligros/catalogo',
-  /** POST: registra la identificación de peligros (`RegistroPeligrosResultado`). */
-  peligros: (cursoId: string) => `/api/sst/cursos/${encodeURIComponent(cursoId)}/peligros`,
-  /** GET: formato digital de la actividad (`FormatoTrabajador`). */
-  formato: (actividadId: string) => `/api/sst/formatos/${encodeURIComponent(actividadId)}`,
-  /** POST `{datos, firma}`: PDF de vista previa (no se guarda). */
-  formatoVistaPrevia: (actividadId: string) => `/api/sst/formatos/${encodeURIComponent(actividadId)}/vista-previa`,
-  /** POST `{datos, firma}`: envía el formato al responsable SST (`ResultadoEnvioFormato`); después es inmutable. */
-  formatoEnviar: (actividadId: string) => `/api/sst/formatos/${encodeURIComponent(actividadId)}/enviar`,
-  /** GET: PDF enviado (solo su dueño). `vista=1` lo sirve `inline`. */
-  formatoPdf: (actividadId: string, vista = false) =>
-    `/api/sst/formatos/${encodeURIComponent(actividadId)}/pdf${vista ? '?vista=1' : ''}`,
+} as const;
+
+/** Rutas del recorrido del contratista (solo responden a la audiencia `contratista`). */
+export const API_CONTRATISTAS = {
+  ...apiRecorrido('/api/contratistas'),
+  /** GET: requisitos documentales y vacunas del contratista (`DocumentosContratista`). */
+  documentos: '/api/contratistas/documentos',
+  /**
+   * POST (cuerpo = el archivo, `Content-Type` del archivo): sube el soporte de un requisito. Las vacunas llevan
+   * `dosis` y `fecha` (y la seguridad social, `vigencia`) en la query.
+   */
+  subirDocumento: (requisito: string, extra: { readonly dosis?: number; readonly fecha?: string; readonly vigencia?: string } = {}) => {
+    const pares: string[] = [];
+    if (extra.dosis !== undefined) pares.push(`dosis=${extra.dosis}`);
+    if (extra.fecha) pares.push(`fecha=${encodeURIComponent(extra.fecha)}`);
+    if (extra.vigencia) pares.push(`vigencia=${encodeURIComponent(extra.vigencia)}`);
+    return `/api/contratistas/documentos/${encodeURIComponent(requisito)}${pares.length ? `?${pares.join('&')}` : ''}`;
+  },
+  /** POST `{motivo}`: "No poseo este documento" (crea una novedad para el responsable SST). */
+  noPosee: (requisito: string) => `/api/contratistas/documentos/${encodeURIComponent(requisito)}/no-posee`,
+  /** GET: el archivo subido (solo su dueño). */
+  archivo: (archivoId: string) => `/api/contratistas/archivos/${encodeURIComponent(archivoId)}`,
 } as const;
 
 // ── Programa (inducción unificada en `/sst`) ─────────────────────────────────────────────────────────────────

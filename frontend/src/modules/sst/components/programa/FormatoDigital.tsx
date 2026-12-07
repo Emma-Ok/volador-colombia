@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ActividadFormato, FormatoEnviado, FormatoTrabajador } from '@volador/shared';
-import { API_SST } from '@volador/shared/reglas';
 import {
   LIMITES_FORMATO,
   NO_RESPONDE,
@@ -28,6 +27,7 @@ import { cardSurface, choiceChecked, choiceIdle, fieldControl, focusRing, progre
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { fechaCorta } from '@modules/sst/lib/programa';
 import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
+import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { FirmaCanvas, type FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
@@ -99,6 +99,7 @@ interface DiligenciarProps {
 }
 
 function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: DiligenciarProps) {
+  const { api } = useRecorrido();
   const { esquema } = formato.formato;
   const bloqueados = new Set(formato.bloqueados);
   const secciones = esquema.secciones;
@@ -192,7 +193,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
     setPrevisualizando(true);
     // La ventana se abre en el clic (antes de esperar la red) para que el navegador no la bloquee.
     const ventana = window.open('', '_blank');
-    const result = await vistaPreviaFormato(actividadId, { datos: valores, firma: conFirma ? (firmaRef.current?.png() ?? null) : null });
+    const result = await vistaPreviaFormato(api, actividadId, { datos: valores, firma: conFirma ? (firmaRef.current?.png() ?? null) : null });
     setPrevisualizando(false);
     if (!result.ok) {
       ventana?.close();
@@ -217,7 +218,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
       return;
     }
     setEnviando(true);
-    const result = await enviarFormato(actividadId, { datos: valores, firma });
+    const result = await enviarFormato(api, actividadId, { datos: valores, firma });
     setEnviando(false);
     if (!result.ok) return manejarFallo(result.status, result.message, texts.sendError);
     borrarBorradorFormato(actividadId);
@@ -648,6 +649,7 @@ interface EnviadoProps {
 }
 
 function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProps) {
+  const { api } = useRecorrido();
   const [open, setOpen] = useState(false);
   const textos = { si: texts.yes, no: texts.no, noResponde: texts.noAnswer, vacio: texts.empty };
   const conValor = new Set(camposConValor(formato.formato.esquema).map((c) => c.id));
@@ -662,7 +664,7 @@ function Enviado({ actividadId, formato, respuesta, texts, accion }: EnviadoProp
           <p className="text-sm text-pretty text-ink-secondary">{formatTemplate(texts.sentMessage, { fecha: fechaCorta(respuesta.enviadoAt) })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button href={API_SST.formatoPdf(actividadId, true)} external variant="outline" icon="file-pdf">
+          <Button href={api.formatoPdf(actividadId, true)} external variant="outline" icon="file-pdf">
             {texts.viewSent}
           </Button>
           {accion}

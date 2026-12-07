@@ -1,4 +1,5 @@
 import type {
+  Audiencia,
   CategoriaPeligro,
   DatosFormato,
   EsquemaFormato,
@@ -29,12 +30,15 @@ export interface Trabajador {
   readonly nombre: string;
   /** `aaaa-mm-dd` o `null` si no está registrada (no puede ingresar). */
   readonly fechaExpedicion: string | null;
+  /** 'Trabajador' | 'Contratista': su audiencia (programa y API). */
+  readonly tipo: string;
 }
 
 export interface SesionActiva {
   readonly trabajadorId: string;
   readonly empresaId: string;
   readonly nombre: string;
+  readonly audiencia: Audiencia;
 }
 
 export interface Curso {
@@ -364,9 +368,24 @@ export interface DatosTrabajador {
 /** Fila de una importación CSV: sin `fechaExpedicion` (columna vacía o ausente) no se toca la que ya estaba. */
 export type FilaImportacion = Omit<DatosTrabajador, 'fechaExpedicion'> & {
   readonly fechaExpedicion?: string | undefined;
+  /** Empresa contratista (0012, solo contratistas): ya resuelta a su id; vacía no cambia la registrada. */
+  readonly empresaContratistaId?: string | undefined;
   /** Perfil laboral (0011), opcional: una columna vacía no cambia el dato registrado. */
   readonly perfil?: Partial<Omit<PerfilLaboral, 'modalidad'>> | undefined;
 };
+
+/** Empresa contratista (0012). */
+export interface EmpresaContratista {
+  readonly id: string;
+  readonly nombre: string;
+  readonly nit: string;
+}
+
+export interface EmpresasContratistasRepository {
+  /** Crea las que no existen (por NIT) y devuelve el id de cada NIT. El nombre de una existente no cambia. */
+  asegurar(empresaId: string, empresas: readonly Omit<EmpresaContratista, 'id'>[]): Promise<ReadonlyMap<string, string>>;
+  listar(empresaId: string): Promise<readonly EmpresaContratista[]>;
+}
 
 export interface EmpresasRepository {
   findByCodigoAcceso(codigo: string): Promise<Empresa | null>;
@@ -643,7 +662,7 @@ export interface FormatosRepository {
   findFormatoPorCodigo(empresaId: string, codigo: string): Promise<FormatoDefinicion | null>;
   /** Respuestas de un formato (la matriz sociodemográfica). */
   listRespuestasDeFormato(formatoId: string): Promise<readonly { readonly trabajadorId: string; readonly datos: DatosFormato }[]>;
-  /** Trabajadores de la empresa con su perfil laboral, por nombre (una fila de la matriz cada uno). */
+  /** Trabajadores (no contratistas) de la empresa con su perfil laboral, por nombre (una fila de la matriz cada uno). */
   listTrabajadoresConPerfil(empresaId: string): Promise<readonly TrabajadorConPerfil[]>;
   /** Bucket privado `formatos` (sin sobrescribir: cada envío usa un path nuevo). */
   subirArchivo(path: string, contenido: Uint8Array, tipo: TipoArchivoFormato): Promise<void>;
@@ -655,6 +674,7 @@ export interface FormatosRepository {
 /** Programa activo de la empresa con sus secciones y actividades (orden de la base). */
 export interface ProgramaEmpresa extends Programa {
   readonly empresaId: string;
+  readonly audiencia: Audiencia;
 }
 
 /** Fila de `progreso_actividad`. */
@@ -666,7 +686,8 @@ export interface RegistroActividad {
 }
 
 export interface ProgramasRepository {
-  findActivoDeEmpresa(empresaId: string): Promise<ProgramaEmpresa | null>;
+  /** Programa activo de la empresa para esa audiencia (uno por empresa y audiencia). */
+  findActivoDeEmpresa(empresaId: string, audiencia: Audiencia): Promise<ProgramaEmpresa | null>;
   listProgreso(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;
   /** Inserta o actualiza (`unique (trabajador_id, actividad_id)`). */
   guardarProgreso(registros: readonly RegistroActividad[]): Promise<void>;
@@ -700,4 +721,5 @@ export interface Repositories {
   readonly consultasAdmin: ConsultasAdminRepository;
   readonly programas: ProgramasRepository;
   readonly formatos: FormatosRepository;
+  readonly empresasContratistas: EmpresasContratistasRepository;
 }

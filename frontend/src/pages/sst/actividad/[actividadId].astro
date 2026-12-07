@@ -5,7 +5,7 @@ import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 import { sstQuickLinks } from '@modules/sst/data/navigation.data';
 import { sstManifest } from '@modules/sst/manifest';
-import { actividadHref, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { actividadHref, ingresarHref, inicioDeOtraAudiencia } from '@modules/sst/lib/capacitacion';
 import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
 import { loadCatalogoPeligros, loadCurso, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
@@ -22,6 +22,8 @@ const loginHref = ingresarHref({ next: actividadHref(actividadId) });
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
 
 const programa = await loadPrograma(Astro.request);
+// Sesión de contratista: su recorrido es otro.
+if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('trabajador'));
 if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
 const actividad = programa.kind === 'ok' ? buscarActividad(programa.data, actividadId) : undefined;
 const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, actividad.id).bloqueada : true;

@@ -15,7 +15,7 @@ import {
   respuestasPara,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre };
+const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
 const [RUIDO, POSTURAS, ALTURAS, INACTIVO] = CATALOGO;
 
 /** Programa sin la actividad de peligros (ni su asistencia). */

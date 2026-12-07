@@ -273,7 +273,7 @@ describe('panel: fecha de expedición del trabajador', () => {
       nombre: 'Pendiente de Fecha',
       cedula: '7770002',
       cargo: null,
-      tipo: 'Contratista',
+      tipo: 'Trabajador',
       fechaExpedicion: null,
     });
     const { cookie } = await admin(m);
