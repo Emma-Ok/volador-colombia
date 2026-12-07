@@ -14,6 +14,11 @@ export interface Env {
   readonly VIDEO_PROVIDER?: string;
   /** Id (32 hex) del video en Cloudflare Stream. Sin él, el reproductor propio con el video del curso. */
   readonly CF_STREAM_VIDEO_ID?: string;
+  /**
+   * Código de cliente de Cloudflare Stream (`customer-…`, no es secreto): el detalle del curso entrega la URL HLS
+   * (`https://<código>.cloudflarestream.com/<uid>/manifest/video.m3u8`) para el reproductor propio. Sin él, el iframe.
+   */
+  readonly PUBLIC_STREAM_CUSTOMER_CODE?: string;
   /** Cuenta de Cloudflare y token con permiso Stream Edit: el gestor pide URLs de subida directa y el estado. */
   readonly CF_ACCOUNT_ID?: string;
   readonly CF_STREAM_API_TOKEN?: string;

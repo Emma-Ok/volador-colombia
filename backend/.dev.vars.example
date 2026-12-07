@@ -22,3 +22,5 @@ RESEND_FROM=
 # pendiente de configurar" y solo se puede pegar un Video ID con su duración.
 CF_ACCOUNT_ID=
 CF_STREAM_API_TOKEN=
+# Código de cliente de Cloudflare Stream (no es secreto): el reproductor propio carga el video por HLS.
+PUBLIC_STREAM_CUSTOMER_CODE=customer-xiyndyj2b1yaqpje

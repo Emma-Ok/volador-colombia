@@ -26,7 +26,9 @@
       "preview_urls": false,
       "vars": {
         "PUBLIC_SITE_URL": "https://volador-qa.emmanuel-bustamante.workers.dev",
-        "EMAIL_ENABLED": "false"
+        "EMAIL_ENABLED": "false",
+        // Código de cliente de Cloudflare Stream (no es secreto): URL HLS de los videos de los módulos.
+        "PUBLIC_STREAM_CUSTOMER_CODE": "customer-xiyndyj2b1yaqpje"
       }
     }
   }

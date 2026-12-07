@@ -100,6 +100,11 @@ export const CursoDetalleSchema = CursoResumenSchema.extend({
    * reproductor usa el iframe de Stream con el mismo seguimiento. `null` = el reproductor propio con `videoUrl`.
    */
   streamId: z.string().regex(/^[a-f0-9]{32}$/).nullable(),
+  /**
+   * Manifiesto HLS del video de Stream (con `PUBLIC_STREAM_CUSTOMER_CODE`): el reproductor propio lo reproduce con
+   * hls.js (o HLS nativo en Safari), sin barra para adelantar. `null` con `streamId` = iframe de Stream.
+   */
+  hlsUrl: z.url().nullable().default(null),
   duracionSeg: z.number().int().positive(),
   porcentajeMinimo: z.number().int().min(1).max(100),
   progreso: ProgresoVideoSchema,

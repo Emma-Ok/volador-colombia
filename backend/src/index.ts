@@ -19,6 +19,12 @@ function videoContratistas(env: Env): VideoProveedor | undefined {
   return env.VIDEO_PROVIDER === 'stream' && /^[a-f0-9]{32}$/.test(id) ? { proveedor: 'stream', streamId: id } : undefined;
 }
 
+/** Código de cliente de Stream válido (`customer-` + minúsculas y dígitos) o `undefined`. */
+function codigoClienteStream(env: Env): string | undefined {
+  const codigo = env.PUBLIC_STREAM_CUSTOMER_CODE?.trim() ?? '';
+  return /^customer-[a-z0-9]+$/.test(codigo) ? codigo : undefined;
+}
+
 const app = createApp((env) =>
   createServices(createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)), {
     publicSiteUrl: env.PUBLIC_SITE_URL,
@@ -26,6 +32,7 @@ const app = createApp((env) =>
     cargarImagen: cargarImagenRemota,
     notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
     videoContratistas: videoContratistas(env),
+    streamCustomerCode: codigoClienteStream(env),
     correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
     stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
   }),

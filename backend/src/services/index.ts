@@ -54,6 +54,8 @@ export interface ServicesConfig {
   readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
   /** Video del recorrido de contratistas en Cloudflare Stream (`VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`). */
   readonly videoContratistas?: VideoProveedor | undefined;
+  /** `PUBLIC_STREAM_CUSTOMER_CODE`: con él, los videos de Stream se reproducen por HLS en el reproductor propio. */
+  readonly streamCustomerCode?: string | undefined;
   /** Aviso al responsable SST cuando llega un formato (EMAIL_ENABLED; apagado por defecto). */
   readonly notificador?: NotificadorFormatos;
   /** Envío del certificado de ingreso por correo (Resend). Sin configurar: deshabilitado. */
@@ -101,7 +103,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       claveHmacLogin: config.claveHmacLogin,
       ahora,
     }),
-    cursos: createCursosService({ cursos: repos.cursos, progreso, programa, videoContratistas: config.videoContratistas }),
+    cursos: createCursosService({ cursos: repos.cursos, progreso, programa, videoContratistas: config.videoContratistas, streamCustomerCode: config.streamCustomerCode }),
     progreso,
     evaluacion: createEvaluacionService({
       cursos: repos.cursos,

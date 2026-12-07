@@ -18,8 +18,8 @@ describe('calcularHeartbeat — casos válidos', () => {
     expect(r).toEqual({ ok: true, cambios: { segundosVistos: 10, maxPosicion: 10, porcentaje: 10, completadoAt: null } });
   });
 
-  it('acepta un delta igual al tiempo transcurrido + 5 s de tolerancia', () => {
-    const r = calcularHeartbeat(ESTADO_INICIAL, CURSO_REGLAS, { posicion: 15, delta: 15 }, segDespues(10));
+  it('acepta un delta igual al tiempo transcurrido + 10 % de tolerancia', () => {
+    const r = calcularHeartbeat(ESTADO_INICIAL, CURSO_REGLAS, { posicion: 11, delta: 11 }, segDespues(10));
     expect(r.ok).toBe(true);
   });
 
@@ -85,11 +85,27 @@ describe('calcularHeartbeat — anti-trampa', () => {
     });
   });
 
-  it('rechaza un delta mayor que el tiempo transcurrido + 5 s (heartbeats acelerados)', () => {
+  it('rechaza un delta mayor que el tiempo transcurrido + 10 % (latidos falsos o acelerados)', () => {
     expect(calcularHeartbeat(ESTADO_INICIAL, CURSO_REGLAS, { posicion: 10, delta: 10 }, segDespues(4))).toEqual({
       ok: false,
       motivo: 'delta_excede_tiempo_transcurrido',
     });
+    // Justo por encima del 10 %: 11,1 s vistos en 10 s reales.
+    expect(calcularHeartbeat(ESTADO_INICIAL, CURSO_REGLAS, { posicion: 12, delta: 11.1 }, segDespues(10))).toMatchObject({ ok: false });
+  });
+
+  it('velocidad: 2× (20 s de video en 10 s reales) o 1,2× se rechazan; 1× y 1,1× se aceptan', () => {
+    const latido = (delta: number) => calcularHeartbeat(ESTADO_INICIAL, CURSO_REGLAS, { posicion: delta, delta }, segDespues(10));
+    expect(latido(20)).toMatchObject({ ok: false, motivo: 'delta_excede_maximo' });
+    expect(latido(12)).toMatchObject({ ok: false, motivo: 'delta_excede_tiempo_transcurrido' });
+    expect(latido(10).ok).toBe(true);
+    expect(latido(11).ok).toBe(true);
+  });
+
+  it('salto: reportar una posición adelantada no avanza maxPosicion más allá de lo visto + 5 s', () => {
+    const estado = { ...ESTADO_INICIAL, segundosVistos: 30, maxPosicion: 30 };
+    const r = calcularHeartbeat(estado, CURSO_REGLAS, { posicion: 90, delta: 10 }, segDespues(10));
+    expect(r).toMatchObject({ ok: true, cambios: { segundosVistos: 40, maxPosicion: 45, porcentaje: 40 } });
   });
 
   it('no deja que maxPosicion se adelante más de 5 s sobre lo visto (saltar al final)', () => {
@@ -144,9 +160,35 @@ describe('ProgresoService.registrarHeartbeat', () => {
 
   it('el primer heartbeat se mide desde que se abrió el curso (registro creado al consultarlo)', async () => {
     const { reloj, servicio } = await montar();
-    reloj.avanzar(2);
+    reloj.avanzar(5);
     const r = await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 5, delta: 5 });
     expect(r.segundosVistos).toBe(5);
+  });
+
+  it('latidos falsos: un latido por segundo que dice haber visto 10 s se rechaza y no suma nada', async () => {
+    const { reloj, servicio, progresos } = await montar();
+    reloj.avanzar(10);
+    await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 10, delta: 10 });
+    for (let i = 0; i < 5; i++) {
+      reloj.avanzar(1);
+      const error = await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 20 + i * 10, delta: 10 }).catch((e: unknown) => e);
+      expect(error).toMatchObject({ status: 400, code: 'delta_excede_tiempo_transcurrido' });
+    }
+    expect([...progresos.values()][0]).toMatchObject({ segundosVistos: 10, maxPosicion: 10 });
+  });
+
+  it('a 2× durante un minuto el avance aceptado no supera el tiempo real + 10 %', async () => {
+    const { reloj, servicio } = await montar();
+    let aceptado = 0;
+    for (let i = 0; i < 6; i++) {
+      reloj.avanzar(10);
+      // El reproductor manipulado reporta lo "visto" a 2× (en partes de 15 s, el máximo por latido).
+      for (const delta of [15, 5]) {
+        const r = await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 0, delta }).catch(() => null);
+        if (r) aceptado = r.segundosVistos;
+      }
+    }
+    expect(aceptado).toBeLessThanOrEqual(60 * 1.1);
   });
 
   it('responde 400 con el motivo y no modifica el progreso', async () => {

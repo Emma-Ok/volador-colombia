@@ -11,6 +11,8 @@
  *   islas. Pendiente: pasar a hashes con `security.csp` de Astro (ver la auditoría).
  * - `img-src`/`media-src` https: los videos vienen de `cursos.video_url` (servidor externo). Cloudflare Stream
  *   (`VIDEO_PROVIDER=stream`): iframe en `frame-src` y su SDK en `script-src`.
+ * - `connect-src` *.cloudflarestream.com: hls.js descarga el manifiesto y los segmentos HLS de Stream (reproductor
+ *   propio; el video va a `blob:` por Media Source).
  * - `connect-src` upload.videodelivery.net: el gestor de videos del panel sube el archivo directo a Cloudflare
  *   Stream (URL de un solo uso que entrega el backend); nunca pasa por el Worker.
  */
@@ -21,7 +23,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "media-src 'self' blob: https:",
-  "connect-src 'self' https://upload.videodelivery.net",
+  "connect-src 'self' https://upload.videodelivery.net https://*.cloudflarestream.com",
   "frame-src 'self' https://drive.google.com https://docs.google.com https://www.canva.com https://view.officeapps.live.com https://iframe.videodelivery.net",
   "worker-src 'self' blob:",
   "object-src 'none'",

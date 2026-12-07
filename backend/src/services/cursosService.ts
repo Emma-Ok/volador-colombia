@@ -11,6 +11,13 @@ export interface CursosServiceDeps {
   readonly programa: Pick<ProgramaService, 'asegurarCurso'>;
   /** Proveedor del video del recorrido de contratistas (Cloudflare Stream si está configurado). */
   readonly videoContratistas?: VideoProveedor | undefined;
+  /** Código de cliente de Stream (`customer-…`): con él se entrega la URL HLS del video. */
+  readonly streamCustomerCode?: string | undefined;
+}
+
+/** Manifiesto HLS público de un video de Stream (reproductor propio con hls.js o HLS nativo). */
+export function urlHlsStream(codigoCliente: string, streamId: string): string {
+  return `https://${codigoCliente}.cloudflarestream.com/${streamId}/manifest/video.m3u8`;
 }
 
 /** `VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`: el video de los contratistas se sirve desde Cloudflare Stream. */
@@ -24,7 +31,7 @@ export interface CursosService {
   obtenerDetalle(sesion: SesionTrabajador, cursoId: string): Promise<CursoDetalle>;
 }
 
-export function createCursosService({ cursos, progreso, programa, videoContratistas }: CursosServiceDeps): CursosService {
+export function createCursosService({ cursos, progreso, programa, videoContratistas, streamCustomerCode }: CursosServiceDeps): CursosService {
   return {
     async listar(sesion) {
       const activos = await cursos.listActivosDeEmpresa(sesion.empresaId);
@@ -56,6 +63,7 @@ export function createCursosService({ cursos, progreso, programa, videoContratis
         subtitulo: curso.subtitulo,
         videoUrl: curso.videoUrl,
         streamId,
+        hlsUrl: streamId && streamCustomerCode ? urlHlsStream(streamCustomerCode, streamId) : null,
         duracionSeg,
         porcentajeMinimo: curso.porcentajeMinimo,
         progreso: toProgresoVideo(registro),

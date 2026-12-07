@@ -4,3 +4,5 @@
 SUPABASE_URL=https://<proyecto-qa>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<secret-key-de-qa>
 PUBLIC_SITE_URL=https://volador-qa.emmanuel-bustamante.workers.dev
+# Código de cliente de Cloudflare Stream (no es secreto): el reproductor propio carga el video por HLS.
+PUBLIC_STREAM_CUSTOMER_CODE=customer-xiyndyj2b1yaqpje

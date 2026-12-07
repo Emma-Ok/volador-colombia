@@ -32,8 +32,8 @@ export function porcentajeDe(segundosVistos: number, duracionSeg: number): numbe
 
 /**
  * Aplica un heartbeat al estado guardado.
- * Rechaza: delta ≤ 0, delta > 15 s, o delta mayor que los segundos transcurridos desde la última
- * actualización + 5 s de tolerancia (no se puede "ver" más rápido que el reloj).
+ * Rechaza: delta ≤ 0, delta > 15 s, o delta mayor que los segundos reales transcurridos desde la última
+ * actualización aceptada + 10 % (no se puede "ver" más rápido que el reloj: ni a 2× ni con latidos inventados).
  * Acepta: suma lo visto (tope: duración), avanza `maxPosicion` como mucho hasta lo visto + 5 s, y marca
  * `completadoAt` la primera vez que el porcentaje alcanza el mínimo del curso.
  */
@@ -44,13 +44,13 @@ export function calcularHeartbeat(
   ahora: Date,
 ): ResultadoHeartbeat {
   const { delta } = heartbeat;
-  const { deltaMaximoSeg, toleranciaSeg } = REGLAS_PROGRESO;
+  const { deltaMaximoSeg, toleranciaSeg, toleranciaTiempoPct } = REGLAS_PROGRESO;
 
   if (!(delta > 0)) return { ok: false, motivo: 'delta_no_positivo' };
   if (delta > deltaMaximoSeg) return { ok: false, motivo: 'delta_excede_maximo' };
 
   const transcurridoSeg = (ahora.getTime() - Date.parse(estado.updatedAt)) / 1000;
-  if (delta > transcurridoSeg + toleranciaSeg) return { ok: false, motivo: 'delta_excede_tiempo_transcurrido' };
+  if (delta > transcurridoSeg * (1 + toleranciaTiempoPct)) return { ok: false, motivo: 'delta_excede_tiempo_transcurrido' };
 
   const segundosVistos = Math.min(estado.segundosVistos + delta, curso.duracionSeg);
   const posicionReportada = Math.min(Math.floor(heartbeat.posicion), curso.duracionSeg);

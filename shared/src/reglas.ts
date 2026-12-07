@@ -7,7 +7,12 @@ export const REGLAS_PROGRESO = {
   heartbeatCadaSeg: 10,
   /** Máximo de segundos que un heartbeat puede sumar. */
   deltaMaximoSeg: 15,
-  /** Holgura (s) sobre el tiempo transcurrido desde la última actualización y sobre lo visto para `maxPosicion`. */
+  /**
+   * Holgura sobre el tiempo real: un heartbeat no puede sumar más que los segundos transcurridos desde el anterior
+   * aceptado × (1 + 10 %). Ver a 2× (o inventar latidos) se rechaza; el reproductor reintenta lo pendiente después.
+   */
+  toleranciaTiempoPct: 0.1,
+  /** Holgura (s) sobre lo visto para `maxPosicion` (no se puede marcar como visto lo que está más adelante). */
   toleranciaSeg: 5,
   /** Holgura (s) del reproductor al detectar que el usuario intenta adelantar. */
   toleranciaAdelantarSeg: 2,
@@ -19,6 +24,19 @@ export const REGLAS_PROGRESO = {
   maxFallosLoginCedula: 5,
   ventanaLoginMinutos: 15,
 } as const;
+
+/**
+ * Reproductor sin adelantar (lógica pura, la usa `useVideoProgress`): un salto más allá de lo visto (+ la holgura
+ * `toleranciaAdelantarSeg`) vuelve al máximo visto; retroceder o saltar dentro de lo visto se permite.
+ */
+export function posicionTrasSalto(solicitada: number, maxVisto: number): number {
+  return solicitada > maxVisto + REGLAS_PROGRESO.toleranciaAdelantarSeg ? maxVisto : solicitada;
+}
+
+/** Velocidad permitida: nunca por encima de 1× (más lento sí); un valor inválido vuelve a 1×. */
+export function velocidadPermitida(solicitada: number): number {
+  return Number.isFinite(solicitada) && solicitada > 0 && solicitada <= 1 ? solicitada : 1;
+}
 
 /** Nombre de la cookie httpOnly de la sesión del trabajador. */
 export const COOKIE_SESION = 'sst_sesion';

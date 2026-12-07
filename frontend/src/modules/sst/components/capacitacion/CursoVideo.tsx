@@ -10,6 +10,7 @@ import { Progress } from '@core/ui/primitives/progress';
 import type { CapacitacionPlayerTexts } from '@modules/sst/domain/types';
 import { formatPercent } from '@modules/sst/lib/capacitacion';
 import { formatTemplate } from '@modules/sst/services/progress';
+import { useHlsSource } from '@modules/sst/services/useHlsSource';
 import { useVideoProgress } from '@modules/sst/services/useVideoProgress';
 import { StreamVideo } from '@modules/sst/components/capacitacion/StreamVideo';
 
@@ -27,7 +28,7 @@ export interface CursoVideoProps {
 const overlayPill = 'pointer-events-none rounded-md bg-black/65 px-2 py-1 font-mono text-xs text-white tabular-nums';
 
 /**
- * Actividad de video del recorrido `/sst`: reproductor propio con overlays (% visto y tiempo), pantalla completa y
+ * Actividad de video del recorrido `/sst`: reproductor propio (archivo o HLS de Stream) con overlays (% visto y tiempo), pantalla completa y
  * barra "Progreso del video". El % lo calcula el servidor con cada heartbeat; al completarse se avisa al shell
  * (que refresca el panel lateral: la actividad y su asistencia quedan completas).
  */
@@ -38,6 +39,8 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
 
   const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, togglePlay, conectarReproductor, videoHandlers } =
     useVideoProgress({ curso, onUnauthenticated: goToLogin });
+  // Video de Stream con código de cliente: HLS en el reproductor propio (sin barra para adelantar).
+  useHlsSource(videoRef, curso.hlsUrl, videoHandlers.onError);
   const { stageRef, triggerRef, closeRef, mode, expanded, enter, exit } = useFullscreenStage<HTMLDivElement>();
 
   // Solo la transición a completado (no un video que ya llegó completo) refresca el programa.
@@ -87,12 +90,12 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
             </button>
           )}
           <div className={cn('relative', expanded ? 'aspect-video max-h-full w-full max-w-[calc(100dvh*16/9)]' : 'aspect-video w-full')}>
-            {curso.streamId ? (
+            {curso.streamId && !curso.hlsUrl ? (
               <StreamVideo streamId={curso.streamId} title={curso.titulo} handlers={videoHandlers} conectar={conectarReproductor} />
             ) : (
             <video
               ref={videoRef}
-              src={curso.videoUrl ?? undefined}
+              src={curso.hlsUrl ? undefined : (curso.videoUrl ?? undefined)}
               playsInline
               preload="metadata"
               disablePictureInPicture

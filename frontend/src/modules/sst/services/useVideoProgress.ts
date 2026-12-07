@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CursoDetalle, ProgresoVideo } from '@volador/shared';
-import { REGLAS_PROGRESO } from '@volador/shared/reglas';
+import { REGLAS_PROGRESO, posicionTrasSalto, velocidadPermitida } from '@volador/shared/reglas';
 import { sendHeartbeat } from '@modules/sst/services/capacitacionApi';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 
@@ -44,7 +44,7 @@ interface UseVideoProgressOptions {
  *
  * - Reanuda desde `maxPosicion` (o desde el inicio si ya lo vio completo).
  * - No deja adelantar: si un salto supera lo ya visto + 2 s, vuelve a ese punto. Retroceder sí se puede.
- * - Velocidad fija 1×.
+ * - Velocidad: nunca por encima de 1× (`velocidadPermitida`).
  * - Heartbeat cada 10 s de reproducción real y al pausar, terminar u ocultar la página. Se envían segundos
  *   enteros; el resto se acumula. Un solo envío a la vez: lo que no se aceptó (sin red, carrera, latencia) se
  *   reintenta en el siguiente.
@@ -160,9 +160,9 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
 
   const onSeeking = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
-    const limit = allowedMaxRef.current;
-    if (video.currentTime > limit + REGLAS_PROGRESO.toleranciaAdelantarSeg) {
-      video.currentTime = limit;
+    const permitida = posicionTrasSalto(video.currentTime, allowedMaxRef.current);
+    if (permitida !== video.currentTime) {
+      video.currentTime = permitida;
       setSeekBlocked(true);
     }
     lastTimeRef.current = video.currentTime;
@@ -174,8 +174,9 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
 
   const onRateChange = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
-    if (video.playbackRate !== 1) video.playbackRate = 1;
-    if (video.defaultPlaybackRate !== undefined && video.defaultPlaybackRate !== 1) video.defaultPlaybackRate = 1;
+    const velocidad = velocidadPermitida(video.playbackRate);
+    if (video.playbackRate !== velocidad) video.playbackRate = velocidad;
+    if (video.defaultPlaybackRate !== undefined && video.defaultPlaybackRate > 1) video.defaultPlaybackRate = 1;
   }, []);
 
   const onPlay = useCallback((event: MediaEvent) => {
