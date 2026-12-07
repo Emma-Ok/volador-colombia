@@ -27,3 +27,26 @@ export function responderDescarga(c: Context, contenido: string, tipo: string, n
     'X-Content-Type-Options': 'nosniff',
   });
 }
+
+/** CSP estricta de un soporte subido que no es PDF (imágenes): no ejecuta nada aunque el archivo traiga HTML. */
+export const CSP_ARCHIVO_ESTRICTA = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+/**
+ * CSP de un PDF subido: sin `sandbox` ni `default-src 'none'` (Chrome y Edge no abren su visor de PDF en un documento
+ * en sandbox ni con `object-src 'none'`). Se envía explícita para que el proxy del frontend no le ponga la CSP del
+ * sitio (`object-src 'none'`); el tipo real ya se verificó por firma de bytes al subirlo y `nosniff` impide
+ * reinterpretarlo.
+ */
+export const CSP_ARCHIVO_PDF = "frame-ancestors 'self'";
+
+/** Cabeceras de un soporte subido por un contratista (PDF/JPG/PNG): `nosniff` siempre; CSP según el tipo. */
+export function cabecerasArchivoSubido(tipo: string, nombre: string, longitud: number, adjunto = false): Record<string, string> {
+  return {
+    'Content-Type': tipo,
+    'Content-Disposition': `${adjunto ? 'attachment' : 'inline'}; filename="${nombre.replace(/[^\w.-]+/g, '_')}"`,
+    'Content-Length': String(longitud),
+    'Cache-Control': 'private, no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': tipo === 'application/pdf' ? CSP_ARCHIVO_PDF : CSP_ARCHIVO_ESTRICTA,
+  };
+}

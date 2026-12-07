@@ -16,6 +16,7 @@ import {
   CONTRATISTA,
   CTR_FORMATOS,
   CURSO_VISITANTES,
+  EMPRESA,
   TRABAJADOR,
   crearRepositoriosEnMemoria,
   fechaDe,
@@ -26,6 +27,8 @@ import {
 
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a]);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const CONSULTA = { id: '88888888-8888-4888-8888-888888888888', empresaId: EMPRESA.id, email: 'consulta@volador.test', nombre: 'Auditor', rol: 'consulta' as const };
 
 const json = (body: unknown, cookie: string) => ({
   method: 'POST',
@@ -339,6 +342,88 @@ describe('API /api/admin/contratistas', () => {
     const registro = m.memoria.auditoria.find((a) => a.accion === 'certificado_ingreso_enviado');
     expect(registro?.detalle).toMatchObject({ destinatarios: 2, dominios: 'empresa.co, cliente.com' });
     expect(JSON.stringify(m.memoria.auditoria)).not.toContain('sst@empresa.co');
+  });
+
+  it('rol consulta: 403 en enlace, descarga, aprobar, rechazar, novedad y certificado; cada negación auditada', async () => {
+    const m = montar();
+    await m.contratistaConDocumentos();
+    m.memoria.admins.push(CONSULTA);
+    const sst = await m.admin();
+    const consulta = await m.admin(CONSULTA.email);
+    const [archivo] = m.memoria.archivosContratistas;
+    // Un enlace emitido al rol SST tampoco le sirve a consulta (va firmado para otro admin: 410 antes del rol).
+    const { url } = (await (await m.request(`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, sst))).json()) as EnlaceFormato;
+    expect((await m.request(url, { headers: { cookie: consulta } })).status).toBe(410);
+
+    const intentos: readonly [string, RequestInit][] = [
+      [`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, consulta)],
+      [accion('cedula', 'aprobar'), json({}, consulta)],
+      [accion('cedula', 'rechazar'), json({ motivo: 'Borrosa' }, consulta)],
+      [accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, consulta)],
+      [`/api/admin/contratistas/${ID}/certificado`, json({}, consulta)],
+    ];
+    for (const [ruta, init] of intentos) {
+      const res = await m.request(ruta, init);
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('solo_responsable_sst');
+    }
+    const negaciones = m.memoria.auditoria.filter((a) => a.accion === 'contratista_denegado');
+    expect(negaciones.map((a) => (a.detalle as { accion: string }).accion)).toEqual([
+      'enlace_archivo',
+      'aprobar',
+      'rechazar',
+      'aceptar_novedad',
+      'generar_certificado',
+    ]);
+    expect(negaciones.every((a) => (a.detalle as { rol: string }).rol === 'consulta')).toBe(true);
+    // Nada cambió y no se consultó ningún archivo.
+    expect(m.memoria.auditoria.filter((a) => a.accion === 'archivo_contratista_consultado')).toHaveLength(1);
+    const detalle = (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie: consulta } })).json()) as ContratistaDetalle;
+    expect(detalle.requisitos.find((r) => r.requisito === 'cedula')?.estado).toBe('enviado');
+    expect(m.memoria.certificados).toHaveLength(0);
+  });
+
+  it('rol consulta: un enlace propio emitido antes del cambio de rol tampoco descarga (403 auditado)', async () => {
+    const m = montar();
+    await m.contratistaConDocumentos();
+    m.memoria.admins.push({ ...CONSULTA, rol: 'sst' });
+    const cookie = await m.admin(CONSULTA.email);
+    const [archivo] = m.memoria.archivosContratistas;
+    const { url } = (await (await m.request(`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, cookie))).json()) as EnlaceFormato;
+    const cuenta = m.memoria.admins.find((a) => a.email === CONSULTA.email);
+    if (cuenta) cuenta.rol = 'consulta';
+    expect((await m.request(url, { headers: { cookie } })).status).toBe(403);
+    expect(m.memoria.auditoria.at(-1)).toMatchObject({ accion: 'contratista_denegado', detalle: { accion: 'descargar_archivo', rol: 'consulta' } });
+  });
+
+  it('CSP de los soportes: el PDF se puede ver (sin sandbox); la imagen conserva la CSP estricta; nosniff siempre', async () => {
+    const m = montar();
+    const cookieContratista = await m.contratistaConDocumentos();
+    await m.request('/api/contratistas/documentos/cedula', { method: 'POST', headers: { cookie: cookieContratista, 'content-type': 'image/png' }, body: PNG });
+    const cookie = await m.admin();
+    const pdf = m.memoria.archivosContratistas.find((a) => a.mime === 'application/pdf');
+    const png = m.memoria.archivosContratistas.find((a) => a.mime === 'image/png');
+    expect(pdf && png).toBeTruthy();
+    const verAdmin = async (id: string | undefined) => {
+      const { url } = (await (await m.request(`/api/admin/contratistas/archivos/${id}/enlace`, json({}, cookie))).json()) as EnlaceFormato;
+      return m.request(url, { headers: { cookie } });
+    };
+    for (const res of [await verAdmin(pdf?.id), await m.request(`/api/contratistas/archivos/${pdf?.id}`, { headers: { cookie: cookieContratista } })]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('application/pdf');
+      expect(res.headers.get('content-disposition')).toMatch(/^inline;/);
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      const csp = res.headers.get('content-security-policy') ?? '';
+      expect(csp).not.toContain('sandbox');
+      expect(csp).not.toContain("default-src 'none'");
+      expect(csp).not.toContain('object-src');
+    }
+    for (const res of [await verAdmin(png?.id), await m.request(`/api/contratistas/archivos/${png?.id}`, { headers: { cookie: cookieContratista } })]) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('image/png');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+    }
   });
 
   it('exporta el CSV de contratistas (auditado)', async () => {

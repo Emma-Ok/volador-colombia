@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
 import type { AppEnv } from '../env.ts';
 import { errores } from '../lib/errors.ts';
+import { cabecerasArchivoSubido } from '../lib/http.ts';
 import { leerJson } from '../lib/validation.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
 import { idValido, recorridoRoutes } from './recorrido.ts';
@@ -66,12 +67,5 @@ export const contratistasRoutes = new Hono<AppEnv>()
   .get('/archivos/:archivoId', soloContratista, async (c) => {
     const id = idValido(c.req.param('archivoId'), errores.archivoNoEncontrado);
     const archivo = await c.var.services.contratistas.archivo(c.var.sesion, id);
-    const nombre = archivo.nombre.replace(/[^\w.-]+/g, '_');
-    return c.body(new Uint8Array(archivo.contenido), 200, {
-      'Content-Type': archivo.tipo,
-      'Content-Disposition': `inline; filename="${nombre}"`,
-      'Content-Length': String(archivo.contenido.byteLength),
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-    });
+    return c.body(new Uint8Array(archivo.contenido), 200, cabecerasArchivoSubido(archivo.tipo, archivo.nombre, archivo.contenido.byteLength));
   });

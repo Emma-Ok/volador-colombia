@@ -88,6 +88,9 @@ export const errores = {
     new AppError(404, 'matriz_no_disponible', 'La empresa no tiene la encuesta sociodemográfica (SST-FOR-011) configurada.'),
   datosSensibles: () =>
     new AppError(403, 'datos_sensibles', 'Solo el responsable SST puede consultar los datos de salud de este formato.'),
+  /** Soportes y revisión de contratistas (cédula, carné de vacunas): solo el rol SST (403, auditado). */
+  soloResponsableSst: () =>
+    new AppError(403, 'solo_responsable_sst', 'Tu rol es de consulta: solo el responsable SST puede ver los soportes y revisar a los contratistas.'),
   actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no existe en tu inducción.'),
   actividadAutomatica: () =>
     new AppError(409, 'actividad_automatica', 'Esta actividad se marca sola cuando la terminas en la app.'),

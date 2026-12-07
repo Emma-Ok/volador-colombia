@@ -17,7 +17,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../env.ts';
 import { AppError, errores } from '../lib/errors.ts';
-import { responderDescarga, responderPdf } from '../lib/http.ts';
+import { cabecerasArchivoSubido, responderDescarga, responderPdf } from '../lib/http.ts';
 import { codigoCertificado, leerJson } from '../lib/validation.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { DatosTrabajador } from '../repositories/types.ts';
@@ -188,16 +188,11 @@ export const adminRoutes = new Hono<AppEnv>()
     const token = c.req.query('t') ?? '';
     if (token.length > 300) throw errores.enlaceVencido();
     const archivo = await c.var.services.adminContratistas.archivo(c.var.admin, token);
-    const nombre = archivo.nombreArchivo.replace(/[^\w.-]+/g, '_');
-    return c.body(new Uint8Array(archivo.contenido), 200, {
-      'Content-Type': archivo.tipo,
-      'Content-Disposition': `${c.req.query('descargar') === '1' ? 'attachment' : 'inline'}; filename="${nombre}"`,
-      'Content-Length': String(archivo.contenido.byteLength),
-      'Cache-Control': 'private, no-store',
-      'Referrer-Policy': 'no-referrer',
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-    });
+    return c.body(
+      new Uint8Array(archivo.contenido),
+      200,
+      cabecerasArchivoSubido(archivo.tipo, archivo.nombreArchivo, archivo.contenido.byteLength, c.req.query('descargar') === '1'),
+    );
   })
 
   .post('/contratistas/archivos/:archivoId/enlace', requireAdmin, async (c) => {

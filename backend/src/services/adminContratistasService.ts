@@ -229,6 +229,16 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
   }
 
   /**
+   * Soportes (datos de salud e identidad) y revisión: solo el rol `sst`, como los formatos sensibles. El rol
+   * `consulta` recibe 403 y el intento queda en `audit_log` (`contratista_denegado`).
+   */
+  async function exigirSst(admin: AdminSesionActiva, accion: string, entidad: string, entidadId: string | null): Promise<void> {
+    if (admin.rol === 'sst') return;
+    await auditar(admin, { accion: 'contratista_denegado', entidad, entidadId, detalle: { accion, rol: admin.rol } });
+    throw errores.soloResponsableSst();
+  }
+
+  /**
    * Programa que se mide: el publicado o, para un contratista, la versión en la que está inscrito (quien ya empezó
    * se revisa y se certifica con su versión).
    */
@@ -461,12 +471,14 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     detalle,
 
     async aprobar(admin, trabajadorId, valor) {
+      await exigirSst(admin, 'aprobar', 'trabajadores', trabajadorId);
       const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
       if (registro?.estado !== 'enviado' && registro?.estado !== 'rechazado') throw errores.requisitoSinEnvio();
       return revisar(admin, t, requisito, { estado: 'aprobado', rechazoMotivo: null }, 'requisito_aprobado', {});
     },
 
     async rechazar(admin, trabajadorId, valor, motivo) {
+      await exigirSst(admin, 'rechazar', 'trabajadores', trabajadorId);
       const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
       if (!registro || registro.estado === 'pendiente') throw errores.requisitoSinEnvio();
       return revisar(
@@ -480,6 +492,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     },
 
     async aceptarNovedad(admin, trabajadorId, valor) {
+      await exigirSst(admin, 'aceptar_novedad', 'trabajadores', trabajadorId);
       const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
       if (registro?.estado !== 'no_posee') throw errores.requisitoSinNovedad();
       const momento = ahora().toISOString();
@@ -488,6 +501,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
 
     async enlaceArchivo(admin, archivoId) {
       const archivo = await archivoDeEmpresa(admin, archivoId);
+      await exigirSst(admin, 'enlace_archivo', 'contratista_archivos', archivo.id);
       const segundos = REGLAS_ADMIN.segundosEnlaceFormato;
       const vence = Math.floor(ahora().getTime() / 1000) + segundos;
       const token = `${archivo.id}.${vence}.${await firmaArchivo(admin.adminId, archivo.id, vence)}`;
@@ -511,12 +525,15 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
         igualesHex(firma, await firmaArchivo(admin.adminId, archivoId, vence));
       if (!vigente) throw errores.enlaceVencido();
       const archivo = await archivoDeEmpresa(admin, archivoId);
+      // El rol se vuelve a comprobar: un enlace no sobrevive a un cambio de rol.
+      await exigirSst(admin, 'descargar_archivo', 'contratista_archivos', archivo.id);
       const contenido = await contratistas.descargarArchivo(archivo.path);
       if (!contenido) throw errores.archivoNoEncontrado();
       return { contenido, tipo: archivo.mime, nombreArchivo: archivo.nombreOriginal };
     },
 
     async generarCertificado(admin, trabajadorId, vigenciaMeses) {
+      await exigirSst(admin, 'generar_certificado', 'trabajadores', trabajadorId);
       const t = await contratistaDe(admin, trabajadorId);
       const ctx = await contexto(admin.empresaId, t.id);
       if (!ctx?.cursoId) throw errores.programaNoEncontrado();
