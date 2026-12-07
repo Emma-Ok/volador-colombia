@@ -3,6 +3,5 @@
 // Al partir un archivo, baja su tope o quítalo de la lista. Objetivo: vaciarla (fase 6).
 export const EXCEPCIONES = {
   'frontend/src/modules/admin/components/EvaluacionEditor.tsx': { 'max-lines': 534, 'max-lines-per-function': 416, 'complexity': 59, 'no-nested-ternary': 'off' },
-  'frontend/src/modules/admin/components/PreguntaForm.tsx': { 'max-lines-per-function': 286, 'no-nested-ternary': 'off' },
   'frontend/src/modules/admin/components/ProgramaEditor.tsx': { 'max-lines': 721, 'max-lines-per-function': 302, 'complexity': 44, 'no-nested-ternary': 'off' },
 };
