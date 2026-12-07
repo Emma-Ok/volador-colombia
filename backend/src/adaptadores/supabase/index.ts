@@ -1,6 +1,5 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import {
-  ActividadSchema,
   AUDIENCIAS,
   ESTADOS_VERSION,
   ESTADOS_VIDEO,
@@ -11,10 +10,8 @@ import {
   MODALIDADES_VINCULACION,
   ROLES_ADMIN,
   ValorCampoSchema,
-  ESTADOS_ACTIVIDAD,
   ESTADOS_TRABAJADOR,
   TIPOS_TRABAJADOR,
-  type Actividad,
   type PreguntaPayload,
   type DatosFormato,
   type ValorCampo,
@@ -42,9 +39,6 @@ import type {
   EnlacesAdminRepository,
   FilaCumplimiento,
   OtpEventosRepository,
-  ProgramaEmpresa,
-  ProgramasRepository,
-  RegistroActividad,
   FormatoDefinicion,
   FormatosRepository,
   PerfilLaboral,
@@ -67,6 +61,7 @@ import { cursosRepository, progresoRepository } from './cursos.ts';
 import { VERSION_EVALUACION_COLUMNAS, toVersionEvaluacion, evaluacionRepository } from './evaluacion.ts';
 import { CERTIFICADO_COLUMNAS, toCertificado, certificadosRepository, archivosRepository } from './certificados.ts';
 import { peligrosRepository } from './peligros.ts';
+import { programasRepository } from './programa.ts';
 
 // ── Fase 3: panel admin ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -376,271 +371,6 @@ function consultasAdminRepository(db: Db): ConsultasAdminRepository {
         filas.push(...parte.filas);
         if (parte.filas.length < PAGINA_DB) return { filas, total: filas.length };
       }
-    },
-  };
-}
-
-// ── Programa unificado (/sst) ────────────────────────────────────────────────────────────────────────────────
-
-/** Programa con secciones y actividades embebidas (relaciones uno-a-muchos de PostgREST). */
-const ProgramaRowSchema = z.object({
-  id: z.string(),
-  empresa_id: z.string(),
-  audiencia: z.enum(AUDIENCIAS),
-  nombre: z.string(),
-  proyecto: z.string().nullable(),
-  version: z.number().int(),
-  estado: z.enum(ESTADOS_VERSION),
-  publicado_at: z.string().nullable(),
-  secciones: z.array(
-    z.object({
-      id: z.string(),
-      nombre: z.string(),
-      descripcion: z.string().nullable(),
-      orden: z.number().int(),
-      actividades: z.array(
-        z.object({
-          id: z.string(),
-          seccion_id: z.string(),
-          codigo: z.string().nullable(),
-          titulo: z.string(),
-          descripcion: z.string().nullable(),
-          tipo: z.string(),
-          orden: z.number().int(),
-          obligatoria: z.boolean(),
-          config: z.record(z.string(), z.unknown()),
-          curso_id: z.string().nullable(),
-          depende_de: z.string().nullable(),
-          formato_id: z.string().nullable(),
-          clave: z.string(),
-        }),
-      ),
-    }),
-  ),
-});
-type ActividadRow = z.infer<typeof ProgramaRowSchema>['secciones'][number]['actividades'][number];
-
-/** `config` (jsonb en snake_case) → contrato de `shared` (camelCase), validado por tipo. */
-function toActividad(row: ActividadRow): Actividad {
-  const c = row.config;
-  const base = {
-    id: row.id,
-    seccionId: row.seccion_id,
-    codigo: row.codigo,
-    titulo: row.titulo,
-    descripcion: row.descripcion,
-    orden: row.orden,
-    obligatoria: row.obligatoria,
-    dependeDe: row.depende_de,
-    tipo: row.tipo,
-  };
-  const candidata =
-    row.tipo === 'formato'
-      ? {
-          ...base,
-          config: {
-            archivoUrl: c['archivo_url'],
-            formato: c['formato'],
-            peso: c['peso'],
-            requiereFirma: c['requiere_firma'] ?? false,
-            modalidad: c['modalidad'] ?? null,
-            duracion: c['duracion'] ?? null,
-            nombreArchivo: c['nombre_archivo'] ?? null,
-          },
-          formatoId: row.formato_id,
-        }
-      : row.tipo === 'asistencia'
-        ? { ...base, config: { actividadOrigenId: c['actividad_origen_id'] } }
-        : row.tipo === 'enlace'
-          ? { ...base, config: { url: c['url'] } }
-          : row.tipo === 'modulo'
-            ? { ...base, cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }
-            : row.tipo === 'documento'
-              ? {
-                  ...base,
-                  config: {
-                    requisito: c['requisito'],
-                    vigenciaDias: c['vigencia_dias'] ?? null,
-                    permiteNoPosee: c['permite_no_posee'] ?? true,
-                    dosis: c['dosis'] ?? null,
-                  },
-                }
-              : { ...base, cursoId: row.curso_id };
-  const actividad = ActividadSchema.safeParse(candidata);
-  if (!actividad.success) {
-    console.error(`[db] actividad ${row.id}: configuración inválida`, actividad.error.issues[0]);
-    throw errores.baseDeDatos();
-  }
-  return actividad.data;
-}
-
-const RegistroActividadRowSchema = z.object({
-  trabajador_id: z.string(),
-  actividad_id: z.string(),
-  estado: z.enum(ESTADOS_ACTIVIDAD),
-  completada_at: z.string().nullable(),
-});
-
-function toRegistroActividad(row: z.infer<typeof RegistroActividadRowSchema>): RegistroActividad {
-  return { trabajadorId: row.trabajador_id, actividadId: row.actividad_id, estado: row.estado, completadaAt: row.completada_at };
-}
-
-function registrosActividad(operacion: string, data: unknown): RegistroActividad[] {
-  const filas = z.array(RegistroActividadRowSchema).safeParse(data);
-  if (!filas.success) {
-    console.error(`[db] ${operacion}: forma inesperada`, filas.error.issues[0]);
-    throw errores.baseDeDatos();
-  }
-  return filas.data.map(toRegistroActividad);
-}
-
-const REGISTRO_ACTIVIDAD_COLUMNAS = 'trabajador_id, actividad_id, estado, completada_at' as const;
-/** `.in()` viaja en la URL: los ids se piden por lotes para no superar su largo máximo. */
-const LOTE_IDS = 100;
-
-const PROGRAMA_COLUMNAS =
-  'id, empresa_id, audiencia, nombre, proyecto, version, estado, publicado_at, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id, clave))' as const;
-
-/** Fila de `programas` con sus secciones y actividades → programa validado (actividades en su orden). */
-export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
-  const row = ProgramaRowSchema.safeParse(data);
-  if (!row.success) {
-    console.error('[db] programa con forma inesperada', row.error.issues[0]);
-    throw errores.baseDeDatos();
-  }
-  const secciones = [...row.data.secciones].sort((a, b) => a.orden - b.orden);
-  return {
-    id: row.data.id,
-    empresaId: row.data.empresa_id,
-    audiencia: row.data.audiencia,
-    nombre: row.data.nombre,
-    proyecto: row.data.proyecto,
-    version: row.data.version,
-    estado: row.data.estado,
-    publicadoAt: row.data.publicado_at,
-    claves: Object.fromEntries(secciones.flatMap((s) => s.actividades.map((a) => [a.id, a.clave] as const))),
-    secciones: secciones.map((s) => ({
-      id: s.id,
-      nombre: s.nombre,
-      descripcion: s.descripcion,
-      orden: s.orden,
-      actividades: [...s.actividades].sort((a, b) => a.orden - b.orden).map(toActividad),
-    })),
-  };
-}
-
-const AUDIENCIA_ROW = z.object({ trabajador_id: z.string(), programa_id: z.string() });
-
-function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
-  return {
-    async findActivoDeEmpresa(empresaId, audiencia) {
-      const { data, error } = await db
-        .from('programas')
-        .select(PROGRAMA_COLUMNAS)
-        .eq('empresa_id', empresaId)
-        .eq('audiencia', audiencia)
-        .eq('estado', 'publicado')
-        .maybeSingle();
-      if (error) fallo('programas.findActivoDeEmpresa', error);
-      return data ? toProgramaEmpresa(data) : null;
-    },
-    async findPorId(programaId) {
-      const { data, error } = await db.from('programas').select(PROGRAMA_COLUMNAS).eq('id', programaId).maybeSingle();
-      if (error) fallo('programas.findPorId', error);
-      return data ? toProgramaEmpresa(data) : null;
-    },
-    async findInscripcion(trabajadorId, audiencia) {
-      const { data, error } = await db
-        .from('programa_inscripciones')
-        .select('programa_id')
-        .eq('trabajador_id', trabajadorId)
-        .eq('audiencia', audiencia)
-        .maybeSingle();
-      if (error) fallo('programas.findInscripcion', error);
-      return data?.programa_id ?? null;
-    },
-    async inscribir(trabajadorId, audiencia, programaId) {
-      // Idempotente: si ya estaba inscrito (o lo inscribió otra petición a la vez), conserva su versión.
-      const { error } = await db
-        .from('programa_inscripciones')
-        .upsert({ trabajador_id: trabajadorId, audiencia, programa_id: programaId }, {
-          onConflict: 'trabajador_id,audiencia',
-          ignoreDuplicates: true,
-        });
-      if (error) fallo('programas.inscribir', error);
-      const inscrito = await this.findInscripcion(trabajadorId, audiencia);
-      if (!inscrito) {
-        console.error('[db] programas.inscribir: la inscripción no quedó guardada');
-        throw errores.baseDeDatos();
-      }
-      return inscrito;
-    },
-    async listInscripciones(empresaId, audiencia) {
-      const filas = await todasLasPaginas(async (desde, hasta) => {
-        const { data, error } = await db
-          .from('programa_inscripciones')
-          .select('trabajador_id, programa_id, trabajadores!inner(empresa_id)')
-          .eq('audiencia', audiencia)
-          .eq('trabajadores.empresa_id', empresaId)
-          .order('trabajador_id')
-          .range(desde, hasta);
-        if (error) fallo('programas.listInscripciones', error);
-        const parsed = z.array(AUDIENCIA_ROW).safeParse(data);
-        if (!parsed.success) {
-          console.error('[db] programas.listInscripciones: forma inesperada', parsed.error.issues[0]);
-          throw errores.baseDeDatos();
-        }
-        return parsed.data;
-      });
-      return filas.map((f) => ({ trabajadorId: f.trabajador_id, programaId: f.programa_id }));
-    },
-    async listProgresoDeClaves(claves) {
-      const registros: (RegistroActividad & { clave: string })[] = [];
-      const Fila = RegistroActividadRowSchema.extend({ actividades: z.object({ clave: z.string() }) });
-      for (let i = 0; i < claves.length; i += LOTE_IDS) {
-        const lote = claves.slice(i, i + LOTE_IDS);
-        const filas = await todasLasPaginas(async (desde, hasta) => {
-          const { data, error } = await db
-            .from('progreso_actividad')
-            .select(`${REGISTRO_ACTIVIDAD_COLUMNAS}, actividades!inner(clave)`)
-            .in('actividades.clave', [...lote])
-            .order('id')
-            .range(desde, hasta);
-          if (error) fallo('programas.listProgresoDeClaves', error);
-          const parsed = z.array(Fila).safeParse(data);
-          if (!parsed.success) {
-            console.error('[db] programas.listProgresoDeClaves: forma inesperada', parsed.error.issues[0]);
-            throw errores.baseDeDatos();
-          }
-          return parsed.data;
-        });
-        registros.push(...filas.map((f) => ({ ...toRegistroActividad(f), clave: f.actividades.clave })));
-      }
-      return registros;
-    },
-    async listProgreso(trabajadorId, actividadIds) {
-      if (actividadIds.length === 0) return [];
-      const { data, error } = await db
-        .from('progreso_actividad')
-        .select(REGISTRO_ACTIVIDAD_COLUMNAS)
-        .eq('trabajador_id', trabajadorId)
-        .in('actividad_id', [...actividadIds]);
-      if (error) fallo('programas.listProgreso', error);
-      return registrosActividad('programas.listProgreso', data);
-    },
-    async guardarProgreso(registros) {
-      if (registros.length === 0) return;
-      const { error } = await db.from('progreso_actividad').upsert(
-        registros.map((r) => ({
-          trabajador_id: r.trabajadorId,
-          actividad_id: r.actividadId,
-          estado: r.estado,
-          completada_at: r.completadaAt,
-          updated_at: ahora().toISOString(),
-        })),
-        { onConflict: 'trabajador_id,actividad_id' },
-      );
-      if (error) fallo('programas.guardarProgreso', error);
     },
   };
 }

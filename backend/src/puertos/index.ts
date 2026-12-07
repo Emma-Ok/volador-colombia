@@ -2,14 +2,12 @@ import type {
   Audiencia,
   DatosFormato,
   EsquemaFormato,
-  EstadoActividadValor,
   EstadoRequisito,
   EstadoTrabajador,
   EstadoVersion,
   EstadoVideo,
   ModalidadVinculacion,
   PreguntaPayload,
-  Programa,
   RequisitoContratista,
   RolAdmin,
   TipoArchivoDocumento,
@@ -25,6 +23,7 @@ import type { CursosRepository, ProgresoRepository } from './cursos.ts';
 import type { ConfigEvaluacion, EvaluacionVersion, EvaluacionRepository } from './evaluacion.ts';
 import type { Certificado, CertificadosRepository, ArchivosRepository } from './certificados.ts';
 import type { PeligrosRepository } from './peligros.ts';
+import type { ProgramasRepository } from './programa.ts';
 
 /**
  * Contratos de acceso a datos. Los servicios dependen SOLO de estas interfaces: la implementación con Supabase
@@ -372,46 +371,6 @@ export interface FormatosRepository {
   /** Bucket privado `formatos` (sin sobrescribir: cada envío usa un path nuevo). */
   subirArchivo(path: string, contenido: Uint8Array, tipo: TipoArchivoFormato): Promise<void>;
   descargarArchivo(path: string): Promise<Uint8Array | null>;
-}
-
-// ── Programa unificado (`/sst`) ──────────────────────────────────────────────────────────────────────────────
-
-/** Programa activo de la empresa con sus secciones y actividades (orden de la base). */
-export interface ProgramaEmpresa extends Programa {
-  readonly empresaId: string;
-  readonly audiencia: Audiencia;
-  /** Versión (0016): 1, 2…; los programas anteriores al versionado quedan en 0, -1… */
-  readonly version: number;
-  readonly estado: EstadoVersion;
-  readonly publicadoAt: string | null;
-  /** Actividad → su clave, la misma en todas las versiones (panel y exportación). */
-  readonly claves: Readonly<Record<string, string>>;
-}
-
-/** Fila de `progreso_actividad`. */
-export interface RegistroActividad {
-  readonly trabajadorId: string;
-  readonly actividadId: string;
-  readonly estado: EstadoActividadValor;
-  readonly completadaAt: string | null;
-}
-
-export interface ProgramasRepository {
-  /** Versión publicada del programa de la empresa para esa audiencia (una por empresa y audiencia). */
-  findActivoDeEmpresa(empresaId: string, audiencia: Audiencia): Promise<ProgramaEmpresa | null>;
-  /** Cualquier versión (borrador, publicada o archivada) por id. */
-  findPorId(programaId: string): Promise<ProgramaEmpresa | null>;
-  /** Versión del programa en la que está inscrito el trabajador (`null` si aún no entró). */
-  findInscripcion(trabajadorId: string, audiencia: Audiencia): Promise<string | null>;
-  /** Inscribe al trabajador en esa versión si no lo estaba (idempotente) y devuelve la que quedó. */
-  inscribir(trabajadorId: string, audiencia: Audiencia, programaId: string): Promise<string>;
-  /** Inscripciones de la empresa en esa audiencia (panel: cada quien con su versión). */
-  listInscripciones(empresaId: string, audiencia: Audiencia): Promise<readonly { readonly trabajadorId: string; readonly programaId: string }[]>;
-  /** Registros de todos los trabajadores en las actividades con esas claves, en cualquier versión. */
-  listProgresoDeClaves(claves: readonly string[]): Promise<readonly (RegistroActividad & { readonly clave: string })[]>;
-  listProgreso(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;
-  /** Inserta o actualiza (`unique (trabajador_id, actividad_id)`). */
-  guardarProgreso(registros: readonly RegistroActividad[]): Promise<void>;
 }
 
 /** Actividad de cualquier versión de un programa de la empresa (catálogo del editor de programas). */

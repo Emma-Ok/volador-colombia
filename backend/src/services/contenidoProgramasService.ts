@@ -25,14 +25,13 @@ import type {
   EntradaAuditoria,
   FormatoDefinicion,
   FormatosRepository,
-  ProgramaEmpresa,
-  ProgramasRepository,
   VideosRepository,
 } from '../puertos/index.ts';
+import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
 import { erroresContenido, json } from './contenidoService.ts';
-import { actividadesEnOrden } from './programaService.ts';
+import { actividadesEnOrden } from '../dominio/programa.ts';
 
 /**
  * Editor de programas del gestor de contenido (`/admin/contenido/programas`, 0019). Se edita SIEMPRE el borrador

@@ -8,7 +8,7 @@ import { AppError, errores } from '../lib/errors.ts';
 import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
-import type { ProgramaService } from '../services/programaService.ts';
+import type { ProgramaService } from './programa.ts';
 import { aIdentificacionResumen } from '../dominio/peligros.ts';
 
 export interface PeligrosServiceDeps {

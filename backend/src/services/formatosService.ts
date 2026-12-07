@@ -30,7 +30,7 @@ import type {
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
 import { enmascararIp, generarPdfFormato } from './formatoPdf.ts';
-import type { ProgramaService } from './programaService.ts';
+import type { ProgramaService } from '../aplicacion/programa.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 

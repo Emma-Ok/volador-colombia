@@ -1,0 +1,260 @@
+import type { Actividad, EstadoActividad, ProgramaTrabajador, SesionTrabajador, Audiencia } from '@volador/shared';
+import { AppError, errores } from '../lib/errors.ts';
+import type { ContratistasRepository, FormatosRepository } from '../puertos/index.ts';
+import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
+import type { PeligrosRepository } from '../puertos/peligros.ts';
+import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
+import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
+import type { ProgresoRepository } from '../puertos/cursos.ts';
+import type { CertificadoService } from './certificados.ts';
+import {
+  actividadesEnOrden,
+  esFormatoDigital,
+  esManual,
+  actividadDeEvaluacion,
+  programaConPeligros,
+  intentoAprobado,
+  calcularEstados,
+  programaCompleto,
+  calcularProgreso,
+  cambiosPorPersistir,
+  cursosCon,
+  cursosDelPrograma,
+} from '../dominio/programa.ts';
+import type { FuentesLogros, TipoAutomatico } from '../dominio/programa.ts';
+
+// ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface ProgramaServiceDeps {
+  readonly programas: ProgramasRepository;
+  readonly progreso: ProgresoRepository;
+  readonly evaluacion: EvaluacionRepository;
+  readonly peligros: PeligrosRepository;
+  readonly formatos: FormatosRepository;
+  /** Requisitos documentales de los contratistas (actividades `documento`). */
+  readonly contratistas: Pick<ContratistasRepository, 'listRequisitos'>;
+  readonly certificados: CertificadosRepository;
+  readonly certificado: CertificadoService;
+  readonly ahora: () => Date;
+}
+
+/** Programa del trabajador ya calculado (para el trabajador y el panel admin). */
+export interface CalculoPrograma {
+  readonly programa: ProgramaEmpresa;
+  readonly actividades: readonly Actividad[];
+  readonly estados: readonly EstadoActividad[];
+  readonly certificado: Certificado | null;
+}
+
+/** Quién recorre el programa: la sesión del trabajador o del contratista (o el trabajador visto desde el panel). */
+export type Persona = Pick<SesionTrabajador, 'trabajadorId' | 'empresaId' | 'audiencia'>;
+
+export interface ProgramaService {
+  /** `GET /api/sst/programa`: calcula, guarda los cambios y emite el certificado si ya completó todo. */
+  obtener(sesion: SesionTrabajador): Promise<ProgramaTrabajador>;
+  /** Marca como hecho un formato o un enlace (idempotente). 409 si está bloqueado o se completa solo. */
+  completar(sesion: SesionTrabajador, actividadId: string): Promise<ProgramaTrabajador>;
+  /**
+   * Tras un logro automático (video completo, evaluación aprobada, peligros registrados) o un reinicio: guarda el
+   * estado y emite el certificado si corresponde. Devuelve el código vigente (o `null`). Sin programa no hace nada.
+   */
+  sincronizar(persona: Persona): Promise<string | null>;
+  /**
+   * El curso es del programa de la audiencia de la persona (o, para un trabajador, de ningún programa de
+   * contratistas). Si no, 404 `curso_no_encontrado`: un contratista no ve los cursos del programa SST ni al revés.
+   */
+  asegurarCurso(persona: Persona, cursoId: string): Promise<void>;
+  /**
+   * Actividad de ese tipo y curso en el programa (o `null` si no está). 409 `actividad_bloqueada` si su
+   * dependencia no está completa.
+   */
+  verificarDisponible(sesion: SesionTrabajador, tipo: TipoAutomatico, cursoId: string): Promise<Actividad | null>;
+  /**
+   * Formato digital del programa del trabajador por id de actividad. 404 si no existe en su programa (u otra
+   * empresa) o no es digital; 409 `actividad_bloqueada` si su dependencia no está completa.
+   */
+  formatoDisponible(
+    sesion: SesionTrabajador,
+    actividadId: string,
+  ): Promise<{ readonly actividadId: string; readonly formatoId: string; readonly programaId: string }>;
+  /** Solo lectura (panel admin). `null` si la empresa no tiene programa activo para esa audiencia. */
+  consultar(persona: Persona): Promise<CalculoPrograma | null>;
+}
+
+export function createProgramaService(deps: ProgramaServiceDeps): ProgramaService {
+  const { programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora } = deps;
+
+  async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
+    const cursosDe = (tipo: TipoAutomatico) => cursosCon(actividades, tipo);
+    const digitales = actividades.some(esFormatoDigital);
+    const documentos = actividades.some((a) => a.tipo === 'documento');
+    const [registros, videos, intentos, identificaciones, enviados, requisitos] = await Promise.all([
+      programas.listProgreso(
+        trabajadorId,
+        actividades.map((a) => a.id),
+      ),
+      cursosDe('video').length > 0 ? progreso.listDeTrabajador(trabajadorId, cursosDe('video')) : Promise.resolve([]),
+      Promise.all(cursosDe('evaluacion').map(async (c) => [c, await evaluacion.listIntentosVigentes(trabajadorId, c)] as const)),
+      Promise.all(cursosDe('peligros').map(async (c) => [c, await peligros.findIdentificacion(trabajadorId, c)] as const)),
+      digitales ? formatos.listEnviados(trabajadorId) : Promise.resolve([]),
+      documentos ? contratistas.listRequisitos(trabajadorId) : Promise.resolve([]),
+    ]);
+    return {
+      registros: new Map(registros.map((r) => [r.actividadId, r])),
+      videos: new Map(videos.map((v) => [v.cursoId, { segundosVistos: v.segundosVistos, completadoAt: v.completadoAt }])),
+      intentos: new Map(intentos),
+      peligros: new Map(identificaciones.flatMap(([c, i]) => (i ? [[c, i.createdAt] as const] : []))),
+      formatos: new Map(enviados.map((e) => [e.formatoId, e.enviadoAt])),
+      requisitos: new Map(requisitos.map((r) => [r.requisito, r])),
+    };
+  }
+
+  async function calcular(trabajadorId: string, programa: ProgramaEmpresa) {
+    const actividades = actividadesEnOrden(programa);
+    const [fuentes, emitido] = await Promise.all([
+      leerFuentes(trabajadorId, actividades),
+      certificados.findByTrabajadorPrograma(trabajadorId, programa.id),
+    ]);
+    return { actividades, fuentes, estados: calcularEstados(actividades, fuentes), certificado: emitido };
+  }
+
+  /**
+   * Versión del programa de la persona (0016): la de su inscripción (quien ya empezó termina con la suya) o la
+   * publicada. Con `inscribir`, la primera vez que entra al recorrido queda inscrito en la publicada.
+   */
+  async function versionDe(persona: Persona, inscribir: boolean): Promise<ProgramaEmpresa | null> {
+    const inscrito = await programas.findInscripcion(persona.trabajadorId, persona.audiencia);
+    if (inscrito) {
+      const suyo = await programas.findPorId(inscrito);
+      if (suyo && suyo.empresaId === persona.empresaId) return suyo;
+    }
+    const publicada = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
+    if (!publicada || !inscribir || inscrito) return publicada;
+    const final = await programas.inscribir(persona.trabajadorId, persona.audiencia, publicada.id);
+    return final === publicada.id ? publicada : programas.findPorId(final);
+  }
+
+  async function programaDe(persona: Persona): Promise<ProgramaEmpresa> {
+    const programa = await versionDe(persona, true);
+    if (!programa) throw errores.programaNoEncontrado();
+    return programa;
+  }
+
+  /** Persiste los logros automáticos y emite el certificado al completar todas las obligatorias. */
+  async function sincronizarPrograma(trabajadorId: string, programa: ProgramaEmpresa): Promise<ProgramaTrabajador> {
+    const { actividades, fuentes, estados, certificado: emitido } = await calcular(trabajadorId, programa);
+    const cambios = cambiosPorPersistir(trabajadorId, actividades, estados, fuentes.registros);
+    if (cambios.length > 0) await programas.guardarProgreso(cambios);
+
+    let vigente = emitido;
+    // El certificado del trabajador sale solo al completar; el de ingreso del contratista lo genera el admin
+    // después de revisar sus documentos.
+    if (!emitido && programa.audiencia === 'trabajador' && programaCompleto(actividades, estados)) {
+      vigente = await emitir(trabajadorId, programa, actividades, fuentes);
+    }
+    const publico = { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, secciones: programa.secciones };
+    return { programa: publico, estados, progreso: calcularProgreso(actividades, estados, vigente) };
+  }
+
+  async function emitir(
+    trabajadorId: string,
+    programa: ProgramaEmpresa,
+    actividades: readonly Actividad[],
+    fuentes: FuentesLogros,
+  ): Promise<Certificado | null> {
+    // El snapshot lleva el puntaje de la evaluación del programa (la primera, suelta o dentro de un módulo).
+    const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
+    const aprobado = evaluacionDelPrograma && intentoAprobado(fuentes.intentos.get(evaluacionDelPrograma.cursoId));
+    if (!evaluacionDelPrograma || !aprobado || aprobado.puntaje === null || aprobado.total === null) {
+      console.error(`[programa] ${programa.id}: completo, pero sin evaluación aprobada para el certificado`);
+      return null;
+    }
+    const versionEvaluacion = await evaluacion.findVersion(aprobado.versionId);
+    return certificado.emitir({
+      trabajadorId,
+      programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, version: programa.version },
+      evaluacionVersion: versionEvaluacion?.version ?? null,
+      cursoId: evaluacionDelPrograma.cursoId,
+      intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
+      requierePeligros: programaConPeligros(actividades),
+    });
+  }
+
+  return {
+    async obtener(sesion) {
+      return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+    },
+
+    async completar(sesion, actividadId) {
+      const programa = await programaDe(sesion);
+      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+      const actividad = actividades.find((a) => a.id === actividadId);
+      // Una actividad de otro programa (u otra empresa) responde igual que una inexistente.
+      if (!actividad) throw errores.actividadNoEncontrada();
+      // Un formato digital se completa al enviarlo firmado (la descarga en blanco no cuenta).
+      if (!esManual(actividad)) throw errores.actividadAutomatica();
+      const estado = estados.find((e) => e.actividadId === actividad.id);
+      if (estado?.bloqueada) throw bloqueada(actividades, actividad);
+      if (estado?.estado !== 'completada') {
+        await programas.guardarProgreso([
+          { trabajadorId: sesion.trabajadorId, actividadId: actividad.id, estado: 'completada', completadaAt: ahora().toISOString() },
+        ]);
+      }
+      return sincronizarPrograma(sesion.trabajadorId, programa);
+    },
+
+    async sincronizar(persona) {
+      const programa = await versionDe(persona, false);
+      if (!programa) return null;
+      return (await sincronizarPrograma(persona.trabajadorId, programa)).progreso.certificado.codigo;
+    },
+
+    async asegurarCurso(persona, cursoId) {
+      const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
+      const [propio, ajeno] = await Promise.all([
+        versionDe(persona, true),
+        programas.findActivoDeEmpresa(persona.empresaId, otra),
+      ]);
+      if (propio && cursosDelPrograma(propio).has(cursoId)) return;
+      // El contratista solo ve los cursos de su programa; el trabajador, cualquiera que no sea de los contratistas.
+      if (persona.audiencia === 'contratista' || (ajeno && cursosDelPrograma(ajeno).has(cursoId))) {
+        throw errores.cursoNoEncontrado();
+      }
+    },
+
+    async verificarDisponible(sesion, tipo, cursoId) {
+      const programa = await versionDe(sesion, true);
+      if (!programa) return null;
+      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+      // La actividad suelta de ese tipo, o el módulo del curso (sus pasos los ordenan los servicios del curso).
+      const actividad =
+        actividades.find((a) => a.tipo === tipo && a.cursoId === cursoId) ??
+        actividades.find((a) => a.tipo === 'modulo' && a.cursoId === cursoId && cursosCon([a], tipo).length > 0);
+      if (!actividad) return null;
+      if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
+      return actividad;
+    },
+
+    async formatoDisponible(sesion, actividadId) {
+      const programa = await programaDe(sesion);
+      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+      const actividad = actividades.find((a) => a.id === actividadId);
+      if (!actividad || actividad.tipo !== 'formato' || actividad.formatoId === null) throw errores.actividadNoEncontrada();
+      if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
+      return { actividadId: actividad.id, formatoId: actividad.formatoId, programaId: programa.id };
+    },
+
+    async consultar(persona) {
+      const programa = await versionDe(persona, false);
+      if (!programa) return null;
+      const { actividades, estados, certificado: emitido } = await calcular(persona.trabajadorId, programa);
+      return { programa, actividades, estados, certificado: emitido };
+    },
+  };
+}
+
+/** 409 con el nombre de lo que falta: "Primero completa «Evaluación de conocimientos SG-SST»." */
+export function bloqueada(actividades: readonly Actividad[], actividad: Actividad): AppError {
+  const dependencia = actividades.find((a) => a.id === actividad.dependeDe);
+  return errores.actividadBloqueada(dependencia?.titulo ?? null);
+}

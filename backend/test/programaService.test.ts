@@ -9,7 +9,7 @@ import {
   cambiosPorPersistir,
   programaCompleto,
   type FuentesLogros,
-} from '../src/services/programaService.ts';
+} from '../src/dominio/programa.ts';
 import {
   ACT,
   CATALOGO,

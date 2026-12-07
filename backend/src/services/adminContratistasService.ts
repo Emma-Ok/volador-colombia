@@ -32,11 +32,10 @@ import type {
   EmpresasContratistasRepository,
   EntradaAuditoria,
   FormatosRepository,
-  ProgramaEmpresa,
-  ProgramasRepository,
   RequisitoRegistro,
   AuditoriaRepository,
 } from '../puertos/index.ts';
+import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
@@ -45,7 +44,8 @@ import type { CertificadoService, PdfCertificado } from '../aplicacion/certifica
 import { diasEntre, fechaBogota } from '../dominio/certificados.ts';
 import { aRequisitoEstado, reglaPorDefecto } from './contratistasService.ts';
 import { escaparHtml, type CorreoService } from './correoService.ts';
-import { actividadDeEvaluacion, actividadesEnOrden, type Persona, type ProgramaService } from './programaService.ts';
+import type { Persona, ProgramaService } from '../aplicacion/programa.ts';
+import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 

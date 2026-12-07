@@ -21,7 +21,7 @@ import {
   type NotificadorFormatos,
 } from '../services/formatosService.ts';
 import { createPeligrosService, type PeligrosService } from './peligros.ts';
-import { createProgramaService, type ProgramaService } from '../services/programaService.ts';
+import { createProgramaService, type ProgramaService } from './programa.ts';
 import { createProgresoService, type ProgresoService } from './progreso.ts';
 
 export interface Services {

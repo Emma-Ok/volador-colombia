@@ -12,8 +12,6 @@ import type {
   ArchivoContratista,
   RequisitoRegistro,
   AdminCuenta,
-  ProgramaEmpresa,
-  RegistroActividad,
   VideoRegistro,
   EmpresaContratista,
   EntradaAuditoria,
@@ -24,6 +22,7 @@ import type {
   TipoEventoOtp,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { ProgramaEmpresa, RegistroActividad } from '../src/puertos/programa.ts';
 import type { IdentificacionGuardada, PeligroCatalogo } from '../src/puertos/peligros.ts';
 import type { Certificado, EmpresaCertificado, TrabajadorCertificado } from '../src/puertos/certificados.ts';
 import type {
@@ -38,7 +37,7 @@ import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/services/adminService.ts';
-import { actividadesEnOrden } from '../src/services/programaService.ts';
+import { actividadesEnOrden } from '../src/dominio/programa.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',

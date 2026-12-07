@@ -23,14 +23,14 @@ import type {
   AuditoriaRepository,
   ContenidoRepository,
   EntradaAuditoria,
-  ProgramasRepository,
   VideoRegistro,
   VideosRepository,
 } from '../puertos/index.ts';
+import type { ProgramasRepository } from '../puertos/programa.ts';
 import type { EvaluacionRepository, EvaluacionVersion, PreguntaConOpciones } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository } from '../puertos/cursos.ts';
 import { aPreguntaPublica } from '../dominio/evaluacion.ts';
-import { actividadesEnOrden } from './programaService.ts';
+import { actividadesEnOrden } from '../dominio/programa.ts';
 
 /**
  * Gestor de contenido del panel: evaluaciones versionadas. Solo el rol `sst` cambia algo (`consulta` solo ve).

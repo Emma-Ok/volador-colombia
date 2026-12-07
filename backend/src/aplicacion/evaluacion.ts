@@ -2,7 +2,7 @@ import type { EnviarRespuestasPayload, IntentoActivo, ResultadoIntento, SesionTr
 import { AppError, errores } from '../lib/errors.ts';
 import type { EvaluacionRepository, EvaluacionVersion, Intento, PreguntaConOpciones } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cursos.ts';
-import type { ProgramaService } from '../services/programaService.ts';
+import type { ProgramaService } from './programa.ts';
 import {
   barajar,
   seCalifica,

@@ -41,10 +41,8 @@ import type {
   EntradaAuditoria,
   FilaCumplimiento,
   FilaImportacion,
-  ProgramaEmpresa,
-  ProgramasRepository,
-  RegistroActividad,
 } from '../puertos/index.ts';
+import type { ProgramaEmpresa, ProgramasRepository, RegistroActividad } from '../puertos/programa.ts';
 import type { IdentificacionConTrabajador, PeligrosRepository } from '../puertos/peligros.ts';
 import type { Certificado, TrabajadorCertificado } from '../puertos/certificados.ts';
 import type { EvaluacionVersion, EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
@@ -56,7 +54,8 @@ import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
 import { base64ABytes } from './formatoPdf.ts';
 import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
 import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
-import { actividadDeEvaluacion, actividadesEnOrden, type Persona, type ProgramaService } from './programaService.ts';
+import type { Persona, ProgramaService } from '../aplicacion/programa.ts';
+import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 

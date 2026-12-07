@@ -1,7 +1,7 @@
 import type { HeartbeatPayload, ProgresoVideo, SesionTrabajador } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
 import type { Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/cursos.ts';
-import type { ProgramaService } from '../services/programaService.ts';
+import type { ProgramaService } from './programa.ts';
 import { calcularHeartbeat, toProgresoVideo } from '../dominio/progreso.ts';
 import type { MotivoRechazo } from '../dominio/progreso.ts';
 

@@ -8,7 +8,7 @@ import {
   pasoActual,
   pasosModulo,
   type FuentesLogros,
-} from '../src/services/programaService.ts';
+} from '../src/dominio/programa.ts';
 import type { Intento } from '../src/puertos/evaluacion.ts';
 import {
   CATALOGO,

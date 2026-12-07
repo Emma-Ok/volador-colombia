@@ -19,7 +19,7 @@ import {
 import { errores } from '../lib/errors.ts';
 import type { ArchivoContratista, ContratistasRepository, RequisitoRegistro } from '../puertos/index.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
-import type { Persona, ProgramaService } from './programaService.ts';
+import type { Persona, ProgramaService } from '../aplicacion/programa.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 
