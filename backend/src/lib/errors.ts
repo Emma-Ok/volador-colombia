@@ -88,6 +88,13 @@ export const errores = {
     new AppError(404, 'matriz_no_disponible', 'La empresa no tiene la encuesta sociodemográfica (SST-FOR-011) configurada.'),
   datosSensibles: () =>
     new AppError(403, 'datos_sensibles', 'Solo el responsable SST puede consultar los datos de salud de este formato.'),
+  /** Reclasificar a Contratista sin programa de contratistas publicado: la persona se quedaría sin recorrido (404). */
+  sinProgramaContratistas: () =>
+    new AppError(
+      409,
+      'sin_programa_contratistas',
+      'Tu empresa no tiene un programa de ingreso de contratistas publicado: si la marcas como Contratista se queda sin recorrido. Pide que lo configuren antes de reclasificarla.',
+    ),
   /** Soportes y revisión de contratistas (cédula, carné de vacunas): solo el rol SST (403, auditado). */
   soloResponsableSst: () =>
     new AppError(403, 'solo_responsable_sst', 'Tu rol es de consulta: solo el responsable SST puede ver los soportes y revisar a los contratistas.'),

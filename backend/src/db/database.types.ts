@@ -264,6 +264,7 @@ export type Database = {
       }
       certificados: {
         Row: {
+          archivado_at: string | null
           codigo: string
           curso_id: string
           datos: NonNullable<Json>
@@ -280,6 +281,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archivado_at?: string | null
           codigo: string
           curso_id: string
           datos: NonNullable<Json>
@@ -295,6 +297,7 @@ export type Database = {
           vence_el?: string | null
         }
         Update: {
+          archivado_at?: string | null
           codigo?: string
           curso_id?: string
           datos?: NonNullable<Json>

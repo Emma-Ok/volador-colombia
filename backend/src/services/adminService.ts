@@ -159,6 +159,8 @@ const FilaImportacionSchema = TrabajadorPayloadSchema.omit({ fechaExpedicion: tr
 /** Fila válida con su empresa contratista aún por resolver (nombre + NIT → id). */
 export type FilaImportacionPreparada = FilaImportacion & {
   readonly empresaContratista?: { readonly nombre: string; readonly nit: string } | undefined;
+  /** Línea del archivo (para reportar un error posterior a la validación, p. ej. sin programa de contratistas). */
+  readonly linea: number;
 };
 
 /** NIT con dígitos, puntos y guion ("900.123.456-7"); los espacios se quitan. */
@@ -278,6 +280,7 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
     }
     vistas.set(parsed.data.cedula, linea);
     validas.push({
+      linea,
       ...parsed.data,
       ...(empresaContratista ? { empresaContratista } : {}),
       ...(fecha?.success ? { fechaExpedicion: fecha.data } : {}),
@@ -613,6 +616,11 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     return auditoria.registrar({ adminId: admin.adminId, empresaId: admin.empresaId, ...entrada });
   }
 
+  /** Marcar a alguien como Contratista exige el programa de contratistas publicado (si no, queda sin recorrido). */
+  async function exigirProgramaContratistas(admin: AdminSesionActiva): Promise<void> {
+    if (!(await programas.findActivoDeEmpresa(admin.empresaId, 'contratista'))) throw errores.sinProgramaContratistas();
+  }
+
   async function trabajadorDe(admin: AdminSesionActiva, id: string): Promise<TrabajadorCertificado> {
     const trabajador = await trabajadores.findDeEmpresa(id, admin.empresaId);
     if (!trabajador) throw errores.trabajadorNoEncontrado();
@@ -819,6 +827,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     detalle,
 
     async crear(admin, payload) {
+      if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
       const creado = await trabajadores.crear(admin.empresaId, payload);
       if (creado === 'cedula_duplicada') throw errores.cedulaDuplicada();
       await auditar(admin, { accion: 'crear_trabajador', entidad: 'trabajador', entidadId: creado.id, detalle: { cedula: enmascararCedula(creado.cedula) } });
@@ -827,6 +836,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
 
     async editar(admin, trabajadorId, cambios) {
       const anterior = await trabajadorDe(admin, trabajadorId);
+      if (cambios.tipo === 'Contratista' && anterior.tipo !== 'Contratista') await exigirProgramaContratistas(admin);
       const actualizado = await trabajadores.actualizar(anterior.id, admin.empresaId, cambios);
       if (actualizado === 'cedula_duplicada') throw errores.cedulaDuplicada();
       if (!actualizado) throw errores.trabajadorNoEncontrado();
@@ -844,12 +854,24 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     },
 
     async importar(admin, csv) {
-      const { validas: preparadas, errores: erroresFila } = prepararImportacion(csv);
+      const preparacion = prepararImportacion(csv);
+      // Sin programa de contratistas publicado, las filas Contratista no se importan (cada una con su error).
+      const sinPrograma =
+        preparacion.validas.some((f) => f.tipo === 'Contratista') && !(await programas.findActivoDeEmpresa(admin.empresaId, 'contratista'));
+      const preparadas = sinPrograma ? preparacion.validas.filter((f) => f.tipo !== 'Contratista') : preparacion.validas;
+      const erroresFila = sinPrograma
+        ? [
+            ...preparacion.errores,
+            ...preparacion.validas
+              .filter((f) => f.tipo === 'Contratista')
+              .map((f) => ({ fila: f.linea, cedula: f.cedula, mensaje: errores.sinProgramaContratistas().message })),
+          ].sort((a, b) => a.fila - b.fila)
+        : preparacion.errores;
       // Empresas contratistas nuevas (por NIT; manda el nombre de la primera fila) y el id de cada una.
       const porNit = new Map<string, { readonly nombre: string; readonly nit: string }>();
       for (const f of preparadas) if (f.empresaContratista && !porNit.has(f.empresaContratista.nit)) porNit.set(f.empresaContratista.nit, f.empresaContratista);
       const ids = porNit.size > 0 ? await empresasContratistas.asegurar(admin.empresaId, [...porNit.values()]) : new Map<string, string>();
-      const validas: FilaImportacion[] = preparadas.map(({ empresaContratista, ...fila }) => {
+      const validas: FilaImportacion[] = preparadas.map(({ empresaContratista, linea: _linea, ...fila }) => {
         const id = empresaContratista && ids.get(empresaContratista.nit);
         return id ? { ...fila, empresaContratistaId: id } : fila;
       });

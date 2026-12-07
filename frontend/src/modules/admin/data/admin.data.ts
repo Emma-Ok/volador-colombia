@@ -379,6 +379,8 @@ export const adminContent = {
       vigenciaOpcion: '{n} meses',
       generar: 'Generar certificado de ingreso',
       generarBloqueado: 'Pendientes para certificar: {n}',
+      renovarTitle: 'Renovar: el certificado actual queda archivado y se emite uno nuevo con los documentos al día.',
+      renovar: 'Renovar certificado de ingreso',
       generando: 'Generando…',
       toastGenerado: 'Certificado de ingreso generado',
       codigo: 'Código',

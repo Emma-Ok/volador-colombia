@@ -673,6 +673,9 @@ export interface AdminContratistaDetalleTexts {
   readonly generar: string;
   /** Botón deshabilitado: `{n}` requisitos pendientes (evaluación, formatos y documentos). */
   readonly generarBloqueado: string;
+  /** Certificado vencido o revocado: el anterior queda archivado (histórico) y se emite uno nuevo. */
+  readonly renovarTitle: string;
+  readonly renovar: string;
   readonly generando: string;
   readonly toastGenerado: string;
   readonly codigo: string;

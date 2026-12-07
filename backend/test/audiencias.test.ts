@@ -6,6 +6,7 @@ import { prepararImportacion } from '../src/services/adminService.ts';
 import { createServices } from '../src/services/index.ts';
 import {
   ADMIN,
+  ADMIN_OTRA_EMPRESA,
   CEDULA,
   CEDULA_CONTRATISTA,
   CODIGO,
@@ -19,6 +20,7 @@ import {
   PROGRAMA,
   PROGRAMA_CONTRATISTAS,
   TRABAJADOR,
+  TRABAJADOR_OTRA_EMPRESA,
   crearRepositoriosEnMemoria,
   fechaDe,
   relojEn,
@@ -244,5 +246,57 @@ describe('reclasificar Contratista → Trabajador (CHECK de 0012)', () => {
     expect(m.memoria.empresasContratistas[0]).toMatchObject({ nombre: 'Perforaciones del Sur SAS', nit: '900.555.111-2' });
     const ana = m.memoria.trabajadores.find((t) => t.cedula === '7000000011');
     expect(ana).toMatchObject({ tipo: 'Contratista', empresaContratistaId: m.memoria.empresasContratistas[0]?.id });
+  });
+});
+
+describe('reclasificar a Contratista exige el programa de contratistas', () => {
+  async function adminDe(m: ReturnType<typeof montar>, email: string) {
+    await m.request('/api/admin/login/solicitar', json({ email }));
+    return m.cookieDe(await m.request('/api/admin/login/verificar', json({ email, codigo: CODIGO_OTP_VALIDO })));
+  }
+  const patch = (cookie: string, body: unknown) => ({
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify(body),
+  });
+
+  it('sin programa publicado: PATCH y alta como Contratista → 409 con mensaje claro; nada cambia', async () => {
+    const m = montar();
+    const cookie = await adminDe(m, ADMIN_OTRA_EMPRESA.email);
+    const res = await m.request(`/api/admin/trabajadores/${TRABAJADOR_OTRA_EMPRESA.id}`, patch(cookie, { tipo: 'Contratista' }));
+    expect(res.status).toBe(409);
+    const { error } = (await res.json()) as { error: { code: string; message: string } };
+    expect(error.code).toBe('sin_programa_contratistas');
+    expect(error.message).toContain('programa de ingreso de contratistas');
+    expect(m.memoria.trabajadores.find((t) => t.id === TRABAJADOR_OTRA_EMPRESA.id)?.tipo).toBe('Trabajador');
+
+    const alta = await m.request(
+      '/api/admin/trabajadores',
+      json({ cedula: '7100000001', nombre: 'Ana Ruiz', cargo: 'Soldadora', tipo: 'Contratista', fechaExpedicion: '2010-01-01' }, cookie),
+    );
+    expect(alta.status).toBe(409);
+    expect(m.memoria.trabajadores.some((t) => t.cedula === '7100000001')).toBe(false);
+    // Otros cambios (y seguir como Trabajador) sí se permiten.
+    expect((await m.request(`/api/admin/trabajadores/${TRABAJADOR_OTRA_EMPRESA.id}`, patch(cookie, { cargo: 'Supervisor' }))).status).toBe(200);
+  });
+
+  it('sin programa publicado: la importación deja fuera las filas Contratista (error por fila) e importa el resto', async () => {
+    const m = montar();
+    const cookie = await adminDe(m, ADMIN_OTRA_EMPRESA.email);
+    const csv = 'cedula;nombre;cargo;tipo\n7100000011;Ana Ruiz;Soldadora;Trabajador\n7100000012;Beto Gil;Ayudante;Contratista\n';
+    const res = await m.request('/api/admin/trabajadores/importar', json({ csv }, cookie));
+    expect(res.status).toBe(200);
+    const resultado = (await res.json()) as { creados: number; errores: { fila: number; cedula: string; mensaje: string }[] };
+    expect(resultado.creados).toBe(1);
+    expect(resultado.errores).toEqual([{ fila: 3, cedula: '7100000012', mensaje: expect.stringContaining('programa de ingreso de contratistas') }]);
+    expect(m.memoria.trabajadores.some((t) => t.cedula === '7100000012')).toBe(false);
+  });
+
+  it('con programa publicado: la reclasificación funciona', async () => {
+    const m = montar();
+    const cookie = await adminDe(m, ADMIN.email);
+    const res = await m.request(`/api/admin/trabajadores/${TRABAJADOR.id}`, patch(cookie, { tipo: 'Contratista' }));
+    expect(res.status).toBe(200);
+    expect(m.memoria.trabajadores.find((t) => t.id === TRABAJADOR.id)?.tipo).toBe('Contratista');
   });
 });

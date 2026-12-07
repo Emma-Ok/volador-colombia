@@ -258,6 +258,51 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
     setError(problema);
   };
 
+  // Generar la primera vez o renovar uno vencido / revocado: mismas exigencias (`faltantes`, calculados al día).
+  const habilitado = detalle.faltantes.length === 0;
+  const etiquetaGenerar = cert ? texts.renovar : texts.generar;
+  const formularioGenerar = (
+    <div className="flex flex-col gap-3">
+      {!habilitado && (
+        <div className="rounded-lg border border-line bg-surface-subtle p-3 text-sm">
+          <p className="font-medium text-ink">{texts.faltan}</p>
+          <ul className="mt-1 list-disc pl-5 text-ink-secondary">
+            {detalle.faltantes.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-vigencia`} className={fieldLabel}>
+            {texts.vigenciaLabel}
+          </label>
+          <select
+            id={`${id}-vigencia`}
+            value={meses}
+            onChange={(e) => setMeses(Number(e.target.value))}
+            disabled={!habilitado}
+            className={cn(fieldControl, 'h-11 desk:h-9')}
+          >
+            {VIGENCIAS.map((n) => (
+              <option key={n} value={n}>
+                {formatTemplate(texts.vigenciaOpcion, { n })}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} onClick={() => void generar()}>
+          {ocupado
+            ? texts.generando
+            : habilitado
+              ? etiquetaGenerar
+              : formatTemplate(texts.generarBloqueado, { n: detalle.faltantes.length })}
+        </Button>
+      </div>
+    </div>
+  );
+
   let cuerpo: ReactNode;
   if (cert) {
     cuerpo = (
@@ -279,6 +324,12 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
           )}
         </dl>
         {!cert.vigente && <Badge variant="danger">{cert.revocado ? texts.revocado : texts.noVigente}</Badge>}
+        {!cert.vigente && (
+          <div className="flex flex-col gap-3 border-t border-line-soft pt-4" data-renovar-certificado>
+            <p className="text-sm text-ink-secondary">{texts.renovarTitle}</p>
+            {formularioGenerar}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button href={API_ADMIN.certificadoPdf(cert.codigo)} variant="outline" icon="download" download>
             {texts.descargar}
@@ -327,50 +378,8 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
       </div>
     );
   } else {
-    const habilitado = detalle.faltantes.length === 0;
-    cuerpo = (
-      <div className="flex flex-col gap-3">
-        {!habilitado && (
-          <div className="rounded-lg border border-line bg-surface-subtle p-3 text-sm">
-            <p className="font-medium text-ink">{texts.faltan}</p>
-            <ul className="mt-1 list-disc pl-5 text-ink-secondary">
-              {detalle.faltantes.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-vigencia`} className={fieldLabel}>
-              {texts.vigenciaLabel}
-            </label>
-            <select
-              id={`${id}-vigencia`}
-              value={meses}
-              onChange={(e) => setMeses(Number(e.target.value))}
-              disabled={!habilitado}
-              className={cn(fieldControl, 'h-11 desk:h-9')}
-            >
-              {VIGENCIAS.map((n) => (
-                <option key={n} value={n}>
-                  {formatTemplate(texts.vigenciaOpcion, { n })}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} onClick={() => void generar()}>
-            {ocupado
-              ? texts.generando
-              : habilitado
-                ? texts.generar
-                : formatTemplate(texts.generarBloqueado, { n: detalle.faltantes.length })}
-          </Button>
-        </div>
-      </div>
-    );
+    cuerpo = formularioGenerar;
   }
-
   return (
     <section aria-labelledby="certificado-ingreso-titulo" className={cn(cardSurface, 'p-4 sm:p-5')} data-certificado-ingreso>
       <h2 id="certificado-ingreso-titulo" className="text-sm font-semibold text-ink">

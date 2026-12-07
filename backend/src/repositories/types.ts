@@ -260,6 +260,8 @@ export interface Certificado {
   readonly revocado: boolean;
   readonly revocadoAt: string | null;
   readonly revocadoMotivo: string | null;
+  /** Archivado al renovarlo (certificado de ingreso vencido o revocado); `null` = el actual. */
+  readonly archivadoAt: string | null;
 }
 
 export interface NuevoCertificado {
@@ -501,7 +503,7 @@ export interface ContratistasRepository {
   /** Certificados emitidos de un programa. */
   /** Certificados de cualquier versión del programa de contratistas de la empresa (0016). */
   listCertificadosContratistas(empresaId: string): Promise<readonly Certificado[]>;
-  /** Respuestas enviadas a esos formatos (de la empresa: los formatos son por empresa). */
+  /** Respuestas de contratistas a esos formatos (de la empresa: los formatos son por empresa). Paginadas. */
   listFormatosEnviados(formatoIds: readonly string[]): Promise<readonly { readonly trabajadorId: string; readonly formatoId: string }[]>;
 }
 
@@ -631,13 +633,15 @@ export interface EvaluacionRepository {
 }
 
 export interface CertificadosRepository {
-  /** Certificado del programa (uno por trabajador y programa). */
+  /** Certificado actual del programa (uno no archivado por trabajador y programa). */
   findByTrabajadorPrograma(trabajadorId: string, programaId: string): Promise<Certificado | null>;
   findByCodigo(codigo: string): Promise<Certificado | null>;
   crear(certificado: NuevoCertificado): Promise<CreacionCertificado>;
   setPdfPath(id: string, pdfPath: string): Promise<void>;
   /** Revoca si no estaba revocado. `false` si ya lo estaba (o lo revocó otra petición a la vez). */
   revocar(id: string, revocadoAt: string, motivo: string): Promise<boolean>;
+  /** Archiva (renovación). `false` si ya estaba archivado (o lo archivó otra petición a la vez). */
+  archivar(id: string, archivadoAt: string): Promise<boolean>;
 }
 
 /** Bucket privado `certificados` de Storage. */

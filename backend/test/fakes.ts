@@ -928,14 +928,15 @@ export function crearRepositoriosEnMemoria(
     },
     certificados: {
       async findByTrabajadorPrograma(trabajadorId, programaId) {
-        return certificados.find((c) => c.trabajadorId === trabajadorId && c.programaId === programaId) ?? null;
+        return certificados.find((c) => c.trabajadorId === trabajadorId && c.programaId === programaId && c.archivadoAt === null) ?? null;
       },
       async findByCodigo(codigo) {
         return certificados.find((c) => c.codigo === codigo) ?? null;
       },
       async crear(nuevo) {
         if (certificados.some((c) => c.codigo === nuevo.codigo)) return { kind: 'codigo_repetido' };
-        if (certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId)) {
+        // Índice único parcial (0021): solo cuentan los no archivados.
+        if (certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId && c.archivadoAt === null)) {
           return { kind: 'ya_existe' };
         }
         const certificado: Certificado = {
@@ -946,6 +947,7 @@ export function crearRepositoriosEnMemoria(
           revocado: false,
           revocadoAt: null,
           revocadoMotivo: null,
+          archivadoAt: null,
         };
         certificados.push(certificado);
         return { kind: 'creado', certificado };
@@ -960,6 +962,14 @@ export function crearRepositoriosEnMemoria(
         const actual = certificados[i];
         if (!actual) return false;
         certificados[i] = { ...actual, revocado: true, revocadoAt, revocadoMotivo: motivo };
+        return true;
+      },
+      async archivar(id, archivadoAt) {
+        const i = certificados.findIndex((c) => c.id === id && c.archivadoAt === null);
+        const actual = certificados[i];
+        // CHECK certificados_archivado_sin_vigencia (0021).
+        if (!actual || !(actual.revocado || actual.venceEl !== null)) return false;
+        certificados[i] = { ...actual, archivadoAt };
         return true;
       },
     },
@@ -1265,10 +1275,14 @@ export function crearRepositoriosEnMemoria(
       },
       async listCertificadosContratistas(empresaId) {
         const ids = new Set(programas.filter((p) => p.empresaId === empresaId && p.audiencia === 'contratista').map((p) => p.id));
-        return certificados.filter((c) => c.programaId !== null && ids.has(c.programaId));
+        return certificados.filter((c) => c.programaId !== null && ids.has(c.programaId) && c.archivadoAt === null);
       },
       async listFormatosEnviados(formatoIds) {
-        return formatosRespuestas.filter((r) => formatoIds.includes(r.formatoId)).map(({ trabajadorId, formatoId }) => ({ trabajadorId, formatoId }));
+        // Como el repositorio: solo las respuestas de contratistas.
+        const contratistasIds = new Set(trabajadores.filter((t) => t.tipo === 'Contratista').map((t) => t.id));
+        return formatosRespuestas
+          .filter((r) => formatoIds.includes(r.formatoId) && contratistasIds.has(r.trabajadorId))
+          .map(({ trabajadorId, formatoId }) => ({ trabajadorId, formatoId }));
       },
     },
     programas: {

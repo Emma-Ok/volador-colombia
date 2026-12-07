@@ -172,7 +172,7 @@ export interface AdminContratistasDeps {
   readonly programa: Pick<ProgramaService, 'sincronizar'>;
   readonly evaluacion: Pick<EvaluacionRepository, 'listIntentos'>;
   readonly formatos: Pick<FormatosRepository, 'findFormato' | 'listEnviados'>;
-  readonly certificados: Pick<CertificadosRepository, 'findByTrabajadorPrograma'>;
+  readonly certificados: Pick<CertificadosRepository, 'findByTrabajadorPrograma' | 'archivar'>;
   readonly certificado: Pick<CertificadoService, 'emitir' | 'pdfDeEmpresa'>;
   readonly auditoria: AuditoriaRepository;
   readonly correo: CorreoService;
@@ -342,7 +342,8 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
         };
       }),
       certificado: certificadoIngreso,
-      faltantes: certificadoIngreso ? [] : faltantesCertificado(induccion, formatosPendientes, requisitos, porRequisito, hoy),
+      // Vigente: nada falta. Sin certificado, o vencido / revocado (para renovarlo): lo que falta para emitir uno.
+      faltantes: certificadoIngreso?.vigente ? [] : faltantesCertificado(induccion, formatosPendientes, requisitos, porRequisito, hoy),
       correoHabilitado: correo.habilitado,
     };
   }
@@ -538,10 +539,23 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
       const ctx = await contexto(admin.empresaId, t.id);
       if (!ctx?.cursoId) throw errores.programaNoEncontrado();
       const actual = await detalle(admin, t.id);
-      if (actual.certificado) return actual;
+      // Idempotente mientras el certificado esté vigente.
+      if (actual.certificado?.vigente) return actual;
+      // Sin certificado o renovación (vencido o revocado): mismas exigencias que la primera vez, al día de hoy.
       if (actual.faltantes.length > 0) throw errores.certificadoIngresoNoDisponible(actual.faltantes.length);
       const intento = aprobadoDe(await evaluacion.listIntentos(t.id, ctx.cursoId));
       if (!intento || intento.puntaje === null || intento.total === null) throw errores.certificadoIngresoNoDisponible(1);
+      const anterior = actual.certificado ? await certificados.findByTrabajadorPrograma(t.id, ctx.programa.id) : null;
+      if (anterior) {
+        // El anterior queda en el histórico (código verificable, no válido) y deja libre el único por programa.
+        await certificados.archivar(anterior.id, ahora().toISOString());
+        await auditar(admin, {
+          accion: 'certificado_ingreso_archivado',
+          entidad: 'certificados',
+          entidadId: anterior.id,
+          detalle: { codigo: anterior.codigo, motivo: anterior.revocado ? 'revocado' : 'vencido', venceEl: anterior.venceEl },
+        });
+      }
       const meses = vigenciaMeses ?? REGLAS_CONTRATISTAS.vigenciaMesesDefecto;
       const emitido = await certificado.emitir({
         trabajadorId: t.id,
@@ -555,7 +569,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
         accion: 'certificado_ingreso_generado',
         entidad: 'certificados',
         entidadId: emitido.id,
-        detalle: { codigo: emitido.codigo, vigenciaMeses: meses, venceEl: emitido.venceEl },
+        detalle: { codigo: emitido.codigo, vigenciaMeses: meses, venceEl: emitido.venceEl, renovacionDe: anterior?.codigo ?? null },
       });
       return detalle(admin, t.id);
     },

@@ -806,7 +806,7 @@ const DatosCertificadoSchema = z.object({
 }) satisfies z.ZodType<DatosCertificado>;
 
 const CERTIFICADO_COLUMNAS =
-  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, emitido_at, vence_el, pdf_path, datos, revocado, revocado_at, revocado_motivo' as const;
+  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, emitido_at, vence_el, pdf_path, datos, revocado, revocado_at, revocado_motivo, archivado_at' as const;
 
 type CertificadoRow = Pick<
   Tables<'certificados'>,
@@ -823,6 +823,7 @@ type CertificadoRow = Pick<
   | 'revocado'
   | 'revocado_at'
   | 'revocado_motivo'
+  | 'archivado_at'
 >;
 
 function toCertificado(row: CertificadoRow): Certificado {
@@ -845,6 +846,7 @@ function toCertificado(row: CertificadoRow): Certificado {
     revocado: row.revocado,
     revocadoAt: row.revocado_at,
     revocadoMotivo: row.revocado_motivo,
+    archivadoAt: row.archivado_at,
   };
 }
 
@@ -856,6 +858,7 @@ function certificadosRepository(db: Db): CertificadosRepository {
         .select(CERTIFICADO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
         .eq('programa_id', programaId)
+        .is('archivado_at', null)
         .maybeSingle();
       if (error) fallo('certificados.findByTrabajadorPrograma', error);
       return data && toCertificado(data);
@@ -899,6 +902,17 @@ function certificadosRepository(db: Db): CertificadosRepository {
         .select('id')
         .maybeSingle();
       if (error) fallo('certificados.revocar', error);
+      return data !== null;
+    },
+    async archivar(id, archivadoAt) {
+      const { data, error } = await db
+        .from('certificados')
+        .update({ archivado_at: archivadoAt })
+        .eq('id', id)
+        .is('archivado_at', null)
+        .select('id')
+        .maybeSingle();
+      if (error) fallo('certificados.archivar', error);
       return data !== null;
     },
   };
@@ -2584,15 +2598,22 @@ function contratistasRepository(db: Db): ContratistasRepository {
       }
       return new Uint8Array(await data.arrayBuffer());
     },
+    // Lecturas de toda la empresa: paginadas (PostgREST corta cada respuesta en `max_rows`, 1000 por defecto) con
+    // un orden total para que las páginas no se solapen.
     async listContratistasEmpresa(empresaId) {
-      const { data, error } = await db
-        .from('trabajadores')
-        .select('id, cedula, nombre, cargo, empresas_contratistas(id, nombre, nit)')
-        .eq('empresa_id', empresaId)
-        .eq('tipo', 'Contratista')
-        .order('nombre');
-      if (error) fallo('contratistas.listContratistasEmpresa', error);
-      return (data ?? []).map((t) => ({
+      const filas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('trabajadores')
+          .select('id, cedula, nombre, cargo, empresas_contratistas(id, nombre, nit)')
+          .eq('empresa_id', empresaId)
+          .eq('tipo', 'Contratista')
+          .order('nombre')
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('contratistas.listContratistasEmpresa', error);
+        return data ?? [];
+      });
+      return filas.map((t) => ({
         id: t.id,
         cedula: t.cedula,
         nombre: t.nombre,
@@ -2601,18 +2622,33 @@ function contratistasRepository(db: Db): ContratistasRepository {
       }));
     },
     async listRequisitosEmpresa(empresaId) {
-      const { data, error } = await db
-        .from('contratista_requisitos')
-        .select(`${REQUISITO_COLUMNAS}, trabajadores!inner(empresa_id)`)
-        .eq('trabajadores.empresa_id', empresaId);
-      if (error) fallo('contratistas.listRequisitosEmpresa', error);
-      return filas('contratistas.listRequisitosEmpresa', RequisitoRowSchema, data).map(toRequisito);
+      const leidas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('contratista_requisitos')
+          .select(`${REQUISITO_COLUMNAS}, trabajadores!inner(empresa_id)`)
+          .eq('trabajadores.empresa_id', empresaId)
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('contratistas.listRequisitosEmpresa', error);
+        return data ?? [];
+      });
+      return filas('contratistas.listRequisitosEmpresa', RequisitoRowSchema, leidas).map(toRequisito);
     },
     async listFormatosEnviados(formatoIds) {
       if (formatoIds.length === 0) return [];
-      const { data, error } = await db.from('formatos_respuestas').select('trabajador_id, formato_id').in('formato_id', [...formatoIds]);
-      if (error) fallo('contratistas.listFormatosEnviados', error);
-      return (data ?? []).map((r) => ({ trabajadorId: r.trabajador_id, formatoId: r.formato_id }));
+      // Solo las respuestas de contratistas: TH-FOR-011 y SST-FOR-057 también los envían los trabajadores.
+      const leidas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('formatos_respuestas')
+          .select('trabajador_id, formato_id, trabajadores!inner(tipo)')
+          .in('formato_id', [...formatoIds])
+          .eq('trabajadores.tipo', 'Contratista')
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('contratistas.listFormatosEnviados', error);
+        return data ?? [];
+      });
+      return leidas.map((r) => ({ trabajadorId: r.trabajador_id, formatoId: r.formato_id }));
     },
     async listCertificadosContratistas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
@@ -2621,6 +2657,7 @@ function contratistasRepository(db: Db): ContratistasRepository {
           .select(`${CERTIFICADO_COLUMNAS}, programas!inner(empresa_id, audiencia)`)
           .eq('programas.empresa_id', empresaId)
           .eq('programas.audiencia', 'contratista')
+          .is('archivado_at', null)
           .order('id')
           .range(desde, hasta);
         if (error) fallo('contratistas.listCertificadosContratistas', error);

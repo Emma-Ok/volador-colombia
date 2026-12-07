@@ -291,6 +291,57 @@ describe('API /api/admin/contratistas', () => {
     expect(lista.filas[0]?.estado).toBe('vencido');
   });
 
+  it('renovar: vencido o revocado se archiva (histórico) y se emite uno nuevo; vigente sigue idempotente', async () => {
+    const m = montar();
+    await m.contratistaConDocumentos();
+    let cookie = await m.admin();
+    await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
+    await m.enviarFormatos();
+    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
+    const generar = (c: string, body: unknown = {}) => m.request(`/api/admin/contratistas/${ID}/certificado`, json(body, c));
+    const primero = ((await (await generar(cookie, { vigenciaMeses: 1 })).json()) as ContratistaDetalle).certificado?.codigo ?? '';
+    // Vigente: idempotente, no archiva nada.
+    expect(((await (await generar(cookie)).json()) as ContratistaDetalle).certificado?.codigo).toBe(primero);
+
+    // Vencido (y la seguridad social también): no se renueva hasta que los documentos estén al día.
+    m.reloj.avanzar(40 * 86_400); // 2027-01-15
+    cookie = await m.admin();
+    const vencido = (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
+    expect(vencido).toMatchObject({ estado: 'vencido', certificado: { codigo: primero, vigente: false } });
+    expect(vencido.faltantes).toEqual(['Seguridad social / ARL']);
+    expect((await generar(cookie)).status).toBe(409);
+    expect(m.memoria.certificados.filter((c) => c.archivadoAt !== null)).toHaveLength(0);
+
+    const i = m.memoria.requisitos.findIndex((r) => r.requisito === 'seguridad_social');
+    const ss = m.memoria.requisitos[i];
+    if (!ss) throw new Error('sin requisito');
+    m.memoria.requisitos[i] = { ...ss, fechaVigencia: '2027-12-31' };
+    const renovado = await generar(cookie, { vigenciaMeses: 12 });
+    expect(renovado.status).toBe(200);
+    const nuevo = ((await renovado.json()) as ContratistaDetalle).certificado;
+    expect(nuevo).toMatchObject({ vigente: true, fecha: '2027-01-15', venceEl: '2028-01-14' });
+    expect(nuevo?.codigo).not.toBe(primero);
+    // Histórico: el anterior sigue en la tabla (archivado) y su código se verifica como no válido.
+    expect(m.memoria.certificados.map((c) => [c.codigo, c.archivadoAt !== null])).toEqual([
+      [primero, true],
+      [nuevo?.codigo, false],
+    ]);
+    expect(((await (await m.request(`/api/publico/certificados/${primero}`)).json()) as CertificadoPublico).valido).toBe(false);
+    expect(m.memoria.auditoria.find((a) => a.accion === 'certificado_ingreso_archivado')?.detalle).toMatchObject({ codigo: primero, motivo: 'vencido' });
+    expect(m.memoria.auditoria.at(-1)).toMatchObject({ accion: 'certificado_ingreso_generado', detalle: { renovacionDe: primero } });
+    const lista = (await (await m.request('/api/admin/contratistas', { headers: { cookie } })).json()) as ContratistasAdmin;
+    expect(lista.filas[0]).toMatchObject({ estado: 'certificado' });
+
+    // Revocado: también se renueva.
+    expect((await m.request(`/api/admin/certificados/${nuevo?.codigo}/revocar`, json({ motivo: 'Datos errados' }, cookie))).status).toBe(204);
+    const tercero = ((await (await generar(cookie)).json()) as ContratistaDetalle).certificado;
+    expect(tercero).toMatchObject({ vigente: true, revocado: false });
+    expect(m.memoria.certificados.filter((c) => c.archivadoAt === null).map((c) => c.codigo)).toEqual([tercero?.codigo]);
+    expect(m.memoria.certificados).toHaveLength(3);
+    expect(m.memoria.auditoria.filter((a) => a.accion === 'certificado_ingreso_archivado').at(-1)?.detalle).toMatchObject({ motivo: 'revocado' });
+  });
+
   it('alerta del certificado que vence en 15 días o menos', async () => {
     const m = montar();
     await m.contratistaConDocumentos();
