@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { normalizarFechaCsv, normalizarNit, porcentajeCumplimiento, urlRetornoEnlace } from '../src/dominio/admin.ts';
+import { combinarSemaforos } from '../src/dominio/contratistas.ts';
+import { urlHlsStream } from '../src/dominio/cursos.ts';
+import { igualesHex } from '../src/lib/crypto.ts';
+import { escaparHtml } from '../src/lib/html.ts';
+
+describe('reglas puras del dominio', () => {
+  it('importación CSV: fechas dd/mm/aaaa → aaaa-mm-dd y NIT sin espacios', () => {
+    expect(normalizarFechaCsv(' 5/3/2010 ')).toBe('2010-03-05');
+    expect(normalizarFechaCsv('2010-03-15')).toBe('2010-03-15');
+    expect(normalizarFechaCsv('ayer')).toBe('ayer');
+    expect(normalizarNit('900 123 456-7')).toBe('900123456-7');
+    expect(normalizarNit('abc')).toBeNull();
+  });
+
+  it('porcentaje de cumplimiento con un decimal y 0 sin trabajadores', () => {
+    expect(porcentajeCumplimiento(1, 3)).toBe(33.3);
+    expect(porcentajeCumplimiento(0, 0)).toBe(0);
+  });
+
+  it('el enlace del correo del admin vuelve a /admin/auth/confirmar con la solicitud codificada', () => {
+    expect(urlRetornoEnlace('https://portal.test/', 'a b')).toBe('https://portal.test/admin/auth/confirmar?solicitud=a%20b');
+  });
+
+  it('semáforo del contratista: la alerta manda; sin requisitos queda pendiente', () => {
+    expect(combinarSemaforos(['ok', 'revision', 'alerta'])).toBe('alerta');
+    expect(combinarSemaforos(['ok', 'ok'])).toBe('ok');
+    expect(combinarSemaforos([])).toBe('pendiente');
+  });
+
+  it('URL HLS de Stream con el código de cliente', () => {
+    expect(urlHlsStream('customer-x', 'f'.repeat(32))).toBe(`https://customer-x.cloudflarestream.com/${'f'.repeat(32)}/manifest/video.m3u8`);
+  });
+
+  it('utilidades: comparación de hex en tiempo constante y HTML escapado', () => {
+    expect(igualesHex('ab12', 'ab12')).toBe(true);
+    expect(igualesHex('ab12', 'ab13')).toBe(false);
+    expect(igualesHex('ab', 'ab12')).toBe(false);
+    expect(escaparHtml(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
+  });
+});

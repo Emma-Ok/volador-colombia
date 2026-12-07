@@ -5,14 +5,14 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 
 ## Estado
 
-- **Fase actual:** 4 · Backend hexagonal
+- **Fase actual:** 5 · Frontend
 
 | Fase | Estado | Commits |
 |---|---|---|
 | 1 · Celular | hecha | `a47485a` (Alta 1–4), `5cc6ed6` (Media 5–9, migración 0022), `4f590a6` (Baja 10–16), `b239eaa` (encabezado en drawer) |
 | 2 · Seguridad del gestor | hecha | `f2a3f1a` (Media 1 + Baja 5, migraciones 0023/0024), `4cd3b8d` (Media 2 + Bajas 3, 4, 8) |
 | 3 · Políticas de código | hecha | `4efe79f` (ESLint + 57 excepciones con tope); skills y CLAUDE.md: locales (ver notas) |
-| 4 · Backend hexagonal | en curso | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido |
+| 4 · Backend hexagonal | hecha | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido, `a97751e` formatos, `3c7f10c` contratistas, `6d1a91c` admin + correo; pruebas: ver log |
 | 5 · Frontend | pendiente | |
 | 6 · Cierre | pendiente | |
 
@@ -38,6 +38,7 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
   en el contenedor (no lo necesita para `pnpm dev`).
 
 - Fase 4: cada dominio = puertos/<d>.ts + adaptadores/supabase/<d>.ts (sale de adaptadores/supabase/index.ts) +
-  services/<d>Service.ts → aplicacion/<d>.ts + reglas puras → dominio/<d>.ts. Faltan: formatos, contratistas, admin
-  (y correo → adaptadores/resend). Los topes de ESLint se recalculan con `ESLINT_SIN_EXCEPCIONES=1` (bajan o
+  services/<d>Service.ts → aplicacion/<d>.ts + reglas puras → dominio/<d>.ts. Hecho para los 10 dominios; `services/`,
+  `repositories/`, `routes/`, `middleware/` y `db/` ya no existen. Pruebas 273 → 285 (arquitectura.test.ts verifica
+  las dependencias entre capas; dominio.test.ts, reglas puras). Las rutas ya solo validaban y delegaban. Los topes de ESLint se recalculan con `ESLINT_SIN_EXCEPCIONES=1` (bajan o
   siguen al código movido).
