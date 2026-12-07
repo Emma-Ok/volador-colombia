@@ -28,6 +28,7 @@ import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { fechaCorta } from '@modules/sst/lib/programa';
 import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
+import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { FirmaCanvas, type FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
@@ -115,6 +116,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
   const [enviando, setEnviando] = useState(false);
   const [previsualizando, setPrevisualizando] = useState(false);
   const firmaRef = useRef<FirmaCanvasHandle | null>(null);
+  const [firmado, setFirmado] = useState(false);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const navegado = useRef(false);
   const cargado = useRef(false);
@@ -136,6 +138,10 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
   useEffect(() => {
     if (navegado.current) headingRef.current?.focus();
   }, [paso]);
+
+  // A medias: avanzó de paso, cambió algún campo o firmó (el borrador se guarda igual, pero no se sale con un toque).
+  const conCambios = paso > 0 || firmado || Object.keys(valores).some((k) => valores[k] !== formato.prellenado[k]);
+  useTrabajoEnCurso(conCambios || enviando);
 
   const cambiar = (id: string, valor: unknown) => {
     setValores((v) => ({ ...v, [id]: valor }));
@@ -285,7 +291,10 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
             clearLabel={texts.clearSignature}
             error={firmaError ?? undefined}
             disabled={enviando}
-            onChange={(firmado) => firmado && setFirmaError(null)}
+            onChange={(conFirma) => {
+              setFirmado(conFirma);
+              if (conFirma) setFirmaError(null);
+            }}
           />
           <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs text-pretty text-warning">
             <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />

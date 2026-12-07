@@ -49,6 +49,7 @@ export const capacitacionContent = {
     completedHint: 'Video completado',
     seekBlocked: 'Para avanzar, mira el video sin adelantar.',
     videoError: 'El video no cargó. Revisa tu señal y vuelve a intentarlo.',
+    retry: 'Reintentar',
     sessionExpired: 'Tu sesión terminó. Vuelve a ingresar con tu cédula.',
     syncError: 'Sin conexión: tu avance se guardará cuando vuelva la señal.',
   },

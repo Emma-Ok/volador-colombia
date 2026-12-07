@@ -35,6 +35,7 @@ import {
   Inbox,
   Library,
   Link,
+  LoaderCircle,
   Lock,
   LogOut,
   Maximize2,
@@ -61,6 +62,7 @@ import {
   Eraser,
   Send,
   type LucideProps,
+  WifiOff,
 } from 'lucide-react';
 import { cn } from '@core/lib/cn';
 import type { IconName } from '@core/ui/icons/iconNames';
@@ -86,6 +88,8 @@ const icons = {
   'arrow-down': ArrowDown,
   'arrow-up': ArrowUp,
   lock: Lock,
+  loader: LoaderCircle,
+  'wifi-off': WifiOff,
   presentation: Presentation,
   film: Film,
   link: Link,

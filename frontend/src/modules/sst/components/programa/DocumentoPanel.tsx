@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import type { ActividadDocumento, ArchivoRequisito, DocumentosContratista, RequisitoEstado } from '@volador/shared';
 import {
   API_CONTRATISTAS,
@@ -15,9 +15,12 @@ import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
 import { DateSelects } from '@core/ui/molecules/DateSelects';
-import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
+import { Progress } from '@core/ui/primitives/progress';
+import { cardSurface, fieldControl, fieldHint, fieldLabel, progressFill, progressTrack } from '@core/ui/tokens';
 import type { DocumentosTexts } from '@modules/sst/domain/types';
+import { reducirFoto } from '@modules/sst/lib/comprimirImagen';
 import { fechaCorta, hoyBogota } from '@modules/sst/lib/programa';
+import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { noPoseeDocumento, subirDocumento, type ApiResult } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
 
@@ -221,16 +224,48 @@ interface SubirFormProps {
 function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormProps) {
   const id = useId();
   const [archivo, setArchivo] = useState<File | null>(null);
+  /** Tamaño original cuando la foto se redujo antes de subirla (para mostrar el ahorro). */
+  const [original, setOriginal] = useState<number | null>(null);
+  const [preparando, setPreparando] = useState(false);
   const [fecha, setFecha] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [progreso, setProgreso] = useState(0);
+  /** Tras un fallo de red o de tiempo, el botón dice "Reintentar" (el archivo sigue elegido). */
+  const [reintentable, setReintentable] = useState(false);
+  const cancelarRef = useRef<AbortController | null>(null);
+  const eleccion = useRef(0);
   const pideVigencia = requisito === 'seguridad_social';
   const pideFecha = dosis !== null || pideVigencia;
   const anio = new Date().getFullYear();
+  useTrabajoEnCurso(archivo !== null || preparando || enviando);
+
+  // Al salir de la página a mitad de una subida, se corta (no queda una petición huérfana).
+  useEffect(() => () => cancelarRef.current?.abort(), []);
+
+  const elegir = async (elegido: File | null) => {
+    const turno = ++eleccion.current;
+    setError(null);
+    setAviso(null);
+    setReintentable(false);
+    setOriginal(null);
+    if (!elegido) {
+      setArchivo(null);
+      return;
+    }
+    setArchivo(elegido);
+    setPreparando(true);
+    const listo = await reducirFoto(elegido);
+    if (turno !== eleccion.current) return; // eligió otro mientras tanto
+    setPreparando(false);
+    setArchivo(listo);
+    if (listo !== elegido) setOriginal(elegido.size);
+  };
 
   const onSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (enviando) return;
+    if (enviando || preparando) return;
     // Validación previa (el servidor decide igual: tipo por los primeros bytes y tamaño).
     const problema = !archivo
       ? texts.faltaArchivo
@@ -242,22 +277,43 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
             ? texts.faltaFecha
             : null;
     setError(problema);
+    setAviso(null);
     if (problema || !archivo) return;
+    const controlador = new AbortController();
+    cancelarRef.current = controlador;
     setEnviando(true);
+    setProgreso(0);
     const result = await subirDocumento(
       requisito,
       archivo,
       dosis !== null ? { dosis, fecha } : pideVigencia ? { vigencia: fecha } : {},
+      { onProgreso: setProgreso, signal: controlador.signal },
     );
+    cancelarRef.current = null;
     setEnviando(false);
+    if (!result.ok && result.code === 'cancelado') {
+      setAviso(texts.subidaCancelada);
+      return;
+    }
+    if (!result.ok && result.code === 'tiempo_agotado') {
+      setReintentable(true);
+      setError(texts.errorTiempo);
+      return;
+    }
     const fallo = aplicar(result, texts.toastSubido);
+    setReintentable(fallo !== null && !result.ok && result.status === 0);
     setError(fallo);
-    if (fallo === null) onEnviado?.();
+    if (fallo === null) {
+      setArchivo(null);
+      setOriginal(null);
+      onEnviado?.();
+    }
   };
 
   const errorId = `${id}-error`;
+  const porcentaje = Math.round(progreso * 100);
   return (
-    <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-3">
+    <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-3" aria-busy={enviando || preparando}>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-archivo`} className={fieldLabel}>
           {texts.elegirArchivo}
@@ -266,19 +322,28 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
           id={`${id}-archivo`}
           type="file"
           accept={REGLAS_DOCUMENTOS.tipos.join(',')}
-          onChange={(e) => {
-            setArchivo(e.target.files?.[0] ?? null);
-            setError(null);
-          }}
+          disabled={enviando}
+          onChange={(e) => void elegir(e.target.files?.[0] ?? null)}
           aria-describedby={`${id}-ayuda${error ? ` ${errorId}` : ''}`}
           className={cn(
             fieldControl,
-            'h-auto py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink',
+            'h-auto min-h-11 py-2 text-sm file:mr-3 file:min-h-9 file:rounded-md file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink',
           )}
         />
-        <p id={`${id}-ayuda`} className="text-xs text-ink-subtle">
+        <p id={`${id}-ayuda`} className={fieldHint}>
           {texts.ayudaArchivo}
         </p>
+        {preparando && (
+          <p className="flex items-center gap-2 text-sm text-ink-secondary" role="status">
+            <Icon name="loader" className="size-4 motion-safe:animate-spin" />
+            {texts.preparandoFoto}
+          </p>
+        )}
+        {!preparando && archivo && original !== null && (
+          <p className="text-sm text-ink-secondary" role="status">
+            {formatTemplate(texts.fotoReducida, { antes: formatFileSize(original), despues: formatFileSize(archivo.size) })}
+          </p>
+        )}
       </div>
       {pideFecha && (
         <DateSelects
@@ -294,15 +359,31 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
           name={`${id}-fecha`}
         />
       )}
+      {enviando && (
+        <div className="flex flex-col gap-1.5" role="status">
+          <p className="font-mono text-sm text-ink tabular-nums">{formatTemplate(texts.subiendoProgreso, { porcentaje })}</p>
+          <Progress value={porcentaje} aria-label={texts.subiendo} className={cn(progressTrack, progressFill)} />
+        </div>
+      )}
       {error && (
-        <p id={errorId} className="text-sm text-danger" role="alert">
+        <p id={errorId} className="text-sm font-medium text-danger" role="alert">
           {error}
         </p>
       )}
-      <div>
-        <Button type="submit" icon="upload" disabled={enviando}>
-          {enviando ? texts.subiendo : texts.subir}
+      {aviso && (
+        <p className="text-sm text-ink-secondary" role="status">
+          {aviso}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" icon={reintentable ? 'refresh' : 'upload'} disabled={enviando || preparando}>
+          {enviando ? texts.subiendo : reintentable ? texts.reintentar : texts.subir}
         </Button>
+        {enviando && (
+          <Button variant="outline" icon="x" onClick={() => cancelarRef.current?.abort()}>
+            {texts.cancelarSubida}
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -314,6 +395,7 @@ function NoPoseeForm({ requisito, texts, aplicar }: { readonly requisito: Requis
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  useTrabajoEnCurso(abierto && (motivo.trim() !== '' || enviando));
 
   if (!abierto) {
     return (

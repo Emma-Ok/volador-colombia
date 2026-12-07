@@ -31,6 +31,7 @@ import { ModuloPanel } from '@modules/sst/components/programa/ModuloPanel';
 import { ProgramaSidebar, tipoIcon } from '@modules/sst/components/programa/ProgramaSidebar';
 import { actividadHref, certificadoHref, verificarHref } from '@modules/sst/lib/capacitacion';
 import { RECORRIDOS, RecorridoContext, useRecorrido } from '@modules/sst/lib/recorrido';
+import { TrabajoEnCursoContext } from '@modules/sst/lib/trabajoEnCurso';
 import {
   adyacentes,
   buscarActividad,
@@ -98,6 +99,17 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
   const [saving, setSaving] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  /** Formatos con cambios o archivos elegidos sin subir: mientras haya alguno, no se muestra "Continuar" abajo. */
+  const [enCurso, setEnCurso] = useState<ReadonlySet<string>>(() => new Set());
+  const marcarEnCurso = useCallback((id: string, activo: boolean) => {
+    setEnCurso((previo) => {
+      if (previo.has(id) === activo) return previo;
+      const siguiente = new Set(previo);
+      if (activo) siguiente.add(id);
+      else siguiente.delete(id);
+      return siguiente;
+    });
+  }, []);
   const texts = content.programa;
   const { labels } = content;
 
@@ -456,6 +468,7 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
       />
     </LayoutGroup>
   );
+  const dockMovil = continuar !== null && enCurso.size === 0 ? continuar : null;
   const progressText = formatTemplate(labels.progressTemplate, {
     completed: summary.completed,
     total: summary.total,
@@ -495,7 +508,7 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
           </div>
 
           {/* Móvil: con la barra inferior fija, espacio para que no tape Anterior/Siguiente. */}
-          <Container className={cn('flex flex-col desk:h-full desk:flex-row desk:pb-0', continuar ? 'pb-24' : 'pb-4')}>
+          <Container className={cn('flex flex-col desk:h-full desk:flex-row desk:pb-0', dockMovil ? 'pb-24' : 'pb-4')}>
             {/* Escritorio: panel lateral de 24rem; el blanco llega al borde izquierdo. */}
             <aside
               aria-labelledby="induccion-titulo"
@@ -517,20 +530,20 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
             <div className="relative min-w-0 desk:flex desk:flex-1 desk:flex-col desk:overflow-y-auto desk:pl-10">
               <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-5 desk:py-8">
                 {encabezado}
-                {detalle}
+                <TrabajoEnCursoContext.Provider value={marcarEnCurso}>{detalle}</TrabajoEnCursoContext.Provider>
                 {nav && <div className="mt-1">{nav}</div>}
               </div>
             </div>
           </Container>
 
-          {/* Móvil: "Continuar" en la zona del pulgar. */}
-          {continuar && (
+          {/* Móvil: "Continuar" en la zona del pulgar (oculto con un formato o un archivo a medias). */}
+          {dockMovil && (
             <ActionDock className="desk:hidden">
               <span className="font-mono text-xs text-ink-subtle tabular-nums">
                 {formatTemplate(labels.stepProgressTemplate, { completed: summary.completed, total: summary.total })}
               </span>
-              <Button id={DOCK_CTA_DOM_ID} href={continuar.href} size="md" icon={continuar.icon} iconPosition="end" className="min-w-0 flex-1 justify-between">
-                <span className="truncate">{continuar.label}</span>
+              <Button id={DOCK_CTA_DOM_ID} href={dockMovil.href} size="md" icon={dockMovil.icon} iconPosition="end" className="min-w-0 flex-1 justify-between">
+                <span className="truncate">{dockMovil.label}</span>
               </Button>
             </ActionDock>
           )}

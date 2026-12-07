@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CursoDetalle } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { progressDone, progressFill, progressTrack } from '@core/ui/tokens';
@@ -37,10 +37,16 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
     window.location.assign(loginHref);
   }, [loginHref]);
 
-  const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, togglePlay, conectarReproductor, videoHandlers } =
+  const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, limpiarError, togglePlay, conectarReproductor, videoHandlers } =
     useVideoProgress({ curso, onUnauthenticated: goToLogin });
+  /** Cada "Reintentar" monta de nuevo el reproductor (y su fuente); retoma en lo más lejano visto. */
+  const [intento, setIntento] = useState(0);
+  const reintentar = useCallback(() => {
+    limpiarError();
+    setIntento((n) => n + 1);
+  }, [limpiarError]);
   // Video de Stream con código de cliente: HLS en el reproductor propio (sin barra para adelantar).
-  useHlsSource(videoRef, curso.hlsUrl, videoHandlers.onError);
+  useHlsSource(videoRef, curso.hlsUrl, videoHandlers.onError, intento);
   const { stageRef, triggerRef, closeRef, mode, expanded, enter, exit } = useFullscreenStage<HTMLDivElement>();
 
   // Solo la transición a completado (no un video que ya llegó completo) refresca el programa.
@@ -91,9 +97,10 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
           )}
           <div className={cn('relative', expanded ? 'aspect-video max-h-full w-full max-w-[calc(100dvh*16/9)]' : 'aspect-video w-full')}>
             {curso.streamId && !curso.hlsUrl ? (
-              <StreamVideo streamId={curso.streamId} title={curso.titulo} handlers={videoHandlers} conectar={conectarReproductor} />
+              <StreamVideo key={intento} streamId={curso.streamId} title={curso.titulo} handlers={videoHandlers} conectar={conectarReproductor} />
             ) : (
             <video
+              key={intento}
               ref={videoRef}
               src={curso.hlsUrl ? undefined : (curso.videoUrl ?? undefined)}
               playsInline
@@ -137,9 +144,17 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
           </Button>
         </div>
 
+        {videoError && (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-danger-line bg-danger-soft p-3 text-center" role="alert">
+            <p className="text-sm font-medium text-ink">{texts.videoError}</p>
+            <Button variant="outline" icon="refresh" onClick={reintentar} data-video-reintentar>
+              {texts.retry}
+            </Button>
+          </div>
+        )}
         <p role="status" className="min-h-5 text-center text-xs text-ink-subtle">
           {videoError
-            ? texts.videoError
+            ? ''
             : seekBlocked
               ? texts.seekBlocked
               : syncState === 'offline'

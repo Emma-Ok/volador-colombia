@@ -200,6 +200,9 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     setVideoError(true);
   }, []);
 
+  /** "Reintentar" tras un error del video: se limpia el aviso (el reproductor vuelve a conectar la fuente). */
+  const limpiarError = useCallback(() => setVideoError(false), []);
+
   const togglePlay = useCallback(() => {
     const video = media();
     if (!video) return;
@@ -225,6 +228,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     syncState,
     seekBlocked,
     videoError,
+    limpiarError,
     togglePlay,
     conectarReproductor,
     videoHandlers: { onLoadedMetadata, onTimeUpdate, onSeeking, onSeeked, onRateChange, onPlay, onPause, onEnded, onError },

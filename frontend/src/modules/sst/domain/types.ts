@@ -204,6 +204,18 @@ export interface DocumentosTexts {
   readonly elegirArchivo: string;
   readonly subir: string;
   readonly subiendo: string;
+  /** Barra de avance: "Subiendo… {porcentaje} %". */
+  readonly subiendoProgreso: string;
+  /** Mientras se reduce la foto antes de subirla. */
+  readonly preparandoFoto: string;
+  /** Foto reducida: "Foto ajustada para subirla más rápido: {antes} → {despues}". */
+  readonly fotoReducida: string;
+  /** Botón de envío tras un fallo de red o de tiempo. */
+  readonly reintentar: string;
+  readonly cancelarSubida: string;
+  readonly subidaCancelada: string;
+  /** La señal se cayó a mitad de la subida (sin avance un buen rato). */
+  readonly errorTiempo: string;
   readonly reemplazar: string;
   readonly vigenciaLegend: string;
   readonly vigenciaHint: string;
@@ -515,6 +527,8 @@ export interface CapacitacionPlayerTexts {
   readonly completedHint: string;
   readonly seekBlocked: string;
   readonly videoError: string;
+  /** Botón tras un error del video: vuelve a conectar la fuente y retoma en lo más lejano visto. */
+  readonly retry: string;
   readonly sessionExpired: string;
   readonly syncError: string;
 }
