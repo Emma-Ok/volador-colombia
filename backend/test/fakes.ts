@@ -19,13 +19,12 @@ import type {
   EntradaAuditoria,
   FilaCumplimiento,
   FormatoDefinicion,
-  IdentificacionGuardada,
-  PeligroCatalogo,
   RespuestaFormato,
   Repositories,
   TipoEventoOtp,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { IdentificacionGuardada, PeligroCatalogo } from '../src/puertos/peligros.ts';
 import type { Certificado, EmpresaCertificado, TrabajadorCertificado } from '../src/puertos/certificados.ts';
 import type {
   ConfigEvaluacion,

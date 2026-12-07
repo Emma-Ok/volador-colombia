@@ -4,7 +4,13 @@ import type { AppEnv } from '../../env.ts';
 import { origenDe } from '../respuestas.ts';
 import { leerJson } from '../validacion.ts';
 import { leerTokenAdmin } from '../middleware/admin.ts';
-import { borrarCookieSesion, escribirCookieSesion, leerTokenSesion, requireAudiencia, requireSesion } from '../middleware/auth.ts';
+import {
+  borrarCookieSesion,
+  escribirCookieSesion,
+  leerTokenSesion,
+  requireAudiencia,
+  requireSesion,
+} from '../middleware/auth.ts';
 import { recorridoRoutes } from './recorrido.ts';
 
 /**

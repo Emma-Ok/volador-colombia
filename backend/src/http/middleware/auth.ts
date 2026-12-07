@@ -1,6 +1,5 @@
 import { COOKIE_SESION, REGLAS_PROGRESO, type Audiencia } from '@volador/shared';
-import type { MiddlewareHandler } from 'hono';
-import type { Context } from 'hono';
+import type { MiddlewareHandler, Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../../env.ts';

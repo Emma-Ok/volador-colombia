@@ -20,7 +20,7 @@ import {
   type FormatosService,
   type NotificadorFormatos,
 } from '../services/formatosService.ts';
-import { createPeligrosService, type PeligrosService } from '../services/peligrosService.ts';
+import { createPeligrosService, type PeligrosService } from './peligros.ts';
 import { createProgramaService, type ProgramaService } from '../services/programaService.ts';
 import { createProgresoService, type ProgresoService } from './progreso.ts';
 

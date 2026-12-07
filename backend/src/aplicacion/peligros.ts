@@ -1,33 +1,15 @@
 import type {
   IdentificacionPayloadValidado,
-  IdentificacionResumen,
   PeligroCatalogo,
   RegistroPeligrosResultado,
   SesionTrabajador,
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
-import type { IdentificacionGuardada, PeligrosRepository } from '../puertos/index.ts';
+import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
-import type { ProgramaService } from './programaService.ts';
-
-/** Vista de una identificación guardada (trabajador y admin). */
-export function aIdentificacionResumen(identificacion: IdentificacionGuardada): IdentificacionResumen {
-  return {
-    area: identificacion.area,
-    actividad: identificacion.actividad,
-    observaciones: identificacion.observaciones,
-    fecha: identificacion.createdAt,
-    items: identificacion.items.map((i) => ({
-      peligroId: i.peligroId,
-      categoria: i.categoria,
-      peligro: i.peligro,
-      descripcion: i.descripcion,
-      nivelPercibido: i.nivelPercibido,
-      controlSugerido: i.controlSugerido,
-    })),
-  };
-}
+import type { ProgramaService } from '../services/programaService.ts';
+import { aIdentificacionResumen } from '../dominio/peligros.ts';
 
 export interface PeligrosServiceDeps {
   readonly cursos: CursosRepository;

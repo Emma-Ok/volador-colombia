@@ -1,13 +1,11 @@
+import { consolidarPeligros, aIdentificacionResumen } from '../dominio/peligros.ts';
 import {
-  CATEGORIAS_PELIGRO,
   FechaExpedicionSchema,
-  NIVELES_PELIGRO,
   REGLAS_ADMIN,
   RUTA_INGRESO_TRABAJADOR,
   TIPOS_TRABAJADOR,
   TrabajadorPayloadSchema,
   type AdminSesion,
-  type CategoriaPeligro,
   type ConsolidadoPeligros,
   type Actividad,
   type ActividadAdmin,
@@ -20,7 +18,6 @@ import {
   type FiltrosTrabajadores,
   type ImportacionResultado,
   type ListaTrabajadores,
-  type NivelPeligro,
   type ResumenAdmin,
   type TipoTrabajador,
   type TrabajadorBasico,
@@ -44,12 +41,11 @@ import type {
   EntradaAuditoria,
   FilaCumplimiento,
   FilaImportacion,
-  IdentificacionConTrabajador,
-  PeligrosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
   RegistroActividad,
 } from '../puertos/index.ts';
+import type { IdentificacionConTrabajador, PeligrosRepository } from '../puertos/peligros.ts';
 import type { Certificado, TrabajadorCertificado } from '../puertos/certificados.ts';
 import type { EvaluacionVersion, EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/cursos.ts';
@@ -60,7 +56,6 @@ import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
 import { base64ABytes } from './formatoPdf.ts';
 import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
 import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
-import { aIdentificacionResumen } from './peligrosService.ts';
 import { actividadDeEvaluacion, actividadesEnOrden, type Persona, type ProgramaService } from './programaService.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,68 +277,6 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
     });
   }
   return { validas, errores: erroresFila };
-}
-
-const PESO_NIVEL: Record<NivelPeligro, number> = { bajo: 1, medio: 2, alto: 3 };
-
-/** El más reportado; en empate, el más alto (criterio conservador para la matriz). */
-export function nivelPredominante(niveles: Readonly<Record<NivelPeligro, number>>): NivelPeligro {
-  return [...NIVELES_PELIGRO].sort((a, b) => niveles[b] - niveles[a] || PESO_NIVEL[b] - PESO_NIVEL[a])[0] ?? 'bajo';
-}
-
-/** Consolidado por categoría (orden GTC 45) y peligro (más reportado primero), y la lista de reportes. */
-export function consolidarPeligros(
-  identificaciones: readonly IdentificacionConTrabajador[],
-): Omit<ConsolidadoPeligros, 'curso'> {
-  const porPeligro = new Map<
-    string,
-    { categoria: CategoriaPeligro; nombre: string; conteo: number; niveles: Record<NivelPeligro, number> }
-  >();
-  for (const identificacion of identificaciones) {
-    for (const item of identificacion.items) {
-      const actual = porPeligro.get(item.peligroId) ?? {
-        categoria: item.categoria,
-        nombre: item.peligro,
-        conteo: 0,
-        niveles: { bajo: 0, medio: 0, alto: 0 },
-      };
-      actual.conteo++;
-      actual.niveles[item.nivelPercibido]++;
-      porPeligro.set(item.peligroId, actual);
-    }
-  }
-  const categorias = CATEGORIAS_PELIGRO.map((categoria) => {
-    const peligros = [...porPeligro.entries()]
-      .filter(([, p]) => p.categoria === categoria)
-      .map(([peligroId, p]) => ({
-        peligroId,
-        nombre: p.nombre,
-        conteo: p.conteo,
-        niveles: p.niveles,
-        nivelPredominante: nivelPredominante(p.niveles),
-      }))
-      .sort((a, b) => b.conteo - a.conteo || a.nombre.localeCompare(b.nombre, 'es'));
-    return { categoria, total: peligros.reduce((suma, p) => suma + p.conteo, 0), peligros };
-  }).filter((c) => c.total > 0);
-
-  return {
-    totalReportes: identificaciones.length,
-    categorias,
-    reportes: identificaciones.map((i) => ({
-      trabajadorId: i.trabajadorId,
-      nombre: i.trabajador.nombre,
-      cedula: i.trabajador.cedula,
-      cargo: i.trabajador.cargo,
-      area: i.area,
-      actividad: i.actividad,
-      fecha: i.createdAt,
-      peligros: i.items.length,
-      nivelMaximo: i.items.reduce<NivelPeligro>(
-        (max, item) => (PESO_NIVEL[item.nivelPercibido] > PESO_NIVEL[max] ? item.nivelPercibido : max),
-        'bajo',
-      ),
-    })),
-  };
 }
 
 const ETIQUETA_ESTADO: Record<EstadoTrabajador, string> = {

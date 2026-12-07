@@ -21,12 +21,12 @@ import { AppError, errores } from '../lib/errors.ts';
 import type {
   ContratistasRepository,
   FormatosRepository,
-  PeligrosRepository,
   ProgramaEmpresa,
   ProgramasRepository,
   RegistroActividad,
   RequisitoRegistro,
 } from '../puertos/index.ts';
+import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { ProgresoRepository } from '../puertos/cursos.ts';

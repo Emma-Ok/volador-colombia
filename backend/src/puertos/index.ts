@@ -1,6 +1,5 @@
 import type {
   Audiencia,
-  CategoriaPeligro,
   DatosFormato,
   EsquemaFormato,
   EstadoActividadValor,
@@ -9,7 +8,6 @@ import type {
   EstadoVersion,
   EstadoVideo,
   ModalidadVinculacion,
-  NivelPeligro,
   PreguntaPayload,
   Programa,
   RequisitoContratista,
@@ -26,57 +24,12 @@ import type {
 import type { CursosRepository, ProgresoRepository } from './cursos.ts';
 import type { ConfigEvaluacion, EvaluacionVersion, EvaluacionRepository } from './evaluacion.ts';
 import type { Certificado, CertificadosRepository, ArchivosRepository } from './certificados.ts';
+import type { PeligrosRepository } from './peligros.ts';
 
 /**
  * Contratos de acceso a datos. Los servicios dependen SOLO de estas interfaces: la implementación con Supabase
  * vive en `*.supabase.ts` y las pruebas usan dobles en memoria.
  */
-
-// ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
-
-export interface PeligroCatalogo {
-  readonly id: string;
-  readonly categoria: CategoriaPeligro;
-  readonly nombre: string;
-  readonly orden: number | null;
-}
-
-export interface ItemIdentificacion {
-  readonly peligroId: string;
-  readonly descripcion: string | null;
-  readonly nivelPercibido: NivelPeligro;
-  readonly controlSugerido: string | null;
-}
-
-export interface NuevaIdentificacion {
-  readonly trabajadorId: string;
-  readonly cursoId: string;
-  readonly area: string;
-  readonly actividad: string;
-  readonly observaciones: string | null;
-  readonly items: readonly ItemIdentificacion[];
-}
-
-export interface ItemIdentificacionGuardado extends ItemIdentificacion {
-  readonly categoria: CategoriaPeligro;
-  readonly peligro: string;
-}
-
-export interface IdentificacionGuardada {
-  readonly id: string;
-  readonly trabajadorId: string;
-  readonly cursoId: string;
-  readonly area: string;
-  readonly actividad: string;
-  readonly observaciones: string | null;
-  readonly createdAt: string;
-  readonly items: readonly ItemIdentificacionGuardado[];
-}
-
-/** Identificación con los datos del trabajador (consolidado y exportación del admin). */
-export interface IdentificacionConTrabajador extends IdentificacionGuardada {
-  readonly trabajador: { readonly nombre: string; readonly cedula: string; readonly cargo: string | null };
-}
 
 // ── Fase 3: panel admin ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -267,16 +220,6 @@ export interface ContratistaBase {
   readonly nombre: string;
   readonly cargo: string | null;
   readonly empresaContratista: { readonly id: string; readonly nombre: string; readonly nit: string } | null;
-}
-
-export interface PeligrosRepository {
-  /** Catálogo activo, ordenado por categoría y `orden`. */
-  listCatalogoActivo(): Promise<readonly PeligroCatalogo[]>;
-  findIdentificacion(trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null>;
-  /** Guarda la identificación con sus ítems. `null` si ya existía una (`unique (trabajador_id, curso_id)`). */
-  crearIdentificacion(nueva: NuevaIdentificacion): Promise<IdentificacionGuardada | null>;
-  /** Identificaciones del curso de los trabajadores de la empresa, de la más reciente a la más antigua. */
-  listIdentificaciones(empresaId: string, cursoId: string): Promise<readonly IdentificacionConTrabajador[]>;
 }
 
 export interface AdminsRepository {
