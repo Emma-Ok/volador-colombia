@@ -55,7 +55,6 @@ export const EXCEPCIONES = {
   'frontend/src/modules/sst/components/capacitacion/PeligrosWizard.tsx': { 'max-lines': 456, 'max-lines-per-function': 175, 'complexity': 26, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/programa/FirmaCanvas.tsx': { 'max-lines-per-function': 155 },
   'frontend/src/modules/sst/components/programa/ModuloPanel.tsx': { 'max-lines-per-function': 181, 'complexity': 19, 'no-nested-ternary': 'off' },
-  'frontend/src/modules/sst/components/programa/ProgramaShell.tsx': { 'max-lines': 536, 'max-lines-per-function': 462, 'complexity': 39, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/programa/ProgramaSidebar.tsx': { 'max-lines-per-function': 92, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/domain/types.ts': { 'max-lines': 573 },
   'frontend/src/modules/sst/lib/capacitacion.ts': { 'no-nested-ternary': 'off' },

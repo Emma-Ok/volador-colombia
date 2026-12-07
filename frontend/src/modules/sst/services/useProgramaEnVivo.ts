@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ProgramaTrabajador } from '@volador/shared';
+import { toast } from 'sonner';
+import { hasModifier, hasOpenModal, isTypingTarget } from '@core/lib/keyboard';
+import { celebrate } from '@core/ui/celebrate';
+import type { ProgramaTexts } from '@modules/sst/domain/types';
+import { destinoDeTecla, type Atajos } from '@modules/sst/lib/programaVista';
+import { useRecorrido } from '@modules/sst/lib/recorrido';
+import { completarActividad, fetchPrograma } from '@modules/sst/services/capacitacionApi';
+import { formatTemplate } from '@modules/sst/services/progress';
+
+/**
+ * El programa del trabajador tal como lo calcula el servidor: se vuelve a pedir tras cada logro automático
+ * (video, evaluación, peligros) y lo devuelve "Marcar como firmado / leído". Avisa cada actividad nueva con un
+ * toast y celebra (una vez) al completar el programa.
+ */
+export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string, texts: ProgramaTexts) {
+  const { api } = useRecorrido();
+  const [programa, setPrograma] = useState(inicial);
+  const [saving, setSaving] = useState(false);
+
+  const previo = useRef(inicial.progreso);
+  useEffect(() => {
+    const antes = previo.current;
+    const ahora = programa.progreso;
+    previo.current = ahora;
+    if (!antes.certificado.disponible && ahora.certificado.disponible) {
+      toast.success(texts.toastComplete, { id: 'programa-progreso' });
+      void celebrate();
+    } else if (ahora.completadas > antes.completadas) {
+      toast.success(formatTemplate(texts.toastDone, { completed: ahora.completadas, total: ahora.total }), { id: 'programa-progreso' });
+    }
+  }, [programa.progreso, texts.toastComplete, texts.toastDone]);
+
+  const irAIngresar = useCallback(() => window.location.assign(loginHref), [loginHref]);
+
+  const refrescar = useCallback(async () => {
+    const result = await fetchPrograma(api);
+    if (result.ok) setPrograma(result.data);
+    else if (result.status === 401) irAIngresar();
+  }, [api, irAIngresar]);
+
+  const confirmar = useCallback(
+    async (actividadId: string) => {
+      if (saving) return;
+      setSaving(true);
+      const result = await completarActividad(api, actividadId);
+      setSaving(false);
+      if (result.ok) {
+        setPrograma(result.data);
+        return;
+      }
+      if (result.status === 401) return irAIngresar();
+      toast.error(result.message || texts.saveError);
+    },
+    [api, saving, irAIngresar, texts.saveError],
+  );
+
+  return { programa, saving, refrescar, confirmar };
+}
+
+/**
+ * Hasta que la isla se hidrata (con poca señal tarda: ~230 KB gzip de JS), el detalle va en un `<fieldset
+ * disabled>`: sus formularios no hacen un envío nativo (sin JS) y se ve "Cargando la actividad…".
+ */
+export function useHidratado(): boolean {
+  const [hidratado, setHidratado] = useState(false);
+  useEffect(() => setHidratado(true), []);
+  return hidratado;
+}
+
+/** Formatos con cambios o archivos elegidos sin subir: mientras haya alguno, no se muestra "Continuar" abajo. */
+export function useEnCurso() {
+  const [enCurso, setEnCurso] = useState<ReadonlySet<string>>(() => new Set());
+  const marcarEnCurso = useCallback((id: string, activo: boolean) => {
+    setEnCurso((previo) => {
+      if (previo.has(id) === activo) return previo;
+      const siguiente = new Set(previo);
+      if (activo) siguiente.add(id);
+      else siguiente.delete(id);
+      return siguiente;
+    });
+  }, []);
+  return { hayEnCurso: enCurso.size > 0, marcarEnCurso };
+}
+
+/** Atajos de escritorio: ←/→ (o j/k) cambian de actividad, salvo escribiendo, con modificadores o un modal abierto. */
+export function useAtajosActividad(activo: boolean, atajos: Atajos) {
+  const actuales = useRef(atajos);
+  actuales.current = atajos;
+  useEffect(() => {
+    if (!activo) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || hasModifier(event) || isTypingTarget(event.target) || hasOpenModal(document)) return;
+      const destino = destinoDeTecla(event.key, actuales.current);
+      if (!destino) return;
+      event.preventDefault();
+      window.location.assign(destino);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activo]);
+}
