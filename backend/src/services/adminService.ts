@@ -35,13 +35,13 @@ import type {
   AdminSesionActiva,
   AuditoriaRepository,
   ConsultasAdminRepository,
-  FormatosRepository,
   DatosTrabajador,
   EmpresasContratistasRepository,
   EntradaAuditoria,
   FilaCumplimiento,
   FilaImportacion,
 } from '../puertos/index.ts';
+import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository, RegistroActividad } from '../puertos/programa.ts';
 import type { IdentificacionConTrabajador, PeligrosRepository } from '../puertos/peligros.ts';
 import type { Certificado, TrabajadorCertificado } from '../puertos/certificados.ts';
@@ -51,9 +51,10 @@ import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import type { CertificadoService, PdfCertificado } from '../aplicacion/certificados.ts';
 import { enmascararCedula, fechaBogota } from '../dominio/certificados.ts';
 import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
-import { base64ABytes } from './formatoPdf.ts';
-import { nombreArchivoFormato, type PdfFormato } from './formatosService.ts';
-import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
+import { base64ABytes } from '../aplicacion/formatoPdf.ts';
+import type { PdfFormato } from '../aplicacion/formatos.ts';
+import { nombreArchivoFormato } from '../dominio/formatos.ts';
+import { filasMatriz, generarMatrizXlsx } from '../aplicacion/matrizSociodemografica.ts';
 import type { Persona, ProgramaService } from '../aplicacion/programa.ts';
 import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
 

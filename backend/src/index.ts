@@ -4,7 +4,7 @@ import { crearStreamCloudflare } from './adaptadores/stream/cloudflareStream.ts'
 import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './adaptadores/supabase/index.ts';
 import { crearCorreoResend } from './services/correoService.ts';
-import { crearNotificadorCorreo } from './services/formatosService.ts';
+import { crearNotificadorCorreo } from './aplicacion/formatos.ts';
 import type { Env } from './env.ts';
 import type { VideoProveedor } from './aplicacion/cursos.ts';
 import { createServices } from './aplicacion/index.ts';

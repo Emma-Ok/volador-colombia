@@ -10,8 +10,8 @@ import {
   type ValorConCual,
 } from '@volador/shared';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import type { TrabajadorConPerfil } from '../puertos/index.ts';
-import { calcularPrellenado } from './formatosService.ts';
+import type { TrabajadorConPerfil } from '../puertos/formatos.ts';
+import { calcularPrellenado } from '../dominio/formatos.ts';
 
 /**
  * Matriz de perfil sociodemográfico (SST-FOR-011) en .xlsx: se llenan las filas de la plantilla oficial (mismo

@@ -15,12 +15,10 @@ import type {
   EmpresaContratista,
   EntradaAuditoria,
   FilaCumplimiento,
-  FormatoDefinicion,
-  RespuestaFormato,
   Repositories,
   TipoEventoOtp,
-  PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { FormatoDefinicion, RespuestaFormato, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { VideoRegistro } from '../src/puertos/contenido.ts';
 import type { ProgramaEmpresa, RegistroActividad } from '../src/puertos/programa.ts';
 import type { IdentificacionGuardada, PeligroCatalogo } from '../src/puertos/peligros.ts';
@@ -34,7 +32,7 @@ import type {
 } from '../src/puertos/evaluacion.ts';
 import type { Curso, RegistroProgreso } from '../src/puertos/cursos.ts';
 import type { FalloLogin } from '../src/puertos/acceso.ts';
-import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';
+import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/services/adminService.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';

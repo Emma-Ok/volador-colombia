@@ -11,7 +11,7 @@ import {
 } from '@volador/shared';
 import type { EvaluacionVersion, PreguntaConOpciones } from '../puertos/evaluacion.ts';
 import { actividadesEnOrden } from './programa.ts';
-import type { FormatoDefinicion } from '../puertos/index.ts';
+import type { FormatoDefinicion } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa } from '../puertos/programa.ts';
 
 /** Pregunta del repositorio → forma del editor (con la clave). */

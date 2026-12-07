@@ -16,7 +16,7 @@ import {
   crearNotificadorCorreo,
   type FormatosService,
   type NotificadorFormatos,
-} from '../services/formatosService.ts';
+} from './formatos.ts';
 import { createPeligrosService, type PeligrosService } from './peligros.ts';
 import { createProgramaService, type ProgramaService } from './programa.ts';
 import { createProgresoService, type ProgresoService } from './progreso.ts';

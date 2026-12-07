@@ -31,10 +31,10 @@ import type {
   ContratistasRepository,
   EmpresasContratistasRepository,
   EntradaAuditoria,
-  FormatosRepository,
   RequisitoRegistro,
   AuditoriaRepository,
 } from '../puertos/index.ts';
+import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
