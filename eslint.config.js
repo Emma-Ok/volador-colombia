@@ -42,7 +42,7 @@ function bloqueDeExcepcion([archivo, topes]) {
 }
 
 export default [
-  { ignores: ['**/dist/**', '**/.astro/**', '**/.wrangler/**', '**/node_modules/**', 'backend/src/db/database.types.ts', 'backend/src/assets/**'] },
+  { ignores: ['**/dist/**', '**/.astro/**', '**/.wrangler/**', '**/node_modules/**', 'backend/src/adaptadores/supabase/database.types.ts', 'backend/src/assets/**'] },
   {
     files: ['{backend,frontend,shared}/src/**/*.{ts,tsx}'],
     languageOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module' },

@@ -1,6 +1,6 @@
 import { IdentificacionPayloadSchema, type ActividadModulo, type SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   actividadDeEvaluacion,
   actividadesEnOrden,
@@ -9,7 +9,7 @@ import {
   pasosModulo,
   type FuentesLogros,
 } from '../src/services/programaService.ts';
-import type { Intento } from '../src/repositories/types.ts';
+import type { Intento } from '../src/puertos/index.ts';
 import {
   CATALOGO,
   CONFIG_PRUEBAS,

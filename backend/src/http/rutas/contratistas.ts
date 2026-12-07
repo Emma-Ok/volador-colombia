@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { ClaveIdempotenciaSchema, NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
-import type { AppEnv } from '../env.ts';
-import { errores } from '../lib/errors.ts';
-import { cabecerasArchivoSubido } from '../lib/http.ts';
-import { leerJson } from '../lib/validation.ts';
+import type { AppEnv } from '../../env.ts';
+import { errores } from '../../lib/errors.ts';
+import { cabecerasArchivoSubido } from '../respuestas.ts';
+import { leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
 import { idValido, recorridoRoutes } from './recorrido.ts';
 

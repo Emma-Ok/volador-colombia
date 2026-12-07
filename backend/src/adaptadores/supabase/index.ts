@@ -26,9 +26,9 @@ import {
   type ValorCampo,
 } from '@volador/shared';
 import { z } from 'zod';
-import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from '../db/supabase.ts';
-import type { Json, Tables, TablesInsert, TablesUpdate } from '../db/database.types.ts';
-import { errores } from '../lib/errors.ts';
+import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from './cliente.ts';
+import type { Json, Tables, TablesInsert, TablesUpdate } from './database.types.ts';
+import { errores } from '../../lib/errors.ts';
 import type {
   ArchivoContratista,
   CambioRequisito,
@@ -81,8 +81,8 @@ import type {
   Repositories,
   SesionesRepository,
   TrabajadoresRepository,
-} from './types.ts';
-import { PERFIL_LABORAL_VACIO } from './types.ts';
+} from '../../puertos/index.ts';
+import { PERFIL_LABORAL_VACIO } from '../../puertos/index.ts';
 
 /** Registra el detalle técnico (solo en logs del Worker) y responde un 500 genérico. */
 function fallo(operacion: string, error: PostgrestError): never {

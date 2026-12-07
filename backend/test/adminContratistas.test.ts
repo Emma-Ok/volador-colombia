@@ -4,8 +4,8 @@ import { createApp } from '../src/app.ts';
 import { combinarSemaforos, requisitoCumple } from '../src/services/adminContratistasService.ts';
 import { venceTras } from '../src/services/certificadoService.ts';
 import type { CorreoService, MensajeCorreo } from '../src/services/correoService.ts';
-import { createServices } from '../src/services/index.ts';
-import type { RequisitoRegistro } from '../src/repositories/types.ts';
+import { createServices } from '../src/aplicacion/index.ts';
+import type { RequisitoRegistro } from '../src/puertos/index.ts';
 import {
   ADMIN,
   ADMIN_OTRA_EMPRESA,

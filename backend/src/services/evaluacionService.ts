@@ -18,7 +18,7 @@ import type {
   ProgresoRepository,
   RespuestaCalificada,
   RespuestaElegida,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import type { ProgramaService } from './programaService.ts';
 
 // ── Lógica pura (sin E/S): el servidor elige, baraja y califica ──────────────────────────────────────────────

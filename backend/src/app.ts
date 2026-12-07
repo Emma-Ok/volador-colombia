@@ -3,11 +3,11 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './lib/errors.ts';
-import { adminRoutes } from './routes/admin.ts';
-import { contratistasRoutes, RUTA_SUBIDA } from './routes/contratistas.ts';
-import { publicoRoutes } from './routes/publico.ts';
-import { sstRoutes } from './routes/sst.ts';
-import type { Services } from './services/index.ts';
+import { adminRoutes } from './http/rutas/admin.ts';
+import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
+import { publicoRoutes } from './http/rutas/publico.ts';
+import { sstRoutes } from './http/rutas/sst.ts';
+import type { Services } from './aplicacion/index.ts';
 
 /**
  * Aplicación Hono. `servicesFor` construye los servicios de cada petición: Supabase en el Worker

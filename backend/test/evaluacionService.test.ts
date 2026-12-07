@@ -2,7 +2,7 @@ import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import { barajar, calificar, preguntaValida, validarRespuestas } from '../src/services/evaluacionService.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   ACT,
   CONFIG_PRUEBAS,

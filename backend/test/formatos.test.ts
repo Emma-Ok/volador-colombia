@@ -9,11 +9,11 @@ import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import type { AdminSesionActiva, FormatoDefinicion, ProgramaEmpresa } from '../src/repositories/types.ts';
-import { PERFIL_LABORAL_VACIO } from '../src/repositories/types.ts';
+import type { AdminSesionActiva, FormatoDefinicion, ProgramaEmpresa } from '../src/puertos/index.ts';
+import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';
 import { enmascararIp } from '../src/services/formatoPdf.ts';
 import { calcularPrellenado, decodificarFirma, huellaEnvio } from '../src/services/formatosService.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   ACT,
   ADMIN,

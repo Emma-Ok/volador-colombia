@@ -15,12 +15,12 @@ import {
 } from '@volador/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { AppEnv } from '../env.ts';
-import { AppError, errores } from '../lib/errors.ts';
-import { cabecerasArchivoSubido, responderDescarga, responderPdf } from '../lib/http.ts';
-import { codigoCertificado, leerJson } from '../lib/validation.ts';
+import type { AppEnv } from '../../env.ts';
+import { AppError, errores } from '../../lib/errors.ts';
+import { cabecerasArchivoSubido, responderDescarga, responderPdf } from '../respuestas.ts';
+import { codigoCertificado, leerJson } from '../validacion.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
-import type { DatosTrabajador } from '../repositories/types.ts';
+import type { DatosTrabajador } from '../../puertos/index.ts';
 import { contenidoRoutes } from './contenido.ts';
 
 const IdSchema = z.uuid();

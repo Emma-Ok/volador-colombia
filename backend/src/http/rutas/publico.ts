@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import type { AppEnv } from '../env.ts';
-import { codigoCertificado } from '../lib/validation.ts';
+import type { AppEnv } from '../../env.ts';
+import { codigoCertificado } from '../validacion.ts';
 
 /**
  * Rutas públicas, SIN sesión (no pasan por `requireSesion`). Montadas en `/api/publico`.

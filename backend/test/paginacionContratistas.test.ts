@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Db } from '../src/db/supabase.ts';
-import { createSupabaseRepositories } from '../src/repositories/supabaseRepositories.ts';
+import type { Db } from '../src/adaptadores/supabase/cliente.ts';
+import { createSupabaseRepositories } from '../src/adaptadores/supabase/index.ts';
 
 /**
  * Lecturas de toda la empresa del panel de contratistas: PostgREST corta cada respuesta en `max_rows` (1000 por

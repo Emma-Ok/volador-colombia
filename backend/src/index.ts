@@ -1,13 +1,13 @@
 import { createApp } from './app.ts';
-import { crearClienteAuth, getSupabase } from './db/supabase.ts';
-import { crearStreamCloudflare } from './lib/cloudflareStream.ts';
+import { crearClienteAuth, getSupabase } from './adaptadores/supabase/cliente.ts';
+import { crearStreamCloudflare } from './adaptadores/stream/cloudflareStream.ts';
 import { cargarImagenRemota } from './lib/imagenes.ts';
-import { createSupabaseRepositories } from './repositories/supabaseRepositories.ts';
+import { createSupabaseRepositories } from './adaptadores/supabase/index.ts';
 import { crearCorreoResend } from './services/correoService.ts';
 import { crearNotificadorCorreo } from './services/formatosService.ts';
 import type { Env } from './env.ts';
 import type { VideoProveedor } from './services/cursosService.ts';
-import { createServices } from './services/index.ts';
+import { createServices } from './aplicacion/index.ts';
 
 /**
  * Worker `volador-api`. Sin URL pública (`workers_dev: false`): lo invoca el Worker del frontend por el

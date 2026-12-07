@@ -1,6 +1,6 @@
 import { REGLAS_PROGRESO, type HeartbeatPayload, type ProgresoVideo, type SesionTrabajador } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
-import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../repositories/types.ts';
+import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/index.ts';
 import type { ProgramaService } from './programaService.ts';
 
 // ── Lógica pura (sin E/S): el servidor es la única fuente de verdad del % visto ──────────────────────────────

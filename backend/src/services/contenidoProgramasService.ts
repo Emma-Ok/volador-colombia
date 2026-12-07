@@ -30,7 +30,7 @@ import type {
   ProgramaEmpresa,
   ProgramasRepository,
   VideosRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import { erroresContenido, json } from './contenidoService.ts';
 import { actividadesEnOrden } from './programaService.ts';
 

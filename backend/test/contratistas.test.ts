@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { requisitoEditable } from '@volador/shared';
 import type { DocumentosContratista, EsquemaFormato, ProgramaTrabajador, RequisitoEstado } from '@volador/shared';
 import { createApp } from '../src/app.ts';
-import { PERFIL_LABORAL_VACIO, type PreguntaConOpciones } from '../src/repositories/types.ts';
+import { PERFIL_LABORAL_VACIO, type PreguntaConOpciones } from '../src/puertos/index.ts';
 import { estadoVacuna, tipoPorFirma } from '../src/services/contratistasService.ts';
 import { puntuar } from '../src/services/evaluacionService.ts';
 import { calcularPrellenado } from '../src/services/formatosService.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   CEDULA,
   CEDULA_CONTRATISTA,

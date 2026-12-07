@@ -6,7 +6,7 @@ import type {
   SesionTrabajador,
 } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
-import type { CursosRepository, EvaluacionRepository, IdentificacionGuardada, PeligrosRepository } from '../repositories/types.ts';
+import type { CursosRepository, EvaluacionRepository, IdentificacionGuardada, PeligrosRepository } from '../puertos/index.ts';
 import type { ProgramaService } from './programaService.ts';
 
 /** Vista de una identificación guardada (trabajador y admin). */

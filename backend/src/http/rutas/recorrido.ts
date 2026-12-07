@@ -9,10 +9,10 @@ import {
 } from '@volador/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { AppEnv } from '../env.ts';
-import { errores } from '../lib/errors.ts';
-import { origenDe, responderPdf } from '../lib/http.ts';
-import { codigoCertificado, leerJson } from '../lib/validation.ts';
+import type { AppEnv } from '../../env.ts';
+import { errores } from '../../lib/errors.ts';
+import { origenDe, responderPdf } from '../respuestas.ts';
+import { codigoCertificado, leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
 
 const IdSchema = z.uuid();

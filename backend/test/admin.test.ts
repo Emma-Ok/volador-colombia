@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { celdaCsv, leerCsv } from '../src/lib/csv.ts';
 import { prepararImportacion } from '../src/services/adminService.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   ACT,
   ADMIN,

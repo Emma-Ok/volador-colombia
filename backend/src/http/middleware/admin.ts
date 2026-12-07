@@ -2,8 +2,8 @@ import { COOKIE_ADMIN, REGLAS_ADMIN } from '@volador/shared';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
-import type { AppEnv } from '../env.ts';
-import { errores } from '../lib/errors.ts';
+import type { AppEnv } from '../../env.ts';
+import { errores } from '../../lib/errors.ts';
 
 /**
  * Cookie del admin (`sst_admin`), separada de la del trabajador: httpOnly, Secure y SameSite=Strict (el panel no

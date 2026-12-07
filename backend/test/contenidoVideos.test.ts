@@ -1,9 +1,9 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import { crearStreamCloudflare, estadoDeStream, type DetalleStream, type StreamCliente } from '../src/lib/cloudflareStream.ts';
-import type { AdminSesionActiva } from '../src/repositories/types.ts';
-import { createServices } from '../src/services/index.ts';
+import { crearStreamCloudflare, estadoDeStream, type DetalleStream, type StreamCliente } from '../src/adaptadores/stream/cloudflareStream.ts';
+import type { AdminSesionActiva } from '../src/puertos/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import { ADMIN, CODIGO, CONFIG_PRUEBAS, CURSO, EMPRESA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
 
 const admin = (rol: 'sst' | 'consulta'): AdminSesionActiva => ({

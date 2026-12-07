@@ -10,7 +10,7 @@ import {
   type ValorConCual,
 } from '@volador/shared';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import type { TrabajadorConPerfil } from '../repositories/types.ts';
+import type { TrabajadorConPerfil } from '../puertos/index.ts';
 import { calcularPrellenado } from './formatosService.ts';
 
 /**

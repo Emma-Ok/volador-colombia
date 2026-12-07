@@ -16,7 +16,7 @@ import {
   type VistaPreviaEvaluacion,
 } from '@volador/shared';
 import { AUDIENCIAS, REGLAS_CONTENIDO, REGLAS_VIDEO } from '@volador/shared/reglas';
-import type { StreamCliente } from '../lib/cloudflareStream.ts';
+import type { StreamCliente } from '../adaptadores/stream/cloudflareStream.ts';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
   AdminSesionActiva,
@@ -31,7 +31,7 @@ import type {
   ProgramasRepository,
   VideoRegistro,
   VideosRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import { aPreguntaPublica } from './evaluacionService.ts';
 import { actividadesEnOrden } from './programaService.ts';
 

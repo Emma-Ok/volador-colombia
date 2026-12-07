@@ -3,8 +3,8 @@ import type { MiddlewareHandler } from 'hono';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
-import type { AppEnv } from '../env.ts';
-import { errores } from '../lib/errors.ts';
+import type { AppEnv } from '../../env.ts';
+import { errores } from '../../lib/errors.ts';
 
 /** Cookie de sesión: httpOnly (inaccesible para JS), Secure, SameSite=Lax y para todo el sitio. */
 const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;

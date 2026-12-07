@@ -8,7 +8,7 @@ import type {
   EmpresaCertificado,
   EmpresasRepository,
   TrabajadoresRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import { generarPdfCertificado } from './certificadoPdf.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────

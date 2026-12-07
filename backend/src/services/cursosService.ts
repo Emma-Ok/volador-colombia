@@ -1,6 +1,6 @@
 import type { CursoDetalle, CursoResumen, SesionTrabajador } from '@volador/shared';
 import { errores } from '../lib/errors.ts';
-import type { CursosRepository } from '../repositories/types.ts';
+import type { CursosRepository } from '../puertos/index.ts';
 import type { ProgramaService } from './programaService.ts';
 import { toProgresoVideo, type ProgresoService } from './progresoService.ts';
 

@@ -59,7 +59,7 @@ import type {
   RegistroProgreso,
   TrabajadorCertificado,
   TrabajadoresRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import type { CertificadoService, PdfCertificado } from './certificadoService.ts';
 import { enmascararCedula, fechaBogota } from './certificadoService.ts';
 import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';

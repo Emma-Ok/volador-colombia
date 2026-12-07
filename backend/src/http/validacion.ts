@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import { AppError, errores } from './errors.ts';
+import { AppError, errores } from '../lib/errors.ts';
 
 /** `VC-<año>-<8 de ABCDEFGHJKLMNPQRSTUVWXYZ23456789>` (ver certificadoService). Admite minúsculas (QR tecleados). */
 const CODIGO_CERTIFICADO = /^VC-\d{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;

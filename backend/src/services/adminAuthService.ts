@@ -10,7 +10,7 @@ import type {
   CodigoCorreoRepository,
   EnlacesAdminRepository,
   OtpEventosRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 
 export interface AdminAuthServiceDeps {
   readonly admins: AdminsRepository;

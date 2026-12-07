@@ -17,7 +17,7 @@ import {
   type VacunaContratista,
 } from '@volador/shared';
 import { errores } from '../lib/errors.ts';
-import type { ArchivoContratista, ContratistasRepository, RequisitoRegistro } from '../repositories/types.ts';
+import type { ArchivoContratista, ContratistasRepository, RequisitoRegistro } from '../puertos/index.ts';
 import { fechaBogota } from './certificadoService.ts';
 import type { Persona, ProgramaService } from './programaService.ts';
 

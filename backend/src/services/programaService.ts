@@ -31,7 +31,7 @@ import type {
   ProgresoRepository,
   RegistroActividad,
   RequisitoRegistro,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import type { CertificadoService } from './certificadoService.ts';
 
 // ── Lógica pura (sin E/S): el servidor decide el estado de cada actividad ────────────────────────────────────

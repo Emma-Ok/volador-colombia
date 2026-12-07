@@ -1,6 +1,6 @@
 import type { EstadoVideo } from '@volador/shared/reglas';
 import { z } from 'zod';
-import { AppError } from './errors.ts';
+import { AppError } from '../../lib/errors.ts';
 
 /**
  * Cliente de la API de Cloudflare Stream (solo backend: usa `CF_ACCOUNT_ID` y `CF_STREAM_API_TOKEN`).

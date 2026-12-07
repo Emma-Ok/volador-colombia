@@ -1,6 +1,6 @@
 import type { SesionTrabajador } from '@volador/shared';
-import type { AdminSesionActiva } from './repositories/types.ts';
-import type { Services } from './services/index.ts';
+import type { AdminSesionActiva } from './puertos/index.ts';
+import type { Services } from './aplicacion/index.ts';
 
 /** Bindings del Worker `volador-api` (secretos: `.dev.vars` en local, `wrangler secret put` en producción). */
 export interface Env {

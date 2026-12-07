@@ -1,6 +1,6 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   aPreguntaPublica,
   calificarRespuestas,
@@ -10,7 +10,7 @@ import {
   preguntaValida,
   validarRespuesta,
 } from '../src/services/evaluacionService.ts';
-import type { PreguntaConOpciones } from '../src/repositories/types.ts';
+import type { PreguntaConOpciones } from '../src/puertos/index.ts';
 import {
   ADMIN,
   CONFIG_PRUEBAS,

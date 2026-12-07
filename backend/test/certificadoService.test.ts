@@ -9,7 +9,7 @@ import {
   urlVerificacion,
 } from '../src/services/certificadoService.ts';
 import { fechaDDMMAAAA, formatearCedula } from '../src/services/certificadoPdf.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   CONFIG_PRUEBAS,
   CURSO,

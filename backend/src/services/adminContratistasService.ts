@@ -41,7 +41,7 @@ import type {
   RequisitoRegistro,
   AuditoriaRepository,
   TrabajadoresRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import { igualesHex } from './adminService.ts';
 import { diasEntre, fechaBogota, type CertificadoService, type PdfCertificado } from './certificadoService.ts';
 import { aRequisitoEstado, reglaPorDefecto } from './contratistasService.ts';

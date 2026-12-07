@@ -1,25 +1,25 @@
-import type { StreamCliente } from '../lib/cloudflareStream.ts';
-import type { Repositories } from '../repositories/types.ts';
-import { createAdminAuthService, type AdminAuthService } from './adminAuthService.ts';
-import { createAdminContratistasService, type AdminContratistasService } from './adminContratistasService.ts';
-import { createAdminService, type AdminService } from './adminService.ts';
-import { correoDeshabilitado, type CorreoService } from './correoService.ts';
-import { createContenidoProgramasService, type ContenidoProgramasService } from './contenidoProgramasService.ts';
-import { createContenidoService, type ContenidoService } from './contenidoService.ts';
-import { createAuthService, type AuthService } from './authService.ts';
-import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
-import { createContratistasService, type ContratistasService } from './contratistasService.ts';
-import { createCursosService, type CursosService, type VideoProveedor } from './cursosService.ts';
-import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
+import type { StreamCliente } from '../adaptadores/stream/cloudflareStream.ts';
+import type { Repositories } from '../puertos/index.ts';
+import { createAdminAuthService, type AdminAuthService } from '../services/adminAuthService.ts';
+import { createAdminContratistasService, type AdminContratistasService } from '../services/adminContratistasService.ts';
+import { createAdminService, type AdminService } from '../services/adminService.ts';
+import { correoDeshabilitado, type CorreoService } from '../services/correoService.ts';
+import { createContenidoProgramasService, type ContenidoProgramasService } from '../services/contenidoProgramasService.ts';
+import { createContenidoService, type ContenidoService } from '../services/contenidoService.ts';
+import { createAuthService, type AuthService } from '../services/authService.ts';
+import { createCertificadoService, type CertificadoService } from '../services/certificadoService.ts';
+import { createContratistasService, type ContratistasService } from '../services/contratistasService.ts';
+import { createCursosService, type CursosService, type VideoProveedor } from '../services/cursosService.ts';
+import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from '../services/evaluacionService.ts';
 import {
   createFormatosService,
   crearNotificadorCorreo,
   type FormatosService,
   type NotificadorFormatos,
-} from './formatosService.ts';
-import { createPeligrosService, type PeligrosService } from './peligrosService.ts';
-import { createProgramaService, type ProgramaService } from './programaService.ts';
-import { createProgresoService, type ProgresoService } from './progresoService.ts';
+} from '../services/formatosService.ts';
+import { createPeligrosService, type PeligrosService } from '../services/peligrosService.ts';
+import { createProgramaService, type ProgramaService } from '../services/programaService.ts';
+import { createProgresoService, type ProgresoService } from '../services/progresoService.ts';
 
 export interface Services {
   readonly auth: AuthService;

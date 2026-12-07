@@ -1,7 +1,7 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import { calcularHeartbeat, porcentajeDe } from '../src/services/progresoService.ts';
 import { ACT, CONFIG_PRUEBAS, CURSO, OTRA_EMPRESA_ID, PROGRAMA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
 

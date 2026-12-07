@@ -36,8 +36,8 @@ import type {
   TipoEventoOtp,
   TrabajadorCertificado,
   PerfilLaboral,
-} from '../src/repositories/types.ts';
-import { PERFIL_LABORAL_VACIO } from '../src/repositories/types.ts';
+} from '../src/puertos/index.ts';
+import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/services/adminService.ts';
 import { actividadesEnOrden } from '../src/services/programaService.ts';

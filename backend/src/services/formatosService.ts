@@ -28,7 +28,7 @@ import type {
   PerfilLaboral,
   RespuestaFormato,
   TrabajadoresRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import { fechaBogota } from './certificadoService.ts';
 import { enmascararIp, generarPdfFormato } from './formatoPdf.ts';
 import type { ProgramaService } from './programaService.ts';

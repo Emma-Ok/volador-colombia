@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { AppError } from '../src/lib/errors.ts';
-import { aColumnasTrabajador, filaUpsertTrabajador } from '../src/repositories/supabaseRepositories.ts';
+import { aColumnasTrabajador, filaUpsertTrabajador } from '../src/adaptadores/supabase/index.ts';
 import { prepararImportacion } from '../src/services/adminService.ts';
-import { createServices } from '../src/services/index.ts';
+import { createServices } from '../src/aplicacion/index.ts';
 import {
   ADMIN,
   ADMIN_OTRA_EMPRESA,

@@ -7,7 +7,7 @@ import type {
   MotivoFalloLogin,
   SesionesRepository,
   TrabajadoresRepository,
-} from '../repositories/types.ts';
+} from '../puertos/index.ts';
 import { enmascararCedula } from './certificadoService.ts';
 
 export interface AuthServiceDeps {
