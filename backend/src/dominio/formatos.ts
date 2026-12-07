@@ -10,6 +10,7 @@ import {
   type DatosFormato,
   type EsquemaFormato,
   type ModalidadVinculacion,
+  type PrellenarDesde,
   type ValorCampo,
   type ValorConCual,
 } from '@volador/shared';
@@ -66,82 +67,101 @@ export function dividirNombre(nombre: string): { readonly nombres: string; reado
 export function convertirValor(origen: ValorCampo | null | undefined, destino: CampoFormato, mapa?: Readonly<Record<string, string>>): ValorCampo | null {
   if (origen === null || origen === undefined) return null;
   if (origen === NO_RESPONDE) return destino.sensible ? NO_RESPONDE : null;
-  let texto: string | null =
-    typeof origen === 'string' ? origen : typeof origen === 'number' ? String(origen) : Array.isArray(origen) ? null : (origen as ValorConCual).valor;
-  if (texto === null) return null;
-  if (mapa) texto = mapa[texto] ?? null;
+  const texto = textoDeOrigen(origen, mapa);
   if (texto === null || texto.trim() === '') return null;
-  const clave = normalizar(texto);
-  let candidato: unknown;
-  switch (destino.tipo) {
-    case 'texto':
-    case 'textarea':
-      candidato = clave === 'si' ? 'Sí' : clave === 'no' ? 'No' : texto;
-      break;
-    case 'si_no':
-      candidato = clave === 'si' ? 'si' : clave === 'no' ? 'no' : null;
-      break;
-    case 'seleccion': {
-      const opcion =
-        destino.opciones?.find((o) => o.valor === texto) ??
-        destino.opciones?.find((o) => normalizar(o.valor) === clave || normalizar(o.etiqueta) === clave);
-      candidato = opcion && !opcion.pideCual ? { valor: opcion.valor } : null;
-      break;
-    }
-    case 'numero':
-    case 'fecha':
-      candidato = texto;
-      break;
-    default:
-      candidato = null;
-  }
+  const candidato = candidatoPara(destino, texto);
   if (candidato === null) return null;
   const r = validarCampo(destino, candidato);
   return r.error || r.valor === undefined ? null : r.valor;
 }
 
+/** Texto de un valor de origen (una lista no se convierte), pasado por el `mapa` de equivalencias si hay. */
+function textoDeOrigen(origen: ValorCampo, mapa: Readonly<Record<string, string>> | undefined): string | null {
+  const texto = textoCrudo(origen);
+  if (texto === null || !mapa) return texto;
+  return mapa[texto] ?? null;
+}
+
+function textoCrudo(origen: ValorCampo): string | null {
+  if (typeof origen === 'string') return origen;
+  if (typeof origen === 'number') return String(origen);
+  return Array.isArray(origen) ? null : (origen as ValorConCual).valor;
+}
+
+/** "si" / "no" escritos de cualquier forma (Sí, SI, no…). */
+function siNoDe(clave: string): 'si' | 'no' | null {
+  if (clave === 'si' || clave === 'no') return clave;
+  return null;
+}
+
+/** En un texto libre, un sí/no se escribe "Sí" / "No"; lo demás, tal cual. */
+function textoLegible(texto: string, siNo: 'si' | 'no' | null): string {
+  if (siNo === null) return texto;
+  return siNo === 'si' ? 'Sí' : 'No';
+}
+
+/** Opción del campo por valor exacto o, si no, por valor o etiqueta normalizados (nunca una que pide "¿cuál?"). */
+function opcionPara(destino: CampoFormato, texto: string, clave: string): ValorConCual | null {
+  const opciones = destino.opciones ?? [];
+  const opcion = opciones.find((o) => o.valor === texto) ?? opciones.find((o) => normalizar(o.valor) === clave || normalizar(o.etiqueta) === clave);
+  return opcion && !opcion.pideCual ? { valor: opcion.valor } : null;
+}
+
+/** El valor de origen con la forma del campo destino (sin validar); `null` si ese tipo no se convierte. */
+function candidatoPara(destino: CampoFormato, texto: string): unknown {
+  const clave = normalizar(texto);
+  switch (destino.tipo) {
+    case 'texto':
+    case 'textarea':
+      return textoLegible(texto, siNoDe(clave));
+    case 'si_no':
+      return siNoDe(clave);
+    case 'seleccion':
+      return opcionPara(destino, texto, clave);
+    case 'numero':
+    case 'fecha':
+      return texto;
+    default:
+      return null;
+  }
+}
+
+type FuenteDirecta = Exclude<PrellenarDesde, 'nombres' | 'apellidos' | 'modalidad_vinculacion'>;
+
+/** Dato del perfil para cada fuente (bloqueado); `convertir` = se ajusta al tipo del campo (opciones, fechas…). */
+const DESDE_PERFIL: Readonly<Record<FuenteDirecta, { readonly leer: (p: PerfilFormato) => ValorCampo | null; readonly convertir: boolean }>> = {
+  nombre: { leer: (p) => p.nombre, convertir: false },
+  cedula: { leer: (p) => p.cedula, convertir: false },
+  empresa: { leer: (p) => p.empresa, convertir: false },
+  fecha_hoy: { leer: (p) => p.hoy, convertir: false },
+  empresa_contratista: { leer: (p) => p.empresaContratista?.nombre ?? null, convertir: false },
+  nit_contratista: { leer: (p) => p.empresaContratista?.nit ?? null, convertir: false },
+  cargo: { leer: (p) => p.cargo, convertir: true },
+  tipo_documento: { leer: (p) => p.tipoDocumento, convertir: true },
+  relacion_laboral: { leer: (p) => p.relacionLaboral, convertir: true },
+  forma_vinculacion: { leer: (p) => p.formaVinculacion, convertir: true },
+  fecha_ingreso: { leer: (p) => p.fechaIngreso, convertir: true },
+  sede: { leer: (p) => p.sede, convertir: true },
+  area: { leer: (p) => p.area, convertir: true },
+};
+
+/** Modalidad del perfil solo si es una opción del campo que no pide "¿cuál?"; si no, el trabajador la elige. */
+function modalidadPara(campo: CampoFormato, perfil: PerfilFormato): ValorConCual | null {
+  const opcion = campo.opciones?.find((o) => o.valor === perfil.modalidad);
+  return campo.tipo === 'seleccion' && opcion && !opcion.pideCual ? { valor: opcion.valor } : null;
+}
+
 /** Valor del perfil para `prellenarDesde` y si se puede bloquear. */
 function desdePerfil(campo: CampoFormato, perfil: PerfilFormato): { readonly valor: ValorCampo | null; readonly bloquear: boolean } {
-  const nombre = dividirNombre(perfil.nombre);
-  switch (campo.prellenarDesde) {
-    case 'nombre':
-      return { valor: perfil.nombre, bloquear: true };
-    case 'cedula':
-      return { valor: perfil.cedula, bloquear: true };
-    case 'empresa':
-      return { valor: perfil.empresa, bloquear: true };
-    case 'cargo':
-      return { valor: convertirValor(perfil.cargo, campo), bloquear: true };
-    case 'fecha_hoy':
-      return { valor: perfil.hoy, bloquear: true };
-    case 'nombres':
-      return { valor: nombre?.nombres ?? null, bloquear: nombre?.seguro === true };
-    case 'apellidos':
-      return { valor: nombre?.apellidos ?? null, bloquear: nombre?.seguro === true };
-    case 'modalidad_vinculacion': {
-      // Solo si es una opción del campo que no pide "¿cuál?"; si no, el trabajador la elige.
-      const opcion = campo.opciones?.find((o) => o.valor === perfil.modalidad);
-      return { valor: campo.tipo === 'seleccion' && opcion && !opcion.pideCual ? { valor: opcion.valor } : null, bloquear: true };
-    }
-    case 'tipo_documento':
-      return { valor: convertirValor(perfil.tipoDocumento, campo), bloquear: true };
-    case 'relacion_laboral':
-      return { valor: convertirValor(perfil.relacionLaboral, campo), bloquear: true };
-    case 'forma_vinculacion':
-      return { valor: convertirValor(perfil.formaVinculacion, campo), bloquear: true };
-    case 'fecha_ingreso':
-      return { valor: convertirValor(perfil.fechaIngreso, campo), bloquear: true };
-    case 'sede':
-      return { valor: convertirValor(perfil.sede, campo), bloquear: true };
-    case 'area':
-      return { valor: convertirValor(perfil.area, campo), bloquear: true };
-    case 'empresa_contratista':
-      return { valor: perfil.empresaContratista?.nombre ?? null, bloquear: true };
-    case 'nit_contratista':
-      return { valor: perfil.empresaContratista?.nit ?? null, bloquear: true };
-    case undefined:
-      return { valor: null, bloquear: false };
+  const fuente = campo.prellenarDesde;
+  if (fuente === undefined) return { valor: null, bloquear: false };
+  if (fuente === 'nombres' || fuente === 'apellidos') {
+    const nombre = dividirNombre(perfil.nombre);
+    return { valor: nombre?.[fuente] ?? null, bloquear: nombre?.seguro === true };
   }
+  if (fuente === 'modalidad_vinculacion') return { valor: modalidadPara(campo, perfil), bloquear: true };
+  const { leer, convertir } = DESDE_PERFIL[fuente];
+  return { valor: convertir ? convertirValor(leer(perfil), campo) : leer(perfil), bloquear: true };
 }
 
 /**
@@ -187,45 +207,35 @@ export function prepararDatos(esquema: EsquemaFormato, datos: Readonly<Record<st
 const opcionElegida = (valor: ValorCampo | undefined): string | null =>
   typeof valor === 'object' && valor !== null && !Array.isArray(valor) && 'valor' in valor ? valor.valor : null;
 
+/** Campo del perfil laboral que guarda cada fuente de prellenado (texto tal cual). */
+const A_PERFIL: Partial<Record<PrellenarDesde, Exclude<keyof PerfilLaboral, 'modalidad'>>> = {
+  tipo_documento: 'tipoDocumento',
+  relacion_laboral: 'relacionLaboral',
+  forma_vinculacion: 'formaVinculacion',
+  fecha_ingreso: 'fechaIngreso',
+  sede: 'sede',
+  area: 'area',
+};
+
 /** Datos del perfil laboral diligenciados en el formato (se guardan solo si el perfil no los tenía). */
 export function perfilDiligenciado(esquema: EsquemaFormato, datos: DatosFormato): Partial<PerfilLaboral> {
   const perfil: { -readonly [K in keyof PerfilLaboral]?: PerfilLaboral[K] } = {};
   for (const campo of camposConValor(esquema)) {
     const valor = datos[campo.id];
-    if (valor === undefined || valor === NO_RESPONDE) continue;
-    const texto = typeof valor === 'string' ? valor : opcionElegida(valor);
-    if (!texto) continue;
-    switch (campo.prellenarDesde) {
-      case 'modalidad_vinculacion':
-      {
-        const modalidad = MODALIDADES_VINCULACION.find((m) => m === texto);
-        if (modalidad) perfil.modalidad = modalidad;
-        break;
-      }
-      case 'tipo_documento':
-        perfil.tipoDocumento = texto;
-        break;
-      case 'relacion_laboral':
-        perfil.relacionLaboral = texto;
-        break;
-      case 'forma_vinculacion':
-        perfil.formaVinculacion = texto;
-        break;
-      case 'fecha_ingreso':
-        perfil.fechaIngreso = texto;
-        break;
-      case 'sede':
-        perfil.sede = texto;
-        break;
-      case 'area':
-        perfil.area = texto;
-        break;
-      default:
-        break;
+    const texto = valor === undefined || valor === NO_RESPONDE ? null : textoElegido(valor);
+    if (!texto || campo.prellenarDesde === undefined) continue;
+    if (campo.prellenarDesde === 'modalidad_vinculacion') {
+      const modalidad = MODALIDADES_VINCULACION.find((m) => m === texto);
+      if (modalidad) perfil.modalidad = modalidad;
+      continue;
     }
+    const clave = A_PERFIL[campo.prellenarDesde];
+    if (clave) perfil[clave] = texto;
   }
   return perfil;
 }
+
+const textoElegido = (valor: ValorCampo): string | null => (typeof valor === 'string' ? valor : opcionElegida(valor));
 
 /** Modalidad diligenciada en el formato (para guardarla en el perfil la primera vez). */
 export function modalidadDiligenciada(esquema: EsquemaFormato, datos: DatosFormato): ModalidadVinculacion | null {
@@ -256,13 +266,18 @@ export function decodificarFirma(dataUrl: string): Uint8Array {
   return bytes;
 }
 
+const compararClaves = (a: string, b: string) => {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
 /** JSON con las claves ordenadas (la huella no depende del orden en que llegaron los campos). */
 export function canonico(valor: unknown): string {
   if (Array.isArray(valor)) return `[${valor.map(canonico).join(',')}]`;
   if (typeof valor === 'object' && valor !== null) {
     const entradas = Object.entries(valor)
       .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      .sort(([a], [b]) => compararClaves(a, b));
     return `{${entradas.map(([k, v]) => `${JSON.stringify(k)}:${canonico(v)}`).join(',')}}`;
   }
   return JSON.stringify(valor);

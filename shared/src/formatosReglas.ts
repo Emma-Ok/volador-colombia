@@ -194,69 +194,86 @@ function fechaValida(valor: unknown): valor is string {
 /** Máximo de fechas de un campo `fechas`. */
 export const maxFechas = (campo: CampoFormato) => campo.max ?? 5;
 
+type CampoValidado = { readonly valor?: ValorCampo; readonly error?: ErrorCampo };
+
+/** Número escrito o enviado: acepta coma decimal ("1,70", así se escribe en Colombia); `NaN` si no es número. */
+function aNumero(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && v.trim() !== '') return Number(v.trim().replace(',', '.'));
+  return Number.NaN;
+}
+
+function validarTexto(campo: CampoFormato, valor: unknown): CampoValidado {
+  if (typeof valor !== 'string') return { error: 'invalido' };
+  const texto = valor.trim();
+  const limite = campo.tipo === 'texto' ? LIMITES_FORMATO.texto : LIMITES_FORMATO.textarea;
+  return texto.length > limite ? { error: 'muy_largo' } : { valor: texto };
+}
+
+/** Número con los decimales permitidos y dentro de `min`–`max`. */
+function validarNumero(campo: CampoFormato, valor: unknown): CampoValidado {
+  const n = aNumero(valor);
+  if (!Number.isFinite(n)) return { error: 'invalido' };
+  const factor = 10 ** (campo.decimales ?? 0);
+  if (Math.abs(Math.round(n * factor) - n * factor) > 1e-6) return { error: 'invalido' };
+  if ((campo.min !== undefined && n < campo.min) || (campo.max !== undefined && n > campo.max)) return { error: 'fuera_de_rango' };
+  return { valor: n };
+}
+
+/** Lista de fechas: las vacías se ignoran; hasta `maxFechas`. */
+function validarFechas(campo: CampoFormato, valor: unknown): CampoValidado {
+  if (!Array.isArray(valor)) return { error: 'invalido' };
+  const fechas = valor.filter((v) => !(typeof v === 'string' && v.trim() === ''));
+  if (fechas.length > maxFechas(campo)) return { error: 'fuera_de_rango' };
+  if (!fechas.every(fechaValida)) return { error: 'invalido' };
+  if (fechas.length === 0) return campo.obligatorio ? { error: 'obligatorio' } : {};
+  return { valor: fechas };
+}
+
+function validarCasillas(campo: CampoFormato, valor: unknown): CampoValidado {
+  if (!Array.isArray(valor) || !valor.every((v): v is string => typeof v === 'string')) return { error: 'invalido' };
+  const valores = new Set((campo.opciones ?? []).map((o) => o.valor));
+  const unicos = [...new Set(valor)];
+  return unicos.every((v) => valores.has(v)) ? { valor: unicos } : { error: 'invalido' };
+}
+
+/** Selección y Sí/No + ¿cuál?: el detalle solo existe (y es obligatorio) con SÍ o con la opción que lo pide. */
+function validarConCual(campo: CampoFormato, valor: unknown): CampoValidado {
+  if (!esValorConCual(valor)) return { error: 'invalido' };
+  const siNo = campo.tipo === 'si_no_cual';
+  const opciones = campo.opciones ?? [];
+  const permitido = siNo ? valor.valor === 'si' || valor.valor === 'no' : opciones.some((o) => o.valor === valor.valor);
+  if (!permitido) return { error: 'invalido' };
+  const pide = siNo ? valor.valor === 'si' : opciones.some((o) => o.valor === valor.valor && o.pideCual === true);
+  if (!pide) return { valor: { valor: valor.valor } };
+  const cual = valor.cual?.trim() ?? '';
+  if (cual === '') return { error: 'cual_obligatorio' };
+  if (cual.length > LIMITES_FORMATO.cual) return { error: 'muy_largo' };
+  return { valor: { valor: valor.valor, cual } };
+}
+
+/** Validador por tipo (los que llevan valor; `texto_legal` y `calculado` no se validan). */
+const VALIDADORES: Readonly<Record<Exclude<TipoCampo, 'texto_legal' | 'calculado'>, (campo: CampoFormato, valor: unknown) => CampoValidado>> = {
+  texto: validarTexto,
+  textarea: validarTexto,
+  numero: validarNumero,
+  fecha: (_campo, valor) => (fechaValida(valor) ? { valor } : { error: 'invalido' }),
+  fechas: validarFechas,
+  si_no: (_campo, valor) => (valor === 'si' || valor === 'no' ? { valor } : { error: 'invalido' }),
+  casillas: validarCasillas,
+  seleccion: validarConCual,
+  si_no_cual: validarConCual,
+};
+
 /** Valida un campo y devuelve su valor normalizado (`undefined` = opcional sin responder). */
-export function validarCampo(campo: CampoFormato, valor: unknown): { readonly valor?: ValorCampo; readonly error?: ErrorCampo } {
+export function validarCampo(campo: CampoFormato, valor: unknown): CampoValidado {
   // Los calculados los pone el servidor (lo que mande el navegador se ignora).
   if (campo.tipo === 'texto_legal' || campo.tipo === 'calculado') return {};
   if (campo.sensible && valor === NO_RESPONDE) return { valor: NO_RESPONDE };
   if (vacio(valor) || (esValorConCual(valor) && valor.valor === '')) {
     return campo.obligatorio ? { error: 'obligatorio' } : {};
   }
-  const valores = new Set((campo.opciones ?? []).map((o) => o.valor));
-  switch (campo.tipo) {
-    case 'texto':
-    case 'textarea': {
-      if (typeof valor !== 'string') return { error: 'invalido' };
-      const texto = valor.trim();
-      return texto.length > (campo.tipo === 'texto' ? LIMITES_FORMATO.texto : LIMITES_FORMATO.textarea)
-        ? { error: 'muy_largo' }
-        : { valor: texto };
-    }
-    case 'numero': {
-      // Acepta coma decimal ("1,70"): así se escribe en Colombia.
-      const n = typeof valor === 'number' ? valor : typeof valor === 'string' ? Number(valor.trim().replace(',', '.')) : Number.NaN;
-      if (!Number.isFinite(n)) return { error: 'invalido' };
-      const factor = 10 ** (campo.decimales ?? 0);
-      if (Math.abs(Math.round(n * factor) - n * factor) > 1e-6) return { error: 'invalido' };
-      if ((campo.min !== undefined && n < campo.min) || (campo.max !== undefined && n > campo.max)) {
-        return { error: 'fuera_de_rango' };
-      }
-      return { valor: n };
-    }
-    case 'fecha':
-      return fechaValida(valor) ? { valor } : { error: 'invalido' };
-    case 'fechas': {
-      if (!Array.isArray(valor)) return { error: 'invalido' };
-      const fechas = valor.filter((v) => !(typeof v === 'string' && v.trim() === ''));
-      if (fechas.length > maxFechas(campo)) return { error: 'fuera_de_rango' };
-      if (!fechas.every(fechaValida)) return { error: 'invalido' };
-      if (fechas.length === 0) return campo.obligatorio ? { error: 'obligatorio' } : {};
-      return { valor: fechas };
-    }
-    case 'si_no':
-      return valor === 'si' || valor === 'no' ? { valor } : { error: 'invalido' };
-    case 'casillas': {
-      if (!Array.isArray(valor) || !valor.every((v): v is string => typeof v === 'string')) return { error: 'invalido' };
-      const unicos = [...new Set(valor)];
-      return unicos.every((v) => valores.has(v)) ? { valor: unicos } : { error: 'invalido' };
-    }
-    case 'seleccion':
-    case 'si_no_cual': {
-      if (!esValorConCual(valor)) return { error: 'invalido' };
-      const permitido = campo.tipo === 'si_no_cual' ? valor.valor === 'si' || valor.valor === 'no' : valores.has(valor.valor);
-      if (!permitido) return { error: 'invalido' };
-      // Campo condicional: el detalle solo existe (y es obligatorio) con SÍ o con la opción que lo pide.
-      const pide =
-        campo.tipo === 'si_no_cual'
-          ? valor.valor === 'si'
-          : (campo.opciones ?? []).some((o) => o.valor === valor.valor && o.pideCual === true);
-      if (!pide) return { valor: { valor: valor.valor } };
-      const cual = valor.cual?.trim() ?? '';
-      if (cual === '') return { error: 'cual_obligatorio' };
-      if (cual.length > LIMITES_FORMATO.cual) return { error: 'muy_largo' };
-      return { valor: { valor: valor.valor, cual } };
-    }
-  }
+  return VALIDADORES[campo.tipo](campo, valor);
 }
 
 /** Valida las respuestas contra el esquema: solo quedan los campos conocidos, normalizados. */
@@ -283,7 +300,8 @@ export function textoValor(campo: CampoFormato, valor: ValorCampo | undefined, t
   if (typeof valor === 'number') return campo.unidad ? `${valor} ${campo.unidad}` : String(valor);
   if (Array.isArray(valor)) return valor.map(etiqueta).join(', ');
   const conCual = valor as ValorConCual;
-  const base = campo.tipo === 'si_no_cual' ? (conCual.valor === 'si' ? textos.si : textos.no) : etiqueta(conCual.valor);
+  const siNo = conCual.valor === 'si' ? textos.si : textos.no;
+  const base = campo.tipo === 'si_no_cual' ? siNo : etiqueta(conCual.valor);
   return conCual.cual ? `${base}: ${conCual.cual}` : base;
 }
 
@@ -323,35 +341,31 @@ export function clasificacionOms(imc: number): 'Bajo peso' | 'Normal' | 'Sobrepe
  */
 export function calcularCampos(esquema: EsquemaFormato, datos: Readonly<Record<string, unknown>>, hoy: string): Record<string, number | string> {
   const salida: Record<string, number | string> = {};
-  const numero = (id: string | undefined) => {
-    const v = id === undefined ? undefined : datos[id];
-    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : Number.NaN;
-    return Number.isFinite(n) ? n : null;
-  };
   for (const campo of camposConValor(esquema)) {
     const calculo = campo.calculo;
     if (campo.tipo !== 'calculado' || !calculo) continue;
-    let valor: number | string | null = null;
-    switch (calculo.tipo) {
-      case 'edad':
-      case 'antiguedad': {
-        const desde = calculo.desde === undefined ? undefined : datos[calculo.desde];
-        valor = typeof desde === 'string' ? aniosCumplidos(desde, hoy) : null;
-        break;
-      }
-      case 'imc':
-      case 'imc_redondeado':
-      case 'clasificacion_oms': {
-        const peso = numero(calculo.peso);
-        const talla = numero(calculo.talla);
-        const imc = peso === null || talla === null ? null : calcularImc(peso, talla);
-        if (imc !== null) {
-          valor = calculo.tipo === 'imc' ? imc : calculo.tipo === 'imc_redondeado' ? imcRedondeado(imc) : clasificacionOms(imc);
-        }
-        break;
-      }
-    }
+    const valor = calcular(calculo, datos, hoy);
     if (valor !== null) salida[campo.id] = valor;
   }
   return salida;
+}
+
+type Calculo = NonNullable<CampoFormato['calculo']>;
+
+/** Un cálculo: años cumplidos (edad, antigüedad) o IMC (con dos decimales, redondeado o su clasificación). */
+function calcular(calculo: Calculo, datos: Readonly<Record<string, unknown>>, hoy: string): number | string | null {
+  if (calculo.tipo === 'edad' || calculo.tipo === 'antiguedad') {
+    const desde = calculo.desde === undefined ? undefined : datos[calculo.desde];
+    return typeof desde === 'string' ? aniosCumplidos(desde, hoy) : null;
+  }
+  const numero = (id: string | undefined) => {
+    const n = aNumero(id === undefined ? undefined : datos[id]);
+    return Number.isFinite(n) ? n : null;
+  };
+  const peso = numero(calculo.peso);
+  const talla = numero(calculo.talla);
+  const imc = peso === null || talla === null ? null : calcularImc(peso, talla);
+  if (imc === null) return null;
+  if (calculo.tipo === 'imc') return imc;
+  return calculo.tipo === 'imc_redondeado' ? imcRedondeado(imc) : clasificacionOms(imc);
 }

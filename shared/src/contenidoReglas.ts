@@ -24,38 +24,56 @@ export interface ConfigValidable {
 export function erroresPregunta(p: PreguntaValidable): string[] {
   const errores: string[] = [];
   const correctas = p.opciones.filter((o) => o.esCorrecta);
-  if (p.tipo === 'abierta') {
-    if (p.califica) errores.push('Una pregunta abierta no se califica: la revisa el responsable SST.');
-    if (p.opciones.length > 0) errores.push('Una pregunta abierta no lleva opciones.');
-    return errores;
-  }
+  if (p.tipo === 'abierta') return erroresAbierta(p);
   if (p.opciones.length < 2) errores.push('Agrega al menos 2 opciones.');
   const textos = p.opciones.map((o) => o.texto.toLowerCase());
   if (new Set(textos).size !== textos.length) errores.push('Hay opciones repetidas.');
   if (p.califica && correctas.length === 0) errores.push('Marca al menos una opción correcta (la clave).');
   if (p.tipo === 'unica' && p.califica && correctas.length > 1) errores.push('Selección única: marca solo una correcta.');
-  if (p.tipo === 'multiple_n') {
-    if (p.seleccionar === null) errores.push('Indica cuántas opciones debe marcar.');
-    else if (p.seleccionar > p.opciones.length) errores.push('No puede pedir marcar más opciones de las que hay.');
-    else if (p.califica && correctas.length < p.seleccionar) errores.push(`Marca al menos ${p.seleccionar} opciones correctas.`);
-  }
-  if (p.tipo === 'grupos') {
-    const grupos = p.grupos ?? [];
-    if (grupos.length < 2) errores.push('Define al menos 2 grupos.');
-    const ids = new Set(grupos.map((g) => g.id));
-    if (ids.size !== grupos.length) errores.push('Hay grupos repetidos.');
-    if (p.opciones.some((o) => o.grupo === null || !ids.has(o.grupo))) errores.push('Cada opción debe pertenecer a un grupo.');
-    for (const g of grupos) {
-      const propias = p.opciones.filter((o) => o.grupo === g.id);
-      if (propias.length < g.seleccionar) errores.push(`El grupo «${g.titulo}» tiene menos opciones de las que se piden.`);
-      if (p.califica && propias.filter((o) => o.esCorrecta).length < g.seleccionar) {
-        errores.push(`Marca al menos ${g.seleccionar} correcta(s) en el grupo «${g.titulo}».`);
-      }
+  if (p.tipo === 'multiple_n') errores.push(...erroresElegirN(p, correctas.length));
+  if (p.tipo === 'grupos') errores.push(...erroresGrupos(p));
+  else if (p.opciones.some((o) => o.grupo !== null)) errores.push('Solo las preguntas por grupos asignan opciones a grupos.');
+  return errores;
+}
+
+/** Abierta: sin calificación automática y sin opciones. */
+function erroresAbierta(p: PreguntaValidable): string[] {
+  const errores: string[] = [];
+  if (p.califica) errores.push('Una pregunta abierta no se califica: la revisa el responsable SST.');
+  if (p.opciones.length > 0) errores.push('Una pregunta abierta no lleva opciones.');
+  return errores;
+}
+
+/** Elegir N: cuántas pedir, que no pase de las opciones y, si califica, que haya N correctas. */
+function erroresElegirN(p: PreguntaValidable, correctas: number): string[] {
+  if (p.seleccionar === null) return ['Indica cuántas opciones debe marcar.'];
+  if (p.seleccionar > p.opciones.length) return ['No puede pedir marcar más opciones de las que hay.'];
+  if (p.califica && correctas < p.seleccionar) return [`Marca al menos ${p.seleccionar} opciones correctas.`];
+  return [];
+}
+
+/** Grupos: al menos 2 sin repetir, cada opción en uno y, por grupo, opciones (y correctas) suficientes. */
+function erroresGrupos(p: PreguntaValidable): string[] {
+  const errores: string[] = [];
+  const grupos = p.grupos ?? [];
+  if (grupos.length < 2) errores.push('Define al menos 2 grupos.');
+  const ids = new Set(grupos.map((g) => g.id));
+  if (ids.size !== grupos.length) errores.push('Hay grupos repetidos.');
+  if (p.opciones.some((o) => o.grupo === null || !ids.has(o.grupo))) errores.push('Cada opción debe pertenecer a un grupo.');
+  for (const g of grupos) {
+    const propias = p.opciones.filter((o) => o.grupo === g.id);
+    if (propias.length < g.seleccionar) errores.push(`El grupo «${g.titulo}» tiene menos opciones de las que se piden.`);
+    if (p.califica && propias.filter((o) => o.esCorrecta).length < g.seleccionar) {
+      errores.push(`Marca al menos ${g.seleccionar} correcta(s) en el grupo «${g.titulo}».`);
     }
-  } else if (p.opciones.some((o) => o.grupo !== null)) {
-    errores.push('Solo las preguntas por grupos asignan opciones a grupos.');
   }
   return errores;
+}
+
+/** Lo que suma una pregunta: 0 si no califica; 1 en modo aciertos; si no, sus puntos. */
+function valorPregunta(p: PreguntaValidable, modo: ModoNota): number {
+  if (!p.califica) return 0;
+  return modo === 'aciertos' ? 1 : p.puntos;
 }
 
 /**
@@ -72,7 +90,7 @@ export function erroresVersion(config: ConfigValidable, preguntas: readonly Preg
   if (preguntas.length < config.preguntasPorIntento) {
     errores.push(`Cada intento muestra ${config.preguntasPorIntento} preguntas, pero hay ${preguntas.length}.`);
   }
-  const valor = (p: (typeof preguntas)[number]) => (!p.califica ? 0 : config.modoNota === 'aciertos' ? 1 : p.puntos);
+  const valor = (p: (typeof preguntas)[number]) => valorPregunta(p, config.modoNota);
   const total = preguntas.reduce((t, p) => t + valor(p), 0);
   if (total <= 0) errores.push('El puntaje total debe ser mayor que 0: marca al menos una pregunta que califique.');
   const elegidas = config.ordenFijo

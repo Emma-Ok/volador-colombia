@@ -18,8 +18,6 @@ export const EXCEPCIONES = {
   'backend/src/aplicacion/formatos.ts': { 'max-lines-per-function': 133 },
   'backend/src/aplicacion/index.ts': { 'max-lines-per-function': 134 },
   'backend/src/aplicacion/programa.ts': { 'max-lines-per-function': 145 },
-  'backend/src/dominio/admin.ts': { 'max-lines-per-function': 104, 'complexity': 40, 'no-nested-ternary': 'off' },
-  'backend/src/dominio/formatos.ts': { 'complexity': 32, 'no-nested-ternary': 'off' },
   'frontend/src/modules/admin/components/AdminLogin.tsx': { 'max-lines-per-function': 142 },
   'frontend/src/modules/admin/components/ContratistaRevision.tsx': { 'max-lines-per-function': 174, 'complexity': 26, 'no-nested-ternary': 'off' },
   'frontend/src/modules/admin/components/EvaluacionEditor.tsx': { 'max-lines': 534, 'max-lines-per-function': 416, 'complexity': 59, 'no-nested-ternary': 'off' },
@@ -39,6 +37,4 @@ export const EXCEPCIONES = {
   'frontend/src/modules/sst/components/programa/ModuloPanel.tsx': { 'max-lines-per-function': 181, 'complexity': 19, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/domain/types.ts': { 'max-lines': 573 },
   'frontend/src/modules/sst/services/useVideoProgress.ts': { 'max-lines-per-function': 184, 'complexity': 15 },
-  'shared/src/contenidoReglas.ts': { 'complexity': 26, 'no-nested-ternary': 'off' },
-  'shared/src/formatosReglas.ts': { 'complexity': 53, 'no-nested-ternary': 'off' },
 };

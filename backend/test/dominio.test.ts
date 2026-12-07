@@ -7,6 +7,7 @@ import { igualesHex } from '../src/lib/crypto.ts';
 import { escaparHtml } from '../src/lib/html.ts';
 import { resumirPrograma } from '../src/dominio/contenido.ts';
 import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
+import { calcularCampos, validarCampo, type CampoFormato, type EsquemaFormato } from '@volador/shared/formatos-reglas';
 
 describe('reglas puras del dominio', () => {
   it('importación CSV: fechas dd/mm/aaaa → aaaa-mm-dd y NIT sin espacios', () => {
@@ -113,5 +114,51 @@ describe('resumirPrograma: cambios de módulos y documentos entre versiones', ()
     const despues = programa(2, [documento('bd', { vigenciaDias: 30, permiteNoPosee: false, dosis: { vacuna_tetano: 2 } })]);
     expect(resumirPrograma(antes, despues, []).modificadas).toEqual(['Vacunas: vigencia 30 días, sin "No poseo", vacunas / dosis']);
     expect(resumirPrograma(antes, programa(2, [documento('bd', { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } })]), []).modificadas).toEqual([]);
+  });
+});
+
+describe('validarCampo y calcularCampos (shared/formatos-reglas: navegador y servidor)', () => {
+  const campo = (tipo: CampoFormato['tipo'], extra: Partial<CampoFormato> = {}): CampoFormato => ({ id: 'c', etiqueta: 'C', tipo, obligatorio: true, ...extra });
+
+  it('número: coma decimal, decimales permitidos y rango', () => {
+    const talla = campo('numero', { decimales: 2, min: 1, max: 2.5 });
+    expect(validarCampo(talla, '1,70')).toEqual({ valor: 1.7 });
+    expect(validarCampo(talla, '1,705')).toEqual({ error: 'invalido' });
+    expect(validarCampo(talla, '3')).toEqual({ error: 'fuera_de_rango' });
+    expect(validarCampo(talla, '  ')).toEqual({ error: 'obligatorio' });
+  });
+
+  it('selección con "¿cuál?": solo opciones del campo y el detalle cuando la opción lo pide', () => {
+    const sel = campo('seleccion', { opciones: [{ valor: 'a', etiqueta: 'A' }, { valor: 'otra', etiqueta: 'Otra', pideCual: true }] });
+    expect(validarCampo(sel, { valor: 'a', cual: 'x' })).toEqual({ valor: { valor: 'a' } });
+    expect(validarCampo(sel, { valor: 'otra' })).toEqual({ error: 'cual_obligatorio' });
+    expect(validarCampo(sel, { valor: 'otra', cual: ' ruta ' })).toEqual({ valor: { valor: 'otra', cual: 'ruta' } });
+    expect(validarCampo(sel, { valor: 'z' })).toEqual({ error: 'invalido' });
+    expect(validarCampo(campo('si_no_cual'), { valor: 'no', cual: 'x' })).toEqual({ valor: { valor: 'no' } });
+  });
+
+  it('fechas, casillas y opcional vacío', () => {
+    expect(validarCampo(campo('fechas', { max: 2 }), ['2020-01-01', '', '2021-02-03'])).toEqual({ valor: ['2020-01-01', '2021-02-03'] });
+    expect(validarCampo(campo('fechas', { max: 1 }), ['2020-01-01', '2021-02-03'])).toEqual({ error: 'fuera_de_rango' });
+    expect(validarCampo(campo('casillas', { opciones: [{ valor: 'acepto', etiqueta: 'Acepto' }] }), ['acepto', 'acepto'])).toEqual({ valor: ['acepto'] });
+    expect(validarCampo(campo('texto', { obligatorio: false }), '')).toEqual({});
+  });
+
+  it('calculados: edad e IMC (con su clasificación); sin datos no hay valor', () => {
+    const esquema = {
+      secciones: [
+        {
+          id: 's',
+          titulo: 'S',
+          campos: [
+            campo('calculado', { id: 'edad', calculo: { tipo: 'edad', desde: 'nac' } }),
+            campo('calculado', { id: 'imc', calculo: { tipo: 'imc', peso: 'peso', talla: 'talla' } }),
+            campo('calculado', { id: 'oms', calculo: { tipo: 'clasificacion_oms', peso: 'peso', talla: 'talla' } }),
+          ],
+        },
+      ],
+    } as unknown as EsquemaFormato;
+    expect(calcularCampos(esquema, { nac: '2000-06-15', peso: '70', talla: '1,75' }, '2026-06-14')).toEqual({ edad: 25, imc: 22.86, oms: 'Normal' });
+    expect(calcularCampos(esquema, { nac: 'x', peso: '' }, '2026-06-14')).toEqual({});
   });
 });

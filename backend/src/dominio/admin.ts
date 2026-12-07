@@ -125,17 +125,18 @@ export interface ImportacionPreparada {
   readonly errores: ImportacionResultado['errores'];
 }
 
-/**
- * Valida un CSV `cedula,nombre,cargo,tipo` fila por fila (el número de fila es la línea del archivo). Una cédula
- * repetida dentro del archivo es error en la segunda aparición. El tipo acepta mayúsculas/minúsculas.
- */
-export function prepararImportacion(csv: string): ImportacionPreparada {
-  const filas = leerCsv(csv);
-  const [encabezado, ...datos] = filas;
-  if (!encabezado) throw new AppError(400, 'csv_vacio', 'El archivo no tiene filas.');
+/** Lee una columna de la fila actual (vacía si el archivo no la trae). */
+type Leer = (columna: ColumnaImportacion) => string;
 
+/** Resultado de una parte de la fila: su dato o el mensaje de error de la fila. */
+type Parte<T> = { readonly ok: true; readonly dato: T } | { readonly ok: false; readonly mensaje: string };
+
+type PerfilImportado = { -readonly [K in keyof NonNullable<FilaImportacion['perfil']>]?: string };
+
+/** Columnas del encabezado reconocidas (con alias) → su posición. Exige cedula, nombre y tipo. */
+function indicesDeEncabezado(campos: readonly string[]): Map<ColumnaImportacion, number> {
   const indices = new Map<ColumnaImportacion, number>();
-  encabezado.campos.forEach((campo, i) => {
+  campos.forEach((campo, i) => {
     const nombre = normalizarEncabezado(campo);
     if ((COLUMNAS_IMPORTACION as readonly string[]).includes(nombre)) indices.set(nombre as ColumnaImportacion, i);
   });
@@ -146,97 +147,113 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
       'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).',
     );
   }
+  return indices;
+}
+
+/** Cédula, nombre, cargo y tipo (el tipo acepta mayúsculas/minúsculas). */
+function filaBase(leer: Leer) {
+  const tipoTexto = leer('tipo');
+  const tipo = TIPOS_TRABAJADOR.find((t) => t.toLowerCase() === tipoTexto.toLowerCase()) ?? tipoTexto;
+  return FilaImportacionSchema.safeParse({ cedula: leer('cedula'), nombre: leer('nombre'), cargo: leer('cargo'), tipo });
+}
+
+/** Fecha de expedición opcional: vacía no cambia la registrada; con valor, debe ser válida. */
+function fechaExpedicionDe(leer: Leer): Parte<string | null> {
+  const texto = leer('fecha_expedicion');
+  if (!texto) return { ok: true, dato: null };
+  const fecha = FechaExpedicionSchema.safeParse(normalizarFechaCsv(texto));
+  if (fecha.success) return { ok: true, dato: fecha.data };
+  return { ok: false, mensaje: `Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa). ${fecha.error.issues[0]?.message ?? ''}`.trim() };
+}
+
+/** Perfil laboral (opcional): texto de hasta 120 caracteres; la fecha de ingreso, una fecha válida. */
+function perfilDe(leer: Leer): Parte<PerfilImportado> {
+  const perfil: PerfilImportado = {};
+  let error: string | null = null;
+  for (const [columna, clave] of Object.entries(PERFIL_CSV) as [keyof typeof PERFIL_CSV, (typeof PERFIL_CSV)[keyof typeof PERFIL_CSV]][]) {
+    const texto = leer(columna);
+    if (texto.length > 120) error = `El campo ${columna} es muy largo (máx. 120 caracteres).`;
+    else if (texto) perfil[clave] = texto;
+  }
+  const ingresoTexto = leer('fecha_ingreso');
+  if (ingresoTexto) {
+    const ingreso = normalizarFechaCsv(ingresoTexto);
+    if (fechaCalendarioValida(ingreso)) perfil.fechaIngreso = ingreso;
+    else error = 'Fecha de ingreso inválida (usa aaaa-mm-dd o dd/mm/aaaa).';
+  }
+  return error ? { ok: false, mensaje: error } : { ok: true, dato: perfil };
+}
+
+/**
+ * Empresa contratista (solo contratistas): nombre y NIT juntos. En una fila de tipo Trabajador se ignoran (no se
+ * rechaza la fila: la columna puede venir llena para toda la nómina).
+ */
+function empresaContratistaDe(leer: Leer, esContratista: boolean): Parte<FilaImportacionPreparada['empresaContratista']> {
+  const nombre = esContratista ? leer('empresa_contratista') : '';
+  const nitTexto = esContratista ? leer('nit') : '';
+  if (!nombre && !nitTexto) return { ok: true, dato: undefined };
+  if (!nombre || !nitTexto) return { ok: false, mensaje: 'La empresa contratista necesita nombre y NIT.' };
+  if (nombre.length > 160) return { ok: false, mensaje: 'El nombre de la empresa contratista es muy largo (máx. 160 caracteres).' };
+  const nit = normalizarNit(nitTexto);
+  if (!nit) return { ok: false, mensaje: 'NIT inválido (solo números, puntos y guion; p. ej. 900.123.456-7).' };
+  return { ok: true, dato: { nombre, nit } };
+}
+
+/** Una fila del archivo ya validada (sin mirar repetidas) o el mensaje de su primer error. */
+function prepararFila(linea: number, leer: Leer): Parte<FilaImportacionPreparada> {
+  const parsed = filaBase(leer);
+  if (!parsed.success) return { ok: false, mensaje: parsed.error.issues[0]?.message ?? 'Fila inválida.' };
+  const fecha = fechaExpedicionDe(leer);
+  if (!fecha.ok) return fecha;
+  const perfil = perfilDe(leer);
+  if (!perfil.ok) return perfil;
+  const empresa = empresaContratistaDe(leer, parsed.data.tipo === 'Contratista');
+  if (!empresa.ok) return empresa;
+  return {
+    ok: true,
+    dato: {
+      linea,
+      ...parsed.data,
+      ...(empresa.dato ? { empresaContratista: empresa.dato } : {}),
+      ...(fecha.dato !== null ? { fechaExpedicion: fecha.dato } : {}),
+      ...(Object.keys(perfil.dato).length > 0 ? { perfil: perfil.dato } : {}),
+    },
+  };
+}
+
+/**
+ * Valida un CSV `cedula,nombre,cargo,tipo` fila por fila (el número de fila es la línea del archivo). Una cédula
+ * repetida dentro del archivo es error en la segunda aparición. El tipo acepta mayúsculas/minúsculas.
+ */
+export function prepararImportacion(csv: string): ImportacionPreparada {
+  const [encabezado, ...datos] = leerCsv(csv);
+  if (!encabezado) throw new AppError(400, 'csv_vacio', 'El archivo no tiene filas.');
+  const indices = indicesDeEncabezado(encabezado.campos);
   if (datos.length === 0) throw new AppError(400, 'csv_vacio', 'El archivo no tiene trabajadores (solo el encabezado).');
   if (datos.length > REGLAS_ADMIN.maxFilasCsv) {
     throw new AppError(400, 'csv_grande', `Máximo ${REGLAS_ADMIN.maxFilasCsv} trabajadores por archivo.`);
   }
 
-  const valor = (fila: readonly string[], columna: ColumnaImportacion): string => {
-    const i = indices.get(columna);
-    return i === undefined ? '' : (fila[i] ?? '').trim();
-  };
-
   const validas: FilaImportacionPreparada[] = [];
   const erroresFila: { fila: number; cedula: string | null; mensaje: string }[] = [];
   const vistas = new Map<string, number>();
   for (const { linea, campos } of datos) {
-    const tipoTexto = valor(campos, 'tipo');
-    const tipo = TIPOS_TRABAJADOR.find((t) => t.toLowerCase() === tipoTexto.toLowerCase()) ?? tipoTexto;
-    const parsed = FilaImportacionSchema.safeParse({
-      cedula: valor(campos, 'cedula'),
-      nombre: valor(campos, 'nombre'),
-      cargo: valor(campos, 'cargo'),
-      tipo,
-    });
-    const cedulaTexto = valor(campos, 'cedula') || null;
-    if (!parsed.success) {
-      erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: parsed.error.issues[0]?.message ?? 'Fila inválida.' });
+    const leer: Leer = (columna) => {
+      const i = indices.get(columna);
+      return i === undefined ? '' : (campos[i] ?? '').trim();
+    };
+    const fila = prepararFila(linea, leer);
+    if (!fila.ok) {
+      erroresFila.push({ fila: linea, cedula: leer('cedula') || null, mensaje: fila.mensaje });
       continue;
     }
-    // Fecha opcional: vacía no cambia la registrada; con valor, debe ser válida.
-    const fechaTexto = valor(campos, 'fecha_expedicion');
-    const fecha = fechaTexto ? FechaExpedicionSchema.safeParse(normalizarFechaCsv(fechaTexto)) : null;
-    if (fecha && !fecha.success) {
-      erroresFila.push({
-        fila: linea,
-        cedula: cedulaTexto,
-        mensaje: `Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa). ${fecha.error.issues[0]?.message ?? ''}`.trim(),
-      });
-      continue;
-    }
-    // Perfil laboral (opcional): texto de hasta 120 caracteres; la fecha de ingreso, una fecha válida.
-    const perfil: { -readonly [K in keyof NonNullable<FilaImportacion['perfil']>]?: string } = {};
-    let errorPerfil: string | null = null;
-    for (const [columna, clave] of Object.entries(PERFIL_CSV) as [keyof typeof PERFIL_CSV, (typeof PERFIL_CSV)[keyof typeof PERFIL_CSV]][]) {
-      const texto = valor(campos, columna);
-      if (texto.length > 120) errorPerfil = `El campo ${columna} es muy largo (máx. 120 caracteres).`;
-      else if (texto) perfil[clave] = texto;
-    }
-    const ingresoTexto = valor(campos, 'fecha_ingreso');
-    if (ingresoTexto) {
-      const ingreso = normalizarFechaCsv(ingresoTexto);
-      if (fechaCalendarioValida(ingreso)) perfil.fechaIngreso = ingreso;
-      else errorPerfil = 'Fecha de ingreso inválida (usa aaaa-mm-dd o dd/mm/aaaa).';
-    }
-    if (errorPerfil) {
-      erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: errorPerfil });
-      continue;
-    }
-    // Empresa contratista (solo contratistas): nombre y NIT juntos. En una fila de tipo Trabajador se ignoran
-    // (no se rechaza la fila: la columna puede venir llena para toda la nómina).
-    const esContratista = parsed.data.tipo === 'Contratista';
-    const empresaTexto = esContratista ? valor(campos, 'empresa_contratista') : '';
-    const nitTexto = esContratista ? valor(campos, 'nit') : '';
-    let empresaContratista: FilaImportacionPreparada['empresaContratista'];
-    if (empresaTexto || nitTexto) {
-      const nit = normalizarNit(nitTexto);
-      const error =
-        !empresaTexto || !nitTexto
-            ? 'La empresa contratista necesita nombre y NIT.'
-            : empresaTexto.length > 160
-              ? 'El nombre de la empresa contratista es muy largo (máx. 160 caracteres).'
-              : !nit
-                ? 'NIT inválido (solo números, puntos y guion; p. ej. 900.123.456-7).'
-                : null;
-      if (error || !nit) {
-        erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: error ?? 'NIT inválido.' });
-        continue;
-      }
-      empresaContratista = { nombre: empresaTexto, nit };
-    }
-    const repetida = vistas.get(parsed.data.cedula);
+    const repetida = vistas.get(fila.dato.cedula);
     if (repetida !== undefined) {
-      erroresFila.push({ fila: linea, cedula: parsed.data.cedula, mensaje: `Cédula repetida (ya está en la fila ${repetida}).` });
+      erroresFila.push({ fila: linea, cedula: fila.dato.cedula, mensaje: `Cédula repetida (ya está en la fila ${repetida}).` });
       continue;
     }
-    vistas.set(parsed.data.cedula, linea);
-    validas.push({
-      linea,
-      ...parsed.data,
-      ...(empresaContratista ? { empresaContratista } : {}),
-      ...(fecha?.success ? { fechaExpedicion: fecha.data } : {}),
-      ...(Object.keys(perfil).length > 0 ? { perfil } : {}),
-    });
+    vistas.set(fila.dato.cedula, linea);
+    validas.push(fila.dato);
   }
   return { validas, errores: erroresFila };
 }
