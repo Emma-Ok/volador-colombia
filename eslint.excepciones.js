@@ -51,7 +51,6 @@ export const EXCEPCIONES = {
   'frontend/src/modules/sst/components/TrainingLibrary.tsx': { 'max-lines-per-function': 98 },
   'frontend/src/modules/sst/components/WizardHeader.tsx': { 'complexity': 15 },
   'frontend/src/modules/sst/components/capacitacion/CertificadoViewer.tsx': { 'no-nested-ternary': 'off' },
-  'frontend/src/modules/sst/components/capacitacion/CursoVideo.tsx': { 'max-lines-per-function': 166, 'complexity': 30, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/capacitacion/EvaluacionWizard.tsx': { 'max-lines': 511, 'max-lines-per-function': 97, 'complexity': 15, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/capacitacion/LoginForm.tsx': { 'max-lines-per-function': 116, 'no-nested-ternary': 'off' },
   'frontend/src/modules/sst/components/capacitacion/PeligrosWizard.tsx': { 'max-lines': 456, 'max-lines-per-function': 175, 'complexity': 26, 'no-nested-ternary': 'off' },
