@@ -568,6 +568,7 @@ export function crearRepositoriosEnMemoria(
     updatedAt: ahora().toISOString(),
   }));
   const preguntasDe = new Map<string, PreguntaConOpciones[]>(versiones.map((v) => [v.id, [...preguntas]]));
+  const esBorrador = (versionId: string) => versiones.some((v) => v.id === versionId && v.estado === 'borrador');
   const asignaciones = new Map<string, string>();
   /** Esquemas de formato guardados por el gestor (textos de ayuda). */
   const esquemasGuardados = new Map<string, EsquemaFormato>();
@@ -1417,27 +1418,32 @@ export function crearRepositoriosEnMemoria(
         versiones[i] = { ...v, ...config };
         return true;
       },
+      // Como las funciones `contenido_*` de 0023: solo se escribe en un borrador.
       async crearPregunta(versionId, _cursoId, pregunta) {
+        if (!esBorrador(versionId)) return null;
         const id = crypto.randomUUID();
         preguntasDe.set(versionId, [...(preguntasDe.get(versionId) ?? []), preguntaDePayload(id, pregunta)]);
         return id;
       },
-      async reemplazarPregunta(preguntaId, pregunta) {
-        for (const [versionId, lista] of preguntasDe) {
-          if (lista.some((p) => p.id === preguntaId)) {
-            preguntasDe.set(versionId, lista.map((p) => (p.id === preguntaId ? preguntaDePayload(preguntaId, pregunta) : p)));
-          }
-        }
+      async reemplazarPregunta(versionId, _cursoId, preguntaId, pregunta) {
+        if (!esBorrador(versionId)) return false;
+        const lista = preguntasDe.get(versionId) ?? [];
+        preguntasDe.set(versionId, lista.map((p) => (p.id === preguntaId ? preguntaDePayload(preguntaId, pregunta) : p)));
+        return true;
       },
-      async eliminarPregunta(preguntaId) {
-        for (const [versionId, lista] of preguntasDe) preguntasDe.set(versionId, lista.filter((p) => p.id !== preguntaId));
+      async eliminarPregunta(versionId, preguntaId) {
+        if (!esBorrador(versionId)) return false;
+        preguntasDe.set(versionId, (preguntasDe.get(versionId) ?? []).filter((p) => p.id !== preguntaId));
+        return true;
       },
       async findVersionDePregunta(preguntaId) {
         return [...preguntasDe.entries()].find(([, lista]) => lista.some((p) => p.id === preguntaId))?.[0] ?? null;
       },
       async ordenarPreguntas(versionId, preguntaIds) {
+        if (!esBorrador(versionId)) return false;
         const lista = preguntasDe.get(versionId) ?? [];
         preguntasDe.set(versionId, preguntaIds.flatMap((id) => lista.filter((p) => p.id === id)));
+        return true;
       },
       async catalogoActividades(empresaId) {
         return programas

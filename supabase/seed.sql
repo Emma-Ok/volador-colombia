@@ -1,6 +1,10 @@
 -- Datos de prueba (solo entorno dev). Idempotente: se puede ejecutar varias veces.
 -- No es una migración: no debe llegar a producción.
 
+-- Carga inicial: el trigger de 0023 (solo se editan borradores) no aplica a los datos de ejemplo, que crean preguntas
+-- en versiones publicadas. Solo para esta sesión.
+set volador.carga_inicial = 'on';
+
 with empresa as (
   insert into public.empresas (nombre, nit, codigo_acceso, responsable_sst, representante_legal)
   values ('Volador Colombia SAS', '900.123.456-7', 'VOLADOR', 'Carolina Muñoz Peña', 'Jorge Iván Rodríguez')
@@ -633,3 +637,5 @@ insert into public.evaluacion_versiones (curso_id, version, estado, preguntas_po
 select c.id, 1, 'publicado', 10, 8, 3, now()
 from public.cursos c
 where not exists (select 1 from public.evaluacion_versiones v where v.curso_id = c.id);
+
+reset volador.carga_inicial;

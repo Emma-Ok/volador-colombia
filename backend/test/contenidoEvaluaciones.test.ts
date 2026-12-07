@@ -169,6 +169,41 @@ describe('gestor de evaluaciones', () => {
     expect(await codigoDeError(contenido.quitarPregunta(SST, CURSO.id, dePublicada))).toBe('404 pregunta_no_encontrada');
   });
 
+  it('si otro admin publica en medio, la edición no cae sobre la versión publicada (409 version_cambio, 0023)', async () => {
+    type Op = 'agregar' | 'editar' | 'mover' | 'quitar';
+    const carrera = async (op: Op) => {
+      const { contenido, memoria } = montar();
+      const { borrador } = await contenido.crearBorrador(SST, CURSO.id);
+      const primera = borrador?.preguntas[0];
+      if (!borrador || !primera) throw new Error('sin borrador');
+      const repo = memoria.repos.contenido;
+      // El servicio ya comprobó el borrador cuando otra pestaña lo publica, justo antes de escribir.
+      const publicarAntes = async () => {
+        await repo.publicarEvaluacion(borrador.id, SST.adminId);
+      };
+      const { crearPregunta, reemplazarPregunta, ordenarPreguntas, eliminarPregunta } = repo;
+      repo.crearPregunta = async (...a) => (await publicarAntes(), crearPregunta(...a));
+      repo.reemplazarPregunta = async (...a) => (await publicarAntes(), reemplazarPregunta(...a));
+      repo.ordenarPreguntas = async (...a) => (await publicarAntes(), ordenarPreguntas(...a));
+      repo.eliminarPregunta = async (...a) => (await publicarAntes(), eliminarPregunta(...a));
+      const antes = JSON.stringify(memoria.preguntasDe.get(borrador.id));
+      const accion = {
+        agregar: () => contenido.agregarPregunta(SST, CURSO.id, pregunta()),
+        editar: () => contenido.editarPregunta(SST, CURSO.id, primera.id, pregunta({ puntos: 9 })),
+        mover: () => contenido.moverPregunta(SST, CURSO.id, primera.id, 'bajar'),
+        quitar: () => contenido.quitarPregunta(SST, CURSO.id, primera.id),
+      }[op];
+      const codigo = await codigoDeError(accion());
+      // La versión publicada en medio quedó como estaba y no hay auditoría de una edición que no ocurrió.
+      const intacta = JSON.stringify(memoria.preguntasDe.get(borrador.id)) === antes;
+      const auditada = memoria.auditoria.some((a) => a.accion.startsWith('contenido_pregunta_'));
+      return { codigo, intacta, auditada };
+    };
+    for (const op of ['agregar', 'editar', 'mover', 'quitar'] as const) {
+      expect(await carrera(op)).toEqual({ codigo: '409 version_cambio', intacta: true, auditada: false });
+    }
+  });
+
   it('la vista previa no expone claves', async () => {
     const { contenido } = montar();
     await contenido.crearBorrador(SST, CURSO.id);

@@ -3,6 +3,10 @@
 -- las migraciones (SQL Editor de Supabase). Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
 -- No editar a mano: cambia supabase/seed.sql o scripts/qa-demo.mjs y regenera.
 
+-- Carga inicial: el trigger de 0023 (solo se editan borradores) no aplica a los datos de ejemplo, que crean preguntas
+-- en versiones publicadas. Solo para esta sesión.
+set volador.carga_inicial = 'on';
+
 with empresa as (
   insert into public.empresas (nombre, nit, codigo_acceso, responsable_sst, representante_legal)
   values ('Constructora Demo SAS', '000.000.000-0', 'DEMO', 'Responsable SST Demo', 'Representante Legal Demo')
@@ -624,3 +628,5 @@ begin
         updated_at = now();
 end;
 $$;
+
+reset volador.carga_inicial;

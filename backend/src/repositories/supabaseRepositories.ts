@@ -1873,22 +1873,13 @@ function filaPregunta(p: PreguntaPayload) {
   };
 }
 
-function contenidoRepository(db: Db): ContenidoRepository {
-  async function insertarOpciones(preguntaId: string, p: PreguntaPayload): Promise<void> {
-    if (p.tipo === 'abierta' || p.opciones.length === 0) return;
-    const { error } = await db.from('opciones').insert(
-      p.opciones.map((o, i) => ({
-        pregunta_id: preguntaId,
-        texto: o.texto,
-        es_correcta: o.esCorrecta,
-        grupo: p.tipo === 'grupos' ? o.grupo : null,
-        orden: i + 1,
-        fija: o.fija,
-      })),
-    );
-    if (error) fallo('contenido.insertarOpciones', error);
-  }
+/** Opciones de la pregunta para `contenido_crear_pregunta` / `contenido_guardar_pregunta` (en orden). */
+function opcionesPregunta(p: PreguntaPayload) {
+  if (p.tipo === 'abierta') return [];
+  return p.opciones.map((o) => ({ texto: o.texto, es_correcta: o.esCorrecta, grupo: p.tipo === 'grupos' ? (o.grupo ?? null) : null, fija: o.fija }));
+}
 
+function contenidoRepository(db: Db): ContenidoRepository {
   /** Ejecuta una operación que exige un borrador: `false` si ya no lo es. */
   async function sobreBorrador(operacion: string, llamada: PromiseLike<{ error: PostgrestError | null }>): Promise<boolean> {
     const { error } = await llamada;
@@ -2036,53 +2027,38 @@ function contenidoRepository(db: Db): ContenidoRepository {
       return data.length > 0;
     },
     async crearPregunta(versionId, cursoId, pregunta) {
-      const { data: ultima, error: errorOrden } = await db
-        .from('preguntas')
-        .select('orden')
-        .eq('version_id', versionId)
-        .order('orden', { ascending: false, nullsFirst: false })
-        .limit(1)
-        .maybeSingle();
-      if (errorOrden) fallo('contenido.crearPregunta', errorOrden);
-      const { data, error } = await db
-        .from('preguntas')
-        .insert({ curso_id: cursoId, version_id: versionId, orden: (ultima?.orden ?? 0) + 1, es_prueba: false, ...filaPregunta(pregunta) })
-        .select('id')
-        .single();
+      const { data, error } = await db.rpc('contenido_crear_pregunta', {
+        p_version_id: versionId,
+        p_curso_id: cursoId,
+        p_fila: filaPregunta(pregunta),
+        p_opciones: opcionesPregunta(pregunta),
+      });
+      if (error?.code === NO_ES_BORRADOR) return null;
       if (error) fallo('contenido.crearPregunta', error);
-      try {
-        await insertarOpciones(data.id, pregunta);
-      } catch (e) {
-        // Sin sus opciones la pregunta quedaría inválida: se quita.
-        await db.from('preguntas').delete().eq('id', data.id);
-        throw e;
-      }
-      return data.id;
+      return idDe('contenido.crearPregunta', data);
     },
-    async reemplazarPregunta(preguntaId, pregunta) {
-      const { error } = await db.from('preguntas').update(filaPregunta(pregunta)).eq('id', preguntaId);
-      if (error) fallo('contenido.reemplazarPregunta', error);
-      const { error: errorOpciones } = await db.from('opciones').delete().eq('pregunta_id', preguntaId);
-      if (errorOpciones) fallo('contenido.reemplazarPregunta', errorOpciones);
-      await insertarOpciones(preguntaId, pregunta);
+    reemplazarPregunta(versionId, cursoId, preguntaId, pregunta) {
+      return sobreBorrador(
+        'contenido.reemplazarPregunta',
+        db.rpc('contenido_guardar_pregunta', {
+          p_version_id: versionId,
+          p_curso_id: cursoId,
+          p_pregunta_id: preguntaId,
+          p_fila: filaPregunta(pregunta),
+          p_opciones: opcionesPregunta(pregunta),
+        }),
+      );
     },
-    async eliminarPregunta(preguntaId) {
-      const { error: errorOpciones } = await db.from('opciones').delete().eq('pregunta_id', preguntaId);
-      if (errorOpciones) fallo('contenido.eliminarPregunta', errorOpciones);
-      const { error } = await db.from('preguntas').delete().eq('id', preguntaId);
-      if (error) fallo('contenido.eliminarPregunta', error);
+    eliminarPregunta(versionId, preguntaId) {
+      return sobreBorrador('contenido.eliminarPregunta', db.rpc('contenido_quitar_pregunta', { p_version_id: versionId, p_pregunta_id: preguntaId }));
     },
     async findVersionDePregunta(preguntaId) {
       const { data, error } = await db.from('preguntas').select('version_id').eq('id', preguntaId).maybeSingle();
       if (error) fallo('contenido.findVersionDePregunta', error);
       return data?.version_id ?? null;
     },
-    async ordenarPreguntas(versionId, preguntaIds) {
-      const resultados = await Promise.all(
-        preguntaIds.map((id, i) => db.from('preguntas').update({ orden: i + 1 }).eq('id', id).eq('version_id', versionId)),
-      );
-      const fallida = resultados.find((r) => r.error);
-      if (fallida?.error) fallo('contenido.ordenarPreguntas', fallida.error);
+    ordenarPreguntas(versionId, preguntaIds) {
+      return sobreBorrador('contenido.ordenarPreguntas', db.rpc('contenido_ordenar_preguntas', { p_version_id: versionId, p_ids: [...preguntaIds] }));
     },
     async listVersionesPrograma(empresaId, audiencia) {
       const { data, error } = await db

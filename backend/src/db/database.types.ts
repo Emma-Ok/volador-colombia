@@ -1701,12 +1701,25 @@ export type Database = {
         }
         Returns: string
       }
+      contenido_bloquear_borrador: {
+        Args: { p_curso_id: string; p_version_id: string }
+        Returns: undefined
+      }
       contenido_borrador_evaluacion: {
         Args: { p_admin_id: string; p_curso_id: string }
         Returns: string
       }
       contenido_borrador_programa: {
         Args: { p_admin_id: string; p_audiencia: string; p_empresa_id: string }
+        Returns: string
+      }
+      contenido_crear_pregunta: {
+        Args: {
+          p_curso_id: string
+          p_fila: Json
+          p_opciones: Json
+          p_version_id: string
+        }
         Returns: string
       }
       contenido_descartar_evaluacion: {
@@ -1728,9 +1741,23 @@ export type Database = {
         }
         Returns: undefined
       }
+      contenido_guardar_pregunta: {
+        Args: {
+          p_curso_id: string
+          p_fila: Json
+          p_opciones: Json
+          p_pregunta_id: string
+          p_version_id: string
+        }
+        Returns: string
+      }
       contenido_mover_actividad: {
         Args: { p_actividad_id: string; p_direccion: number }
         Returns: boolean
+      }
+      contenido_ordenar_preguntas: {
+        Args: { p_ids: string[]; p_version_id: string }
+        Returns: undefined
       }
       contenido_programa_borrador_de_seccion: {
         Args: { p_seccion_id: string }
@@ -1746,6 +1773,10 @@ export type Database = {
       }
       contenido_quitar_actividad: {
         Args: { p_actividad_id: string }
+        Returns: undefined
+      }
+      contenido_quitar_pregunta: {
+        Args: { p_pregunta_id: string; p_version_id: string }
         Returns: undefined
       }
     }

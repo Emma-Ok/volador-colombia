@@ -964,15 +964,19 @@ export interface ContenidoRepository {
   guardarEsquemaFormato(formatoId: string, empresaId: string, esquema: EsquemaFormato): Promise<void>;
   /** Cambia la configuración; `false` si la versión ya no es un borrador. */
   actualizarConfigEvaluacion(versionId: string, config: ConfigEvaluacion): Promise<boolean>;
-  /** Agrega la pregunta (con sus opciones) al final de la versión y devuelve su id. */
-  crearPregunta(versionId: string, cursoId: string, pregunta: PreguntaPayload): Promise<string>;
-  /** Reemplaza la pregunta y sus opciones (las opciones reciben ids nuevos). */
-  reemplazarPregunta(preguntaId: string, pregunta: PreguntaPayload): Promise<void>;
-  eliminarPregunta(preguntaId: string): Promise<void>;
+  /**
+   * Agrega la pregunta (con sus opciones) al final de la versión y devuelve su id; `null` si la versión ya no es un
+   * borrador. Las escrituras de preguntas son atómicas y bloquean la versión (funciones `contenido_*`, 0023).
+   */
+  crearPregunta(versionId: string, cursoId: string, pregunta: PreguntaPayload): Promise<string | null>;
+  /** Reemplaza la pregunta y sus opciones (las opciones reciben ids nuevos); `false` si ya no es un borrador. */
+  reemplazarPregunta(versionId: string, cursoId: string, preguntaId: string, pregunta: PreguntaPayload): Promise<boolean>;
+  /** `false` si la versión ya no es un borrador. */
+  eliminarPregunta(versionId: string, preguntaId: string): Promise<boolean>;
   /** Versión a la que pertenece la pregunta (`null` si no existe). */
   findVersionDePregunta(preguntaId: string): Promise<string | null>;
-  /** Deja las preguntas de la versión en ese orden (1, 2, 3…). */
-  ordenarPreguntas(versionId: string, preguntaIds: readonly string[]): Promise<void>;
+  /** Deja las preguntas de la versión en ese orden (1, 2, 3…); `false` si ya no es un borrador. */
+  ordenarPreguntas(versionId: string, preguntaIds: readonly string[]): Promise<boolean>;
 }
 
 /** Consultas agregadas del panel (funciones SQL; SOLO la service role puede ejecutarlas). */

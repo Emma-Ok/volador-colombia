@@ -353,6 +353,7 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
     async agregarPregunta(admin, cursoId, pregunta) {
       const { curso, borrador } = await borradorDe(admin, cursoId);
       const id = await contenido.crearPregunta(borrador.id, curso.id, pregunta);
+      if (id === null) throw erroresContenido.versionCambio();
       await auditar(admin, {
         accion: 'contenido_pregunta_agregar',
         entidad: 'pregunta',
@@ -365,7 +366,7 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
     async editarPregunta(admin, cursoId, preguntaId, pregunta) {
       const { curso, borrador } = await borradorDe(admin, cursoId);
       const anterior = await preguntaDelBorrador(borrador, preguntaId);
-      await contenido.reemplazarPregunta(preguntaId, pregunta);
+      if (!(await contenido.reemplazarPregunta(borrador.id, curso.id, preguntaId, pregunta))) throw erroresContenido.versionCambio();
       await auditar(admin, {
         accion: 'contenido_pregunta_editar',
         entidad: 'pregunta',
@@ -378,7 +379,7 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
     async quitarPregunta(admin, cursoId, preguntaId) {
       const { curso, borrador } = await borradorDe(admin, cursoId);
       const anterior = await preguntaDelBorrador(borrador, preguntaId);
-      await contenido.eliminarPregunta(preguntaId);
+      if (!(await contenido.eliminarPregunta(borrador.id, preguntaId))) throw erroresContenido.versionCambio();
       await auditar(admin, {
         accion: 'contenido_pregunta_quitar',
         entidad: 'pregunta',
@@ -397,7 +398,7 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
       if (j < 0 || j >= ids.length) return detalle(admin, curso);
       const nuevo = [...ids];
       [nuevo[i], nuevo[j]] = [ids[j] ?? '', ids[i] ?? ''];
-      await contenido.ordenarPreguntas(borrador.id, nuevo);
+      if (!(await contenido.ordenarPreguntas(borrador.id, nuevo))) throw erroresContenido.versionCambio();
       await auditar(admin, {
         accion: 'contenido_pregunta_mover',
         entidad: 'pregunta',
