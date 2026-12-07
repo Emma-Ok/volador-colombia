@@ -1,0 +1,121 @@
+import type {
+  ColumnaContratista,
+  EstadoContratista,
+  EstadoRequisito,
+  EstadoVacuna,
+  RequisitoContratista,
+  Semaforo,
+} from '@volador/shared/reglas';
+
+/** Pestaña Contratistas (0014): lista con semáforo, detalle con revisión de documentos y certificado de ingreso. */
+export interface AdminContratistasTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly sinPrograma: string;
+  readonly exportar: string;
+  readonly kpis: {
+    readonly total: string;
+    readonly certificados: string;
+    readonly listos: string;
+    readonly enRevision: string;
+    readonly conNovedades: string;
+    readonly porVencer: string;
+  };
+  readonly alertas: {
+    readonly title: string;
+    readonly certificado: string;
+    readonly seguridadSocial: string;
+    /** `{dias}`: faltan; negativo → `vencido`. */
+    readonly faltan: string;
+    readonly hoy: string;
+    readonly vencido: string;
+  };
+  readonly filtros: {
+    readonly buscar: string;
+    readonly buscarPlaceholder: string;
+    readonly empresa: string;
+    readonly estado: string;
+    readonly todas: string;
+    readonly todos: string;
+    readonly conNovedades: string;
+    readonly filtrar: string;
+    readonly limpiar: string;
+  };
+  readonly vacio: string;
+  readonly vacioFiltros: string;
+  readonly columnas: Readonly<Record<'contratista' | 'empresa' | 'estado' | 'certificado', string>> & {
+    readonly requisitos: Readonly<Record<ColumnaContratista, string>>;
+  };
+  readonly estados: Readonly<Record<EstadoContratista, string>>;
+  readonly semaforos: Readonly<Record<Semaforo, string>>;
+  readonly novedades: string;
+  readonly venceEl: string;
+  readonly verDetalle: string;
+  readonly detalle: AdminContratistaDetalleTexts;
+}
+
+export interface AdminContratistaDetalleTexts {
+  readonly back: string;
+  readonly sinEmpresa: string;
+  readonly evaluacionTitle: string;
+  readonly evaluacionAprobada: string;
+  readonly evaluacionPendiente: string;
+  readonly intentos: string;
+  readonly requisitosTitle: string;
+  readonly requisitosIntro: string;
+  /** Rol consulta: ve el estado, sin soportes ni acciones (son del responsable SST). */
+  readonly soloLectura: string;
+  readonly nombres: Readonly<Record<RequisitoContratista, string>>;
+  readonly estados: Readonly<Record<EstadoRequisito, string>>;
+  readonly estadosVacuna: Readonly<Record<EstadoVacuna, string>>;
+  readonly dosis: string;
+  readonly aplicada: string;
+  readonly vigenteHasta: string;
+  readonly sinArchivos: string;
+  readonly ver: string;
+  readonly abriendo: string;
+  readonly novedad: string;
+  readonly novedadSinMotivo: string;
+  readonly novedadAceptada: string;
+  readonly rechazoAnterior: string;
+  readonly aprobar: string;
+  readonly rechazar: string;
+  readonly aceptarNovedad: string;
+  readonly motivoLabel: string;
+  readonly motivoHint: string;
+  readonly confirmarRechazo: string;
+  readonly cancelar: string;
+  readonly toastAprobado: string;
+  readonly toastRechazado: string;
+  readonly toastNovedad: string;
+  readonly certificadoTitle: string;
+  readonly certificadoIntro: string;
+  readonly faltan: string;
+  readonly vigenciaLabel: string;
+  /** `{n}` meses. */
+  readonly vigenciaOpcion: string;
+  readonly generar: string;
+  /** Botón deshabilitado: `{n}` requisitos pendientes (evaluación, formatos y documentos). */
+  readonly generarBloqueado: string;
+  /** Certificado vencido o revocado: el anterior queda archivado (histórico) y se emite uno nuevo. */
+  readonly renovarTitle: string;
+  readonly renovar: string;
+  readonly generando: string;
+  readonly toastGenerado: string;
+  readonly codigo: string;
+  readonly emitido: string;
+  readonly vence: string;
+  readonly noVigente: string;
+  readonly revocado: string;
+  readonly descargar: string;
+  readonly verPdf: string;
+  readonly correoTitle: string;
+  readonly correoLabel: string;
+  readonly correoHint: string;
+  readonly enviar: string;
+  readonly enviando: string;
+  readonly correoPendiente: string;
+  readonly toastEnviado: string;
+  readonly correoInvalido: string;
+  readonly networkError: string;
+}

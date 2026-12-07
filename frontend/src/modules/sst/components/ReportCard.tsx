@@ -43,37 +43,7 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
   // Pantalla encendida mientras otro escanea el QR.
   useWakeLock(qrOpen);
 
-  const cta = () =>
-    channel.reportUrlPending ? (
-      <Button variant="danger" size="md" icon="alert" disabled aria-describedby={HINT_ID} fullWidth>
-        {channel.ctaLabel}
-      </Button>
-    ) : (
-      <Button
-        href={channel.reportUrl}
-        external
-        variant="danger"
-        size="md"
-        icon="arrow-up-right"
-        iconPosition="end"
-        fullWidth
-      >
-        {channel.ctaLabel}
-      </Button>
-    );
-
-  const download = (
-    <Button
-      href={channel.qrImageSrc}
-      download={channel.qrDownloadFileName}
-      variant="ghost"
-      size="sm"
-      icon="download"
-      className="text-ink-secondary"
-    >
-      {channel.downloadQrLabel}
-    </Button>
-  );
+  const download = <DescargarQr channel={channel} />;
 
   return (
     <>
@@ -97,7 +67,7 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
         <div className="flex flex-col px-4 pt-4 pb-4 md:px-5 md:pb-5">
           {/* Acción principal: primera en móvil; en escritorio va bajo el QR y el separador. */}
           <div ref={ctaRef} data-report-cta data-full-width className="lg:order-3">
-            {cta()}
+            <ReportarAhora channel={channel} />
             {channel.reportUrlPending && (
               <p id={HINT_ID} className="mt-2 text-xs text-ink-subtle">
                 {channel.ctaPendingHint}
@@ -131,33 +101,86 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
         </div>
       </section>
 
-      <DetailSheet
-        open={qrOpen}
-        onClose={() => setQrOpen(false)}
-        variant={wide ? 'dialog' : 'drawer'}
-        title={channel.qrModalTitle}
-        description={`${channel.credentialTitle} · ${organization}`}
-        closeLabel={channel.close}
-        contentClassName={
-          wide
-            ? 'bg-surface sm:max-w-xl'
-            : 'data-[vaul-drawer-direction=bottom]:h-[94dvh] data-[vaul-drawer-direction=bottom]:max-h-[94dvh]'
-        }
-        // Un solo cierre, como en los demás modales del portal: la X de la cabecera (más Esc, gesto y fondo).
-        footer={<div className="flex justify-center lg:justify-end">{download}</div>}
-      >
-        <div data-qr-modal className="flex min-h-full flex-col items-center justify-center gap-3 py-2">
-          {/* Zona de silencio: fondo blanco puro y margen amplio, sin bordes ni sombras que invadan el código. */}
-          <div className="bg-surface p-4">
-            <QrPicture channel={channel} loading="eager" className="block size-[min(80vw,60vh)]" />
-          </div>
-          <p className="text-center text-xs text-ink-subtle">{channel.qrBrightnessHint}</p>
-        </div>
-      </DetailSheet>
+      <QrModal channel={channel} organization={organization} open={qrOpen} wide={wide} download={download} onClose={() => setQrOpen(false)} />
 
       {/* Móvil: barra fija con la acción cuando el botón de la tarjeta queda fuera de la vista. */}
-      <StickyReportBar show={showBar}>{cta()}</StickyReportBar>
+      <StickyReportBar show={showBar}><ReportarAhora channel={channel} /></StickyReportBar>
     </>
+  );
+}
+
+/** "Reportar ahora": abre el formulario oficial (deshabilitado con su aviso si el enlace está pendiente). */
+function ReportarAhora({ channel }: { readonly channel: UnsafeReportChannel }) {
+  return channel.reportUrlPending ? (
+    <Button variant="danger" size="md" icon="alert" disabled aria-describedby={HINT_ID} fullWidth>
+      {channel.ctaLabel}
+    </Button>
+  ) : (
+    <Button
+      href={channel.reportUrl}
+      external
+      variant="danger"
+      size="md"
+      icon="arrow-up-right"
+      iconPosition="end"
+      fullWidth
+    >
+      {channel.ctaLabel}
+    </Button>
+  );
+}
+
+/** Descarga del QR oficial. */
+function DescargarQr({ channel }: { readonly channel: UnsafeReportChannel }) {
+  return (
+    <Button
+      href={channel.qrImageSrc}
+      download={channel.qrDownloadFileName}
+      variant="ghost"
+      size="sm"
+      icon="download"
+      className="text-ink-secondary"
+    >
+      {channel.downloadQrLabel}
+    </Button>
+  );
+}
+
+interface QrModalProps {
+  readonly channel: UnsafeReportChannel;
+  readonly organization: string;
+  readonly open: boolean;
+  readonly wide: boolean;
+  readonly download: ReactNode;
+  readonly onClose: () => void;
+}
+
+/** El QR ampliado para que otra persona lo escanee: diálogo en escritorio, hoja casi a pantalla completa en móvil. */
+function QrModal({ channel, organization, open, wide, download, onClose }: QrModalProps) {
+  return (
+    <DetailSheet
+      open={open}
+      onClose={onClose}
+      variant={wide ? 'dialog' : 'drawer'}
+      title={channel.qrModalTitle}
+      description={`${channel.credentialTitle} · ${organization}`}
+      closeLabel={channel.close}
+      contentClassName={
+        wide
+          ? 'bg-surface sm:max-w-xl'
+          : 'data-[vaul-drawer-direction=bottom]:h-[94dvh] data-[vaul-drawer-direction=bottom]:max-h-[94dvh]'
+      }
+      // Un solo cierre, como en los demás modales del portal: la X de la cabecera (más Esc, gesto y fondo).
+      footer={<div className="flex justify-center lg:justify-end">{download}</div>}
+    >
+      <div data-qr-modal className="flex min-h-full flex-col items-center justify-center gap-3 py-2">
+        {/* Zona de silencio: fondo blanco puro y margen amplio, sin bordes ni sombras que invadan el código. */}
+        <div className="bg-surface p-4">
+          <QrPicture channel={channel} loading="eager" className="block size-[min(80vw,60vh)]" />
+        </div>
+        <p className="text-center text-xs text-ink-subtle">{channel.qrBrightnessHint}</p>
+      </div>
+    </DetailSheet>
   );
 }
 

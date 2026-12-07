@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { CertificadoAdmin, TrabajadorBasico } from '@volador/shared';
 import { API_ADMIN } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
@@ -68,6 +68,59 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
       <h2 id={`${id}-titulo`} className="text-sm font-semibold text-ink">
         {t.acciones.title}
       </h2>
+      <BotonesAcciones t={t} certificado={certificado} puedeReiniciar={puedeReiniciar} onAbrir={abrir} />
+
+      <DialogoEditar abierto={modal === 'editar'} trabajador={trabajador} texts={texts} networkError={networkError} onCerrar={() => setModal(null)} />
+
+      <Dialog open={modal === 'reiniciar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
+        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-ink">{t.reiniciarDialog.title}</DialogTitle>
+            <DialogDescription className="text-ink-secondary">{t.reiniciarDialog.message}</DialogDescription>
+          </DialogHeader>
+          {errorEl}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModal(null)} disabled={enviando}>
+              {t.reiniciarDialog.cancel}
+            </Button>
+            <Button icon="refresh" onClick={() => void reiniciar()} disabled={enviando} aria-disabled={enviando}>
+              {t.reiniciarDialog.confirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <DialogoRevocar
+        abierto={modal === 'revocar'}
+        t={t.revocarDialog}
+        motivo={motivo}
+        enviando={enviando}
+        error={errorEl}
+        onMotivo={(m) => {
+          setMotivo(m);
+          setError(null);
+        }}
+        onCerrar={() => setModal(null)}
+        onConfirmar={() => void revocar()}
+      />
+    </section>
+  );
+}
+
+type TextosDetalle = TrabajadorAccionesProps['texts']['detalle'];
+
+interface BotonesAccionesProps {
+  readonly t: TextosDetalle;
+  readonly certificado: CertificadoAdmin | null;
+  readonly puedeReiniciar: boolean;
+  readonly onAbrir: (modal: Modal) => void;
+}
+
+/** Editar y reiniciar; con certificado, ver / descargar el PDF y revocarlo (si no está revocado). */
+function BotonesAcciones({ t, certificado, puedeReiniciar, onAbrir }: BotonesAccionesProps) {
+  const abrir = onAbrir;
+  return (
+    <>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" icon="pencil" onClick={() => abrir('editar')}>
           {t.acciones.editar}
@@ -94,80 +147,89 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
           )}
         </div>
       )}
+    </>
+  );
+}
 
-      <Dialog open={modal === 'editar'} onOpenChange={(o) => !o && setModal(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{t.editarDialog.title}</DialogTitle>
-            <DialogDescription className="sr-only">{trabajador.nombre}</DialogDescription>
-          </DialogHeader>
-          <TrabajadorForm
-            inicial={trabajador}
-            texts={texts.form}
-            tipos={texts.tipos}
-            networkError={networkError}
-            onCancel={() => setModal(null)}
-            onSaved={() => window.location.reload()}
+interface DialogoRevocarProps {
+  readonly abierto: boolean;
+  readonly t: TextosDetalle['revocarDialog'];
+  readonly motivo: string;
+  readonly enviando: boolean;
+  readonly error: ReactNode;
+  readonly onMotivo: (motivo: string) => void;
+  readonly onCerrar: () => void;
+  readonly onConfirmar: () => void;
+}
+
+/** Confirmación de la revocación con el motivo (obligatorio, mínimo 5 caracteres). */
+function DialogoRevocar({ abierto, t, motivo, enviando, error, onMotivo, onCerrar, onConfirmar }: DialogoRevocarProps) {
+  const id = useId();
+  return (
+    <Dialog open={abierto} onOpenChange={(o) => !o && !enviando && onCerrar()}>
+      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-ink">{t.title}</DialogTitle>
+          <DialogDescription className="text-ink-secondary">{t.message}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-motivo`} className="text-sm font-medium text-ink">
+            {t.motivoLabel}
+          </label>
+          <textarea
+            id={`${id}-motivo`}
+            rows={3}
+            maxLength={500}
+            value={motivo}
+            onChange={(e) => onMotivo(e.target.value)}
+            aria-describedby={`${id}-motivo-hint`}
+            aria-required
+            className={cn(fieldControl, 'py-2')}
           />
-        </DialogContent>
-      </Dialog>
+          <p id={`${id}-motivo-hint`} className="text-xs text-ink-subtle">
+            {t.motivoHint}
+          </p>
+        </div>
+        {error}
+        <DialogFooter>
+          <Button variant="outline" onClick={onCerrar} disabled={enviando}>
+            {t.cancel}
+          </Button>
+          <Button variant="danger" icon="ban" onClick={onConfirmar} disabled={enviando} aria-disabled={enviando}>
+            {t.confirm}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-      <Dialog open={modal === 'reiniciar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{t.reiniciarDialog.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{t.reiniciarDialog.message}</DialogDescription>
-          </DialogHeader>
-          {errorEl}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setModal(null)} disabled={enviando}>
-              {t.reiniciarDialog.cancel}
-            </Button>
-            <Button icon="refresh" onClick={() => void reiniciar()} disabled={enviando} aria-disabled={enviando}>
-              {t.reiniciarDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+interface DialogoEditarProps {
+  readonly abierto: boolean;
+  readonly trabajador: TrabajadorBasico;
+  readonly texts: TrabajadorAccionesProps['texts'];
+  readonly networkError: string;
+  readonly onCerrar: () => void;
+}
 
-      <Dialog open={modal === 'revocar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{t.revocarDialog.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{t.revocarDialog.message}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-motivo`} className="text-sm font-medium text-ink">
-              {t.revocarDialog.motivoLabel}
-            </label>
-            <textarea
-              id={`${id}-motivo`}
-              rows={3}
-              maxLength={500}
-              value={motivo}
-              onChange={(e) => {
-                setMotivo(e.target.value);
-                setError(null);
-              }}
-              aria-describedby={`${id}-motivo-hint`}
-              aria-required
-              className={cn(fieldControl, 'py-2')}
-            />
-            <p id={`${id}-motivo-hint`} className="text-xs text-ink-subtle">
-              {t.revocarDialog.motivoHint}
-            </p>
-          </div>
-          {errorEl}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setModal(null)} disabled={enviando}>
-              {t.revocarDialog.cancel}
-            </Button>
-            <Button variant="danger" icon="ban" onClick={() => void revocar()} disabled={enviando} aria-disabled={enviando}>
-              {t.revocarDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </section>
+/** Edición de los datos del trabajador (al guardar se recarga la página). */
+function DialogoEditar({ abierto, trabajador, texts, networkError, onCerrar }: DialogoEditarProps) {
+  return (
+    <Dialog open={abierto} onOpenChange={(o) => !o && onCerrar()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-ink">{texts.detalle.editarDialog.title}</DialogTitle>
+          <DialogDescription className="sr-only">{trabajador.nombre}</DialogDescription>
+        </DialogHeader>
+        <TrabajadorForm
+          inicial={trabajador}
+          texts={texts.form}
+          tipos={texts.tipos}
+          networkError={networkError}
+          onCancel={onCerrar}
+          onSaved={() => window.location.reload()}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -75,64 +75,88 @@ export function TrainingCard({ resource, library, onView }: TrainingCardProps) {
       </div>
 
       <div className="mt-auto hidden items-center gap-2 md:flex">
-        {resource.isPlaceholder ? (
-          <Button variant="outline" disabled>
-            {labels.comingSoon}
-          </Button>
-        ) : canEmbed ? (
-          <>
-            <Button icon={resource.kind === 'video' ? 'play' : 'presentation'} aria-haspopup="dialog" onClick={() => onView(resource)}>
-              {viewLabel}
-            </Button>
-            <Button href={resource.externalUrl} external variant="outline" icon="external" className="px-0 desk:w-9" title={labels.openExternal}>
-              <span className="sr-only">{labels.openExternal}</span>
-            </Button>
-          </>
-        ) : (
-          <Button href={resource.externalUrl} external icon="external" iconPosition="end">
-            {labels.openExternal}
-          </Button>
-        )}
+        <AccionesEscritorio resource={resource} labels={labels} canEmbed={canEmbed} viewLabel={viewLabel} onView={onView} />
       </div>
 
       {/* Móvil: toda la fila abre el visor; el icono de la derecha abre en pestaña nueva. */}
-      {resource.isPlaceholder ? (
-        <button type="button" disabled aria-label={labels.comingSoon} className="absolute inset-0 cursor-not-allowed md:hidden" />
-      ) : (
-        <>
-          {canEmbed ? (
-            <button
-              type="button"
-              aria-label={viewLabel}
-              aria-describedby={titleId}
-              aria-haspopup="dialog"
-              onClick={() => onView(resource)}
-              className={cn('absolute inset-0 cursor-pointer rounded-xl md:hidden', focusRing)}
-            />
-          ) : (
-            // Sin visor: la fila es un enlace real (funciona sin JS y se puede abrir con el menú del navegador).
-            <a
-              href={resource.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={labels.openExternal}
-              aria-describedby={titleId}
-              className={cn('absolute inset-0 rounded-xl md:hidden', focusRing)}
-            />
-          )}
-          {canEmbed && (
-            <a
-              href={resource.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={labels.openExternal}
-              className={cn('relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink md:hidden', focusRing)}
-            >
-              <Icon name="external" label={labels.openExternal} />
-            </a>
-          )}
-        </>
-      )}
+      <AccionesMovil resource={resource} labels={labels} canEmbed={canEmbed} viewLabel={viewLabel} titleId={titleId} onView={onView} />
     </li>
+  );
+}
+
+interface AccionesProps {
+  readonly resource: TrainingResource;
+  readonly labels: TrainingLibrary['labels'];
+  readonly canEmbed: boolean;
+  readonly viewLabel: string;
+  readonly onView: (resource: TrainingResource) => void;
+}
+
+/** Desde 768px: "Próximamente", ver en el visor + abrir afuera, o solo abrir afuera. */
+function AccionesEscritorio({ resource, labels, canEmbed, viewLabel, onView }: AccionesProps) {
+  if (resource.isPlaceholder) {
+    return (
+      <Button variant="outline" disabled>
+        {labels.comingSoon}
+      </Button>
+    );
+  }
+  if (!canEmbed) {
+    return (
+      <Button href={resource.externalUrl} external icon="external" iconPosition="end">
+        {labels.openExternal}
+      </Button>
+    );
+  }
+  return (
+    <>
+      <Button icon={resource.kind === 'video' ? 'play' : 'presentation'} aria-haspopup="dialog" onClick={() => onView(resource)}>
+        {viewLabel}
+      </Button>
+      <Button href={resource.externalUrl} external variant="outline" icon="external" className="px-0 desk:w-9" title={labels.openExternal}>
+        <span className="sr-only">{labels.openExternal}</span>
+      </Button>
+    </>
+  );
+}
+
+/** Móvil: la fila entera es el botón del visor (o un enlace real si no hay visor); el icono abre en pestaña nueva. */
+function AccionesMovil({ resource, labels, canEmbed, viewLabel, titleId, onView }: AccionesProps & { readonly titleId: string }) {
+  if (resource.isPlaceholder) {
+    return <button type="button" disabled aria-label={labels.comingSoon} className="absolute inset-0 cursor-not-allowed md:hidden" />;
+  }
+  if (!canEmbed) {
+    // Sin visor: la fila es un enlace real (funciona sin JS y se puede abrir con el menú del navegador).
+    return (
+      <a
+        href={resource.externalUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={labels.openExternal}
+        aria-describedby={titleId}
+        className={cn('absolute inset-0 rounded-xl md:hidden', focusRing)}
+      />
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={viewLabel}
+        aria-describedby={titleId}
+        aria-haspopup="dialog"
+        onClick={() => onView(resource)}
+        className={cn('absolute inset-0 cursor-pointer rounded-xl md:hidden', focusRing)}
+      />
+      <a
+        href={resource.externalUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={labels.openExternal}
+        className={cn('relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink md:hidden', focusRing)}
+      >
+        <Icon name="external" label={labels.openExternal} />
+      </a>
+    </>
   );
 }
