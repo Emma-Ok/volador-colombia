@@ -117,7 +117,8 @@ export interface FormatosServiceDeps {
 
 const bytesSeguros = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
-export function createFormatosService(deps: FormatosServiceDeps): FormatosService {
+/** Dependencias y ayudantes compartidos por los casos de uso de FormatosService. */
+function contextoFormatos(deps: FormatosServiceDeps) {
   const { formatos, trabajadores, empresas, programa, notificador, claveHmac, ahora } = deps;
   const aleatorios = deps.bytesAleatorios ?? bytesSeguros;
 
@@ -165,103 +166,119 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
     };
   }
 
+  return { deps, formatos, trabajadores, empresas, programa, notificador, claveHmac, ahora, aleatorios, contexto, aPublico };
+}
+
+type ContextoFormatos = ReturnType<typeof contextoFormatos>;
+
+async function obtener(ctx: ContextoFormatos, ...[sesion, actividadId]: Parameters<FormatosService['obtener']>): ReturnType<FormatosService['obtener']> {
+  const { contexto, aPublico } = ctx;
+  const { formato, prellenado, respuesta } = await contexto(sesion, actividadId);
+  return aPublico(actividadId, formato, prellenado, respuesta);
+}
+
+async function vistaPrevia(ctx: ContextoFormatos, ...[sesion, actividadId, payload]: Parameters<FormatosService['vistaPrevia']>): ReturnType<FormatosService['vistaPrevia']> {
+  const { contexto } = ctx;
+  const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
+  if (respuesta) throw errores.formatoEnviado();
+  const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
+  const contenido = await generarPdfFormato({
+    formato,
+    datos,
+    firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
+    empresa: perfil.empresa,
+    firma: payload.firma && formato.esquema.firma ? decodificarFirma(payload.firma) : null,
+    envio: null,
+  });
+  return { contenido, nombreArchivo: `vista-previa-${nombreArchivoFormato(formato.codigo, perfil.cedula)}` };
+}
+
+async function enviar(ctx: ContextoFormatos, ...[sesion, actividadId, payload, origen]: Parameters<FormatosService['enviar']>): ReturnType<FormatosService['enviar']> {
+  const { formatos, programa, notificador, claveHmac, ahora, aleatorios, contexto } = ctx;
+  const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
+  // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
+  if (respuesta) throw errores.formatoEnviado();
+  const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
+  // Sin firma en el esquema (la encuesta), lo que llegue se ignora; con ella, es obligatoria.
+  let firma: Uint8Array | null = null;
+  if (formato.esquema.firma) {
+    if (!payload.firma) throw errores.firmaInvalida();
+    firma = decodificarFirma(payload.firma);
+  }
+  const enviadoAt = ahora().toISOString();
+
+  const huella = await huellaEnvio({ codigo: formato.codigo, version: formato.version, cedula: perfil.cedula, enviadoAt, datos, firma });
+  const pdf = await generarPdfFormato({
+    formato,
+    datos,
+    firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
+    empresa: perfil.empresa,
+    firma,
+    envio: { enviadoAt, ipEnmascarada: enmascararIp(origen.ip), huella },
+  });
+  const hash = await sha256Bytes(pdf);
+
+  // Paths únicos por envío (el bucket no sobrescribe): <empresa>/<trabajador>/<código>-<aleatorio>.
+  const sufijo = Array.from(aleatorios(12), (b) => b.toString(16).padStart(2, '0')).join('');
+  const base = `${sesion.empresaId}/${sesion.trabajadorId}/${formato.codigo}-${sufijo}`;
+  if (firma) await formatos.subirArchivo(`${base}.png`, firma, 'image/png');
+  await formatos.subirArchivo(`${base}.pdf`, pdf, 'application/pdf');
+
+  const creada = await formatos.crearRespuesta({
+    trabajadorId: sesion.trabajadorId,
+    formatoId: formato.id,
+    programaId,
+    datos,
+    firmaPath: firma ? `${base}.png` : null,
+    pdfPath: `${base}.pdf`,
+    enviadoAt,
+    ipHash: await hmacSha256Hex(claveHmac, `ip:${origen.ip}`),
+    userAgent: origen.userAgent ? origen.userAgent.slice(0, 500) : null,
+    hashSha256: hash,
+  });
+  // Dos envíos a la vez: gana el primero (unique); los archivos del segundo quedan huérfanos y sin uso.
+  if (creada === 'duplicada') throw errores.formatoEnviado();
+
+  const laboral = perfilDiligenciado(formato.esquema, datos);
+  if (Object.keys(laboral).length > 0) await formatos.completarPerfilLaboral(sesion.trabajadorId, laboral);
+
+  const certificadoCodigo = await programa.sincronizar(sesion);
+  try {
+    await notificador.formatoEnviado({
+      empresaId: sesion.empresaId,
+      codigo: formato.codigo,
+      titulo: formato.titulo,
+      trabajador: perfil.nombre,
+      enviadoAt,
+      hash,
+    });
+  } catch (error) {
+    console.error('[correo] aviso de formato enviado falló', error);
+  }
+  return { enviadoAt, hash, certificadoCodigo };
+}
+
+async function pdf(ctx: ContextoFormatos, ...[sesion, actividadId]: Parameters<FormatosService['pdf']>): ReturnType<FormatosService['pdf']> {
+  const { formatos, trabajadores, programa } = ctx;
+  const { formatoId } = await programa.formatoDisponible(sesion, actividadId);
+  const [formato, respuesta, trabajador] = await Promise.all([
+    formatos.findFormato(formatoId, sesion.empresaId),
+    formatos.findRespuesta(sesion.trabajadorId, formatoId),
+    trabajadores.findParaCertificado(sesion.trabajadorId),
+  ]);
+  if (!formato || !trabajador) throw errores.actividadNoEncontrada();
+  if (!respuesta) throw errores.formatoNoEnviado();
+  const contenido = await formatos.descargarArchivo(respuesta.pdfPath);
+  if (!contenido) throw errores.formatoNoEnviado();
+  return { contenido, nombreArchivo: nombreArchivoFormato(formato.codigo, trabajador.cedula) };
+}
+
+export function createFormatosService(deps: FormatosServiceDeps): FormatosService {
+  const ctx = contextoFormatos(deps);
   return {
-    async obtener(sesion, actividadId) {
-      const { formato, prellenado, respuesta } = await contexto(sesion, actividadId);
-      return aPublico(actividadId, formato, prellenado, respuesta);
-    },
-
-    async vistaPrevia(sesion, actividadId, payload) {
-      const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
-      if (respuesta) throw errores.formatoEnviado();
-      const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
-      const contenido = await generarPdfFormato({
-        formato,
-        datos,
-        firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
-        empresa: perfil.empresa,
-        firma: payload.firma && formato.esquema.firma ? decodificarFirma(payload.firma) : null,
-        envio: null,
-      });
-      return { contenido, nombreArchivo: `vista-previa-${nombreArchivoFormato(formato.codigo, perfil.cedula)}` };
-    },
-
-    async enviar(sesion, actividadId, payload, origen) {
-      const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
-      // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
-      if (respuesta) throw errores.formatoEnviado();
-      const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
-      // Sin firma en el esquema (la encuesta), lo que llegue se ignora; con ella, es obligatoria.
-      let firma: Uint8Array | null = null;
-      if (formato.esquema.firma) {
-        if (!payload.firma) throw errores.firmaInvalida();
-        firma = decodificarFirma(payload.firma);
-      }
-      const enviadoAt = ahora().toISOString();
-
-      const huella = await huellaEnvio({ codigo: formato.codigo, version: formato.version, cedula: perfil.cedula, enviadoAt, datos, firma });
-      const pdf = await generarPdfFormato({
-        formato,
-        datos,
-        firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
-        empresa: perfil.empresa,
-        firma,
-        envio: { enviadoAt, ipEnmascarada: enmascararIp(origen.ip), huella },
-      });
-      const hash = await sha256Bytes(pdf);
-
-      // Paths únicos por envío (el bucket no sobrescribe): <empresa>/<trabajador>/<código>-<aleatorio>.
-      const sufijo = Array.from(aleatorios(12), (b) => b.toString(16).padStart(2, '0')).join('');
-      const base = `${sesion.empresaId}/${sesion.trabajadorId}/${formato.codigo}-${sufijo}`;
-      if (firma) await formatos.subirArchivo(`${base}.png`, firma, 'image/png');
-      await formatos.subirArchivo(`${base}.pdf`, pdf, 'application/pdf');
-
-      const creada = await formatos.crearRespuesta({
-        trabajadorId: sesion.trabajadorId,
-        formatoId: formato.id,
-        programaId,
-        datos,
-        firmaPath: firma ? `${base}.png` : null,
-        pdfPath: `${base}.pdf`,
-        enviadoAt,
-        ipHash: await hmacSha256Hex(claveHmac, `ip:${origen.ip}`),
-        userAgent: origen.userAgent ? origen.userAgent.slice(0, 500) : null,
-        hashSha256: hash,
-      });
-      // Dos envíos a la vez: gana el primero (unique); los archivos del segundo quedan huérfanos y sin uso.
-      if (creada === 'duplicada') throw errores.formatoEnviado();
-
-      const laboral = perfilDiligenciado(formato.esquema, datos);
-      if (Object.keys(laboral).length > 0) await formatos.completarPerfilLaboral(sesion.trabajadorId, laboral);
-
-      const certificadoCodigo = await programa.sincronizar(sesion);
-      try {
-        await notificador.formatoEnviado({
-          empresaId: sesion.empresaId,
-          codigo: formato.codigo,
-          titulo: formato.titulo,
-          trabajador: perfil.nombre,
-          enviadoAt,
-          hash,
-        });
-      } catch (error) {
-        console.error('[correo] aviso de formato enviado falló', error);
-      }
-      return { enviadoAt, hash, certificadoCodigo };
-    },
-
-    async pdf(sesion, actividadId) {
-      const { formatoId } = await programa.formatoDisponible(sesion, actividadId);
-      const [formato, respuesta, trabajador] = await Promise.all([
-        formatos.findFormato(formatoId, sesion.empresaId),
-        formatos.findRespuesta(sesion.trabajadorId, formatoId),
-        trabajadores.findParaCertificado(sesion.trabajadorId),
-      ]);
-      if (!formato || !trabajador) throw errores.actividadNoEncontrada();
-      if (!respuesta) throw errores.formatoNoEnviado();
-      const contenido = await formatos.descargarArchivo(respuesta.pdfPath);
-      if (!contenido) throw errores.formatoNoEnviado();
-      return { contenido, nombreArchivo: nombreArchivoFormato(formato.codigo, trabajador.cedula) };
-    },
+    obtener: (...args) => obtener(ctx, ...args),
+    vistaPrevia: (...args) => vistaPrevia(ctx, ...args),
+    enviar: (...args) => enviar(ctx, ...args),
+    pdf: (...args) => pdf(ctx, ...args),
   };
 }

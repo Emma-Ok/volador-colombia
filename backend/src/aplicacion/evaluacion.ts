@@ -40,7 +40,8 @@ export interface EvaluacionService {
   enviarRespuestas(sesion: SesionTrabajador, intentoId: string, payload: EnviarRespuestasPayload): Promise<ResultadoIntento>;
 }
 
-export function createEvaluacionService(deps: EvaluacionServiceDeps): EvaluacionService {
+/** Dependencias y ayudantes compartidos por los casos de uso de EvaluacionService. */
+function contextoEvaluacion(deps: EvaluacionServiceDeps) {
   const { cursos, progreso, evaluacion, programa, ahora, aleatorio } = deps;
 
   async function cursoDe(sesion: SesionTrabajador, cursoId: string): Promise<Curso> {
@@ -97,111 +98,123 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
     return final === publicada.id ? publicada : versionPorId(final);
   }
 
+  return { deps, cursos, progreso, evaluacion, programa, ahora, aleatorio, cursoDe, videoCompletado, preguntasDelIntento, aIntentoActivo, versionPorId, versionDelTrabajador };
+}
+
+type ContextoEvaluacion = ReturnType<typeof contextoEvaluacion>;
+
+async function iniciarIntento(ctx: ContextoEvaluacion, ...[sesion, cursoId]: Parameters<EvaluacionService['iniciarIntento']>): ReturnType<EvaluacionService['iniciarIntento']> {
+  const { evaluacion, programa, aleatorio, cursoDe, videoCompletado, aIntentoActivo, versionPorId, versionDelTrabajador } = ctx;
+  const curso = await cursoDe(sesion, cursoId);
+  if (!(await videoCompletado(sesion.trabajadorId, curso.id))) throw errores.videoPendiente();
+  await programa.verificarDisponible(sesion, 'evaluacion', curso.id);
+
+  const intentos = await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id);
+  const resumen = resumir(intentos);
+  if (resumen.aprobado) throw errores.evaluacionAprobada();
+  // Un intento abierto sigue con su versión (las mismas preguntas).
+  if (resumen.abierto) {
+    return aIntentoActivo(resumen.abierto, resumen.finalizados + 1, await versionPorId(resumen.abierto.versionId));
+  }
+  const version = await versionDelTrabajador(sesion.trabajadorId, curso.id);
+  if (resumen.finalizados >= version.maxIntentos) throw errores.intentosAgotados();
+
+  const disponibles = (await evaluacion.listPreguntasActivas(version.id)).filter(preguntaValida);
+  // Orden fijo (SST-FOR-093): las primeras en su `orden`; si no, al azar.
+  const elegidas = (version.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, version.preguntasPorIntento);
+  const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p, version.modoNota), 0);
+  if (disponibles.length < version.preguntasPorIntento || calificables < version.notaMinima) {
+    // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
+    console.error(
+      `[evaluacion] curso ${curso.id} v${version.version}: ${disponibles.length} preguntas válidas (${calificables} calificables), se necesitan ${version.preguntasPorIntento} y nota mínima ${version.notaMinima}`,
+    );
+    throw errores.evaluacionNoDisponible();
+  }
+  const creado = await evaluacion.crearIntento({
+    trabajadorId: sesion.trabajadorId,
+    cursoId: curso.id,
+    versionId: version.id,
+    preguntasIds: elegidas.map((p) => p.id),
+  });
+  if (creado) return aIntentoActivo(creado, resumen.finalizados + 1, version);
+
+  // Otro clic lo abrió a la vez: se retoma ese.
+  const abierto = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).abierto;
+  if (!abierto) throw new AppError(409, 'intento_concurrente', 'Hubo otra solicitud al mismo tiempo. Reintenta.');
+  return aIntentoActivo(abierto, resumen.finalizados + 1, await versionPorId(abierto.versionId));
+}
+
+async function enviarRespuestas(ctx: ContextoEvaluacion, ...[sesion, intentoId, payload]: Parameters<EvaluacionService['enviarRespuestas']>): ReturnType<EvaluacionService['enviarRespuestas']> {
+  const { progreso, evaluacion, programa, ahora, cursoDe, preguntasDelIntento, versionPorId } = ctx;
+  if (payload.intentoId !== intentoId) throw errores.respuestasInvalidas();
+  const intento = await evaluacion.findIntento(intentoId);
+  if (!intento) throw errores.intentoNoEncontrado();
+  if (intento.trabajadorId !== sesion.trabajadorId) throw errores.intentoAjeno();
+  if (intento.finalizadoAt !== null || intento.archivado) throw errores.intentoCerrado();
+  const curso = await cursoDe(sesion, intento.cursoId);
+  // Se califica con la versión del intento (aunque después se haya publicado otra).
+  const version = await versionPorId(intento.versionId);
+
+  const preguntas = await preguntasDelIntento(intento);
+  const respuestas = validarRespuestas(intento.preguntasIds, preguntas, payload.respuestas);
+  if (!respuestas) throw errores.respuestasInvalidas();
+
+  const calificadas = calificarRespuestas(preguntas, respuestas);
+  const { puntaje, total } = puntuar(preguntas, calificadas, version.modoNota);
+  const aprobado = puntaje >= version.notaMinima;
+  const cerrado = await evaluacion.cerrarIntento(intento.id, {
+    respuestas: calificadas,
+    puntaje,
+    total,
+    aprobado,
+    finalizadoAt: ahora().toISOString(),
+  });
+  if (!cerrado) throw errores.intentoCerrado();
+
+  const finalizados = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).finalizados;
+  const base = {
+    aprobado,
+    puntaje,
+    total,
+    notaMinima: version.notaMinima,
+    nota: nota(puntaje, total),
+    desempeno: desempeno(puntaje, total),
+    pendientesRevision: calificadas.filter((r) => r.correcta === null).length,
+  };
+
+  if (aprobado) {
+    // La actividad de evaluación queda completa; el certificado sale solo si ya completó todo el programa.
+    const codigo = await programa.sincronizar(sesion);
+    return {
+      ...base,
+      intentosRestantes: Math.max(0, version.maxIntentos - finalizados),
+      certificadoCodigo: codigo,
+      debeReverVideo: false,
+    };
+  }
+
+  if (finalizados >= version.maxIntentos) {
+    // Agotó los intentos: vuelve a ver el video y tendrá intentos nuevos (los anteriores quedan archivados).
+    await progreso.reiniciar(sesion.trabajadorId, curso.id, ahora().toISOString());
+    await evaluacion.archivarIntentos(sesion.trabajadorId, curso.id);
+    // La actividad del video vuelve a pendiente (y su registro de asistencia con ella).
+    await programa.sincronizar(sesion);
+    return { ...base, intentosRestantes: 0, certificadoCodigo: null, debeReverVideo: true };
+  }
+
   return {
-    async iniciarIntento(sesion, cursoId) {
-      const curso = await cursoDe(sesion, cursoId);
-      if (!(await videoCompletado(sesion.trabajadorId, curso.id))) throw errores.videoPendiente();
-      await programa.verificarDisponible(sesion, 'evaluacion', curso.id);
+    ...base,
+    intentosRestantes: version.maxIntentos - finalizados,
+    certificadoCodigo: null,
+    debeReverVideo: false,
+  };
+}
 
-      const intentos = await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id);
-      const resumen = resumir(intentos);
-      if (resumen.aprobado) throw errores.evaluacionAprobada();
-      // Un intento abierto sigue con su versión (las mismas preguntas).
-      if (resumen.abierto) {
-        return aIntentoActivo(resumen.abierto, resumen.finalizados + 1, await versionPorId(resumen.abierto.versionId));
-      }
-      const version = await versionDelTrabajador(sesion.trabajadorId, curso.id);
-      if (resumen.finalizados >= version.maxIntentos) throw errores.intentosAgotados();
-
-      const disponibles = (await evaluacion.listPreguntasActivas(version.id)).filter(preguntaValida);
-      // Orden fijo (SST-FOR-093): las primeras en su `orden`; si no, al azar.
-      const elegidas = (version.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, version.preguntasPorIntento);
-      const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p, version.modoNota), 0);
-      if (disponibles.length < version.preguntasPorIntento || calificables < version.notaMinima) {
-        // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
-        console.error(
-          `[evaluacion] curso ${curso.id} v${version.version}: ${disponibles.length} preguntas válidas (${calificables} calificables), se necesitan ${version.preguntasPorIntento} y nota mínima ${version.notaMinima}`,
-        );
-        throw errores.evaluacionNoDisponible();
-      }
-      const creado = await evaluacion.crearIntento({
-        trabajadorId: sesion.trabajadorId,
-        cursoId: curso.id,
-        versionId: version.id,
-        preguntasIds: elegidas.map((p) => p.id),
-      });
-      if (creado) return aIntentoActivo(creado, resumen.finalizados + 1, version);
-
-      // Otro clic lo abrió a la vez: se retoma ese.
-      const abierto = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).abierto;
-      if (!abierto) throw new AppError(409, 'intento_concurrente', 'Hubo otra solicitud al mismo tiempo. Reintenta.');
-      return aIntentoActivo(abierto, resumen.finalizados + 1, await versionPorId(abierto.versionId));
-    },
-
-    async enviarRespuestas(sesion, intentoId, payload) {
-      if (payload.intentoId !== intentoId) throw errores.respuestasInvalidas();
-      const intento = await evaluacion.findIntento(intentoId);
-      if (!intento) throw errores.intentoNoEncontrado();
-      if (intento.trabajadorId !== sesion.trabajadorId) throw errores.intentoAjeno();
-      if (intento.finalizadoAt !== null || intento.archivado) throw errores.intentoCerrado();
-      const curso = await cursoDe(sesion, intento.cursoId);
-      // Se califica con la versión del intento (aunque después se haya publicado otra).
-      const version = await versionPorId(intento.versionId);
-
-      const preguntas = await preguntasDelIntento(intento);
-      const respuestas = validarRespuestas(intento.preguntasIds, preguntas, payload.respuestas);
-      if (!respuestas) throw errores.respuestasInvalidas();
-
-      const calificadas = calificarRespuestas(preguntas, respuestas);
-      const { puntaje, total } = puntuar(preguntas, calificadas, version.modoNota);
-      const aprobado = puntaje >= version.notaMinima;
-      const cerrado = await evaluacion.cerrarIntento(intento.id, {
-        respuestas: calificadas,
-        puntaje,
-        total,
-        aprobado,
-        finalizadoAt: ahora().toISOString(),
-      });
-      if (!cerrado) throw errores.intentoCerrado();
-
-      const finalizados = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).finalizados;
-      const base = {
-        aprobado,
-        puntaje,
-        total,
-        notaMinima: version.notaMinima,
-        nota: nota(puntaje, total),
-        desempeno: desempeno(puntaje, total),
-        pendientesRevision: calificadas.filter((r) => r.correcta === null).length,
-      };
-
-      if (aprobado) {
-        // La actividad de evaluación queda completa; el certificado sale solo si ya completó todo el programa.
-        const codigo = await programa.sincronizar(sesion);
-        return {
-          ...base,
-          intentosRestantes: Math.max(0, version.maxIntentos - finalizados),
-          certificadoCodigo: codigo,
-          debeReverVideo: false,
-        };
-      }
-
-      if (finalizados >= version.maxIntentos) {
-        // Agotó los intentos: vuelve a ver el video y tendrá intentos nuevos (los anteriores quedan archivados).
-        await progreso.reiniciar(sesion.trabajadorId, curso.id, ahora().toISOString());
-        await evaluacion.archivarIntentos(sesion.trabajadorId, curso.id);
-        // La actividad del video vuelve a pendiente (y su registro de asistencia con ella).
-        await programa.sincronizar(sesion);
-        return { ...base, intentosRestantes: 0, certificadoCodigo: null, debeReverVideo: true };
-      }
-
-      return {
-        ...base,
-        intentosRestantes: version.maxIntentos - finalizados,
-        certificadoCodigo: null,
-        debeReverVideo: false,
-      };
-    },
+export function createEvaluacionService(deps: EvaluacionServiceDeps): EvaluacionService {
+  const ctx = contextoEvaluacion(deps);
+  return {
+    iniciarIntento: (...args) => iniciarIntento(ctx, ...args),
+    enviarRespuestas: (...args) => enviarRespuestas(ctx, ...args),
   };
 }
 

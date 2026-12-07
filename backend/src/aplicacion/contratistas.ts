@@ -63,7 +63,8 @@ export interface ContratistasServiceDeps {
   readonly bytesAleatorios?: (n: number) => Uint8Array;
 }
 
-export function createContratistasService(deps: ContratistasServiceDeps): ContratistasService {
+/** Dependencias y ayudantes compartidos por los casos de uso de ContratistasService. */
+function contextoContratistas(deps: ContratistasServiceDeps) {
   const { contratistas, programa, ahora } = deps;
   const aleatorios = deps.bytesAleatorios ?? ((n: number) => crypto.getRandomValues(new Uint8Array(n)));
 
@@ -91,115 +92,147 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
     return (await contratistas.listRequisitos(trabajadorId)).find((r) => r.requisito === requisito);
   }
 
+  return { deps, contratistas, programa, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe };
+}
+
+type ContextoContratistas = ReturnType<typeof contextoContratistas>;
+
+async function documentos(ctx: ContextoContratistas, ...[sesion]: Parameters<ContratistasService['documentos']>): ReturnType<ContratistasService['documentos']> {
+  const { requisitosDelPrograma, vista } = ctx;
+  return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+}
+
+/** `true` si un archivo con esa clave ya se guardó para el mismo requisito y dosis; otro uso de la clave → 409. */
+async function yaSubido(
+  contratistas: ContratistasServiceDeps['contratistas'],
+  trabajadorId: string,
+  clave: string | null,
+  requisito: string,
+  dosis: number | null,
+): Promise<boolean> {
+  if (clave === null) return false;
+  const previo = (await contratistas.listArchivos(trabajadorId)).find((a) => a.claveIdempotencia === clave);
+  if (!previo) return false;
+  if (previo.requisito !== requisito || previo.dosis !== dosis) throw errores.claveIdempotenciaReutilizada();
+  return true;
+}
+
+/** Tipo real del archivo (por su firma), que debe ser uno permitido y coincidir con el declarado. */
+function tipoValidado(archivo: Parameters<ContratistasService['subir']>[2]): keyof typeof EXTENSION {
+  const { contenido } = archivo;
+  if (contenido.byteLength === 0) throw errores.archivoVacio();
+  if (contenido.byteLength > REGLAS_DOCUMENTOS.maxBytes) throw errores.archivoDemasiadoGrande();
+  const declarado = archivo.tipoDeclarado.split(';')[0]?.trim().toLowerCase() ?? '';
+  const real = tipoPorFirma(contenido);
+  if (!real || real !== declarado) throw errores.tipoArchivoNoPermitido();
+  return real;
+}
+
+/** Requisito tras una subida: en revisión, sin novedad, rechazo ni revisión anteriores. */
+function requisitoTrasSubir(estado: ReturnType<typeof estadoTrasSubir>, vigencia: string | null, iso: string) {
   return {
-    async documentos(sesion) {
-      return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+    estado,
+    ...(vigencia !== null ? { fechaVigencia: vigencia } : {}),
+    enviadoAt: estado === 'enviado' ? iso : null,
+    noPoseeMotivo: null,
+    novedadAt: null,
+    novedadAceptadaAt: null,
+    novedadAceptadaPor: null,
+    rechazoMotivo: null,
+    revisadoAt: null,
+    revisadoPor: null,
+  };
+}
+
+async function subir(ctx: ContextoContratistas, ...[sesion, valor, archivo, query]: Parameters<ContratistasService['subir']>): ReturnType<ContratistasService['subir']> {
+  const { contratistas, programa, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
+  const regla = await requisitoDelPrograma(sesion, valor);
+  const { requisito } = regla;
+  const { contenido, clave } = archivo;
+  // Reintento de una subida que ya se guardó (la respuesta se perdió por la señal): mismo estado, sin duplicar.
+  if (await yaSubido(contratistas, sesion.trabajadorId, clave, requisito, query.dosis ?? null)) {
+    return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+  }
+  const real = tipoValidado(archivo);
+
+  const registro = await registroDe(sesion.trabajadorId, requisito);
+  const momento = ahora();
+  // Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo.
+  if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento))) throw errores.requisitoAprobado();
+  const datos = validarSubida(regla, query, fechaBogota(momento));
+
+  const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
+  const path = `${sesion.empresaId}/${sesion.trabajadorId}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
+  await contratistas.subirArchivo(path, contenido, real);
+  const creado = await contratistas.crearArchivo({
+    trabajadorId: sesion.trabajadorId,
+    requisito,
+    dosis: datos.dosis,
+    fechaDosis: datos.fechaDosis,
+    path,
+    mime: real,
+    bytes: contenido.byteLength,
+    sha256: await sha256Bytes(contenido),
+    nombreOriginal: limpiarNombre(archivo.nombre, real),
+    claveIdempotencia: clave,
+  });
+  if (creado === 'clave_duplicada') {
+    // Dos envíos simultáneos con la misma clave: el otro ya registró el archivo y actualizó el requisito.
+    await contratistas.descartarArchivo(path);
+    return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+  }
+
+  const estado = estadoTrasSubir(regla, await contratistas.listArchivos(sesion.trabajadorId));
+  const iso = momento.toISOString();
+  // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión.
+  await contratistas.guardarRequisito(sesion.trabajadorId, requisito, requisitoTrasSubir(estado, datos.vigencia, iso), iso);
+  await programa.sincronizar(sesion);
+  return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+}
+
+async function noPosee(ctx: ContextoContratistas, ...[sesion, valor, motivo]: Parameters<ContratistasService['noPosee']>): ReturnType<ContratistasService['noPosee']> {
+  const { contratistas, programa, ahora, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
+  const regla = await requisitoDelPrograma(sesion, valor);
+  if (!regla.permiteNoPosee) throw errores.noPoseeNoPermitido();
+  const { requisito } = regla;
+  const registro = await registroDe(sesion.trabajadorId, requisito);
+  if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(ahora()))) throw errores.requisitoAprobado();
+  const iso = ahora().toISOString();
+  await contratistas.guardarRequisito(
+    sesion.trabajadorId,
+    requisito,
+    {
+      estado: 'no_posee',
+      noPoseeMotivo: motivo?.trim() ? motivo.trim() : null,
+      novedadAt: iso,
+      novedadAceptadaAt: null,
+      novedadAceptadaPor: null,
+      rechazoMotivo: null,
+      revisadoAt: null,
+      revisadoPor: null,
     },
+    iso,
+  );
+  await programa.sincronizar(sesion);
+  return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+}
 
-    async subir(sesion, valor, archivo, query) {
-      const regla = await requisitoDelPrograma(sesion, valor);
-      const { requisito } = regla;
-      const { contenido, clave } = archivo;
-      // Reintento de una subida que ya se guardó (la respuesta se perdió por la señal): mismo estado, sin duplicar.
-      if (clave !== null) {
-        const previo = (await contratistas.listArchivos(sesion.trabajadorId)).find((a) => a.claveIdempotencia === clave);
-        if (previo) {
-          if (previo.requisito !== requisito || previo.dosis !== (query.dosis ?? null)) throw errores.claveIdempotenciaReutilizada();
-          return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
-        }
-      }
-      if (contenido.byteLength === 0) throw errores.archivoVacio();
-      if (contenido.byteLength > REGLAS_DOCUMENTOS.maxBytes) throw errores.archivoDemasiadoGrande();
-      const declarado = archivo.tipoDeclarado.split(';')[0]?.trim().toLowerCase() ?? '';
-      const real = tipoPorFirma(contenido);
-      // El tipo declarado debe ser uno permitido y coincidir con el contenido real.
-      if (!real || real !== declarado) throw errores.tipoArchivoNoPermitido();
+async function archivo(ctx: ContextoContratistas, ...[sesion, archivoId]: Parameters<ContratistasService['archivo']>): ReturnType<ContratistasService['archivo']> {
+  const { contratistas } = ctx;
+  const archivo = await contratistas.findArchivo(archivoId);
+  // De otra persona responde igual que uno inexistente.
+  if (!archivo || archivo.trabajadorId !== sesion.trabajadorId) throw errores.archivoNoEncontrado();
+  const contenido = await contratistas.descargarArchivo(archivo.path);
+  if (!contenido) throw errores.archivoNoEncontrado();
+  return { contenido, tipo: archivo.mime, nombre: archivo.nombreOriginal };
+}
 
-      const registro = await registroDe(sesion.trabajadorId, requisito);
-      const momento = ahora();
-      // Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo.
-      if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento))) throw errores.requisitoAprobado();
-      const datos = validarSubida(regla, query, fechaBogota(momento));
-
-      const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
-      const path = `${sesion.empresaId}/${sesion.trabajadorId}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
-      await contratistas.subirArchivo(path, contenido, real);
-      const creado = await contratistas.crearArchivo({
-        trabajadorId: sesion.trabajadorId,
-        requisito,
-        dosis: datos.dosis,
-        fechaDosis: datos.fechaDosis,
-        path,
-        mime: real,
-        bytes: contenido.byteLength,
-        sha256: await sha256Bytes(contenido),
-        nombreOriginal: limpiarNombre(archivo.nombre, real),
-        claveIdempotencia: clave,
-      });
-      if (creado === 'clave_duplicada') {
-        // Dos envíos simultáneos con la misma clave: el otro ya registró el archivo y actualizó el requisito.
-        await contratistas.descartarArchivo(path);
-        return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
-      }
-
-      const archivos = await contratistas.listArchivos(sesion.trabajadorId);
-      const estado = estadoTrasSubir(regla, archivos);
-      const iso = momento.toISOString();
-      // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión.
-      await contratistas.guardarRequisito(
-        sesion.trabajadorId,
-        requisito,
-        {
-          estado,
-          ...(datos.vigencia !== null ? { fechaVigencia: datos.vigencia } : {}),
-          enviadoAt: estado === 'enviado' ? iso : null,
-          noPoseeMotivo: null,
-          novedadAt: null,
-          novedadAceptadaAt: null,
-          novedadAceptadaPor: null,
-          rechazoMotivo: null,
-          revisadoAt: null,
-          revisadoPor: null,
-        },
-        iso,
-      );
-      await programa.sincronizar(sesion);
-      return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
-    },
-
-    async noPosee(sesion, valor, motivo) {
-      const regla = await requisitoDelPrograma(sesion, valor);
-      if (!regla.permiteNoPosee) throw errores.noPoseeNoPermitido();
-      const { requisito } = regla;
-      const registro = await registroDe(sesion.trabajadorId, requisito);
-      if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(ahora()))) throw errores.requisitoAprobado();
-      const iso = ahora().toISOString();
-      await contratistas.guardarRequisito(
-        sesion.trabajadorId,
-        requisito,
-        {
-          estado: 'no_posee',
-          noPoseeMotivo: motivo?.trim() ? motivo.trim() : null,
-          novedadAt: iso,
-          novedadAceptadaAt: null,
-          novedadAceptadaPor: null,
-          rechazoMotivo: null,
-          revisadoAt: null,
-          revisadoPor: null,
-        },
-        iso,
-      );
-      await programa.sincronizar(sesion);
-      return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
-    },
-
-    async archivo(sesion, archivoId) {
-      const archivo = await contratistas.findArchivo(archivoId);
-      // De otra persona responde igual que uno inexistente.
-      if (!archivo || archivo.trabajadorId !== sesion.trabajadorId) throw errores.archivoNoEncontrado();
-      const contenido = await contratistas.descargarArchivo(archivo.path);
-      if (!contenido) throw errores.archivoNoEncontrado();
-      return { contenido, tipo: archivo.mime, nombre: archivo.nombreOriginal };
-    },
+export function createContratistasService(deps: ContratistasServiceDeps): ContratistasService {
+  const ctx = contextoContratistas(deps);
+  return {
+    documentos: (...args) => documentos(ctx, ...args),
+    subir: (...args) => subir(ctx, ...args),
+    noPosee: (...args) => noPosee(ctx, ...args),
+    archivo: (...args) => archivo(ctx, ...args),
   };
 }

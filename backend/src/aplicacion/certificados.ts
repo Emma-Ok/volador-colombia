@@ -6,6 +6,7 @@ import type {
   CertificadosRepository,
   DatosCertificado,
   EmpresaCertificado,
+  TrabajadorCertificado,
 } from '../puertos/certificados.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { generarPdfCertificado } from './certificadoPdf.ts';
@@ -85,7 +86,48 @@ export interface CertificadoService {
 
 const MAX_REINTENTOS_CODIGO = 5;
 
-export function createCertificadoService(deps: CertificadoServiceDeps): CertificadoService {
+/** Entrada del snapshot: la persona y la empresa leídas al emitir, más los datos de la emisión. */
+type SnapshotEntrada = Omit<EmisionCertificado, 'trabajadorId' | 'cursoId'> & {
+  readonly trabajador: TrabajadorCertificado;
+  readonly empresa: EmpresaCertificado;
+};
+
+/** Snapshot inmutable del certificado (`certificados.datos`): copia de la empresa, la persona y el programa al emitir. */
+function snapshotCertificado(
+  { trabajador, empresa, programa, intento, requierePeligros, ingreso, evaluacionVersion }: SnapshotEntrada,
+  fecha: string,
+  venceEl: string | null,
+): DatosCertificado {
+  const base: DatosCertificado = {
+    empresa: empresa.nombre,
+    nit: empresa.nit,
+    nombre: trabajador.nombre,
+    cedula: trabajador.cedula,
+    cargo: trabajador.cargo,
+    tipo: trabajador.tipo,
+    curso: tituloPrograma(programa),
+    puntaje: intento.puntaje,
+    total: intento.total,
+    fecha,
+    responsable_sst: empresa.responsableSst,
+    representante_legal: empresa.representanteLegal,
+    requiere_peligros: requierePeligros,
+    ...(programa.version !== undefined ? { programa_version: programa.version } : {}),
+    ...(evaluacionVersion !== undefined ? { evaluacion_version: evaluacionVersion } : {}),
+  };
+  return ingreso
+    ? {
+        ...base,
+        clase: 'ingreso_contratista',
+        empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
+        nit_contratista: ingreso.empresaContratista?.nit ?? null,
+        vence_el: venceEl,
+      }
+    : base;
+}
+
+/** Dependencias y ayudantes compartidos por los casos de uso de CertificadoService. */
+function contextoCertificado(deps: CertificadoServiceDeps) {
   const { empresas, trabajadores, certificados, archivos, ahora, publicSiteUrl, cargarImagen } = deps;
   const bytesAleatorios = deps.bytesAleatorios ?? bytesSeguros;
 
@@ -140,113 +182,106 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
     return { contenido, nombreArchivo: `certificado-${certificado.datos.cedula}.pdf` };
   }
 
+  return { deps, empresas, trabajadores, certificados, archivos, ahora, publicSiteUrl, cargarImagen, bytesAleatorios, empresaDeTrabajador, imagen, publicarPdf, buscarPorCodigo, deEmpresa, pdfDe };
+}
+
+type ContextoCertificado = ReturnType<typeof contextoCertificado>;
+
+async function emitir(ctx: ContextoCertificado, ...[entrada]: Parameters<CertificadoService['emitir']>): ReturnType<CertificadoService['emitir']> {
+  const { empresas, trabajadores, certificados, ahora, bytesAleatorios, publicarPdf } = ctx;
+  const { trabajadorId, programa, cursoId, intento, ingreso } = entrada;
+  const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
+  if (existente) return existente;
+
+  const trabajador = await trabajadores.findParaCertificado(trabajadorId);
+  const empresa = trabajador && (await empresas.findParaCertificado(trabajador.empresaId));
+  if (!trabajador || !empresa) throw errores.baseDeDatos();
+
+  const momento = ahora();
+  const fecha = fechaBogota(momento);
+  const venceEl = ingreso ? venceTras(fecha, ingreso.vigenciaMeses) : null;
+  const datos = snapshotCertificado({ ...entrada, trabajador, empresa }, fecha, venceEl);
+
+  for (let i = 0; i < MAX_REINTENTOS_CODIGO; i++) {
+    const resultado = await certificados.crear({
+      codigo: generarCodigoCertificado(momento, bytesAleatorios),
+      trabajadorId,
+      cursoId,
+      programaId: programa.id,
+      intentoId: intento.id,
+      emitidoAt: momento.toISOString(),
+      venceEl,
+      datos,
+    });
+    if (resultado.kind === 'codigo_repetido') continue;
+    if (resultado.kind === 'ya_existe') {
+      // Otra petición lo emitió a la vez: se devuelve ese (unique trabajador + programa).
+      const ganador = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
+      if (!ganador) throw errores.baseDeDatos();
+      return ganador;
+    }
+    try {
+      await publicarPdf(resultado.certificado, empresa);
+      return { ...resultado.certificado, pdfPath: rutaPdf(empresa.id, resultado.certificado.codigo) };
+    } catch (error) {
+      // El certificado ya está emitido (es la evidencia); el PDF se regenera al descargarlo.
+      // Sin el código en el log: identifica el certificado por su id interno.
+      console.error(`[certificado] ${resultado.certificado.id}: no se pudo publicar el PDF`, error);
+      return resultado.certificado;
+    }
+  }
+  console.error('[certificado] no se encontró un código libre');
+  throw errores.baseDeDatos();
+}
+
+async function pdfDelDueno(ctx: ContextoCertificado, ...[sesion, codigo]: Parameters<CertificadoService['pdfDelDueno']>): ReturnType<CertificadoService['pdfDelDueno']> {
+  const { buscarPorCodigo, pdfDe } = ctx;
+  const certificado = await buscarPorCodigo(codigo);
+  if (certificado.trabajadorId !== sesion.trabajadorId) throw errores.certificadoAjeno();
+  if (certificado.revocado) throw errores.certificadoRevocado();
+  return pdfDe(certificado);
+}
+
+async function verificar(ctx: ContextoCertificado, ...[codigo]: Parameters<CertificadoService['verificar']>): ReturnType<CertificadoService['verificar']> {
+  const { ahora, buscarPorCodigo } = ctx;
+  const { datos, revocado, revocadoAt, venceEl } = await buscarPorCodigo(codigo);
+  const vencido = venceEl !== null && venceEl < fechaBogota(ahora());
   return {
-    async emitir({ trabajadorId, programa, cursoId, intento, requierePeligros, ingreso, evaluacionVersion }) {
-      const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
-      if (existente) return existente;
+    codigo,
+    valido: !revocado && !vencido,
+    nombre: datos.nombre,
+    cedulaEnmascarada: enmascararCedula(datos.cedula),
+    curso: datos.curso,
+    empresa: datos.empresa,
+    fecha: datos.fecha,
+    revocadoFecha: revocado && revocadoAt ? fechaBogota(new Date(revocadoAt)) : null,
+    venceEl,
+    empresaContratista: datos.empresa_contratista ?? null,
+  };
+}
 
-      const trabajador = await trabajadores.findParaCertificado(trabajadorId);
-      const empresa = trabajador && (await empresas.findParaCertificado(trabajador.empresaId));
-      if (!trabajador || !empresa) throw errores.baseDeDatos();
+async function pdfDeEmpresa(ctx: ContextoCertificado, ...[empresaId, codigo]: Parameters<CertificadoService['pdfDeEmpresa']>): ReturnType<CertificadoService['pdfDeEmpresa']> {
+  const { deEmpresa, pdfDe } = ctx;
+  return pdfDe(await deEmpresa(empresaId, codigo));
+}
 
-      const momento = ahora();
-      const fecha = fechaBogota(momento);
-      const venceEl = ingreso ? venceTras(fecha, ingreso.vigenciaMeses) : null;
-      const base: DatosCertificado = {
-        empresa: empresa.nombre,
-        nit: empresa.nit,
-        nombre: trabajador.nombre,
-        cedula: trabajador.cedula,
-        cargo: trabajador.cargo,
-        tipo: trabajador.tipo,
-        curso: tituloPrograma(programa),
-        puntaje: intento.puntaje,
-        total: intento.total,
-        fecha,
-        responsable_sst: empresa.responsableSst,
-        representante_legal: empresa.representanteLegal,
-        requiere_peligros: requierePeligros,
-        ...(programa.version !== undefined ? { programa_version: programa.version } : {}),
-        ...(evaluacionVersion !== undefined ? { evaluacion_version: evaluacionVersion } : {}),
-      };
-      const datos: DatosCertificado = ingreso
-        ? {
-            ...base,
-            clase: 'ingreso_contratista',
-            empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
-            nit_contratista: ingreso.empresaContratista?.nit ?? null,
-            vence_el: venceEl,
-          }
-        : base;
+async function revocar(ctx: ContextoCertificado, ...[empresaId, codigo, motivo]: Parameters<CertificadoService['revocar']>): ReturnType<CertificadoService['revocar']> {
+  const { certificados, ahora, deEmpresa } = ctx;
+  const certificado = await deEmpresa(empresaId, codigo);
+  if (certificado.revocado) throw errores.certificadoYaRevocado();
+  const revocadoAt = ahora().toISOString();
+  if (!(await certificados.revocar(certificado.id, revocadoAt, motivo))) throw errores.certificadoYaRevocado();
+  return { ...certificado, revocado: true, revocadoAt, revocadoMotivo: motivo };
+}
 
-      for (let i = 0; i < MAX_REINTENTOS_CODIGO; i++) {
-        const resultado = await certificados.crear({
-          codigo: generarCodigoCertificado(momento, bytesAleatorios),
-          trabajadorId,
-          cursoId,
-          programaId: programa.id,
-          intentoId: intento.id,
-          emitidoAt: momento.toISOString(),
-          venceEl,
-          datos,
-        });
-        if (resultado.kind === 'codigo_repetido') continue;
-        if (resultado.kind === 'ya_existe') {
-          // Otra petición lo emitió a la vez: se devuelve ese (unique trabajador + programa).
-          const ganador = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
-          if (!ganador) throw errores.baseDeDatos();
-          return ganador;
-        }
-        try {
-          await publicarPdf(resultado.certificado, empresa);
-          return { ...resultado.certificado, pdfPath: rutaPdf(empresa.id, resultado.certificado.codigo) };
-        } catch (error) {
-          // El certificado ya está emitido (es la evidencia); el PDF se regenera al descargarlo.
-          // Sin el código en el log: identifica el certificado por su id interno.
-          console.error(`[certificado] ${resultado.certificado.id}: no se pudo publicar el PDF`, error);
-          return resultado.certificado;
-        }
-      }
-      console.error('[certificado] no se encontró un código libre');
-      throw errores.baseDeDatos();
-    },
-
-    async pdfDelDueno(sesion, codigo) {
-      const certificado = await buscarPorCodigo(codigo);
-      if (certificado.trabajadorId !== sesion.trabajadorId) throw errores.certificadoAjeno();
-      if (certificado.revocado) throw errores.certificadoRevocado();
-      return pdfDe(certificado);
-    },
-
-    async verificar(codigo) {
-      const { datos, revocado, revocadoAt, venceEl } = await buscarPorCodigo(codigo);
-      const vencido = venceEl !== null && venceEl < fechaBogota(ahora());
-      return {
-        codigo,
-        valido: !revocado && !vencido,
-        nombre: datos.nombre,
-        cedulaEnmascarada: enmascararCedula(datos.cedula),
-        curso: datos.curso,
-        empresa: datos.empresa,
-        fecha: datos.fecha,
-        revocadoFecha: revocado && revocadoAt ? fechaBogota(new Date(revocadoAt)) : null,
-        venceEl,
-        empresaContratista: datos.empresa_contratista ?? null,
-      };
-    },
-
-    deEmpresa,
-
-    async pdfDeEmpresa(empresaId, codigo) {
-      return pdfDe(await deEmpresa(empresaId, codigo));
-    },
-
-    async revocar(empresaId, codigo, motivo) {
-      const certificado = await deEmpresa(empresaId, codigo);
-      if (certificado.revocado) throw errores.certificadoYaRevocado();
-      const revocadoAt = ahora().toISOString();
-      if (!(await certificados.revocar(certificado.id, revocadoAt, motivo))) throw errores.certificadoYaRevocado();
-      return { ...certificado, revocado: true, revocadoAt, revocadoMotivo: motivo };
-    },
+export function createCertificadoService(deps: CertificadoServiceDeps): CertificadoService {
+  const ctx = contextoCertificado(deps);
+  return {
+    emitir: (...args) => emitir(ctx, ...args),
+    pdfDelDueno: (...args) => pdfDelDueno(ctx, ...args),
+    verificar: (...args) => verificar(ctx, ...args),
+    deEmpresa: ctx.deEmpresa,
+    pdfDeEmpresa: (...args) => pdfDeEmpresa(ctx, ...args),
+    revocar: (...args) => revocar(ctx, ...args),
   };
 }

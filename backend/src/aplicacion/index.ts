@@ -67,8 +67,10 @@ export interface ServicesConfig {
   readonly bytesAleatorios?: (n: number) => Uint8Array;
 }
 
-/** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
-export function createServices(repos: Repositories, config: ServicesConfig): Services {
+type Comunes = ReturnType<typeof serviciosComunes>;
+
+/** Servicios que usan otros (reloj, azar, correo, certificado, programa y progreso). */
+function serviciosComunes(repos: Repositories, config: ServicesConfig) {
   const ahora = config.ahora ?? (() => new Date());
   const aleatorio = config.aleatorio ?? aleatorioSeguro;
   const correo = config.correo ?? correoDeshabilitado;
@@ -94,6 +96,12 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     ahora,
   });
   const progreso = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, programa, ahora });
+  return { ahora, aleatorio, correo, certificado, programa, progreso };
+}
+
+/** Recorrido del trabajador y del contratista. */
+function serviciosDelTrabajador(repos: Repositories, config: ServicesConfig, comunes: Comunes): Pick<Services, 'auth' | 'cursos' | 'progreso' | 'evaluacion' | 'certificado' | 'peligros' | 'programa' | 'contratistas' | 'formatos'> {
+  const { ahora, aleatorio, certificado, programa, progreso } = comunes;
   return {
     auth: createAuthService({
       empresas: repos.empresas,
@@ -138,6 +146,13 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       ahora,
       ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
     }),
+  };
+}
+
+/** Panel del responsable SST y gestor de contenido. */
+function serviciosDelPanel(repos: Repositories, config: ServicesConfig, comunes: Comunes): Pick<Services, 'adminAuth' | 'admin' | 'contenidoProgramas' | 'contenido' | 'adminContratistas' | 'correo'> {
+  const { ahora, aleatorio, correo, certificado, programa } = comunes;
+  return {
     adminAuth: createAdminAuthService({
       admins: repos.admins,
       adminSesiones: repos.adminSesiones,
@@ -201,4 +216,10 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     }),
     correo,
   };
+}
+
+/** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
+export function createServices(repos: Repositories, config: ServicesConfig): Services {
+  const comunes = serviciosComunes(repos, config);
+  return { ...serviciosDelTrabajador(repos, config, comunes), ...serviciosDelPanel(repos, config, comunes) };
 }

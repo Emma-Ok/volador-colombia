@@ -82,7 +82,34 @@ export interface ProgramaService {
   consultar(persona: Persona): Promise<CalculoPrograma | null>;
 }
 
-export function createProgramaService(deps: ProgramaServiceDeps): ProgramaService {
+/** Emite el certificado del programa completo con el puntaje de su evaluación (idempotente). */
+async function emitir(
+  { evaluacion, certificado }: Pick<ProgramaServiceDeps, 'evaluacion' | 'certificado'>,
+  trabajadorId: string,
+  programa: ProgramaEmpresa,
+  actividades: readonly Actividad[],
+  fuentes: FuentesLogros,
+): Promise<Certificado | null> {
+  // El snapshot lleva el puntaje de la evaluación del programa (la primera, suelta o dentro de un módulo).
+  const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
+  const aprobado = evaluacionDelPrograma && intentoAprobado(fuentes.intentos.get(evaluacionDelPrograma.cursoId));
+  if (!evaluacionDelPrograma || !aprobado || aprobado.puntaje === null || aprobado.total === null) {
+    console.error(`[programa] ${programa.id}: completo, pero sin evaluación aprobada para el certificado`);
+    return null;
+  }
+  const versionEvaluacion = await evaluacion.findVersion(aprobado.versionId);
+  return certificado.emitir({
+    trabajadorId,
+    programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, version: programa.version },
+    evaluacionVersion: versionEvaluacion?.version ?? null,
+    cursoId: evaluacionDelPrograma.cursoId,
+    intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
+    requierePeligros: programaConPeligros(actividades),
+  });
+}
+
+/** Dependencias y ayudantes compartidos por los casos de uso de ProgramaService. */
+function contextoPrograma(deps: ProgramaServiceDeps) {
   const { programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora } = deps;
 
   async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
@@ -151,106 +178,104 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     // El certificado del trabajador sale solo al completar; el de ingreso del contratista lo genera el admin
     // después de revisar sus documentos.
     if (!emitido && programa.audiencia === 'trabajador' && programaCompleto(actividades, estados)) {
-      vigente = await emitir(trabajadorId, programa, actividades, fuentes);
+      vigente = await emitir(deps, trabajadorId, programa, actividades, fuentes);
     }
     const publico = { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, secciones: programa.secciones };
     return { programa: publico, estados, progreso: calcularProgreso(actividades, estados, vigente) };
   }
 
-  async function emitir(
-    trabajadorId: string,
-    programa: ProgramaEmpresa,
-    actividades: readonly Actividad[],
-    fuentes: FuentesLogros,
-  ): Promise<Certificado | null> {
-    // El snapshot lleva el puntaje de la evaluación del programa (la primera, suelta o dentro de un módulo).
-    const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
-    const aprobado = evaluacionDelPrograma && intentoAprobado(fuentes.intentos.get(evaluacionDelPrograma.cursoId));
-    if (!evaluacionDelPrograma || !aprobado || aprobado.puntaje === null || aprobado.total === null) {
-      console.error(`[programa] ${programa.id}: completo, pero sin evaluación aprobada para el certificado`);
-      return null;
-    }
-    const versionEvaluacion = await evaluacion.findVersion(aprobado.versionId);
-    return certificado.emitir({
-      trabajadorId,
-      programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, version: programa.version },
-      evaluacionVersion: versionEvaluacion?.version ?? null,
-      cursoId: evaluacionDelPrograma.cursoId,
-      intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
-      requierePeligros: programaConPeligros(actividades),
-    });
+  return { deps, programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora, leerFuentes, calcular, versionDe, programaDe, sincronizarPrograma };
+}
+
+type ContextoPrograma = ReturnType<typeof contextoPrograma>;
+
+async function obtener(ctx: ContextoPrograma, ...[sesion]: Parameters<ProgramaService['obtener']>): ReturnType<ProgramaService['obtener']> {
+  const { programaDe, sincronizarPrograma } = ctx;
+  return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+}
+
+async function completar(ctx: ContextoPrograma, ...[sesion, actividadId]: Parameters<ProgramaService['completar']>): ReturnType<ProgramaService['completar']> {
+  const { programas, ahora, calcular, programaDe, sincronizarPrograma } = ctx;
+  const programa = await programaDe(sesion);
+  const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+  const actividad = actividades.find((a) => a.id === actividadId);
+  // Una actividad de otro programa (u otra empresa) responde igual que una inexistente.
+  if (!actividad) throw errores.actividadNoEncontrada();
+  // Un formato digital se completa al enviarlo firmado (la descarga en blanco no cuenta).
+  if (!esManual(actividad)) throw errores.actividadAutomatica();
+  const estado = estados.find((e) => e.actividadId === actividad.id);
+  if (estado?.bloqueada) throw bloqueada(actividades, actividad);
+  if (estado?.estado !== 'completada') {
+    await programas.guardarProgreso([
+      { trabajadorId: sesion.trabajadorId, actividadId: actividad.id, estado: 'completada', completadaAt: ahora().toISOString() },
+    ]);
   }
+  return sincronizarPrograma(sesion.trabajadorId, programa);
+}
 
+async function sincronizar(ctx: ContextoPrograma, ...[persona]: Parameters<ProgramaService['sincronizar']>): ReturnType<ProgramaService['sincronizar']> {
+  const { versionDe, sincronizarPrograma } = ctx;
+  const programa = await versionDe(persona, false);
+  if (!programa) return null;
+  return (await sincronizarPrograma(persona.trabajadorId, programa)).progreso.certificado.codigo;
+}
+
+async function asegurarCurso(ctx: ContextoPrograma, ...[persona, cursoId]: Parameters<ProgramaService['asegurarCurso']>): ReturnType<ProgramaService['asegurarCurso']> {
+  const { programas, versionDe } = ctx;
+  const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
+  const [propio, ajeno] = await Promise.all([
+    versionDe(persona, true),
+    programas.findActivoDeEmpresa(persona.empresaId, otra),
+  ]);
+  if (propio && cursosDelPrograma(propio).has(cursoId)) return;
+  // El contratista solo ve los cursos de su programa; el trabajador, cualquiera que no sea de los contratistas.
+  if (persona.audiencia === 'contratista' || (ajeno && cursosDelPrograma(ajeno).has(cursoId))) {
+    throw errores.cursoNoEncontrado();
+  }
+}
+
+async function verificarDisponible(ctx: ContextoPrograma, ...[sesion, tipo, cursoId]: Parameters<ProgramaService['verificarDisponible']>): ReturnType<ProgramaService['verificarDisponible']> {
+  const { calcular, versionDe } = ctx;
+  const programa = await versionDe(sesion, true);
+  if (!programa) return null;
+  const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+  // La actividad suelta de ese tipo, o el módulo del curso (sus pasos los ordenan los servicios del curso).
+  const actividad =
+    actividades.find((a) => a.tipo === tipo && a.cursoId === cursoId) ??
+    actividades.find((a) => a.tipo === 'modulo' && a.cursoId === cursoId && cursosCon([a], tipo).length > 0);
+  if (!actividad) return null;
+  if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
+  return actividad;
+}
+
+async function formatoDisponible(ctx: ContextoPrograma, ...[sesion, actividadId]: Parameters<ProgramaService['formatoDisponible']>): ReturnType<ProgramaService['formatoDisponible']> {
+  const { calcular, programaDe } = ctx;
+  const programa = await programaDe(sesion);
+  const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
+  const actividad = actividades.find((a) => a.id === actividadId);
+  if (!actividad || actividad.tipo !== 'formato' || actividad.formatoId === null) throw errores.actividadNoEncontrada();
+  if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
+  return { actividadId: actividad.id, formatoId: actividad.formatoId, programaId: programa.id };
+}
+
+async function consultar(ctx: ContextoPrograma, ...[persona]: Parameters<ProgramaService['consultar']>): ReturnType<ProgramaService['consultar']> {
+  const { calcular, versionDe } = ctx;
+  const programa = await versionDe(persona, false);
+  if (!programa) return null;
+  const { actividades, estados, certificado: emitido } = await calcular(persona.trabajadorId, programa);
+  return { programa, actividades, estados, certificado: emitido };
+}
+
+export function createProgramaService(deps: ProgramaServiceDeps): ProgramaService {
+  const ctx = contextoPrograma(deps);
   return {
-    async obtener(sesion) {
-      return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
-    },
-
-    async completar(sesion, actividadId) {
-      const programa = await programaDe(sesion);
-      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
-      const actividad = actividades.find((a) => a.id === actividadId);
-      // Una actividad de otro programa (u otra empresa) responde igual que una inexistente.
-      if (!actividad) throw errores.actividadNoEncontrada();
-      // Un formato digital se completa al enviarlo firmado (la descarga en blanco no cuenta).
-      if (!esManual(actividad)) throw errores.actividadAutomatica();
-      const estado = estados.find((e) => e.actividadId === actividad.id);
-      if (estado?.bloqueada) throw bloqueada(actividades, actividad);
-      if (estado?.estado !== 'completada') {
-        await programas.guardarProgreso([
-          { trabajadorId: sesion.trabajadorId, actividadId: actividad.id, estado: 'completada', completadaAt: ahora().toISOString() },
-        ]);
-      }
-      return sincronizarPrograma(sesion.trabajadorId, programa);
-    },
-
-    async sincronizar(persona) {
-      const programa = await versionDe(persona, false);
-      if (!programa) return null;
-      return (await sincronizarPrograma(persona.trabajadorId, programa)).progreso.certificado.codigo;
-    },
-
-    async asegurarCurso(persona, cursoId) {
-      const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
-      const [propio, ajeno] = await Promise.all([
-        versionDe(persona, true),
-        programas.findActivoDeEmpresa(persona.empresaId, otra),
-      ]);
-      if (propio && cursosDelPrograma(propio).has(cursoId)) return;
-      // El contratista solo ve los cursos de su programa; el trabajador, cualquiera que no sea de los contratistas.
-      if (persona.audiencia === 'contratista' || (ajeno && cursosDelPrograma(ajeno).has(cursoId))) {
-        throw errores.cursoNoEncontrado();
-      }
-    },
-
-    async verificarDisponible(sesion, tipo, cursoId) {
-      const programa = await versionDe(sesion, true);
-      if (!programa) return null;
-      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
-      // La actividad suelta de ese tipo, o el módulo del curso (sus pasos los ordenan los servicios del curso).
-      const actividad =
-        actividades.find((a) => a.tipo === tipo && a.cursoId === cursoId) ??
-        actividades.find((a) => a.tipo === 'modulo' && a.cursoId === cursoId && cursosCon([a], tipo).length > 0);
-      if (!actividad) return null;
-      if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
-      return actividad;
-    },
-
-    async formatoDisponible(sesion, actividadId) {
-      const programa = await programaDe(sesion);
-      const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
-      const actividad = actividades.find((a) => a.id === actividadId);
-      if (!actividad || actividad.tipo !== 'formato' || actividad.formatoId === null) throw errores.actividadNoEncontrada();
-      if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
-      return { actividadId: actividad.id, formatoId: actividad.formatoId, programaId: programa.id };
-    },
-
-    async consultar(persona) {
-      const programa = await versionDe(persona, false);
-      if (!programa) return null;
-      const { actividades, estados, certificado: emitido } = await calcular(persona.trabajadorId, programa);
-      return { programa, actividades, estados, certificado: emitido };
-    },
+    obtener: (...args) => obtener(ctx, ...args),
+    completar: (...args) => completar(ctx, ...args),
+    sincronizar: (...args) => sincronizar(ctx, ...args),
+    asegurarCurso: (...args) => asegurarCurso(ctx, ...args),
+    verificarDisponible: (...args) => verificarDisponible(ctx, ...args),
+    formatoDisponible: (...args) => formatoDisponible(ctx, ...args),
+    consultar: (...args) => consultar(ctx, ...args),
   };
 }
 
