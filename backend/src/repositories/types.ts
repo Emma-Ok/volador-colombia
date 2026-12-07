@@ -468,6 +468,8 @@ export interface ContratistasRepository {
   listRequisitosEmpresa(empresaId: string): Promise<readonly RequisitoRegistro[]>;
   /** Certificados emitidos de un programa. */
   listCertificadosPrograma(programaId: string): Promise<readonly Certificado[]>;
+  /** Respuestas enviadas a esos formatos (de la empresa: los formatos son por empresa). */
+  listFormatosEnviados(formatoIds: readonly string[]): Promise<readonly { readonly trabajadorId: string; readonly formatoId: string }[]>;
 }
 
 export interface ContratistaBase {

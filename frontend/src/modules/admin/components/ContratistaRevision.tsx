@@ -359,8 +359,12 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
               ))}
             </select>
           </div>
-          <Button icon="badge-check" disabled={!habilitado || ocupado} onClick={() => void generar()}>
-            {ocupado ? texts.generando : texts.generar}
+          <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} onClick={() => void generar()}>
+            {ocupado
+              ? texts.generando
+              : habilitado
+                ? texts.generar
+                : formatTemplate(texts.generarBloqueado, { n: detalle.faltantes.length })}
           </Button>
         </div>
       </div>

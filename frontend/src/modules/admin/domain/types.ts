@@ -401,6 +401,8 @@ export interface AdminContratistaDetalleTexts {
   /** `{n}` meses. */
   readonly vigenciaOpcion: string;
   readonly generar: string;
+  /** Botón deshabilitado: `{n}` requisitos pendientes (evaluación, formatos y documentos). */
+  readonly generarBloqueado: string;
   readonly generando: string;
   readonly toastGenerado: string;
   readonly codigo: string;

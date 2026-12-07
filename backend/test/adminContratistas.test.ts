@@ -14,6 +14,7 @@ import {
   CODIGO_OTP_VALIDO,
   CONFIG_PRUEBAS,
   CONTRATISTA,
+  CTR_FORMATOS,
   CURSO_VISITANTES,
   TRABAJADOR,
   crearRepositoriosEnMemoria,
@@ -75,7 +76,24 @@ function montar(correo?: CorreoService) {
     return cookie;
   }
 
-  return { reloj, memoria, services, request, admin, contratistaConDocumentos };
+  /** Registra el envío de esos formatos digitales (por defecto, los 4 del programa). */
+  async function enviarFormatos(codigos: readonly string[] = CTR_FORMATOS.map((f) => f.codigo)) {
+    for (const f of CTR_FORMATOS.filter((x) => codigos.includes(x.codigo))) {
+      await memoria.repos.formatos.crearRespuesta({
+        trabajadorId: CONTRATISTA.id,
+        formatoId: f.formatoId,
+        datos: {},
+        firmaPath: null,
+        pdfPath: `x/${f.codigo}.pdf`,
+        enviadoAt: reloj.ahora().toISOString(),
+        ipHash: '0'.repeat(64),
+        userAgent: null,
+        hashSha256: 'a'.repeat(64),
+      });
+    }
+  }
+
+  return { reloj, memoria, services, request, admin, contratistaConDocumentos, enviarFormatos };
 }
 
 const ID = CONTRATISTA.id;
@@ -132,7 +150,8 @@ describe('API /api/admin/contratistas', () => {
     expect(lista.filas.some((f) => f.id === TRABAJADOR.id)).toBe(false);
     const [fila] = lista.filas;
     expect(fila).toMatchObject({ estado: 'en_revision', novedades: 1, seguridadSocialVence: '2026-12-15' });
-    expect(fila?.semaforo).toMatchObject({ induccion: 'pendiente', cedula: 'revision', seguridad_social: 'revision', vacunas: 'alerta' });
+    expect(fila?.formatos).toEqual({ enviados: 0, total: 4 });
+    expect(fila?.semaforo).toMatchObject({ formatos: 'pendiente', induccion: 'pendiente', cedula: 'revision', seguridad_social: 'revision', vacunas: 'alerta' });
     expect(lista.kpis).toMatchObject({ total: 1, enRevision: 1, conNovedades: 1, porVencer: 1, certificados: 0 });
     expect(lista.alertas).toEqual([{ trabajadorId: ID, nombre: CONTRATISTA.nombre, tipo: 'seguridad_social', venceEl: '2026-12-15', dias: 9 }]);
 
@@ -220,9 +239,26 @@ describe('API /api/admin/contratistas', () => {
 
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
-    let detalle = (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
-    expect(detalle.faltantes).toEqual(['Vacuna hepatitis B']);
+    await m.enviarFormatos(['TH-FOR-011', 'SST-FOR-057']);
+    const leer = async () => (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
+    let detalle = await leer();
+    expect(detalle.faltantes).toEqual(['Formato SST-FOR-065 sin enviar', 'Formato SST-FOR-106 sin enviar', 'Vacuna hepatitis B']);
     await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
+
+    // Documentos y evaluación al día, pero faltan dos formatos digitales: no se puede generar ni está "listo".
+    detalle = await leer();
+    expect(detalle.estado).not.toBe('listo');
+    const sinFormatos = await generar({});
+    expect(sinFormatos.status).toBe(409);
+    expect(((await sinFormatos.json()) as { error: { message: string } }).error.message).toContain('2 requisitos');
+    const parcial = (await (await m.request('/api/admin/contratistas', { headers: { cookie } })).json()) as ContratistasAdmin;
+    expect(parcial.filas[0]).toMatchObject({ formatos: { enviados: 2, total: 4 }, semaforo: { formatos: 'pendiente' } });
+
+    await m.enviarFormatos(['SST-FOR-065', 'SST-FOR-106']);
+    detalle = await leer();
+    expect(detalle).toMatchObject({ estado: 'listo', faltantes: [] });
+    const listo = (await (await m.request('/api/admin/contratistas', { headers: { cookie } })).json()) as ContratistasAdmin;
+    expect(listo.filas[0]).toMatchObject({ estado: 'listo', formatos: { enviados: 4, total: 4 }, semaforo: { formatos: 'ok' } });
 
     expect((await generar({ vigenciaMeses: 40 })).status).toBe(400);
     const res = await generar({ vigenciaMeses: 6 });
@@ -257,6 +293,7 @@ describe('API /api/admin/contratistas', () => {
     await m.contratistaConDocumentos();
     const cookie = await m.admin();
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
+    await m.enviarFormatos();
     for (const r of ['cedula', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
     await m.request(accion('seguridad_social', 'aprobar'), json({}, cookie));
     await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
@@ -286,6 +323,7 @@ describe('API /api/admin/contratistas', () => {
     const enviar = (correos: unknown) => m.request(`/api/admin/contratistas/${ID}/certificado/enviar`, json({ correos }, cookie));
     expect((await enviar(['sst@empresa.co'])).status).toBe(409); // aún sin certificado
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
+    await m.enviarFormatos();
     for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
     await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
     await m.request(`/api/admin/contratistas/${ID}/certificado`, json({}, cookie));

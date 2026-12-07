@@ -116,25 +116,30 @@ export function aCertificadoIngreso(c: Certificado | null, hoy: string): Certifi
 export function estadoContratista(input: {
   readonly certificado: CertificadoIngreso | null;
   readonly induccion: boolean;
+  /** Los formatos digitales del programa (TH-FOR-011, SST-FOR-057, SST-FOR-065, SST-FOR-106) enviados. */
+  readonly formatosCompletos: boolean;
   readonly requisitos: readonly RequisitoContratista[];
   readonly registros: ReadonlyMap<RequisitoContratista, RequisitoRegistro>;
   readonly hoy: string;
 }): EstadoContratista {
-  const { certificado, induccion, requisitos, registros, hoy } = input;
+  const { certificado, induccion, formatosCompletos, requisitos, registros, hoy } = input;
   if (certificado) return certificado.vigente ? 'certificado' : 'vencido';
-  if (induccion && requisitos.every((r) => requisitoCumple(registros.get(r), hoy))) return 'listo';
+  if (induccion && formatosCompletos && requisitos.every((r) => requisitoCumple(registros.get(r), hoy))) return 'listo';
   return [...registros.values()].some(esperaRevision) ? 'en_revision' : 'pendiente';
 }
 
 /** Qué falta para el certificado de ingreso (vacío: se puede generar). */
 export function faltantesCertificado(
   induccion: boolean,
+  /** Códigos de los formatos digitales del programa que aún no ha enviado. */
+  formatosPendientes: readonly string[],
   requisitos: readonly RequisitoContratista[],
   registros: ReadonlyMap<RequisitoContratista, RequisitoRegistro>,
   hoy: string,
 ): string[] {
   return [
     ...(induccion ? [] : ['Inducción de seguridad: evaluación sin aprobar']),
+    ...formatosPendientes.map((codigo) => `Formato ${codigo} sin enviar`),
     ...requisitos.filter((r) => !requisitoCumple(registros.get(r), hoy)).map((r) => NOMBRES_REQUISITO[r]),
   ];
 }
@@ -200,6 +205,8 @@ interface Contexto {
   readonly evaluacionActividadId: string | null;
   readonly requisitos: readonly RequisitoContratista[];
   readonly formatoActividades: readonly Extract<Actividad, { tipo: 'formato' }>[];
+  /** Formatos digitales que exige el certificado de ingreso (todos los del programa). */
+  readonly formatosRequeridos: readonly { readonly formatoId: string; readonly codigo: string }[];
 }
 
 export function createAdminContratistasService(deps: AdminContratistasDeps): AdminContratistasService {
@@ -221,6 +228,9 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
       evaluacionActividadId: evaluacionDelPrograma?.id ?? null,
       requisitos: actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config.requisito) : [])),
       formatoActividades: actividades.filter((a): a is Extract<Actividad, { tipo: 'formato' }> => a.tipo === 'formato'),
+      formatosRequeridos: actividades.flatMap((a) =>
+        a.tipo === 'formato' && a.formatoId ? [{ formatoId: a.formatoId, codigo: a.codigo ?? a.titulo }] : [],
+      ),
     };
   }
 
@@ -272,13 +282,21 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     const requisitos = ctx?.requisitos ?? [];
     const certificadoIngreso = aCertificadoIngreso(cert, hoy);
     const induccion = aprobado !== undefined;
+    const formatosPendientes = (ctx?.formatosRequeridos ?? []).filter((f) => !enviadoDe.has(f.formatoId)).map((f) => f.codigo);
     return {
       id: t.id,
       nombre: t.nombre,
       cedula: t.cedula,
       cargo: t.cargo,
       empresaContratista,
-      estado: estadoContratista({ certificado: certificadoIngreso, induccion, requisitos, registros: porRequisito, hoy }),
+      estado: estadoContratista({
+        certificado: certificadoIngreso,
+        induccion,
+        formatosCompletos: formatosPendientes.length === 0,
+        requisitos,
+        registros: porRequisito,
+        hoy,
+      }),
       evaluacion: { aprobado: induccion, puntaje: ultimo?.puntaje ?? null, total: ultimo?.total ?? null, intentos: cerrados.length },
       formatos: formatosFilas,
       requisitos: requisitos.map((r): RequisitoAdmin => {
@@ -293,7 +311,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
         };
       }),
       certificado: certificadoIngreso,
-      faltantes: certificadoIngreso ? [] : faltantesCertificado(induccion, requisitos, porRequisito, hoy),
+      faltantes: certificadoIngreso ? [] : faltantesCertificado(induccion, formatosPendientes, requisitos, porRequisito, hoy),
       correoHabilitado: correo.habilitado,
     };
   }
@@ -328,18 +346,14 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
 
   async function filas(admin: AdminSesionActiva, ctx: Contexto | null): Promise<{ filas: ContratistaFila[]; alertas: AlertaVencimiento[] }> {
     const hoy = ahoraHoy(ahora);
-    const [personas, registros, progreso, certs] = await Promise.all([
+    const formatoIds = [...new Set(ctx?.formatosRequeridos.map((f) => f.formatoId))];
+    const [personas, registros, progreso, certs, respuestas] = await Promise.all([
       contratistas.listContratistasEmpresa(admin.empresaId),
       contratistas.listRequisitosEmpresa(admin.empresaId),
-      ctx
-        ? programas.listProgresoDeActividades([
-            ...(ctx.evaluacionActividadId ? [ctx.evaluacionActividadId] : []),
-            ...ctx.formatoActividades.map((a) => a.id),
-          ])
-        : Promise.resolve([]),
+      ctx?.evaluacionActividadId ? programas.listProgresoDeActividades([ctx.evaluacionActividadId]) : Promise.resolve([]),
       ctx ? contratistas.listCertificadosPrograma(ctx.programa.id) : Promise.resolve([]),
+      contratistas.listFormatosEnviados(formatoIds),
     ]);
-    const formatoIds = new Set(ctx?.formatoActividades.map((a) => a.id));
     const completadas = progreso.filter((p) => p.estado === 'completada');
     const requisitos = ctx?.requisitos ?? [];
     const alertas: AlertaVencimiento[] = [];
@@ -347,11 +361,13 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     const filasCalculadas = personas.map((p: ContratistaBase): ContratistaFila => {
       const propios = new Map(registros.filter((r) => r.trabajadorId === p.id).map((r) => [r.requisito, r]));
       const induccion = completadas.some((c) => c.trabajadorId === p.id && c.actividadId === ctx?.evaluacionActividadId);
-      const enviados = completadas.filter((c) => c.trabajadorId === p.id && formatoIds.has(c.actividadId)).length;
+      // Formatos enviados: las respuestas (inmutables), no la materialización del programa.
+      const enviados = new Set(respuestas.filter((r) => r.trabajadorId === p.id).map((r) => r.formatoId)).size;
+      const formatosCompletos = enviados >= formatoIds.length;
       const cert = aCertificadoIngreso(certs.find((c) => c.trabajadorId === p.id) ?? null, hoy);
       const semaforo: Record<ColumnaContratista, Semaforo> = {
         induccion: induccion ? 'ok' : 'pendiente',
-        formatos: formatoIds.size > 0 && enviados >= formatoIds.size ? 'ok' : 'pendiente',
+        formatos: formatosCompletos ? 'ok' : 'pendiente',
         cedula: 'pendiente',
         seguridad_social: 'pendiente',
         entrega_epp: 'pendiente',
@@ -379,10 +395,10 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
         cedula: p.cedula,
         cargo: p.cargo,
         empresaContratista: p.empresaContratista,
-        estado: estadoContratista({ certificado: cert, induccion, requisitos, registros: propios, hoy }),
+        estado: estadoContratista({ certificado: cert, induccion, formatosCompletos, requisitos, registros: propios, hoy }),
         semaforo,
         novedades: [...propios.values()].filter((r) => r.estado === 'no_posee' && r.novedadAceptadaAt === null).length,
-        formatos: { enviados, total: formatoIds.size },
+        formatos: { enviados, total: formatoIds.length },
         certificado: cert,
         seguridadSocialVence: seguridadVence,
       };

@@ -414,8 +414,8 @@ on conflict (empresa_id, cedula) do update
   set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
       fecha_expedicion = excluded.fecha_expedicion, empresa_contratista_id = excluded.empresa_contratista_id;
 
--- Programa de contratistas (mismo bloque que la migración 0013): módulo de inducción para visitantes, formatos
--- y documentos.
+-- Programa de contratistas (mismo bloque que la migración 0015, idempotente): módulo de inducción para
+-- visitantes, formatos y documentos.
 do $$
 declare
   c_video    constant text := 'https://media.w3.org/2010/05/sintel/trailer.mp4';
@@ -436,19 +436,26 @@ begin
   if v_empresa is null then return; end if;
   select p.id into v_programa from public.programas p
   where p.empresa_id = v_empresa and p.audiencia = 'contratista' and p.activo;
-  if v_programa is null then return; end if;
-  -- Ya armado: el programa tiene secciones.
-  if exists (select 1 from public.secciones s where s.programa_id = v_programa) then return; end if;
+  if v_programa is null then
+    insert into public.programas (empresa_id, nombre, proyecto, audiencia)
+    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista')
+    returning id into v_programa;
+  end if;
 
   -- Curso: video (Cloudflare Stream si VIDEO_PROVIDER=stream; si no, el reproductor actual con este video de
   -- muestra) y la evaluación de 7 preguntas con puntaje por pregunta (100 puntos; aprueba con 80).
-  insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo,
-                             preguntas_por_intento, nota_minima, max_intentos, requiere_peligros, orden_fijo)
-  values (v_empresa, 'Inducción de seguridad para visitantes', 'Proyecto Cobrasco', c_video, 52, 95, true,
-          7, 80, 3, false, true)
-  returning id into v_curso;
+  select c.id into v_curso from public.cursos c
+  where c.empresa_id = v_empresa and c.titulo = 'Inducción de seguridad para visitantes';
+  if v_curso is null then
+    insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo,
+                               preguntas_por_intento, nota_minima, max_intentos, requiere_peligros, orden_fijo)
+    values (v_empresa, 'Inducción de seguridad para visitantes', 'Proyecto Cobrasco', c_video, 52, 95, true,
+            7, 80, 3, false, true)
+    returning id into v_curso;
+  end if;
 
   for q in select * from jsonb_array_elements($preg$[{"orden": 1, "puntos": 15, "enunciado": "Antes de ingresar al Proyecto Cobrasco, usted debe informar:", "opciones": [{"texto": "Únicamente su nombre", "correcta": false}, {"texto": "Sus condiciones de salud, alergias, contacto de emergencia y EPS, ARL o póliza de asistencia médica", "correcta": true}, {"texto": "Solamente la empresa que visita.", "correcta": false}]}, {"orden": 2, "puntos": 14, "enunciado": "En caso de sufrir una mordedura, picadura o presentar un malestar durante la visita, usted debe:", "opciones": [{"texto": "Esperar a que finalice el recorrido", "correcta": false}, {"texto": "Automedicarse", "correcta": false}, {"texto": "Informar inmediatamente al personal que lo acompaña para activar la atención de emergencia.", "correcta": true}]}, {"orden": 3, "puntos": 14, "enunciado": "¿Qué debe hacer si el Sistema de Alerta de Tormentas informa una alerta por actividad eléctrica?", "opciones": [{"texto": "Continuar el recorrido hasta terminar la actividad", "correcta": false}, {"texto": "Buscar refugio por cuenta propia", "correcta": false}, {"texto": "Suspender la actividad y seguir las instrucciones del personal de Volador Colombia.", "correcta": true}]}, {"orden": 4, "puntos": 15, "enunciado": "Durante el recorrido por el proyecto usted debe:", "opciones": [{"texto": "Caminar libremente por cualquier área", "correcta": false}, {"texto": "Operar equipos si recibe autorización verbal", "correcta": false}, {"texto": "Permanecer acompañado por el responsable de la visita y respetar las áreas autorizadas.", "correcta": true}]}, {"orden": 5, "puntos": 14, "enunciado": "¿Cuál de los siguientes elementos de protección personal es obligatorio durante el recorrido, según el área visitada?", "opciones": [{"texto": "Gorra", "correcta": false}, {"texto": "Zapatos deportivos", "correcta": false}, {"texto": "Los elementos de protección personal definidos por Volador Colombia para la actividad (casco, botas, gafas, chaleco, entre otros).", "correcta": true}]}, {"orden": 6, "puntos": 14, "enunciado": "Si durante el recorrido observa una serpiente u otro animal silvestre, usted debe:", "opciones": [{"texto": "Intentar retirarlo del área", "correcta": false}, {"texto": "Tomarle una fotografía y acercarse", "correcta": false}, {"texto": "Mantener la distancia e informar inmediatamente al personal que lo acompaña.", "correcta": true}]}, {"orden": 7, "puntos": 14, "enunciado": "Si observa una condición insegura durante el recorrido, usted debe:", "opciones": [{"texto": "Ignorarla", "correcta": false}, {"texto": "Corregirla por su cuenta", "correcta": false}, {"texto": "Reportarla inmediatamente al personal de Volador Colombia que lo acompaña.", "correcta": true}]}]$preg$::jsonb) loop
+    continue when exists (select 1 from public.preguntas p where p.curso_id = v_curso and p.orden = (q ->> 'orden')::integer);
     insert into public.preguntas (curso_id, orden, enunciado, tipo, califica, puntos, es_prueba)
     values (v_curso, (q ->> 'orden')::integer, q ->> 'enunciado', 'unica', true, (q ->> 'puntos')::smallint, false)
     returning id into v_id;
@@ -471,23 +478,35 @@ begin
   select f.id into v_th011  from public.formatos f where f.empresa_id = v_empresa and f.codigo = 'TH-FOR-011';
   select f.id into v_sst057 from public.formatos f where f.empresa_id = v_empresa and f.codigo = 'SST-FOR-057';
 
-  insert into public.secciones (programa_id, nombre, descripcion, orden)
-  values (v_programa, 'Inducción de seguridad', 'Mira el video, presenta la evaluación y la asistencia se registra sola.', 1)
-  returning id into v_s1;
-  insert into public.secciones (programa_id, nombre, descripcion, orden)
-  values (v_programa, 'Formatos', 'Diligencia y firma los formatos de ingreso.', 2)
-  returning id into v_s2;
-  insert into public.secciones (programa_id, nombre, descripcion, orden)
-  values (v_programa, 'Documentos', 'Adjunta tus soportes (PDF, JPG o PNG, máximo 10 MB). Si no tienes alguno, indícalo.', 3)
-  returning id into v_s3;
+  select s.id into v_s1 from public.secciones s where s.programa_id = v_programa and s.orden = 1;
+  if v_s1 is null then
+    insert into public.secciones (programa_id, nombre, descripcion, orden)
+    values (v_programa, 'Inducción de seguridad', 'Mira el video, presenta la evaluación y la asistencia se registra sola.', 1)
+    returning id into v_s1;
+  end if;
+  select s.id into v_s2 from public.secciones s where s.programa_id = v_programa and s.orden = 2;
+  if v_s2 is null then
+    insert into public.secciones (programa_id, nombre, descripcion, orden)
+    values (v_programa, 'Formatos', 'Diligencia y firma los formatos de ingreso.', 2)
+    returning id into v_s2;
+  end if;
+  select s.id into v_s3 from public.secciones s where s.programa_id = v_programa and s.orden = 3;
+  if v_s3 is null then
+    insert into public.secciones (programa_id, nombre, descripcion, orden)
+    values (v_programa, 'Documentos', 'Adjunta tus soportes (PDF, JPG o PNG, máximo 10 MB). Si no tienes alguno, indícalo.', 3)
+    returning id into v_s3;
+  end if;
 
   insert into public.actividades (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, curso_id, config)
-  values (v_s1, 'modulo', null, 'Inducción de seguridad para visitantes',
+  select * from (values
+    (v_s1, 'modulo', null, 'Inducción de seguridad para visitantes',
           'Video de inducción y evaluación (7 preguntas, aprueba con 80 de 100 puntos).', 1, true, v_curso,
-          '{"evaluacion": true, "peligros": false}'::jsonb);
+          '{"evaluacion": true, "peligros": false}'::jsonb)
+  ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, curso_id, config)
+  where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
 
   insert into public.actividades (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, formato_id, config)
-  values
+  select * from (values
     (v_s2, 'formato', 'TH-FOR-011', 'Autorización de datos personales y uso de imagen', null, 1, true, v_th011,
      '{"peso": 39400, "formato": "docx", "duracion": 3, "modalidad": "download-sign-email", "archivo_url": "/docs/sst/th-for-011-autorizacion-tratamiento-datos-uso-imagen.docx", "nombre_archivo": "TH-FOR-011 Formato Autorización para el tratamiento de datos personales y uso de imagen.docx", "requiere_firma": true}'::jsonb),
     (v_s2, 'formato', 'SST-FOR-057', 'Reporte de condiciones de salud', null, 2, true, v_sst057,
@@ -495,21 +514,26 @@ begin
     (v_s2, 'formato', 'SST-FOR-065', 'Autorización de visitantes a proyectos', null, 3, true, v_sst065,
      '{"peso": 131554, "formato": "docx", "duracion": 5, "modalidad": "download-sign-email", "archivo_url": "/docs/sst/sst-for-065-autorizacion-visitantes.docx", "nombre_archivo": "SST-FOR-065 Formato autorización de visitantes a proyectos v.5.docx", "requiere_firma": true}'::jsonb),
     (v_s2, 'formato', 'SST-FOR-106', 'Inducción en SST y consentimiento', null, 4, true, v_sst106,
-     '{"peso": 103914, "formato": "docx", "duracion": 10, "modalidad": "download-sign-email", "archivo_url": "/docs/sst/sst-for-106-induccion-sst-consentimiento.docx", "nombre_archivo": "SST-FOR-106 Inducción en SST y Consentimiento.docx", "requiere_firma": true}'::jsonb);
+     '{"peso": 103914, "formato": "docx", "duracion": 10, "modalidad": "download-sign-email", "archivo_url": "/docs/sst/sst-for-106-induccion-sst-consentimiento.docx", "nombre_archivo": "SST-FOR-106 Inducción en SST y Consentimiento.docx", "requiere_firma": true}'::jsonb)
+  ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, formato_id, config)
+  where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
 
   insert into public.actividades (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
-  values
+  select * from (values
     (v_s3, 'documento', null, 'Cédula', 'Documento de identidad por ambas caras.', 1, true, '{"requisito": "cedula"}'::jsonb),
     (v_s3, 'documento', null, 'Seguridad social / ARL', 'Certificado de afiliación vigente, con su fecha de vigencia.', 2, true, '{"requisito": "seguridad_social"}'::jsonb),
     (v_s3, 'documento', null, 'Entrega de EPP', 'Registro de entrega de elementos de protección personal.', 3, true, '{"requisito": "entrega_epp"}'::jsonb),
     (v_s3, 'documento', null, 'Inducción de tu empresa', 'Registro de asistencia a la inducción propia de la empresa contratista.', 4, true, '{"requisito": "induccion_empresa"}'::jsonb),
-    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 5, true, '{"requisito": "vacunas"}'::jsonb);
+    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 5, true, '{"requisito": "vacunas"}'::jsonb)
+  ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
+  where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
 end;
 $$;
 
 -- ── Estado de los contratistas de prueba (0014) ─────────────────────────────────────────────────────────────
--- El primero (Perforador) queda LISTO PARA CERTIFICAR: inducción aprobada y documentos aprobados (la seguridad
--- social vence en 10 días: aparece en las alertas). El segundo (Ayudante de sondeo) tiene NOVEDADES: dos "No poseo
+-- El primero (Perforador) tiene la inducción aprobada y los documentos aprobados (la seguridad social vence en 10
+-- días: aparece en las alertas); le faltan solo los 4 formatos digitales, que se firman en la app (un seed no puede
+-- generar su PDF firmado) y con ellos queda LISTO PARA CERTIFICAR. El segundo (Ayudante de sondeo) tiene NOVEDADES: dos "No poseo
 -- este documento" y la seguridad social rechazada. Sin archivos en Storage (un seed SQL no puede subirlos): los
 -- soportes se suben desde la app. Idempotente: vuelve a dejar ese estado.
 do $$

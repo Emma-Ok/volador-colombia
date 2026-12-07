@@ -357,7 +357,16 @@ export const CTR = {
   cedula: ctr(4),
   seguridadSocial: ctr(5),
   vacunas: ctr(6),
+  formatos: ctr(7),
 } as const;
+
+/** Formatos digitales del programa de contratistas: actividad y formato (`formatoId`) por código. */
+export const CTR_FORMATOS = [
+  { actividadId: ctr(8), formatoId: ctr(18), codigo: 'TH-FOR-011' },
+  { actividadId: ctr(9), formatoId: ctr(19), codigo: 'SST-FOR-057' },
+  { actividadId: ctr(10), formatoId: ctr(20), codigo: 'SST-FOR-065' },
+  { actividadId: ctr(11), formatoId: ctr(21), codigo: 'SST-FOR-106' },
+] as const;
 
 const documento = (id: string, orden: number, titulo: string, requisito: 'cedula' | 'seguridad_social' | 'vacunas') => ({
   id,
@@ -402,10 +411,37 @@ export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
       ],
     },
     {
+      id: CTR.formatos,
+      nombre: 'Formatos',
+      descripcion: null,
+      orden: 2,
+      actividades: CTR_FORMATOS.map((f, i) => ({
+        id: f.actividadId,
+        seccionId: CTR.formatos,
+        codigo: f.codigo,
+        titulo: f.codigo,
+        descripcion: null,
+        orden: i + 1,
+        obligatoria: true,
+        dependeDe: null,
+        tipo: 'formato' as const,
+        formatoId: f.formatoId,
+        config: {
+          archivoUrl: `/docs/sst/${f.codigo.toLowerCase()}.docx`,
+          formato: 'docx' as const,
+          peso: 1000,
+          requiereFirma: true,
+          modalidad: 'download-sign-email' as const,
+          duracion: 5,
+          nombreArchivo: null,
+        },
+      })),
+    },
+    {
       id: CTR.documentos,
       nombre: 'Documentos',
       descripcion: null,
-      orden: 2,
+      orden: 3,
       actividades: [
         documento(CTR.cedula, 1, 'Cédula', 'cedula'),
         documento(CTR.seguridadSocial, 2, 'Seguridad social / ARL', 'seguridad_social'),
@@ -1094,6 +1130,9 @@ export function crearRepositoriosEnMemoria(
       },
       async listCertificadosPrograma(programaId) {
         return certificados.filter((c) => c.programaId === programaId);
+      },
+      async listFormatosEnviados(formatoIds) {
+        return formatosRespuestas.filter((r) => formatoIds.includes(r.formatoId)).map(({ trabajadorId, formatoId }) => ({ trabajadorId, formatoId }));
       },
     },
     programas: {

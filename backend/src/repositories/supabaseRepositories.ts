@@ -2015,6 +2015,12 @@ function contratistasRepository(db: Db): ContratistasRepository {
       if (error) fallo('contratistas.listRequisitosEmpresa', error);
       return filas('contratistas.listRequisitosEmpresa', RequisitoRowSchema, data).map(toRequisito);
     },
+    async listFormatosEnviados(formatoIds) {
+      if (formatoIds.length === 0) return [];
+      const { data, error } = await db.from('formatos_respuestas').select('trabajador_id, formato_id').in('formato_id', [...formatoIds]);
+      if (error) fallo('contratistas.listFormatosEnviados', error);
+      return (data ?? []).map((r) => ({ trabajadorId: r.trabajador_id, formatoId: r.formato_id }));
+    },
     async listCertificadosPrograma(programaId) {
       const { data, error } = await db.from('certificados').select(CERTIFICADO_COLUMNAS).eq('programa_id', programaId);
       if (error) fallo('contratistas.listCertificadosPrograma', error);
