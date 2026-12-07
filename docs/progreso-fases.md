@@ -5,13 +5,13 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 
 ## Estado
 
-- **Fase actual:** 3 · Políticas de código
+- **Fase actual:** 4 · Backend hexagonal
 
 | Fase | Estado | Commits |
 |---|---|---|
 | 1 · Celular | hecha | `a47485a` (Alta 1–4), `5cc6ed6` (Media 5–9, migración 0022), `4f590a6` (Baja 10–16), `b239eaa` (encabezado en drawer) |
-| 2 · Seguridad del gestor | hecha | `f2a3f1a` (Media 1 + Baja 5, migraciones 0023/0024), Media 2 + Bajas 3, 4, 8: ver log |
-| 3 · Políticas de código | pendiente | |
+| 2 · Seguridad del gestor | hecha | `f2a3f1a` (Media 1 + Baja 5, migraciones 0023/0024), `4cd3b8d` (Media 2 + Bajas 3, 4, 8) |
+| 3 · Políticas de código | hecha | `4efe79f` (ESLint + 57 excepciones con tope); skills y CLAUDE.md: locales (ver notas) |
 | 4 · Backend hexagonal | pendiente | |
 | 5 · Frontend | pendiente | |
 | 6 · Cierre | pendiente | |
@@ -28,3 +28,11 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 - Fase 2: 0023 (trigger solo-borrador en preguntas/opciones + funciones atómicas con `for update`) y 0024
   (`contenido_crear_pregunta`) aplicadas en dev; advisors sin hallazgos nuevos. Los seeds usan
   `set volador.carga_inicial = 'on'`. Pruebas: 267 → 273. Pendientes 6, 7, 9, 11–13 en `docs/pendientes-seguridad.md`.
+
+- Fase 3: `.claude/` y los `CLAUDE.md` están en `.gitignore`: las skills `arquitectura-backend` y
+  `calidad-frontend`, la sección "Políticas de código" del CLAUDE.md raíz y el arreglo verificar ↔ verificacion
+  (corrige solo errores triviales de tipos o lint; lo demás lo propone) quedan en disco, fuera de los commits.
+- ESLint: 192 archivos de `src/` (.ts/.tsx; los .astro no). Al empezar: 57 con excepción (62 ternarios anidados,
+  56 complejidad, 54 funciones largas, 17 archivos > 400 líneas, 7 > 600, 1 profundidad).
+- El contenedor `volador-dev` tiene node_modules en volúmenes propios: si hace falta ESLint dentro, `pnpm install`
+  en el contenedor (no lo necesita para `pnpm dev`).
