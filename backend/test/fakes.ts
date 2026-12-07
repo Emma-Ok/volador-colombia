@@ -1,4 +1,11 @@
-import { audienciaDeTipo, type DatosFormato, type IntentoActivo, type PreguntaPublica, type RolAdmin } from '@volador/shared';
+import {
+  audienciaDeTipo,
+  type DatosFormato,
+  type IntentoActivo,
+  type PreguntaPayload,
+  type PreguntaPublica,
+  type RolAdmin,
+} from '@volador/shared';
 import type {
   ArchivoContratista,
   RequisitoRegistro,
@@ -465,6 +472,21 @@ export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
     },
   ],
 };
+
+/** Pregunta guardada a partir del payload del editor (opciones con ids nuevos), como la función SQL. */
+function preguntaDePayload(id: string, p: PreguntaPayload): PreguntaConOpciones {
+  return {
+    id,
+    enunciado: p.enunciado,
+    tipo: p.tipo,
+    ayuda: p.ayuda,
+    seleccionar: p.tipo === 'multiple_n' ? p.seleccionar : null,
+    grupos: p.tipo === 'grupos' ? p.grupos : null,
+    califica: p.tipo === 'abierta' ? false : p.califica,
+    puntos: p.puntos,
+    opciones: p.opciones.map((o) => ({ id: crypto.randomUUID(), texto: o.texto, esCorrecta: o.esCorrecta, grupo: o.grupo, fija: o.fija })),
+  };
+}
 
 /** Id de la versión 1 (publicada) de la evaluación de un curso de prueba. */
 export function versionUnoDe(cursoId: string): string {
@@ -1317,6 +1339,35 @@ export function crearRepositoriosEnMemoria(
         if (i < 0) return false;
         programas.splice(i, 1);
         return true;
+      },
+      async actualizarConfigEvaluacion(versionId, config) {
+        const i = versiones.findIndex((v) => v.id === versionId && v.estado === 'borrador');
+        const v = versiones[i];
+        if (!v) return false;
+        versiones[i] = { ...v, ...config };
+        return true;
+      },
+      async crearPregunta(versionId, _cursoId, pregunta) {
+        const id = crypto.randomUUID();
+        preguntasDe.set(versionId, [...(preguntasDe.get(versionId) ?? []), preguntaDePayload(id, pregunta)]);
+        return id;
+      },
+      async reemplazarPregunta(preguntaId, pregunta) {
+        for (const [versionId, lista] of preguntasDe) {
+          if (lista.some((p) => p.id === preguntaId)) {
+            preguntasDe.set(versionId, lista.map((p) => (p.id === preguntaId ? preguntaDePayload(preguntaId, pregunta) : p)));
+          }
+        }
+      },
+      async eliminarPregunta(preguntaId) {
+        for (const [versionId, lista] of preguntasDe) preguntasDe.set(versionId, lista.filter((p) => p.id !== preguntaId));
+      },
+      async findVersionDePregunta(preguntaId) {
+        return [...preguntasDe.entries()].find(([, lista]) => lista.some((p) => p.id === preguntaId))?.[0] ?? null;
+      },
+      async ordenarPreguntas(versionId, preguntaIds) {
+        const lista = preguntasDe.get(versionId) ?? [];
+        preguntasDe.set(versionId, preguntaIds.flatMap((id) => lista.filter((p) => p.id === id)));
       },
       async listVersionesPrograma(empresaId, audiencia) {
         return programas

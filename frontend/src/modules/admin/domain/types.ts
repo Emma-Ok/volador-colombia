@@ -4,9 +4,12 @@ import type {
   EstadoRequisito,
   EstadoTrabajador,
   EstadoVacuna,
+  EstadoVersion,
+  ModoNota,
   NivelPeligro,
   RequisitoContratista,
   Semaforo,
+  TipoPregunta,
   TipoTrabajador,
 } from '@volador/shared/reglas';
 
@@ -19,11 +22,20 @@ export interface AdminContent {
     readonly nuevo: string;
     readonly peligros: string;
     readonly contratistas: string;
+    /** Gestor de contenido (rol `sst` edita; `consulta` solo ve). */
+    readonly contenido: string;
+    readonly evaluaciones: string;
     /** Destino del enlace del correo (`RUTA_CONFIRMAR_ENLACE_ADMIN`): se abre sin sesión. */
     readonly confirmar: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
-  readonly nav: { readonly label: string; readonly resumen: string; readonly peligros: string; readonly contratistas: string };
+  readonly nav: {
+    readonly label: string;
+    readonly resumen: string;
+    readonly peligros: string;
+    readonly contratistas: string;
+    readonly contenido: string;
+  };
   readonly shell: {
     readonly logout: string;
     readonly qrButton: string;
@@ -42,6 +54,7 @@ export interface AdminContent {
   readonly qr: AdminQrTexts;
   readonly peligros: AdminPeligrosTexts;
   readonly contratistas: AdminContratistasTexts;
+  readonly contenido: AdminContenidoTexts;
   readonly errores: {
     readonly network: string;
     readonly unavailableTitle: string;
@@ -50,6 +63,122 @@ export interface AdminContent {
     readonly notFoundMessage: string;
     readonly back: string;
   };
+}
+
+/** Gestor de contenido: sub-navegación, estados de versión y editor de evaluaciones. */
+export interface AdminContenidoTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly subnavLabel: string;
+  readonly subnav: readonly { readonly id: 'evaluaciones'; readonly label: string; readonly href: string }[];
+  readonly soloLectura: string;
+  readonly estados: Readonly<Record<EstadoVersion, string>>;
+  /** "v{n}". */
+  readonly version: string;
+  readonly evaluaciones: AdminEvaluacionesTexts;
+}
+
+export interface AdminEvaluacionesTexts {
+  readonly title: string;
+  readonly intro: string;
+  readonly columnas: { readonly curso: string; readonly publicada: string; readonly preguntas: string; readonly borrador: string };
+  readonly sinPublicar: string;
+  readonly sinBorrador: string;
+  readonly abrir: string;
+  readonly vacio: string;
+  readonly volver: string;
+  readonly crearBorrador: string;
+  readonly crearBorradorHint: string;
+  readonly editandoBorrador: string;
+  readonly mostrandoPublicada: string;
+  readonly vistaPrevia: string;
+  readonly publicar: string;
+  readonly descartar: string;
+  readonly config: {
+    readonly title: string;
+    readonly preguntasPorIntento: string;
+    readonly notaMinima: string;
+    readonly notaMinimaHint: string;
+    readonly modoNota: string;
+    readonly modos: Readonly<Record<ModoNota, string>>;
+    readonly maxIntentos: string;
+    readonly orden: string;
+    readonly ordenFijo: string;
+    readonly ordenAleatorio: string;
+    readonly guardar: string;
+    readonly puntajeTotal: string;
+  };
+  readonly preguntas: {
+    readonly title: string;
+    readonly vacio: string;
+    readonly agregar: string;
+    readonly editar: string;
+    readonly quitar: string;
+    readonly subir: string;
+    readonly bajar: string;
+    /** "{n} pts". */
+    readonly puntos: string;
+    readonly noCalifica: string;
+    readonly correcta: string;
+    readonly fija: string;
+    readonly quitarConfirm: string;
+  };
+  readonly tipos: Readonly<Record<TipoPregunta, string>>;
+  readonly form: {
+    readonly tituloNueva: string;
+    readonly tituloEditar: string;
+    readonly tipo: string;
+    readonly enunciado: string;
+    readonly ayuda: string;
+    readonly ayudaHint: string;
+    readonly califica: string;
+    readonly calificaHint: string;
+    readonly puntos: string;
+    readonly seleccionar: string;
+    readonly grupos: string;
+    readonly grupoTitulo: string;
+    readonly grupoSeleccionar: string;
+    readonly agregarGrupo: string;
+    readonly quitarGrupo: string;
+    readonly opciones: string;
+    readonly opcionTexto: string;
+    readonly opcionCorrecta: string;
+    readonly opcionGrupo: string;
+    readonly opcionFija: string;
+    readonly agregarOpcion: string;
+    readonly quitarOpcion: string;
+    readonly abiertaHint: string;
+    readonly guardar: string;
+    readonly cancelar: string;
+  };
+  readonly vistaPreviaDialog: {
+    readonly title: string;
+    /** "Cada intento muestra {n} preguntas ({orden})." */
+    readonly intro: string;
+    readonly enOrden: string;
+    readonly alAzar: string;
+    readonly abierta: string;
+    readonly cerrar: string;
+  };
+  readonly publicarDialog: {
+    readonly title: string;
+    /** "Se publicará la versión {v}; la versión {anterior} pasa a archivada." */
+    readonly intro: string;
+    readonly introPrimera: string;
+    readonly aviso: string;
+    readonly agregadas: string;
+    readonly quitadas: string;
+    readonly modificadas: string;
+    readonly configuracion: string;
+    readonly sinCambios: string;
+    readonly errores: string;
+    readonly confirmar: string;
+    readonly cancelar: string;
+    readonly cargando: string;
+  };
+  readonly descartarDialog: { readonly title: string; readonly message: string; readonly confirmar: string; readonly cancelar: string };
+  readonly guardado: string;
+  readonly publicado: string;
 }
 
 export interface AdminLoginTexts {

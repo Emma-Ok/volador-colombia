@@ -1,0 +1,43 @@
+---
+import { focusRing } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+
+interface Props {
+  readonly active: (typeof adminContent.contenido.subnav)[number]['id'];
+  /** Rol `consulta`: aviso de solo lectura. */
+  readonly soloLectura: boolean;
+}
+
+const { active, soloLectura } = Astro.props;
+const { contenido } = adminContent;
+---
+
+<!-- Sub-navegación del gestor de contenido (Evaluaciones · Videos · Programas). -->
+<div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-1">
+    <h1 class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{contenido.title}</h1>
+    <p class="max-w-3xl text-sm text-pretty text-ink-secondary">{contenido.intro}</p>
+  </div>
+  <nav aria-label={contenido.subnavLabel}>
+    <ul class="flex flex-wrap gap-1">
+      {
+        contenido.subnav.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              aria-current={active === item.id ? 'page' : undefined}
+              class:list={[
+                'flex min-h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors',
+                focusRing,
+                active === item.id ? 'bg-surface-muted text-ink' : 'text-ink-subtle hover:bg-surface-subtle hover:text-ink',
+              ]}
+            >
+              {item.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  {soloLectura && <p class="rounded-lg border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-secondary">{contenido.soloLectura}</p>}
+</div>

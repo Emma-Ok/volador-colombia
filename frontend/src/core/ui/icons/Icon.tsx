@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   ArrowDown,
+  ArrowUp,
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
@@ -83,6 +84,7 @@ const icons = {
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
   'arrow-down': ArrowDown,
+  'arrow-up': ArrowUp,
   lock: Lock,
   presentation: Presentation,
   film: Film,

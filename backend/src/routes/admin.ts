@@ -21,6 +21,7 @@ import { responderDescarga, responderPdf } from '../lib/http.ts';
 import { codigoCertificado, leerJson } from '../lib/validation.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { DatosTrabajador } from '../repositories/types.ts';
+import { contenidoRoutes } from './contenido.ts';
 
 const IdSchema = z.uuid();
 
@@ -247,6 +248,8 @@ export const adminRoutes = new Hono<AppEnv>()
     const { contenido, nombreArchivo } = await c.var.services.adminContratistas.exportarCsv(c.var.admin);
     return responderDescarga(c, contenido, CSV, nombreArchivo);
   })
+
+  .route('/contenido', contenidoRoutes)
 
   .get('/qr-acceso.svg', requireAdmin, (c) => {
     const nombre = `qr-acceso-${c.var.admin.codigoEmpresa.toLowerCase()}.svg`;

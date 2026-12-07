@@ -353,6 +353,39 @@ export const API_ADMIN = {
   /** POST `{correos}`: envía el certificado por correo (si hay proveedor configurado). */
   contratistaCertificadoEnviar: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado/enviar`,
   exportarContratistas: '/api/admin/exportar/contratistas.csv',
+  // Gestor de contenido (rol `sst` edita; `consulta` solo ve)
+  evaluaciones: '/api/admin/contenido/evaluaciones',
+  /** GET: versiones publicada y borrador de la evaluación del curso (con las claves: solo el panel). */
+  evaluacion: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}`,
+  /** POST `{}`: crea (o devuelve) el borrador · PATCH: configuración · DELETE: descarta el borrador. */
+  evaluacionBorrador: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador`,
+  /** POST: agrega una pregunta al borrador. */
+  evaluacionPreguntas: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/preguntas`,
+  /** PATCH: reemplaza la pregunta · DELETE: la quita del borrador. */
+  evaluacionPregunta: (cursoId: string, preguntaId: string) =>
+    `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/preguntas/${encodeURIComponent(preguntaId)}`,
+  /** POST `{direccion}`: sube o baja la pregunta. */
+  evaluacionPreguntaMover: (cursoId: string, preguntaId: string) =>
+    `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/preguntas/${encodeURIComponent(preguntaId)}/mover`,
+  /** GET: el borrador como lo vería el trabajador (sin claves). */
+  evaluacionVistaPrevia: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/vista-previa`,
+  /** GET: cambios frente a la publicada y errores que impiden publicar. */
+  evaluacionResumen: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/resumen`,
+  /** POST `{}`: publica el borrador (la publicada pasa a archivada). */
+  evaluacionPublicar: (cursoId: string) => `/api/admin/contenido/evaluaciones/${encodeURIComponent(cursoId)}/borrador/publicar`,
+} as const;
+
+/** Dirección al reordenar (subir / bajar, sin arrastrar). */
+export const DIRECCIONES = ['subir', 'bajar'] as const;
+export type Direccion = (typeof DIRECCIONES)[number];
+
+/** Límites del editor de evaluaciones. */
+export const REGLAS_CONTENIDO = {
+  maxOpciones: 20,
+  maxPreguntas: 100,
+  maxPuntos: 1000,
+  maxEnunciado: 500,
+  maxTextoOpcion: 300,
 } as const;
 
 // ── Panel de contratistas (0014) ────────────────────────────────────────────────────────────────────────────

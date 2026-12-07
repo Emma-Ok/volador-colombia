@@ -1,0 +1,73 @@
+---
+import type { EvaluacionFila } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { cardSurface, focusRing, tableBody, tableHead, tableNumber, tableRoot, tableRow } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { evaluacionHref, formatFechaHora, formatTemplate } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly filas: readonly EvaluacionFila[];
+}
+
+const { filas } = Astro.props;
+const { evaluaciones: t, estados, version } = adminContent.contenido;
+---
+
+<section class={cn(cardSurface, 'flex flex-col overflow-hidden')} aria-labelledby="evaluaciones-titulo">
+  <div class="flex flex-col gap-1 border-b border-line p-4 sm:p-5">
+    <h2 id="evaluaciones-titulo" class="text-lg font-semibold text-ink">{t.title}</h2>
+    <p class="text-sm text-ink-secondary">{t.intro}</p>
+  </div>
+  {
+    filas.length === 0 ? (
+      <p class="p-5 text-sm text-ink-secondary">{t.vacio}</p>
+    ) : (
+      <div class="overflow-x-auto">
+        <table class={tableRoot}>
+          <thead class={tableHead}>
+            <tr>
+              <th scope="col" class="px-4 py-2.5">{t.columnas.curso}</th>
+              <th scope="col" class="px-4 py-2.5">{t.columnas.publicada}</th>
+              <th scope="col" class="px-4 py-2.5 text-right">{t.columnas.preguntas}</th>
+              <th scope="col" class="px-4 py-2.5">{t.columnas.borrador}</th>
+            </tr>
+          </thead>
+          <tbody class={tableBody}>
+            {filas.map((f) => (
+              <tr class={tableRow}>
+                <td class="px-4 py-3">
+                  <a href={evaluacionHref(f.cursoId)} class={cn('font-medium text-ink underline-offset-4 hover:underline', focusRing)}>
+                    {f.titulo}
+                  </a>
+                </td>
+                <td class="px-4 py-3">
+                  {f.publicada ? (
+                    <span class="flex flex-wrap items-center gap-2">
+                      <Badge variant="success">
+                        {estados.publicado} · {formatTemplate(version, { n: f.publicada.version })}
+                      </Badge>
+                      {f.publicada.publicadoAt && <span class="text-xs text-ink-subtle">{formatFechaHora(f.publicada.publicadoAt)}</span>}
+                    </span>
+                  ) : (
+                    <span class="text-ink-subtle">{t.sinPublicar}</span>
+                  )}
+                </td>
+                <td class={cn('px-4 py-3', tableNumber)}>{f.publicada?.preguntas ?? 0}</td>
+                <td class="px-4 py-3">
+                  {f.borrador ? (
+                    <Badge variant="warning">
+                      {estados.borrador} · {formatTemplate(version, { n: f.borrador.version })}
+                    </Badge>
+                  ) : (
+                    <span class="text-ink-subtle">{t.sinBorrador}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+</section>

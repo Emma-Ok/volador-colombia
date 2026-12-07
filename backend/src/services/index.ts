@@ -3,6 +3,7 @@ import { createAdminAuthService, type AdminAuthService } from './adminAuthServic
 import { createAdminContratistasService, type AdminContratistasService } from './adminContratistasService.ts';
 import { createAdminService, type AdminService } from './adminService.ts';
 import { correoDeshabilitado, type CorreoService } from './correoService.ts';
+import { createContenidoService, type ContenidoService } from './contenidoService.ts';
 import { createAuthService, type AuthService } from './authService.ts';
 import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
 import { createContratistasService, type ContratistasService } from './contratistasService.ts';
@@ -31,6 +32,8 @@ export interface Services {
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
   readonly adminContratistas: AdminContratistasService;
+  /** Gestor de contenido del panel (evaluaciones, videos y programas versionados). */
+  readonly contenido: ContenidoService;
   /** El panel muestra "Correo pendiente de configurar" si está deshabilitado. */
   readonly correo: CorreoService;
 }
@@ -153,6 +156,13 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       ahora,
       publicSiteUrl: config.publicSiteUrl,
       claveEnlaces: config.claveHmacLogin,
+    }),
+    contenido: createContenidoService({
+      cursos: repos.cursos,
+      evaluacion: repos.evaluacion,
+      contenido: repos.contenido,
+      auditoria: repos.auditoria,
+      aleatorio,
     }),
     adminContratistas: createAdminContratistasService({
       trabajadores: repos.trabajadores,

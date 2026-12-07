@@ -1,0 +1,7 @@
+---
+import { adminContent } from '@modules/admin/data/admin.data';
+
+/** `/admin/contenido` → primera sub-sección (Evaluaciones). */
+export const prerender = false;
+return Astro.redirect(adminContent.routes.evaluaciones);
+---

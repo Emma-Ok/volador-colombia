@@ -14,6 +14,7 @@ export const ICON_NAMES = [
   'arrow-left',
   'arrow-right',
   'arrow-down',
+  'arrow-up',
   'lock',
   'presentation',
   'film',

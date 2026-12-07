@@ -454,3 +454,31 @@ describe('CSV', () => {
     expect(() => prepararImportacion('cedula,nombre\n1234567,Ana')).toThrow(/encabezado/);
   });
 });
+
+describe('gestor de contenido por HTTP (/api/admin/contenido)', () => {
+  it('sin sesión 401; con sesión: borrador, pregunta inválida 400, válida 200 y respuestas sin caché', async () => {
+    const m = montar();
+    expect((await m.request('/api/admin/contenido/evaluaciones')).status).toBe(401);
+    const { cookie } = await m.loginAdmin();
+    const base = `/api/admin/contenido/evaluaciones/${CURSO.id}`;
+
+    const lista = await m.request('/api/admin/contenido/evaluaciones', { headers: { cookie } });
+    expect(lista.status).toBe(200);
+    expect(lista.headers.get('cache-control')).toBe('no-store');
+
+    expect((await m.request(`${base}/borrador`, json({}, cookie))).status).toBe(200);
+    const sinClave = { tipo: 'unica', enunciado: 'Sin clave', califica: true, puntos: 1, opciones: [{ texto: 'a', esCorrecta: false }, { texto: 'b', esCorrecta: false }] };
+    expect((await m.request(`${base}/borrador/preguntas`, json(sinClave, cookie))).status).toBe(400);
+    const conClave = { ...sinClave, opciones: [{ texto: 'a', esCorrecta: true }, { texto: 'b', esCorrecta: false }] };
+    const creada = await m.request(`${base}/borrador/preguntas`, json(conClave, cookie));
+    expect(creada.status).toBe(200);
+
+    const vista = await m.request(`${base}/borrador/vista-previa`, { headers: { cookie } });
+    expect(await vista.text()).not.toMatch(/correcta/i);
+    const borrar = await m.request(`${base}/borrador`, { method: 'DELETE', headers: { cookie } });
+    expect(borrar.status).toBe(200);
+    // Otra empresa no ve el curso.
+    const otra = await m.loginAdmin(ADMIN_OTRA_EMPRESA.email);
+    expect((await m.request(base, { headers: { cookie: otra.cookie } })).status).toBe(404);
+  });
+});

@@ -6,6 +6,9 @@ import type {
   EnlaceFormato,
   ContratistaDetalle,
   EnvioCertificado,
+  EvaluacionContenido,
+  ResumenCambios,
+  VistaPreviaEvaluacion,
 } from '@volador/shared';
 import {
   ESTADOS_CONTRATISTA,
@@ -20,6 +23,10 @@ import { adminContent } from '@modules/admin/data/admin.data';
 const { routes } = adminContent;
 
 // ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function evaluacionHref(cursoId: string): string {
+  return `${routes.evaluaciones}/${encodeURIComponent(cursoId)}`;
+}
 
 export function contratistaHref(id: string): string {
   return `${routes.contratistas}/${encodeURIComponent(id)}`;
@@ -213,4 +220,33 @@ export function isImportacionResultado(value: unknown): value is ImportacionResu
 /** Respuesta del reinicio: basta con que sea un objeto con `trabajador` (la página se recarga). */
 export function isObjetoConTrabajador(value: unknown): value is { readonly trabajador: unknown } {
   return isRecord(value) && isRecord(value['trabajador']);
+}
+
+// ── Gestor de contenido ──────────────────────────────────────────────────────────────────────────────────────
+
+const esArreglo = (v: unknown): v is readonly unknown[] => Array.isArray(v);
+
+/** Detalle de la evaluación en el gestor (forma mínima; el backend lo valida con zod). */
+export function isEvaluacionContenido(value: unknown): value is EvaluacionContenido {
+  return (
+    isRecord(value) &&
+    isRecord(value['curso']) &&
+    typeof value['curso']['id'] === 'string' &&
+    esArreglo(value['versiones']) &&
+    typeof value['editable'] === 'boolean' &&
+    (value['publicada'] === null || isRecord(value['publicada'])) &&
+    (value['borrador'] === null || isRecord(value['borrador']))
+  );
+}
+
+export function isVistaPrevia(value: unknown): value is VistaPreviaEvaluacion {
+  return isRecord(value) && esArreglo(value['preguntas']) && typeof value['preguntasPorIntento'] === 'number';
+}
+
+export function isResumenCambios(value: unknown): value is ResumenCambios {
+  return (
+    isRecord(value) &&
+    typeof value['version'] === 'number' &&
+    ['agregadas', 'quitadas', 'modificadas', 'configuracion', 'errores'].every((k) => esArreglo(value[k]))
+  );
 }

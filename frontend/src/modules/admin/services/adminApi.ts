@@ -1,22 +1,30 @@
 import type {
   AdminSesion,
   ContratistaDetalle,
+  ConfigEvaluacion,
   EnlaceFormato,
   EnvioCertificado,
+  EvaluacionContenido,
+  PreguntaPayload,
+  ResumenCambios,
+  VistaPreviaEvaluacion,
   ImportacionResultado,
   RevocarPayload,
   TrabajadorBasico,
   TrabajadorCambios,
   TrabajadorPayload,
 } from '@volador/shared';
-import { API_ADMIN, type AccionRequisito } from '@volador/shared/reglas';
+import { API_ADMIN, type AccionRequisito, type Direccion } from '@volador/shared/reglas';
 import {
   isAdminSesion,
   isApiError,
   isContratistaDetalle,
   isEnlaceFormato,
   isEnvioCertificado,
+  isEvaluacionContenido,
   isImportacionResultado,
+  isResumenCambios,
+  isVistaPrevia,
   isObjetoConTrabajador,
   isSolicitudCodigo,
   isTrabajadorBasico,
@@ -114,3 +122,30 @@ export function generarCertificadoIngreso(contratistaId: string, vigenciaMeses: 
 export function enviarCertificadoIngreso(contratistaId: string, correos: readonly string[]): Promise<AdminResult<EnvioCertificado>> {
   return send(API_ADMIN.contratistaCertificadoEnviar(contratistaId), json('POST', { correos }), isEnvioCertificado);
 }
+
+// ── Gestor de contenido: evaluaciones ───────────────────────────────────────────────────────────────────────
+
+const borrar: RequestInit = { method: 'DELETE' };
+
+export const contenidoApi = {
+  crearBorrador: (cursoId: string): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionBorrador(cursoId), json('POST', {}), isEvaluacionContenido),
+  configurar: (cursoId: string, config: ConfigEvaluacion): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionBorrador(cursoId), json('PATCH', config), isEvaluacionContenido),
+  descartar: (cursoId: string): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionBorrador(cursoId), borrar, isEvaluacionContenido),
+  agregarPregunta: (cursoId: string, pregunta: PreguntaPayload): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionPreguntas(cursoId), json('POST', pregunta), isEvaluacionContenido),
+  editarPregunta: (cursoId: string, preguntaId: string, pregunta: PreguntaPayload): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionPregunta(cursoId, preguntaId), json('PATCH', pregunta), isEvaluacionContenido),
+  quitarPregunta: (cursoId: string, preguntaId: string): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionPregunta(cursoId, preguntaId), borrar, isEvaluacionContenido),
+  moverPregunta: (cursoId: string, preguntaId: string, direccion: Direccion): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionPreguntaMover(cursoId, preguntaId), json('POST', { direccion }), isEvaluacionContenido),
+  vistaPrevia: (cursoId: string): Promise<AdminResult<VistaPreviaEvaluacion>> =>
+    send(API_ADMIN.evaluacionVistaPrevia(cursoId), { method: 'GET' }, isVistaPrevia),
+  resumen: (cursoId: string): Promise<AdminResult<ResumenCambios>> =>
+    send(API_ADMIN.evaluacionResumen(cursoId), { method: 'GET' }, isResumenCambios),
+  publicar: (cursoId: string): Promise<AdminResult<EvaluacionContenido>> =>
+    send(API_ADMIN.evaluacionPublicar(cursoId), json('POST', {}), isEvaluacionContenido),
+};

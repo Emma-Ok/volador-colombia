@@ -6,3 +6,4 @@ export * from './programa.ts';
 export * from './formatos.ts';
 export * from './formatosReglas.ts';
 export * from './contratistas.ts';
+export * from './contenido.ts';

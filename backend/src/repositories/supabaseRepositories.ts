@@ -20,6 +20,7 @@ import {
   TIPOS_PREGUNTA,
   TIPOS_TRABAJADOR,
   type Actividad,
+  type PreguntaPayload,
   type DatosFormato,
   type ValorCampo,
 } from '@volador/shared';
@@ -1683,7 +1684,36 @@ const VersionProgramaRowSchema = z.object({
   updated_at: z.string(),
 });
 
+/** Columnas de `preguntas` que define el editor (las abiertas no califican ni llevan opciones). */
+function filaPregunta(p: PreguntaPayload) {
+  return {
+    tipo: p.tipo,
+    enunciado: p.enunciado,
+    ayuda: p.ayuda,
+    seleccionar: p.tipo === 'multiple_n' ? p.seleccionar : null,
+    grupos: p.tipo === 'grupos' && p.grupos ? p.grupos.map((g) => ({ id: g.id, titulo: g.titulo, seleccionar: g.seleccionar })) : null,
+    califica: p.tipo === 'abierta' ? false : p.califica,
+    puntos: p.puntos,
+    activa: true,
+  };
+}
+
 function contenidoRepository(db: Db): ContenidoRepository {
+  async function insertarOpciones(preguntaId: string, p: PreguntaPayload): Promise<void> {
+    if (p.tipo === 'abierta' || p.opciones.length === 0) return;
+    const { error } = await db.from('opciones').insert(
+      p.opciones.map((o, i) => ({
+        pregunta_id: preguntaId,
+        texto: o.texto,
+        es_correcta: o.esCorrecta,
+        grupo: p.tipo === 'grupos' ? o.grupo : null,
+        orden: i + 1,
+        fija: o.fija,
+      })),
+    );
+    if (error) fallo('contenido.insertarOpciones', error);
+  }
+
   /** Ejecuta una operación que exige un borrador: `false` si ya no lo es. */
   async function sobreBorrador(operacion: string, llamada: PromiseLike<{ error: PostgrestError | null }>): Promise<boolean> {
     const { error } = await llamada;
@@ -1740,6 +1770,72 @@ function contenidoRepository(db: Db): ContenidoRepository {
     },
     descartarPrograma(programaId) {
       return sobreBorrador('contenido.descartarPrograma', db.rpc('contenido_descartar_programa', { p_programa_id: programaId }));
+    },
+    async actualizarConfigEvaluacion(versionId, config) {
+      const { data, error } = await db
+        .from('evaluacion_versiones')
+        .update({
+          preguntas_por_intento: config.preguntasPorIntento,
+          nota_minima: config.notaMinima,
+          modo_nota: config.modoNota,
+          max_intentos: config.maxIntentos,
+          orden_fijo: config.ordenFijo,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', versionId)
+        .eq('estado', 'borrador')
+        .select('id');
+      if (error) fallo('contenido.actualizarConfigEvaluacion', error);
+      return data.length > 0;
+    },
+    async crearPregunta(versionId, cursoId, pregunta) {
+      const { data: ultima, error: errorOrden } = await db
+        .from('preguntas')
+        .select('orden')
+        .eq('version_id', versionId)
+        .order('orden', { ascending: false, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
+      if (errorOrden) fallo('contenido.crearPregunta', errorOrden);
+      const { data, error } = await db
+        .from('preguntas')
+        .insert({ curso_id: cursoId, version_id: versionId, orden: (ultima?.orden ?? 0) + 1, es_prueba: false, ...filaPregunta(pregunta) })
+        .select('id')
+        .single();
+      if (error) fallo('contenido.crearPregunta', error);
+      try {
+        await insertarOpciones(data.id, pregunta);
+      } catch (e) {
+        // Sin sus opciones la pregunta quedaría inválida: se quita.
+        await db.from('preguntas').delete().eq('id', data.id);
+        throw e;
+      }
+      return data.id;
+    },
+    async reemplazarPregunta(preguntaId, pregunta) {
+      const { error } = await db.from('preguntas').update(filaPregunta(pregunta)).eq('id', preguntaId);
+      if (error) fallo('contenido.reemplazarPregunta', error);
+      const { error: errorOpciones } = await db.from('opciones').delete().eq('pregunta_id', preguntaId);
+      if (errorOpciones) fallo('contenido.reemplazarPregunta', errorOpciones);
+      await insertarOpciones(preguntaId, pregunta);
+    },
+    async eliminarPregunta(preguntaId) {
+      const { error: errorOpciones } = await db.from('opciones').delete().eq('pregunta_id', preguntaId);
+      if (errorOpciones) fallo('contenido.eliminarPregunta', errorOpciones);
+      const { error } = await db.from('preguntas').delete().eq('id', preguntaId);
+      if (error) fallo('contenido.eliminarPregunta', error);
+    },
+    async findVersionDePregunta(preguntaId) {
+      const { data, error } = await db.from('preguntas').select('version_id').eq('id', preguntaId).maybeSingle();
+      if (error) fallo('contenido.findVersionDePregunta', error);
+      return data?.version_id ?? null;
+    },
+    async ordenarPreguntas(versionId, preguntaIds) {
+      const resultados = await Promise.all(
+        preguntaIds.map((id, i) => db.from('preguntas').update({ orden: i + 1 }).eq('id', id).eq('version_id', versionId)),
+      );
+      const fallida = resultados.find((r) => r.error);
+      if (fallida?.error) fallo('contenido.ordenarPreguntas', fallida.error);
     },
     async listVersionesPrograma(empresaId, audiencia) {
       const { data, error } = await db

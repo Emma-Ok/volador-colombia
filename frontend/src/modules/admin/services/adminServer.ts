@@ -5,6 +5,8 @@ import {
   ConsolidadoPeligrosSchema,
   ContratistaDetalleSchema,
   ContratistasAdminSchema,
+  EvaluacionContenidoSchema,
+  EvaluacionesContenidoSchema,
   ListaTrabajadoresSchema,
   ResumenAdminSchema,
   TrabajadorDetalleSchema,
@@ -67,6 +69,11 @@ export const loadContratistas = (request: Request, filtros: FiltrosContratistasQ
   load(API_ADMIN.contratistas(filtros), request, ContratistasAdminSchema);
 
 export const loadContratista = (request: Request, id: string) => load(API_ADMIN.contratista(id), request, ContratistaDetalleSchema);
+
+export const loadEvaluaciones = (request: Request) => load(API_ADMIN.evaluaciones, request, EvaluacionesContenidoSchema);
+
+export const loadEvaluacion = (request: Request, cursoId: string) =>
+  load(API_ADMIN.evaluacion(cursoId), request, EvaluacionContenidoSchema);
 
 export type ConfirmacionEnlace =
   | { readonly kind: 'ok'; readonly setCookie: string }

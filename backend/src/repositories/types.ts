@@ -11,6 +11,7 @@ import type {
   ModalidadVinculacion,
   ModoNota,
   NivelPeligro,
+  PreguntaPayload,
   Programa,
   RequisitoContratista,
   RolAdmin,
@@ -869,6 +870,18 @@ export interface ContenidoRepository {
   publicarPrograma(programaId: string, adminId: string): Promise<boolean>;
   descartarPrograma(programaId: string): Promise<boolean>;
   listVersionesPrograma(empresaId: string, audiencia: Audiencia): Promise<readonly VersionPrograma[]>;
+  // Edición del borrador de una evaluación (el servicio verifica antes que la versión sea un borrador).
+  /** Cambia la configuración; `false` si la versión ya no es un borrador. */
+  actualizarConfigEvaluacion(versionId: string, config: ConfigEvaluacion): Promise<boolean>;
+  /** Agrega la pregunta (con sus opciones) al final de la versión y devuelve su id. */
+  crearPregunta(versionId: string, cursoId: string, pregunta: PreguntaPayload): Promise<string>;
+  /** Reemplaza la pregunta y sus opciones (las opciones reciben ids nuevos). */
+  reemplazarPregunta(preguntaId: string, pregunta: PreguntaPayload): Promise<void>;
+  eliminarPregunta(preguntaId: string): Promise<void>;
+  /** Versión a la que pertenece la pregunta (`null` si no existe). */
+  findVersionDePregunta(preguntaId: string): Promise<string | null>;
+  /** Deja las preguntas de la versión en ese orden (1, 2, 3…). */
+  ordenarPreguntas(versionId: string, preguntaIds: readonly string[]): Promise<void>;
 }
 
 /** Consultas agregadas del panel (funciones SQL; SOLO la service role puede ejecutarlas). */
