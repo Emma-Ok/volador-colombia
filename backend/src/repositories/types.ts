@@ -6,8 +6,10 @@ import type {
   EstadoActividadValor,
   EstadoRequisito,
   EstadoTrabajador,
+  EstadoVersion,
   GrupoPregunta,
   ModalidadVinculacion,
+  ModoNota,
   NivelPeligro,
   Programa,
   RequisitoContratista,
@@ -49,19 +51,38 @@ export interface Curso {
   readonly empresaId: string;
   readonly titulo: string;
   readonly subtitulo: string | null;
-  readonly videoUrl: string;
-  readonly duracionSeg: number;
+  /** Video propio del curso (`null` en los cursos nuevos: el módulo le asigna uno). */
+  readonly videoUrl: string | null;
+  readonly duracionSeg: number | null;
   readonly porcentajeMinimo: number;
-  /** Preguntas que se eligen al azar en cada intento. */
-  readonly preguntasPorIntento: number;
-  /** Puntos necesarios para aprobar (con 1 punto por pregunta, respuestas correctas). */
-  readonly notaMinima: number;
-  /** Intentos (no archivados) antes de tener que volver a ver el video. */
-  readonly maxIntentos: number;
   /** Paso 3 (identificación de peligros, Fase 3). */
   readonly requierePeligros: boolean;
+}
+
+/** Configuración de una versión de la evaluación de un curso (0016). */
+export interface ConfigEvaluacion {
+  /** Preguntas que se eligen (al azar u en orden) en cada intento. */
+  readonly preguntasPorIntento: number;
+  /** Puntos (o aciertos, según `modoNota`) necesarios para aprobar. */
+  readonly notaMinima: number;
+  readonly modoNota: ModoNota;
+  /** Intentos (no archivados) antes de tener que volver a ver el video. */
+  readonly maxIntentos: number;
   /** Las preguntas salen en su `orden` (no al azar). */
   readonly ordenFijo: boolean;
+}
+
+/** Versión de la evaluación de un curso: borrador → publicado → archivado (una publicada por curso). */
+export interface EvaluacionVersion extends ConfigEvaluacion {
+  readonly id: string;
+  readonly cursoId: string;
+  readonly version: number;
+  readonly estado: EstadoVersion;
+  /** Versión de la que se copió el borrador. */
+  readonly basadaEn: string | null;
+  readonly publicadoAt: string | null;
+  readonly publicadoPor: string | null;
+  readonly updatedAt: string;
 }
 
 export interface RegistroProgreso {
@@ -115,6 +136,8 @@ export interface Intento {
   readonly id: string;
   readonly trabajadorId: string;
   readonly cursoId: string;
+  /** Versión de la evaluación con la que se presentó (sus preguntas, nota mínima e intentos). */
+  readonly versionId: string;
   /** Preguntas del intento en el orden en que se muestran. */
   readonly preguntasIds: readonly string[];
   readonly iniciadoAt: string;
@@ -210,6 +233,9 @@ export interface DatosCertificado {
   readonly nit_contratista?: string | null | undefined;
   /** Último día de vigencia (`aaaa-mm-dd`). */
   readonly vence_el?: string | null | undefined;
+  /** Versiones con las que se completó (0016): del programa y de su evaluación. */
+  readonly programa_version?: number | undefined;
+  readonly evaluacion_version?: number | null | undefined;
 }
 
 export interface Certificado {
@@ -467,7 +493,8 @@ export interface ContratistasRepository {
   /** Requisitos de todos los contratistas de la empresa. */
   listRequisitosEmpresa(empresaId: string): Promise<readonly RequisitoRegistro[]>;
   /** Certificados emitidos de un programa. */
-  listCertificadosPrograma(programaId: string): Promise<readonly Certificado[]>;
+  /** Certificados de cualquier versión del programa de contratistas de la empresa (0016). */
+  listCertificadosContratistas(empresaId: string): Promise<readonly Certificado[]>;
   /** Respuestas enviadas a esos formatos (de la empresa: los formatos son por empresa). */
   listFormatosEnviados(formatoIds: readonly string[]): Promise<readonly { readonly trabajadorId: string; readonly formatoId: string }[]>;
 }
@@ -560,8 +587,15 @@ export interface ProgresoRepository {
 }
 
 export interface EvaluacionRepository {
-  /** Preguntas activas del curso con sus opciones. */
-  listPreguntasActivas(cursoId: string): Promise<readonly PreguntaConOpciones[]>;
+  /** Preguntas activas de una versión de la evaluación, con sus opciones, en su `orden`. */
+  listPreguntasActivas(versionId: string): Promise<readonly PreguntaConOpciones[]>;
+  findVersion(versionId: string): Promise<EvaluacionVersion | null>;
+  /** La versión publicada de la evaluación del curso (`null` si no tiene). */
+  findVersionPublicada(cursoId: string): Promise<EvaluacionVersion | null>;
+  /** Versión asignada al trabajador en ese curso (`null` si aún no empezó). */
+  findAsignacion(trabajadorId: string, cursoId: string): Promise<string | null>;
+  /** Asigna la versión si no tenía una (idempotente) y devuelve la que quedó. */
+  asignar(trabajadorId: string, cursoId: string, versionId: string): Promise<string>;
   /** Preguntas por id (aunque se hayan desactivado después de abrir el intento), en cualquier orden. */
   findPreguntas(ids: readonly string[]): Promise<readonly PreguntaConOpciones[]>;
   /** Todos los intentos (también los archivados), del más antiguo al más reciente (detalle del admin). */
@@ -570,7 +604,12 @@ export interface EvaluacionRepository {
   listIntentosVigentes(trabajadorId: string, cursoId: string): Promise<readonly Intento[]>;
   findIntento(id: string): Promise<Intento | null>;
   /** Abre un intento. `null` si ya había uno abierto (índice único `intentos_uno_abierto_idx`). */
-  crearIntento(input: { trabajadorId: string; cursoId: string; preguntasIds: readonly string[] }): Promise<Intento | null>;
+  crearIntento(input: {
+    trabajadorId: string;
+    cursoId: string;
+    versionId: string;
+    preguntasIds: readonly string[];
+  }): Promise<Intento | null>;
   /**
    * Guarda las respuestas y cierra el intento. `false` si ya estaba cerrado o se calificó a la vez en otra
    * petición (la restricción única de `respuestas` y la condición `finalizado_at is null` lo impiden).
@@ -692,6 +731,8 @@ export interface RespuestaFormato {
 export interface NuevaRespuestaFormato {
   readonly trabajadorId: string;
   readonly formatoId: string;
+  /** Versión del programa con la que se envió (0016). */
+  readonly programaId?: string | null;
   readonly datos: DatosFormato;
   readonly firmaPath: string | null;
   readonly pdfPath: string;
@@ -768,6 +809,12 @@ export interface FormatosRepository {
 export interface ProgramaEmpresa extends Programa {
   readonly empresaId: string;
   readonly audiencia: Audiencia;
+  /** Versión (0016): 1, 2…; los programas anteriores al versionado quedan en 0, -1… */
+  readonly version: number;
+  readonly estado: EstadoVersion;
+  readonly publicadoAt: string | null;
+  /** Actividad → su clave, la misma en todas las versiones (panel y exportación). */
+  readonly claves: Readonly<Record<string, string>>;
 }
 
 /** Fila de `progreso_actividad`. */
@@ -779,13 +826,49 @@ export interface RegistroActividad {
 }
 
 export interface ProgramasRepository {
-  /** Programa activo de la empresa para esa audiencia (uno por empresa y audiencia). */
+  /** Versión publicada del programa de la empresa para esa audiencia (una por empresa y audiencia). */
   findActivoDeEmpresa(empresaId: string, audiencia: Audiencia): Promise<ProgramaEmpresa | null>;
+  /** Cualquier versión (borrador, publicada o archivada) por id. */
+  findPorId(programaId: string): Promise<ProgramaEmpresa | null>;
+  /** Versión del programa en la que está inscrito el trabajador (`null` si aún no entró). */
+  findInscripcion(trabajadorId: string, audiencia: Audiencia): Promise<string | null>;
+  /** Inscribe al trabajador en esa versión si no lo estaba (idempotente) y devuelve la que quedó. */
+  inscribir(trabajadorId: string, audiencia: Audiencia, programaId: string): Promise<string>;
+  /** Inscripciones de la empresa en esa audiencia (panel: cada quien con su versión). */
+  listInscripciones(empresaId: string, audiencia: Audiencia): Promise<readonly { readonly trabajadorId: string; readonly programaId: string }[]>;
+  /** Registros de todos los trabajadores en las actividades con esas claves, en cualquier versión. */
+  listProgresoDeClaves(claves: readonly string[]): Promise<readonly (RegistroActividad & { readonly clave: string })[]>;
   listProgreso(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;
   /** Inserta o actualiza (`unique (trabajador_id, actividad_id)`). */
   guardarProgreso(registros: readonly RegistroActividad[]): Promise<void>;
-  /** Registros de todos los trabajadores en esas actividades (exportación del panel). */
-  listProgresoDeActividades(actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;
+}
+
+/** Resumen de una versión del programa (lista de versiones del gestor de contenido). */
+export interface VersionPrograma {
+  readonly id: string;
+  readonly version: number;
+  readonly estado: EstadoVersion;
+  readonly nombre: string;
+  readonly publicadoAt: string | null;
+  readonly updatedAt: string;
+}
+
+/**
+ * Versionado del contenido (0016–0017): crear, publicar y descartar borradores son funciones SQL atómicas (solo la
+ * service role las ejecuta). La validación previa a publicar es del servicio.
+ */
+export interface ContenidoRepository {
+  /** Borrador de la evaluación del curso: el existente o una copia de la publicada (idempotente). */
+  borradorEvaluacion(cursoId: string, adminId: string): Promise<string>;
+  /** `false` si la versión ya no es un borrador (otro admin la publicó o la descartó). */
+  publicarEvaluacion(versionId: string, adminId: string): Promise<boolean>;
+  descartarEvaluacion(versionId: string): Promise<boolean>;
+  listVersionesEvaluacion(cursoId: string): Promise<readonly EvaluacionVersion[]>;
+  /** Borrador del programa de la empresa y audiencia: el existente o una copia de la publicada (idempotente). */
+  borradorPrograma(empresaId: string, audiencia: Audiencia, adminId: string): Promise<string>;
+  publicarPrograma(programaId: string, adminId: string): Promise<boolean>;
+  descartarPrograma(programaId: string): Promise<boolean>;
+  listVersionesPrograma(empresaId: string, audiencia: Audiencia): Promise<readonly VersionPrograma[]>;
 }
 
 /** Consultas agregadas del panel (funciones SQL; SOLO la service role puede ejecutarlas). */
@@ -813,6 +896,7 @@ export interface Repositories {
   readonly auditoria: AuditoriaRepository;
   readonly consultasAdmin: ConsultasAdminRepository;
   readonly programas: ProgramasRepository;
+  readonly contenido: ContenidoRepository;
   readonly formatos: FormatosRepository;
   readonly empresasContratistas: EmpresasContratistasRepository;
   readonly contratistas: ContratistasRepository;

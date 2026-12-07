@@ -81,7 +81,15 @@ export interface CertificadoServiceDeps {
 export interface EmisionCertificado {
   readonly trabajadorId: string;
   /** Programa completado (el certificado es uno por trabajador y programa). */
-  readonly programa: { readonly id: string; readonly nombre: string; readonly proyecto: string | null };
+  readonly programa: {
+    readonly id: string;
+    readonly nombre: string;
+    readonly proyecto: string | null;
+    /** Versión del programa con la que se completó (queda en el snapshot). */
+    readonly version?: number;
+  };
+  /** Versión de la evaluación con la que aprobó (queda en el snapshot). */
+  readonly evaluacionVersion?: number | null;
   /** Curso de la evaluación del programa (de él sale el puntaje). */
   readonly cursoId: string;
   readonly intento: { readonly id: string; readonly puntaje: number; readonly total: number };
@@ -177,7 +185,7 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
   }
 
   return {
-    async emitir({ trabajadorId, programa, cursoId, intento, requierePeligros, ingreso }) {
+    async emitir({ trabajadorId, programa, cursoId, intento, requierePeligros, ingreso, evaluacionVersion }) {
       const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
       if (existente) return existente;
 
@@ -202,6 +210,8 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
         responsable_sst: empresa.responsableSst,
         representante_legal: empresa.representanteLegal,
         requiere_peligros: requierePeligros,
+        ...(programa.version !== undefined ? { programa_version: programa.version } : {}),
+        ...(evaluacionVersion !== undefined ? { evaluacion_version: evaluacionVersion } : {}),
       };
       const datos: DatosCertificado = ingreso
         ? {

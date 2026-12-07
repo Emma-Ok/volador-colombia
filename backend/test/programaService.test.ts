@@ -22,6 +22,7 @@ import {
   TRABAJADOR,
   crearRepositoriosEnMemoria,
   relojEn,
+  versionUnoDe,
 } from './fakes.ts';
 
 const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
@@ -107,6 +108,7 @@ describe('reglas puras del programa', () => {
               id: 'x',
               trabajadorId: TRABAJADOR.id,
               cursoId: CURSO.id,
+              versionId: versionUnoDe(CURSO.id),
               preguntasIds: [],
               iniciadoAt: T,
               finalizadoAt: T,

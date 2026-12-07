@@ -45,6 +45,7 @@ import type {
   DatosTrabajador,
   EmpresasContratistasRepository,
   EntradaAuditoria,
+  EvaluacionVersion,
   EvaluacionRepository,
   FilaCumplimiento,
   FilaImportacion,
@@ -539,14 +540,15 @@ export function igualesHex(a: string, b: string): boolean {
   return diferencia === 0;
 }
 
-function aCursoAdmin(curso: Curso | null): CursoAdmin | null {
+/** Curso de la evaluación con la configuración de una versión (la publicada o la del trabajador). */
+function aCursoAdmin(curso: Curso | null, version: EvaluacionVersion | null): CursoAdmin | null {
   return (
     curso && {
       id: curso.id,
       titulo: curso.titulo,
-      maxIntentos: curso.maxIntentos,
-      notaMinima: curso.notaMinima,
-      preguntasPorIntento: curso.preguntasPorIntento,
+      maxIntentos: version?.maxIntentos ?? 0,
+      notaMinima: version?.notaMinima ?? 0,
+      preguntasPorIntento: version?.preguntasPorIntento ?? 0,
       requierePeligros: curso.requierePeligros,
     }
   );
@@ -587,11 +589,21 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
    * El panel mide el programa activo de la empresa. Su "curso principal" es el de la evaluación del programa: de
    * él salen el % del video, los intentos, la identificación de peligros y el reinicio.
    */
-  async function contexto(empresaId: string): Promise<{ programa: ProgramaEmpresa | null; curso: Curso | null }> {
+  async function contexto(
+    empresaId: string,
+  ): Promise<{ programa: ProgramaEmpresa | null; curso: Curso | null; version: EvaluacionVersion | null }> {
     const activo = await programas.findActivoDeEmpresa(empresaId, 'trabajador');
     const evaluacionDelPrograma = activo && actividadDeEvaluacion(actividadesEnOrden(activo));
     const curso = evaluacionDelPrograma ? await cursos.findActivoDeEmpresa(evaluacionDelPrograma.cursoId, empresaId) : null;
-    return { programa: activo, curso };
+    const version = curso ? await evaluacion.findVersionPublicada(curso.id) : null;
+    return { programa: activo, curso, version };
+  }
+
+  /** Versión de la evaluación del trabajador (la asignada; si no empezó, la publicada). */
+  async function versionDe(trabajadorId: string, curso: Curso | null, publicada: EvaluacionVersion | null) {
+    if (!curso) return null;
+    const asignada = await evaluacion.findAsignacion(trabajadorId, curso.id);
+    return asignada && asignada !== publicada?.id ? evaluacion.findVersion(asignada) : publicada;
   }
 
   async function cursoPrincipal(empresaId: string): Promise<Curso | null> {
@@ -614,13 +626,14 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
 
   async function detalle(admin: AdminSesionActiva, trabajadorId: string): Promise<TrabajadorDetalle> {
     const trabajador = await trabajadorDe(admin, trabajadorId);
-    const { curso } = await contexto(admin.empresaId);
-    const [calculo, registro, intentos, identificacion, revision] = await Promise.all([
+    const { curso, version: publicada } = await contexto(admin.empresaId);
+    const [calculo, registro, intentos, identificacion, revision, version] = await Promise.all([
       programa.consultar(personaDe(trabajador)),
       curso ? progreso.find(trabajador.id, curso.id) : Promise.resolve(null),
       curso ? evaluacion.listIntentos(trabajador.id, curso.id) : Promise.resolve([]),
       curso ? peligros.findIdentificacion(trabajador.id, curso.id) : Promise.resolve(null),
       curso ? evaluacion.listRespuestasParaRevision(trabajador.id, curso.id) : Promise.resolve([]),
+      versionDe(trabajador.id, curso, publicada),
     ]);
     const emitido = calculo?.certificado ?? null;
     const formatosDelPrograma = await formatosDe(trabajador.id, admin.empresaId, calculo?.actividades ?? []);
@@ -644,7 +657,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
       trabajador: aBasico(trabajador),
       programa: aProgramaAdmin(calculo?.programa ?? null),
       actividades,
-      curso: aCursoAdmin(curso),
+      curso: aCursoAdmin(curso, version),
       estado: estadoTrabajador({
         actividadIniciada: actividades.some((a) => a.estado !== 'pendiente'),
         progreso: registro,
@@ -746,14 +759,14 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     },
 
     async resumen(admin) {
-      const { programa: activo, curso } = await contexto(admin.empresaId);
+      const { programa: activo, curso, version } = await contexto(admin.empresaId);
       const [conteos, sinFechaExpedicion] = await Promise.all([
         consultas.resumen(admin.empresaId, activo?.id ?? null),
         trabajadores.contarSinFechaExpedicion(admin.empresaId),
       ]);
       return {
         programa: aProgramaAdmin(activo),
-        curso: aCursoAdmin(curso),
+        curso: aCursoAdmin(curso, version),
         ...conteos,
         porcentajeCumplimiento: porcentajeCumplimiento(conteos.completados, conteos.trabajadores),
         sinFechaExpedicion,
@@ -884,10 +897,21 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     async exportarCumplimiento(admin) {
       const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
       const actividades = activo ? actividadesEnOrden(activo) : [];
-      const [{ filas }, registros] = await Promise.all([
+      // Columnas = actividades publicadas; el avance se lee por su clave (estable entre versiones) para incluir a
+      // quienes siguen en una versión anterior.
+      const claves = actividades.flatMap((a) => {
+        const clave = activo?.claves[a.id];
+        return clave ? [clave] : [];
+      });
+      const idPorClave = new Map(actividades.map((a) => [activo?.claves[a.id] ?? a.id, a.id]));
+      const [{ filas }, porClave] = await Promise.all([
         consultas.listar({ empresaId: admin.empresaId, programaId: activo?.id ?? null }),
-        actividades.length > 0 ? programas.listProgresoDeActividades(actividades.map((a) => a.id)) : Promise.resolve([]),
+        claves.length > 0 ? programas.listProgresoDeClaves(claves) : Promise.resolve([]),
       ]);
+      const registros = porClave.flatMap(({ clave, ...r }) => {
+        const actividadId = idPorClave.get(clave);
+        return actividadId ? [{ ...r, actividadId }] : [];
+      });
       await auditar(admin, { accion: 'exportar_cumplimiento', entidad: 'exportacion', entidadId: null, detalle: { filas: filas.length } });
       return {
         contenido: csvCumplimiento(filas, activo, actividades, registros),
@@ -936,9 +960,9 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     },
 
     async consolidadoPeligros(admin) {
-      const curso = await cursoPrincipal(admin.empresaId);
+      const { curso, version } = await contexto(admin.empresaId);
       const identificaciones = curso ? await peligros.listIdentificaciones(admin.empresaId, curso.id) : [];
-      return { curso: aCursoAdmin(curso), ...consolidarPeligros(identificaciones) };
+      return { curso: aCursoAdmin(curso, version), ...consolidarPeligros(identificaciones) };
     },
 
     qrAcceso(admin) {

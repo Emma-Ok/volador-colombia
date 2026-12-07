@@ -185,6 +185,16 @@ export type PasoModulo = (typeof PASOS_MODULO)[number];
 export const TIPOS_PREGUNTA = ['unica', 'multiple_exacta', 'multiple_n', 'grupos', 'abierta'] as const;
 export type TipoPregunta = (typeof TIPOS_PREGUNTA)[number];
 
+// ── Versionado del contenido (0016) ─────────────────────────────────────────────────────────────────────────
+
+/** Estado de una versión de evaluación o de programa: una sola publicada (y un solo borrador) por pieza. */
+export const ESTADOS_VERSION = ['borrador', 'publicado', 'archivado'] as const;
+export type EstadoVersion = (typeof ESTADOS_VERSION)[number];
+
+/** Cómo se aprueba: por puntaje (suma de los puntos de las correctas) o por número de aciertos. */
+export const MODOS_NOTA = ['puntaje', 'aciertos'] as const;
+export type ModoNota = (typeof MODOS_NOTA)[number];
+
 /** Escala de desempeño del SST-FOR-093 (de 12): 0–7 insatisfactorio, 8–9 bueno, 10–12 alto. */
 export const DESEMPENOS = ['insatisfactorio', 'bueno', 'alto'] as const;
 export type Desempeno = (typeof DESEMPENOS)[number];

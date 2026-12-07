@@ -39,6 +39,7 @@ export const errores = {
   audienciaNoPermitida: () =>
     new AppError(403, 'audiencia_no_permitida', 'Esta sección no corresponde a tu tipo de ingreso.'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
+  videoNoConfigurado: () => new AppError(409, 'video_no_configurado', 'El video de esta capacitación aún no está publicado.'),
   // Documentos del contratista (0013)
   requisitoNoEncontrado: () => new AppError(404, 'requisito_no_encontrado', 'Este documento no hace parte de tu ingreso.'),
   requisitoAprobado: () =>

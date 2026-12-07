@@ -25,6 +25,14 @@ curso as (
     select 1 from public.cursos c where c.empresa_id = empresa.id and c.titulo = 'Tu trabajo tiene riesgos.'
   )
   returning id
+),
+-- Versión 1 publicada de su evaluación (0016): 10 preguntas al azar, aprueba con 8, máx. 3 intentos.
+version as (
+  insert into public.evaluacion_versiones (curso_id, version, estado, preguntas_por_intento, nota_minima, max_intentos,
+                                           publicado_at)
+  select curso.id, 1, 'publicado', 10, 8, 3, now()
+  from curso
+  returning id
 )
 -- Dos trabajadores: el principal (aprueba y obtiene el certificado; nombre y cargo con tildes y ñ para revisar
 -- el PDF) y uno para probar los intentos agotados (reprobar 3 veces reinicia el video).
@@ -155,9 +163,9 @@ datos (orden, enunciado, correcta, opciones) as (
            'No es necesario si el trabajo es temporal.'])
 ),
 preguntas as (
-  insert into public.preguntas (curso_id, orden, enunciado, es_prueba)
-  select curso.id, d.orden, d.enunciado, true
-  from curso, datos d
+  insert into public.preguntas (curso_id, version_id, orden, enunciado, es_prueba)
+  select curso.id, version.id, d.orden, d.enunciado, true
+  from curso, version, datos d
   where not exists (select 1 from public.preguntas p where p.curso_id = curso.id)
   returning id, orden
 )
@@ -172,6 +180,7 @@ do $$
 declare
   v_empresa uuid;
   v_curso   uuid;
+  v_version uuid;
   v_id      uuid;
   q         jsonb;
   -- Las 12 preguntas del formato SST-FOR-093 v4, en su orden. `correcta` = clave (ver docs: claves a confirmar).
@@ -196,14 +205,18 @@ begin
   if v_curso is null then return; end if;
   -- Ya cargadas: el curso tiene preguntas reales.
   if exists (select 1 from public.preguntas p where p.curso_id = v_curso and not p.es_prueba) then return; end if;
+  -- Van a la versión publicada de la evaluación (0016).
+  select v.id into v_version from public.evaluacion_versiones v where v.curso_id = v_curso and v.estado = 'publicado';
+  if v_version is null then return; end if;
 
   -- Las de ejemplo se desactivan (el historial de intentos y respuestas se conserva).
   update public.preguntas set activa = false, es_prueba = true where curso_id = v_curso;
 
   for q in select value from jsonb_array_elements(c_preguntas) loop
-    insert into public.preguntas (curso_id, orden, enunciado, ayuda, tipo, seleccionar, grupos, califica, es_prueba)
+    insert into public.preguntas (curso_id, version_id, orden, enunciado, ayuda, tipo, seleccionar, grupos, califica,
+                                  es_prueba)
     values (
-      v_curso, (q ->> 'orden')::integer, q ->> 'enunciado', q ->> 'ayuda', q ->> 'tipo',
+      v_curso, v_version, (q ->> 'orden')::integer, q ->> 'enunciado', q ->> 'ayuda', q ->> 'tipo',
       (q ->> 'seleccionar')::integer, q -> 'grupos', coalesce((q ->> 'califica')::boolean, true), false
     )
     returning id into v_id;
@@ -215,7 +228,8 @@ begin
 
   -- SST-FOR-093: 12 preguntas en el orden del formato; aprueba con 10 correctas (8,3/10). Las preguntas 1 y 7
   -- no se califican solas (quedan para revisión del responsable SST). Intentos: los que ya tenía el curso.
-  update public.cursos set preguntas_por_intento = 12, nota_minima = 10, orden_fijo = true where id = v_curso;
+  update public.evaluacion_versiones set preguntas_por_intento = 12, nota_minima = 10, orden_fijo = true
+  where id = v_version;
 end;
 $$;
 
@@ -271,11 +285,16 @@ begin
     returning id into v_politicas;
   end if;
 
-  -- El programa anterior (12 actividades) queda inactivo: sus certificados y su avance se conservan.
-  update public.programas set activo = false where empresa_id = v_empresa and activo and audiencia = 'trabajador';
+  -- El programa anterior (12 actividades) queda archivado: sus certificados y su avance se conservan.
+  update public.programas set estado = 'archivado', archivado_at = now()
+  where empresa_id = v_empresa and estado = 'publicado' and audiencia = 'trabajador';
 
-  insert into public.programas (empresa_id, nombre, proyecto)
-  values (v_empresa, 'Inducción SG-SST', 'Proyecto Cobrasco')
+  insert into public.programas (empresa_id, nombre, proyecto, estado, version, publicado_at)
+  values (
+    v_empresa, 'Inducción SG-SST', 'Proyecto Cobrasco', 'publicado',
+    coalesce((select max(p.version) from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'trabajador'), 0) + 1,
+    now()
+  )
   returning id into v_programa;
 
   insert into public.secciones (programa_id, nombre, descripcion, orden)
@@ -391,8 +410,8 @@ begin
   select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   if not exists (select 1 from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'contratista') then
-    insert into public.programas (empresa_id, nombre, proyecto, audiencia)
-    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista');
+    insert into public.programas (empresa_id, nombre, proyecto, audiencia, estado, version, publicado_at)
+    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista', 'publicado', 1, now());
   end if;
   insert into public.empresas_contratistas (empresa_id, nombre, nit)
   values (v_empresa, 'Perforaciones del Pacífico SAS', '901.555.222-3')
@@ -422,6 +441,7 @@ declare
   v_empresa  uuid;
   v_programa uuid;
   v_curso    uuid;
+  v_version  uuid;
   v_sst065   uuid;
   v_sst106   uuid;
   v_th011    uuid;
@@ -437,8 +457,12 @@ begin
   select p.id into v_programa from public.programas p
   where p.empresa_id = v_empresa and p.audiencia = 'contratista' and p.activo;
   if v_programa is null then
-    insert into public.programas (empresa_id, nombre, proyecto, audiencia)
-    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista')
+    insert into public.programas (empresa_id, nombre, proyecto, audiencia, estado, version, publicado_at)
+    values (
+      v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista', 'publicado',
+      coalesce((select max(p.version) from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'contratista'), 0) + 1,
+      now()
+    )
     returning id into v_programa;
   end if;
 
@@ -448,16 +472,21 @@ begin
   where c.empresa_id = v_empresa and c.titulo = 'Inducción de seguridad para visitantes';
   if v_curso is null then
     insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo,
-                               preguntas_por_intento, nota_minima, max_intentos, requiere_peligros, orden_fijo)
-    values (v_empresa, 'Inducción de seguridad para visitantes', 'Proyecto Cobrasco', c_video, 52, 95, true,
-            7, 80, 3, false, true)
+                               requiere_peligros)
+    values (v_empresa, 'Inducción de seguridad para visitantes', 'Proyecto Cobrasco', c_video, 52, 95, true, false)
     returning id into v_curso;
   end if;
+  -- Su evaluación, versión 1 publicada (0016): las 7 en orden, aprueba con 80 de 100 puntos, 3 intentos.
+  insert into public.evaluacion_versiones (curso_id, version, estado, preguntas_por_intento, nota_minima, max_intentos,
+                                           orden_fijo, publicado_at)
+  select v_curso, 1, 'publicado', 7, 80, 3, true, now()
+  where not exists (select 1 from public.evaluacion_versiones v where v.curso_id = v_curso);
+  select v.id into v_version from public.evaluacion_versiones v where v.curso_id = v_curso and v.estado = 'publicado';
 
   for q in select * from jsonb_array_elements($preg$[{"orden": 1, "puntos": 15, "enunciado": "Antes de ingresar al Proyecto Cobrasco, usted debe informar:", "opciones": [{"texto": "Únicamente su nombre", "correcta": false}, {"texto": "Sus condiciones de salud, alergias, contacto de emergencia y EPS, ARL o póliza de asistencia médica", "correcta": true}, {"texto": "Solamente la empresa que visita.", "correcta": false}]}, {"orden": 2, "puntos": 14, "enunciado": "En caso de sufrir una mordedura, picadura o presentar un malestar durante la visita, usted debe:", "opciones": [{"texto": "Esperar a que finalice el recorrido", "correcta": false}, {"texto": "Automedicarse", "correcta": false}, {"texto": "Informar inmediatamente al personal que lo acompaña para activar la atención de emergencia.", "correcta": true}]}, {"orden": 3, "puntos": 14, "enunciado": "¿Qué debe hacer si el Sistema de Alerta de Tormentas informa una alerta por actividad eléctrica?", "opciones": [{"texto": "Continuar el recorrido hasta terminar la actividad", "correcta": false}, {"texto": "Buscar refugio por cuenta propia", "correcta": false}, {"texto": "Suspender la actividad y seguir las instrucciones del personal de Volador Colombia.", "correcta": true}]}, {"orden": 4, "puntos": 15, "enunciado": "Durante el recorrido por el proyecto usted debe:", "opciones": [{"texto": "Caminar libremente por cualquier área", "correcta": false}, {"texto": "Operar equipos si recibe autorización verbal", "correcta": false}, {"texto": "Permanecer acompañado por el responsable de la visita y respetar las áreas autorizadas.", "correcta": true}]}, {"orden": 5, "puntos": 14, "enunciado": "¿Cuál de los siguientes elementos de protección personal es obligatorio durante el recorrido, según el área visitada?", "opciones": [{"texto": "Gorra", "correcta": false}, {"texto": "Zapatos deportivos", "correcta": false}, {"texto": "Los elementos de protección personal definidos por Volador Colombia para la actividad (casco, botas, gafas, chaleco, entre otros).", "correcta": true}]}, {"orden": 6, "puntos": 14, "enunciado": "Si durante el recorrido observa una serpiente u otro animal silvestre, usted debe:", "opciones": [{"texto": "Intentar retirarlo del área", "correcta": false}, {"texto": "Tomarle una fotografía y acercarse", "correcta": false}, {"texto": "Mantener la distancia e informar inmediatamente al personal que lo acompaña.", "correcta": true}]}, {"orden": 7, "puntos": 14, "enunciado": "Si observa una condición insegura durante el recorrido, usted debe:", "opciones": [{"texto": "Ignorarla", "correcta": false}, {"texto": "Corregirla por su cuenta", "correcta": false}, {"texto": "Reportarla inmediatamente al personal de Volador Colombia que lo acompaña.", "correcta": true}]}]$preg$::jsonb) loop
     continue when exists (select 1 from public.preguntas p where p.curso_id = v_curso and p.orden = (q ->> 'orden')::integer);
-    insert into public.preguntas (curso_id, orden, enunciado, tipo, califica, puntos, es_prueba)
-    values (v_curso, (q ->> 'orden')::integer, q ->> 'enunciado', 'unica', true, (q ->> 'puntos')::smallint, false)
+    insert into public.preguntas (curso_id, version_id, orden, enunciado, tipo, califica, puntos, es_prueba)
+    values (v_curso, v_version, (q ->> 'orden')::integer, q ->> 'enunciado', 'unica', true, (q ->> 'puntos')::smallint, false)
     returning id into v_id;
     insert into public.opciones (pregunta_id, texto, es_correcta, orden)
     select v_id, o ->> 'texto', (o ->> 'correcta')::boolean, n::integer
@@ -596,3 +625,11 @@ $$;
 
 -- ── Administrador de prueba ──────────────────────────────────────────────────────────────────────────────────
 -- No va aquí (el correo no se versiona): `pnpm admin:crear` lo toma de ADMIN_SEED_EMAIL en backend/.dev.vars.
+
+-- Cursos sin evaluación propia (socializaciones de solo video): también tienen su versión 1 publicada (0016),
+-- vacía, para que el gestor de contenido pueda editarla.
+insert into public.evaluacion_versiones (curso_id, version, estado, preguntas_por_intento, nota_minima, max_intentos,
+                                         publicado_at)
+select c.id, 1, 'publicado', 10, 8, 3, now()
+from public.cursos c
+where not exists (select 1 from public.evaluacion_versiones v where v.curso_id = c.id);

@@ -21,6 +21,7 @@ import {
   crearRepositoriosEnMemoria,
   relojEn,
   respuestasPara,
+  versionUnoDe,
 } from './fakes.ts';
 
 /**
@@ -43,6 +44,7 @@ function intento(parcial: Partial<Intento>): Intento {
     id: 'eeeeeeee-0000-4000-8000-000000000001',
     trabajadorId: TRABAJADOR.id,
     cursoId: CURSO.id,
+    versionId: versionUnoDe(CURSO.id),
     preguntasIds: [],
     iniciadoAt: T1,
     finalizadoAt: null,

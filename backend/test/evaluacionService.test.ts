@@ -1,4 +1,4 @@
-import type { Audiencia, SesionTrabajador } from '@volador/shared';
+import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import { barajar, calificar, preguntaValida, validarRespuestas } from '../src/services/evaluacionService.ts';
@@ -264,23 +264,16 @@ describe('evaluacionService', () => {
     const reloj = relojEn('2026-12-05T15:00:00.000Z');
     const memoria = crearRepositoriosEnMemoria(reloj.ahora);
     // La evaluación pasa a depender del primer formato (sin firmar).
-    const programa = memoria.repos.programas;
-    const conDependencia = {
-      ...programa,
-      async findActivoDeEmpresa(empresaId: string, audiencia: Audiencia) {
-        const p = await programa.findActivoDeEmpresa(empresaId, audiencia);
-        return (
-          p && {
-            ...p,
-            secciones: p.secciones.map((s) => ({
-              ...s,
-              actividades: s.actividades.map((a) => (a.id === ACT.evaluacion ? { ...a, dependeDe: ACT.formato1 } : a)),
-            })),
-          }
-        );
-      },
-    };
-    const services = createServices({ ...memoria.repos, programas: conDependencia }, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
+    memoria.programas.forEach((p, i) => {
+      memoria.programas[i] = {
+        ...p,
+        secciones: p.secciones.map((s) => ({
+          ...s,
+          actividades: s.actividades.map((a) => (a.id === ACT.evaluacion ? { ...a, dependeDe: ACT.formato1 } : a)),
+        })),
+      };
+    });
+    const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     await memoria.completarVideo(TRABAJADOR.id, CURSO.id);
     const error = await rechazo(services.evaluacion.iniciarIntento(SESION, CURSO.id));
     expect([error.status, error.code, error.message]).toEqual([409, 'actividad_bloqueada', 'Primero completa «Formato 1».']);

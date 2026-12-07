@@ -93,7 +93,8 @@ export const CursoResumenSchema = z.object({
 export type CursoResumen = z.infer<typeof CursoResumenSchema>;
 
 export const CursoDetalleSchema = CursoResumenSchema.extend({
-  videoUrl: z.url(),
+  /** Video propio (`null` si el módulo usa Stream: `streamId`). */
+  videoUrl: z.url().nullable(),
   /**
    * Video en Cloudflare Stream (`VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`, recorrido de contratistas): el
    * reproductor usa el iframe de Stream con el mismo seguimiento. `null` = el reproductor propio con `videoUrl`.

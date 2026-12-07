@@ -6,12 +6,13 @@ import type {
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
-import { ESCALA_DESEMPENO, type Desempeno, type TipoPregunta } from '@volador/shared/reglas';
+import { ESCALA_DESEMPENO, type Desempeno, type ModoNota, type TipoPregunta } from '@volador/shared/reglas';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
   Curso,
   CursosRepository,
   EvaluacionRepository,
+  EvaluacionVersion,
   Intento,
   PreguntaConOpciones,
   ProgresoRepository,
@@ -44,9 +45,12 @@ export function seCalifica(pregunta: PreguntaConOpciones): boolean {
   return tipoDe(pregunta) !== 'abierta' && pregunta.califica !== false;
 }
 
-/** Puntos que vale la pregunta (0013): por defecto 1, así el puntaje es el número de respuestas correctas. */
-export function puntosDe(pregunta: PreguntaConOpciones): number {
-  return pregunta.puntos ?? 1;
+/**
+ * Puntos que vale la pregunta (0013): por defecto 1, así el puntaje es el número de respuestas correctas. En modo
+ * `aciertos` (0016) cada pregunta vale 1 aunque tenga puntos.
+ */
+export function puntosDe(pregunta: PreguntaConOpciones, modo: ModoNota = 'puntaje'): number {
+  return modo === 'aciertos' ? 1 : (pregunta.puntos ?? 1);
 }
 
 /**
@@ -56,10 +60,11 @@ export function puntosDe(pregunta: PreguntaConOpciones): number {
 export function puntuar(
   preguntas: readonly PreguntaConOpciones[],
   calificadas: readonly { readonly preguntaId: string; readonly correcta: boolean | null }[],
+  modo: ModoNota = 'puntaje',
 ): { readonly puntaje: number; readonly total: number } {
-  const puntos = new Map(preguntas.map((p) => [p.id, puntosDe(p)]));
+  const puntos = new Map(preguntas.map((p) => [p.id, puntosDe(p, modo)]));
   const puntaje = calificadas.reduce((t, r) => t + (r.correcta === true ? (puntos.get(r.preguntaId) ?? 0) : 0), 0);
-  return { puntaje, total: preguntas.reduce((t, p) => t + puntosDe(p), 0) };
+  return { puntaje, total: preguntas.reduce((t, p) => t + puntosDe(p, modo), 0) };
 }
 
 /**
@@ -308,14 +313,36 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
     return preguntas.filter((p): p is PreguntaConOpciones => p !== undefined);
   }
 
-  async function aIntentoActivo(intento: Intento, numero: number, curso: Curso): Promise<IntentoActivo> {
+  async function aIntentoActivo(intento: Intento, numero: number, version: EvaluacionVersion): Promise<IntentoActivo> {
     const preguntas = await preguntasDelIntento(intento);
     return {
       intentoId: intento.id,
       preguntas: preguntas.map((p) => aPreguntaPublica(p, aleatorio)),
       intentoNumero: numero,
-      maxIntentos: curso.maxIntentos,
+      maxIntentos: version.maxIntentos,
     };
+  }
+
+  async function versionPorId(versionId: string): Promise<EvaluacionVersion> {
+    const version = await evaluacion.findVersion(versionId);
+    if (!version) {
+      console.error(`[evaluacion] versión ${versionId} inexistente`);
+      throw errores.baseDeDatos();
+    }
+    return version;
+  }
+
+  /**
+   * Versión de la evaluación del trabajador en el curso: la asignada (quien ya empezó termina con la suya) o, la
+   * primera vez, la publicada, que queda asignada.
+   */
+  async function versionDelTrabajador(trabajadorId: string, cursoId: string): Promise<EvaluacionVersion> {
+    const asignada = await evaluacion.findAsignacion(trabajadorId, cursoId);
+    if (asignada) return versionPorId(asignada);
+    const publicada = await evaluacion.findVersionPublicada(cursoId);
+    if (!publicada) throw errores.evaluacionNoDisponible();
+    const final = await evaluacion.asignar(trabajadorId, cursoId, publicada.id);
+    return final === publicada.id ? publicada : versionPorId(final);
   }
 
   return {
@@ -327,31 +354,36 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       const intentos = await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id);
       const resumen = resumir(intentos);
       if (resumen.aprobado) throw errores.evaluacionAprobada();
-      if (resumen.abierto) return aIntentoActivo(resumen.abierto, resumen.finalizados + 1, curso);
-      if (resumen.finalizados >= curso.maxIntentos) throw errores.intentosAgotados();
+      // Un intento abierto sigue con su versión (las mismas preguntas).
+      if (resumen.abierto) {
+        return aIntentoActivo(resumen.abierto, resumen.finalizados + 1, await versionPorId(resumen.abierto.versionId));
+      }
+      const version = await versionDelTrabajador(sesion.trabajadorId, curso.id);
+      if (resumen.finalizados >= version.maxIntentos) throw errores.intentosAgotados();
 
-      const disponibles = (await evaluacion.listPreguntasActivas(curso.id)).filter(preguntaValida);
+      const disponibles = (await evaluacion.listPreguntasActivas(version.id)).filter(preguntaValida);
       // Orden fijo (SST-FOR-093): las primeras en su `orden`; si no, al azar.
-      const elegidas = (curso.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, curso.preguntasPorIntento);
-      const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p), 0);
-      if (disponibles.length < curso.preguntasPorIntento || calificables < curso.notaMinima) {
+      const elegidas = (version.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, version.preguntasPorIntento);
+      const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p, version.modoNota), 0);
+      if (disponibles.length < version.preguntasPorIntento || calificables < version.notaMinima) {
         // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
         console.error(
-          `[evaluacion] curso ${curso.id}: ${disponibles.length} preguntas válidas (${calificables} calificables), se necesitan ${curso.preguntasPorIntento} y nota mínima ${curso.notaMinima}`,
+          `[evaluacion] curso ${curso.id} v${version.version}: ${disponibles.length} preguntas válidas (${calificables} calificables), se necesitan ${version.preguntasPorIntento} y nota mínima ${version.notaMinima}`,
         );
         throw errores.evaluacionNoDisponible();
       }
       const creado = await evaluacion.crearIntento({
         trabajadorId: sesion.trabajadorId,
         cursoId: curso.id,
+        versionId: version.id,
         preguntasIds: elegidas.map((p) => p.id),
       });
-      if (creado) return aIntentoActivo(creado, resumen.finalizados + 1, curso);
+      if (creado) return aIntentoActivo(creado, resumen.finalizados + 1, version);
 
       // Otro clic lo abrió a la vez: se retoma ese.
       const abierto = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).abierto;
       if (!abierto) throw new AppError(409, 'intento_concurrente', 'Hubo otra solicitud al mismo tiempo. Reintenta.');
-      return aIntentoActivo(abierto, resumen.finalizados + 1, curso);
+      return aIntentoActivo(abierto, resumen.finalizados + 1, await versionPorId(abierto.versionId));
     },
 
     async enviarRespuestas(sesion, intentoId, payload) {
@@ -361,14 +393,16 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       if (intento.trabajadorId !== sesion.trabajadorId) throw errores.intentoAjeno();
       if (intento.finalizadoAt !== null || intento.archivado) throw errores.intentoCerrado();
       const curso = await cursoDe(sesion, intento.cursoId);
+      // Se califica con la versión del intento (aunque después se haya publicado otra).
+      const version = await versionPorId(intento.versionId);
 
       const preguntas = await preguntasDelIntento(intento);
       const respuestas = validarRespuestas(intento.preguntasIds, preguntas, payload.respuestas);
       if (!respuestas) throw errores.respuestasInvalidas();
 
       const calificadas = calificarRespuestas(preguntas, respuestas);
-      const { puntaje, total } = puntuar(preguntas, calificadas);
-      const aprobado = puntaje >= curso.notaMinima;
+      const { puntaje, total } = puntuar(preguntas, calificadas, version.modoNota);
+      const aprobado = puntaje >= version.notaMinima;
       const cerrado = await evaluacion.cerrarIntento(intento.id, {
         respuestas: calificadas,
         puntaje,
@@ -383,7 +417,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
         aprobado,
         puntaje,
         total,
-        notaMinima: curso.notaMinima,
+        notaMinima: version.notaMinima,
         nota: nota(puntaje, total),
         desempeno: desempeno(puntaje, total),
         pendientesRevision: calificadas.filter((r) => r.correcta === null).length,
@@ -394,13 +428,13 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
         const codigo = await programa.sincronizar(sesion);
         return {
           ...base,
-          intentosRestantes: Math.max(0, curso.maxIntentos - finalizados),
+          intentosRestantes: Math.max(0, version.maxIntentos - finalizados),
           certificadoCodigo: codigo,
           debeReverVideo: false,
         };
       }
 
-      if (finalizados >= curso.maxIntentos) {
+      if (finalizados >= version.maxIntentos) {
         // Agotó los intentos: vuelve a ver el video y tendrá intentos nuevos (los anteriores quedan archivados).
         await progreso.reiniciar(sesion.trabajadorId, curso.id, ahora().toISOString());
         await evaluacion.archivarIntentos(sesion.trabajadorId, curso.id);
@@ -411,7 +445,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
 
       return {
         ...base,
-        intentosRestantes: curso.maxIntentos - finalizados,
+        intentosRestantes: version.maxIntentos - finalizados,
         certificadoCodigo: null,
         debeReverVideo: false,
       };

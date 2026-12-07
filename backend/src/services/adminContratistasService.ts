@@ -198,6 +198,14 @@ export interface AdminContratistasService {
   exportarCsv(admin: AdminSesionActiva): Promise<{ readonly contenido: string; readonly nombreArchivo: string }>;
 }
 
+/** Claves estables (iguales en todas las versiones) de esas actividades. */
+function clavesDe(ctx: Contexto, actividadIds: readonly string[]): string[] {
+  return actividadIds.flatMap((id) => {
+    const clave = ctx.programa.claves[id];
+    return clave ? [clave] : [];
+  });
+}
+
 interface Contexto {
   readonly programa: ProgramaEmpresa;
   readonly actividades: readonly Actividad[];
@@ -216,8 +224,14 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     return auditoria.registrar({ adminId: admin.adminId, empresaId: admin.empresaId, ...entrada });
   }
 
-  async function contexto(empresaId: string): Promise<Contexto | null> {
-    const programa = await programas.findActivoDeEmpresa(empresaId, 'contratista');
+  /**
+   * Programa que se mide: el publicado o, para un contratista, la versión en la que está inscrito (quien ya empezó
+   * se revisa y se certifica con su versión).
+   */
+  async function contexto(empresaId: string, trabajadorId?: string): Promise<Contexto | null> {
+    const inscrito = trabajadorId ? await programas.findInscripcion(trabajadorId, 'contratista') : null;
+    const suyo = inscrito ? await programas.findPorId(inscrito) : null;
+    const programa = suyo?.empresaId === empresaId ? suyo : await programas.findActivoDeEmpresa(empresaId, 'contratista');
     if (!programa) return null;
     const actividades = actividadesEnOrden(programa);
     const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
@@ -241,7 +255,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
   }
 
   async function requisitoDe(admin: AdminSesionActiva, trabajadorId: string, valor: string) {
-    const [t, ctx] = await Promise.all([contratistaDe(admin, trabajadorId), contexto(admin.empresaId)]);
+    const [t, ctx] = await Promise.all([contratistaDe(admin, trabajadorId), contexto(admin.empresaId, trabajadorId)]);
     const requisito = ctx?.requisitos.find((r) => r === valor);
     if (!ctx || !requisito) throw errores.requisitoNoEncontrado();
     const registro = (await contratistas.listRequisitos(t.id)).find((r) => r.requisito === requisito);
@@ -254,7 +268,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
 
   async function detalle(admin: AdminSesionActiva, trabajadorId: string): Promise<ContratistaDetalle> {
     const t = await contratistaDe(admin, trabajadorId);
-    const ctx = await contexto(admin.empresaId);
+    const ctx = await contexto(admin.empresaId, t.id);
     const hoy = ahoraHoy(ahora);
     const [registros, archivos, intentos, enviados, cert, empresaContratista] = await Promise.all([
       contratistas.listRequisitos(t.id),
@@ -350,8 +364,9 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     const [personas, registros, progreso, certs, respuestas] = await Promise.all([
       contratistas.listContratistasEmpresa(admin.empresaId),
       contratistas.listRequisitosEmpresa(admin.empresaId),
-      ctx?.evaluacionActividadId ? programas.listProgresoDeActividades([ctx.evaluacionActividadId]) : Promise.resolve([]),
-      ctx ? contratistas.listCertificadosPrograma(ctx.programa.id) : Promise.resolve([]),
+      // La evaluación en cualquier versión (misma clave) y los certificados de todas las versiones.
+      ctx?.evaluacionActividadId ? programas.listProgresoDeClaves(clavesDe(ctx, [ctx.evaluacionActividadId])) : Promise.resolve([]),
+      contratistas.listCertificadosContratistas(admin.empresaId),
       contratistas.listFormatosEnviados(formatoIds),
     ]);
     const completadas = progreso.filter((p) => p.estado === 'completada');
@@ -496,7 +511,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
 
     async generarCertificado(admin, trabajadorId, vigenciaMeses) {
       const t = await contratistaDe(admin, trabajadorId);
-      const ctx = await contexto(admin.empresaId);
+      const ctx = await contexto(admin.empresaId, t.id);
       if (!ctx?.cursoId) throw errores.programaNoEncontrado();
       const actual = await detalle(admin, t.id);
       if (actual.certificado) return actual;
@@ -524,7 +539,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     async enviarCertificado(admin, trabajadorId, correos) {
       const t = await contratistaDe(admin, trabajadorId);
       if (!correo.habilitado) throw errores.correoNoConfigurado();
-      const ctx = await contexto(admin.empresaId);
+      const ctx = await contexto(admin.empresaId, t.id);
       const cert = ctx ? await certificados.findByTrabajadorPrograma(t.id, ctx.programa.id) : null;
       if (!cert || cert.revocado) throw errores.sinCertificadoIngreso();
       const pdf: PdfCertificado = await certificado.pdfDeEmpresa(admin.empresaId, cert.codigo);

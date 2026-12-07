@@ -387,7 +387,7 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
   const aleatorios = deps.bytesAleatorios ?? bytesSeguros;
 
   async function contexto(sesion: SesionTrabajador, actividadId: string) {
-    const { formatoId } = await programa.formatoDisponible(sesion, actividadId);
+    const { formatoId, programaId } = await programa.formatoDisponible(sesion, actividadId);
     const [formato, trabajador, empresa, laboral, respuesta, otras, empresaContratista] = await Promise.all([
       formatos.findFormato(formatoId, sesion.empresaId),
       trabajadores.findParaCertificado(sesion.trabajadorId),
@@ -409,7 +409,7 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
       cargo: trabajador.cargo,
       hoy: fechaBogota(ahora()),
     };
-    return { formato, perfil, prellenado: calcularPrellenado(formato.esquema, perfil, otras), respuesta };
+    return { formato, perfil, prellenado: calcularPrellenado(formato.esquema, perfil, otras), respuesta, programaId };
   }
 
   function aPublico(actividadId: string, formato: FormatoDefinicion, prellenado: Prellenado, respuesta: RespuestaFormato | null): FormatoTrabajador {
@@ -452,7 +452,7 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
     },
 
     async enviar(sesion, actividadId, payload, origen) {
-      const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
+      const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
       // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
       if (respuesta) throw errores.formatoEnviado();
       const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
@@ -484,6 +484,7 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
       const creada = await formatos.crearRespuesta({
         trabajadorId: sesion.trabajadorId,
         formatoId: formato.id,
+        programaId,
         datos,
         firmaPath: firma ? `${base}.png` : null,
         pdfPath: `${base}.pdf`,

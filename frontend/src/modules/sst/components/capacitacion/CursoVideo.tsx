@@ -92,7 +92,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
             ) : (
             <video
               ref={videoRef}
-              src={curso.videoUrl}
+              src={curso.videoUrl ?? undefined}
               playsInline
               preload="metadata"
               disablePictureInPicture

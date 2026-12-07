@@ -18,6 +18,7 @@ export type Database = {
     Tables: {
       actividades: {
         Row: {
+          clave: string
           codigo: string | null
           config: NonNullable<Json>
           curso_id: string | null
@@ -33,6 +34,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          clave?: string
           codigo?: string | null
           config?: NonNullable<Json>
           curso_id?: string | null
@@ -47,6 +49,7 @@ export type Database = {
           titulo: string
         }
         Update: {
+          clave?: string
           codigo?: string | null
           config?: NonNullable<Json>
           curso_id?: string | null
@@ -62,13 +65,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "actividades_formato_id_fkey"
-            columns: ["formato_id"]
-            isOneToOne: false
-            referencedRelation: "formatos"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "actividades_curso_id_fkey"
             columns: ["curso_id"]
             isOneToOne: false
@@ -80,6 +76,13 @@ export type Database = {
             columns: ["depende_de"]
             isOneToOne: false
             referencedRelation: "actividades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "actividades_formato_id_fkey"
+            columns: ["formato_id"]
+            isOneToOne: false
+            referencedRelation: "formatos"
             referencedColumns: ["id"]
           },
           {
@@ -469,51 +472,39 @@ export type Database = {
         Row: {
           activo: boolean
           created_at: string
-          duracion_seg: number
+          duracion_seg: number | null
           empresa_id: string
           id: string
-          max_intentos: number
-          nota_minima: number
-          orden_fijo: boolean
           porcentaje_minimo: number
-          preguntas_por_intento: number
           requiere_peligros: boolean
           subtitulo: string | null
           titulo: string
-          video_url: string
+          video_url: string | null
         }
         ComputedFields: never
         Insert: {
           activo?: boolean
           created_at?: string
-          duracion_seg: number
+          duracion_seg?: number | null
           empresa_id: string
           id?: string
-          max_intentos?: number
-          nota_minima?: number
-          orden_fijo?: boolean
           porcentaje_minimo?: number
-          preguntas_por_intento?: number
           requiere_peligros?: boolean
           subtitulo?: string | null
           titulo: string
-          video_url: string
+          video_url?: string | null
         }
         Update: {
           activo?: boolean
           created_at?: string
-          duracion_seg?: number
+          duracion_seg?: number | null
           empresa_id?: string
           id?: string
-          max_intentos?: number
-          nota_minima?: number
-          orden_fijo?: boolean
           porcentaje_minimo?: number
-          preguntas_por_intento?: number
           requiere_peligros?: boolean
           subtitulo?: string | null
           titulo?: string
-          video_url?: string
+          video_url?: string | null
         }
         Relationships: [
           {
@@ -598,6 +589,130 @@ export type Database = {
           },
         ]
       }
+      evaluacion_asignaciones: {
+        Row: {
+          created_at: string
+          curso_id: string
+          trabajador_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          curso_id: string
+          trabajador_id: string
+          version_id: string
+        }
+        Update: {
+          created_at?: string
+          curso_id?: string
+          trabajador_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evaluacion_asignaciones_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluacion_asignaciones_version_fk"
+            columns: ["version_id", "curso_id"]
+            isOneToOne: false
+            referencedRelation: "evaluacion_versiones"
+            referencedColumns: ["id", "curso_id"]
+          },
+        ]
+      }
+      evaluacion_versiones: {
+        Row: {
+          archivado_at: string | null
+          basada_en: string | null
+          creado_por: string | null
+          created_at: string
+          curso_id: string
+          estado: string
+          id: string
+          max_intentos: number
+          modo_nota: string
+          nota_minima: number
+          orden_fijo: boolean
+          preguntas_por_intento: number
+          publicado_at: string | null
+          publicado_por: string | null
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          archivado_at?: string | null
+          basada_en?: string | null
+          creado_por?: string | null
+          created_at?: string
+          curso_id: string
+          estado?: string
+          id?: string
+          max_intentos: number
+          modo_nota?: string
+          nota_minima: number
+          orden_fijo?: boolean
+          preguntas_por_intento: number
+          publicado_at?: string | null
+          publicado_por?: string | null
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          archivado_at?: string | null
+          basada_en?: string | null
+          creado_por?: string | null
+          created_at?: string
+          curso_id?: string
+          estado?: string
+          id?: string
+          max_intentos?: number
+          modo_nota?: string
+          nota_minima?: number
+          orden_fijo?: boolean
+          preguntas_por_intento?: number
+          publicado_at?: string | null
+          publicado_por?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "evaluacion_versiones_basada_en_fkey"
+            columns: ["basada_en"]
+            isOneToOne: false
+            referencedRelation: "evaluacion_versiones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluacion_versiones_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluacion_versiones_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evaluacion_versiones_publicado_por_fkey"
+            columns: ["publicado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       formatos: {
         Row: {
           activo: boolean
@@ -656,6 +771,7 @@ export type Database = {
           id: string
           ip_hash: string
           pdf_path: string
+          programa_id: string | null
           trabajador_id: string
           user_agent: string | null
         }
@@ -669,6 +785,7 @@ export type Database = {
           id?: string
           ip_hash: string
           pdf_path: string
+          programa_id?: string | null
           trabajador_id: string
           user_agent?: string | null
         }
@@ -681,6 +798,7 @@ export type Database = {
           id?: string
           ip_hash?: string
           pdf_path?: string
+          programa_id?: string | null
           trabajador_id?: string
           user_agent?: string | null
         }
@@ -690,6 +808,13 @@ export type Database = {
             columns: ["formato_id"]
             isOneToOne: false
             referencedRelation: "formatos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "formatos_respuestas_programa_id_fkey"
+            columns: ["programa_id"]
+            isOneToOne: false
+            referencedRelation: "programas"
             referencedColumns: ["id"]
           },
           {
@@ -802,6 +927,7 @@ export type Database = {
           puntaje: number | null
           total: number | null
           trabajador_id: string
+          version_id: string
         }
         ComputedFields: never
         Insert: {
@@ -815,6 +941,7 @@ export type Database = {
           puntaje?: number | null
           total?: number | null
           trabajador_id: string
+          version_id: string
         }
         Update: {
           aprobado?: boolean | null
@@ -827,6 +954,7 @@ export type Database = {
           puntaje?: number | null
           total?: number | null
           trabajador_id?: string
+          version_id?: string
         }
         Relationships: [
           {
@@ -842,6 +970,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "trabajadores"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intentos_version_fk"
+            columns: ["version_id", "curso_id"]
+            isOneToOne: false
+            referencedRelation: "evaluacion_versiones"
+            referencedColumns: ["id", "curso_id"]
           },
         ]
       }
@@ -951,21 +1086,23 @@ export type Database = {
           puntos: number
           seleccionar: number | null
           tipo: string
+          version_id: string
         }
         ComputedFields: never
         Insert: {
           activa?: boolean
           ayuda?: string | null
           califica?: boolean
-          puntos?: number
           curso_id: string
           enunciado: string
           es_prueba?: boolean
           grupos?: Json | null
           id?: string
           orden?: number | null
+          puntos?: number
           seleccionar?: number | null
           tipo?: string
+          version_id: string
         }
         Update: {
           activa?: boolean
@@ -977,8 +1114,10 @@ export type Database = {
           grupos?: Json | null
           id?: string
           orden?: number | null
+          puntos?: number
           seleccionar?: number | null
           tipo?: string
+          version_id?: string
         }
         Relationships: [
           {
@@ -988,43 +1127,132 @@ export type Database = {
             referencedRelation: "cursos"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "preguntas_version_fk"
+            columns: ["version_id", "curso_id"]
+            isOneToOne: false
+            referencedRelation: "evaluacion_versiones"
+            referencedColumns: ["id", "curso_id"]
+          },
+        ]
+      }
+      programa_inscripciones: {
+        Row: {
+          audiencia: string
+          created_at: string
+          programa_id: string
+          trabajador_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audiencia: string
+          created_at?: string
+          programa_id: string
+          trabajador_id: string
+        }
+        Update: {
+          audiencia?: string
+          created_at?: string
+          programa_id?: string
+          trabajador_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programa_inscripciones_programa_fk"
+            columns: ["programa_id", "audiencia"]
+            isOneToOne: false
+            referencedRelation: "programas"
+            referencedColumns: ["id", "audiencia"]
+          },
+          {
+            foreignKeyName: "programa_inscripciones_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
         ]
       }
       programas: {
         Row: {
-          activo: boolean
+          activo: boolean | null
+          archivado_at: string | null
           audiencia: string
+          basado_en: string | null
+          creado_por: string | null
           created_at: string
           empresa_id: string
+          estado: string
           id: string
           nombre: string
           proyecto: string | null
+          publicado_at: string | null
+          publicado_por: string | null
+          updated_at: string
+          version: number
         }
         ComputedFields: never
         Insert: {
-          activo?: boolean
+          activo?: never
+          archivado_at?: string | null
           audiencia?: string
+          basado_en?: string | null
+          creado_por?: string | null
           created_at?: string
           empresa_id: string
+          estado?: string
           id?: string
           nombre: string
           proyecto?: string | null
+          publicado_at?: string | null
+          publicado_por?: string | null
+          updated_at?: string
+          version: number
         }
         Update: {
-          activo?: boolean
+          activo?: never
+          archivado_at?: string | null
           audiencia?: string
+          basado_en?: string | null
+          creado_por?: string | null
           created_at?: string
           empresa_id?: string
+          estado?: string
           id?: string
           nombre?: string
           proyecto?: string | null
+          publicado_at?: string | null
+          publicado_por?: string | null
+          updated_at?: string
+          version?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "programas_basado_en_fkey"
+            columns: ["basado_en"]
+            isOneToOne: false
+            referencedRelation: "programas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programas_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "programas_empresa_id_fkey"
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programas_publicado_por_fkey"
+            columns: ["publicado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
             referencedColumns: ["id"]
           },
         ]
@@ -1382,6 +1610,30 @@ export type Database = {
           sin_iniciar: number
           trabajadores: number
         }[]
+      }
+      contenido_borrador_evaluacion: {
+        Args: { p_admin_id: string; p_curso_id: string }
+        Returns: string
+      }
+      contenido_borrador_programa: {
+        Args: { p_admin_id: string; p_audiencia: string; p_empresa_id: string }
+        Returns: string
+      }
+      contenido_descartar_evaluacion: {
+        Args: { p_version_id: string }
+        Returns: undefined
+      }
+      contenido_descartar_programa: {
+        Args: { p_programa_id: string }
+        Returns: undefined
+      }
+      contenido_publicar_evaluacion: {
+        Args: { p_admin_id: string; p_version_id: string }
+        Returns: undefined
+      }
+      contenido_publicar_programa: {
+        Args: { p_admin_id: string; p_programa_id: string }
+        Returns: undefined
       }
     }
     Enums: {

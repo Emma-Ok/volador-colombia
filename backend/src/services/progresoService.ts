@@ -104,13 +104,15 @@ export function createProgresoService({ cursos, progreso, programa, ahora }: Pro
       const curso = await cursos.findActivoDeEmpresa(payload.cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
       await programa.asegurarCurso(sesion, curso.id);
+      const duracionSeg = curso.duracionSeg;
+      if (duracionSeg === null) throw errores.videoNoConfigurado();
 
       const registro = await progreso.ensure(sesion.trabajadorId, curso.id);
       // Primer avance: el video no puede empezar si su actividad está bloqueada (`depende_de`). Sin avance
       // aceptado no hay progreso posible, así que basta con revisarlo aquí (y no en cada heartbeat).
       if (registro.segundosVistos === 0) await programa.verificarDisponible(sesion, 'video', curso.id);
       const momento = ahora();
-      const resultado = calcularHeartbeat(registro, curso, payload, momento);
+      const resultado = calcularHeartbeat(registro, { duracionSeg, porcentajeMinimo: curso.porcentajeMinimo }, payload, momento);
       if (!resultado.ok) throw new AppError(400, resultado.motivo, MENSAJES_RECHAZO[resultado.motivo]);
 
       const actualizado = await progreso.updateSiNoCambio(registro.id, registro.updatedAt, {

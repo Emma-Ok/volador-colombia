@@ -344,7 +344,10 @@ export interface ProgramaService {
    * Formato digital del programa del trabajador por id de actividad. 404 si no existe en su programa (u otra
    * empresa) o no es digital; 409 `actividad_bloqueada` si su dependencia no está completa.
    */
-  formatoDisponible(sesion: SesionTrabajador, actividadId: string): Promise<{ readonly actividadId: string; readonly formatoId: string }>;
+  formatoDisponible(
+    sesion: SesionTrabajador,
+    actividadId: string,
+  ): Promise<{ readonly actividadId: string; readonly formatoId: string; readonly programaId: string }>;
   /** Solo lectura (panel admin). `null` si la empresa no tiene programa activo para esa audiencia. */
   consultar(persona: Persona): Promise<CalculoPrograma | null>;
 }
@@ -386,8 +389,24 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     return { actividades, fuentes, estados: calcularEstados(actividades, fuentes), certificado: emitido };
   }
 
+  /**
+   * Versión del programa de la persona (0016): la de su inscripción (quien ya empezó termina con la suya) o la
+   * publicada. Con `inscribir`, la primera vez que entra al recorrido queda inscrito en la publicada.
+   */
+  async function versionDe(persona: Persona, inscribir: boolean): Promise<ProgramaEmpresa | null> {
+    const inscrito = await programas.findInscripcion(persona.trabajadorId, persona.audiencia);
+    if (inscrito) {
+      const suyo = await programas.findPorId(inscrito);
+      if (suyo && suyo.empresaId === persona.empresaId) return suyo;
+    }
+    const publicada = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
+    if (!publicada || !inscribir || inscrito) return publicada;
+    const final = await programas.inscribir(persona.trabajadorId, persona.audiencia, publicada.id);
+    return final === publicada.id ? publicada : programas.findPorId(final);
+  }
+
   async function programaDe(persona: Persona): Promise<ProgramaEmpresa> {
-    const programa = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
+    const programa = await versionDe(persona, true);
     if (!programa) throw errores.programaNoEncontrado();
     return programa;
   }
@@ -404,7 +423,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     if (!emitido && programa.audiencia === 'trabajador' && programaCompleto(actividades, estados)) {
       vigente = await emitir(trabajadorId, programa, actividades, fuentes);
     }
-    const { empresaId: _empresa, ...publico } = programa;
+    const publico = { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, secciones: programa.secciones };
     return { programa: publico, estados, progreso: calcularProgreso(actividades, estados, vigente) };
   }
 
@@ -421,9 +440,11 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       console.error(`[programa] ${programa.id}: completo, pero sin evaluación aprobada para el certificado`);
       return null;
     }
+    const versionEvaluacion = await evaluacion.findVersion(aprobado.versionId);
     return certificado.emitir({
       trabajadorId,
-      programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto },
+      programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, version: programa.version },
+      evaluacionVersion: versionEvaluacion?.version ?? null,
       cursoId: evaluacionDelPrograma.cursoId,
       intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
       requierePeligros: programaConPeligros(actividades),
@@ -454,7 +475,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     },
 
     async sincronizar(persona) {
-      const programa = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
+      const programa = await versionDe(persona, false);
       if (!programa) return null;
       return (await sincronizarPrograma(persona.trabajadorId, programa)).progreso.certificado.codigo;
     },
@@ -462,7 +483,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     async asegurarCurso(persona, cursoId) {
       const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
       const [propio, ajeno] = await Promise.all([
-        programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia),
+        versionDe(persona, true),
         programas.findActivoDeEmpresa(persona.empresaId, otra),
       ]);
       if (propio && cursosDelPrograma(propio).has(cursoId)) return;
@@ -473,7 +494,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     },
 
     async verificarDisponible(sesion, tipo, cursoId) {
-      const programa = await programas.findActivoDeEmpresa(sesion.empresaId, sesion.audiencia);
+      const programa = await versionDe(sesion, true);
       if (!programa) return null;
       const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
       // La actividad suelta de ese tipo, o el módulo del curso (sus pasos los ordenan los servicios del curso).
@@ -491,11 +512,11 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       const actividad = actividades.find((a) => a.id === actividadId);
       if (!actividad || actividad.tipo !== 'formato' || actividad.formatoId === null) throw errores.actividadNoEncontrada();
       if (estados.find((e) => e.actividadId === actividad.id)?.bloqueada) throw bloqueada(actividades, actividad);
-      return { actividadId: actividad.id, formatoId: actividad.formatoId };
+      return { actividadId: actividad.id, formatoId: actividad.formatoId, programaId: programa.id };
     },
 
     async consultar(persona) {
-      const programa = await programas.findActivoDeEmpresa(persona.empresaId, persona.audiencia);
+      const programa = await versionDe(persona, false);
       if (!programa) return null;
       const { actividades, estados, certificado: emitido } = await calcular(persona.trabajadorId, programa);
       return { programa, actividades, estados, certificado: emitido };

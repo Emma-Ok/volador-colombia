@@ -2,6 +2,8 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import {
   ActividadSchema,
   AUDIENCIAS,
+  ESTADOS_VERSION,
+  MODOS_NOTA,
   ESTADOS_REQUISITO,
   REGLAS_DOCUMENTOS,
   REQUISITOS_CONTRATISTA,
@@ -36,7 +38,10 @@ import type {
   AuditoriaRepository,
   CodigoCorreoRepository,
   ConsultasAdminRepository,
+  ContenidoRepository,
   DatosTrabajador,
+  EvaluacionVersion,
+  VersionPrograma,
   EmpresaContratista,
   EmpresasContratistasRepository,
   EnlacesAdminRepository,
@@ -122,8 +127,7 @@ function aColumnasTrabajador(datos: Partial<DatosTrabajador>): TablesUpdate<'tra
   return fila;
 }
 
-const CURSO_COLUMNAS =
-  'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, preguntas_por_intento, nota_minima, max_intentos, requiere_peligros, orden_fijo' as const;
+const CURSO_COLUMNAS = 'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, requiere_peligros' as const;
 const PROGRESO_COLUMNAS =
   'id, trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at, updated_at' as const;
 
@@ -136,11 +140,7 @@ type CursoRow = Pick<
   | 'video_url'
   | 'duracion_seg'
   | 'porcentaje_minimo'
-  | 'preguntas_por_intento'
-  | 'nota_minima'
-  | 'max_intentos'
   | 'requiere_peligros'
-  | 'orden_fijo'
 >;
 type ProgresoRow = Pick<
   Tables<'progreso_video'>,
@@ -156,11 +156,7 @@ function toCurso(row: CursoRow): Curso {
     videoUrl: row.video_url,
     duracionSeg: row.duracion_seg,
     porcentajeMinimo: row.porcentaje_minimo,
-    preguntasPorIntento: row.preguntas_por_intento,
-    notaMinima: row.nota_minima,
-    maxIntentos: row.max_intentos,
     requierePeligros: row.requiere_peligros,
-    ordenFijo: row.orden_fijo,
   };
 }
 
@@ -460,11 +456,21 @@ function progresoRepository(db: Db): ProgresoRepository {
 }
 
 const INTENTO_COLUMNAS =
-  'id, trabajador_id, curso_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado, archivado' as const;
+  'id, trabajador_id, curso_id, version_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado, archivado' as const;
 
 type IntentoRow = Pick<
   Tables<'intentos'>,
-  'id' | 'trabajador_id' | 'curso_id' | 'preguntas_ids' | 'iniciado_at' | 'finalizado_at' | 'puntaje' | 'total' | 'aprobado' | 'archivado'
+  | 'id'
+  | 'trabajador_id'
+  | 'curso_id'
+  | 'version_id'
+  | 'preguntas_ids'
+  | 'iniciado_at'
+  | 'finalizado_at'
+  | 'puntaje'
+  | 'total'
+  | 'aprobado'
+  | 'archivado'
 >;
 
 function toIntento(row: IntentoRow): Intento {
@@ -472,6 +478,7 @@ function toIntento(row: IntentoRow): Intento {
     id: row.id,
     trabajadorId: row.trabajador_id,
     cursoId: row.curso_id,
+    versionId: row.version_id,
     preguntasIds: row.preguntas_ids,
     iniciadoAt: row.iniciado_at,
     finalizadoAt: row.finalizado_at,
@@ -530,13 +537,97 @@ const DetalleRespuestaSchema = z.object({
   texto: z.string().nullable().optional(),
 });
 
+const VERSION_EVALUACION_COLUMNAS =
+  'id, curso_id, version, estado, preguntas_por_intento, nota_minima, modo_nota, max_intentos, orden_fijo, basada_en, publicado_at, publicado_por, updated_at' as const;
+
+const VersionEvaluacionRowSchema = z.object({
+  id: z.string(),
+  curso_id: z.string(),
+  version: z.number().int(),
+  estado: z.enum(ESTADOS_VERSION),
+  preguntas_por_intento: z.number().int(),
+  nota_minima: z.number().int(),
+  modo_nota: z.enum(MODOS_NOTA),
+  max_intentos: z.number().int(),
+  orden_fijo: z.boolean(),
+  basada_en: z.string().nullable(),
+  publicado_at: z.string().nullable(),
+  publicado_por: z.string().nullable(),
+  updated_at: z.string(),
+});
+
+function toVersionEvaluacion(raw: unknown): EvaluacionVersion {
+  const row = VersionEvaluacionRowSchema.safeParse(raw);
+  if (!row.success) {
+    console.error('[db] versión de evaluación con forma inesperada', row.error.issues[0]);
+    throw errores.baseDeDatos();
+  }
+  const r = row.data;
+  return {
+    id: r.id,
+    cursoId: r.curso_id,
+    version: r.version,
+    estado: r.estado,
+    preguntasPorIntento: r.preguntas_por_intento,
+    notaMinima: r.nota_minima,
+    modoNota: r.modo_nota,
+    maxIntentos: r.max_intentos,
+    ordenFijo: r.orden_fijo,
+    basadaEn: r.basada_en,
+    publicadoAt: r.publicado_at,
+    publicadoPor: r.publicado_por,
+    updatedAt: r.updated_at,
+  };
+}
+
 function evaluacionRepository(db: Db): EvaluacionRepository {
   return {
-    async listPreguntasActivas(cursoId) {
+    async findVersion(versionId) {
+      const { data, error } = await db.from('evaluacion_versiones').select(VERSION_EVALUACION_COLUMNAS).eq('id', versionId).maybeSingle();
+      if (error) fallo('evaluacion.findVersion', error);
+      return data && toVersionEvaluacion(data);
+    },
+    async findVersionPublicada(cursoId) {
+      const { data, error } = await db
+        .from('evaluacion_versiones')
+        .select(VERSION_EVALUACION_COLUMNAS)
+        .eq('curso_id', cursoId)
+        .eq('estado', 'publicado')
+        .maybeSingle();
+      if (error) fallo('evaluacion.findVersionPublicada', error);
+      return data && toVersionEvaluacion(data);
+    },
+    async findAsignacion(trabajadorId, cursoId) {
+      const { data, error } = await db
+        .from('evaluacion_asignaciones')
+        .select('version_id')
+        .eq('trabajador_id', trabajadorId)
+        .eq('curso_id', cursoId)
+        .maybeSingle();
+      if (error) fallo('evaluacion.findAsignacion', error);
+      return data?.version_id ?? null;
+    },
+    async asignar(trabajadorId, cursoId, versionId) {
+      // Idempotente: si otra petición la asignó a la vez, gana la primera (y se devuelve esa).
+      const { error } = await db
+        .from('evaluacion_asignaciones')
+        .upsert({ trabajador_id: trabajadorId, curso_id: cursoId, version_id: versionId }, {
+          onConflict: 'trabajador_id,curso_id',
+          ignoreDuplicates: true,
+        });
+      if (error) fallo('evaluacion.asignar', error);
+      const asignada = await this.findAsignacion(trabajadorId, cursoId);
+      if (!asignada) {
+        console.error('[db] evaluacion.asignar: la asignación no quedó guardada');
+        throw errores.baseDeDatos();
+      }
+      return asignada;
+    },
+    async listPreguntasActivas(versionId) {
       const { data, error } = await db
         .from('preguntas')
         .select(PREGUNTA_COLUMNAS)
-        .eq('curso_id', cursoId)
+        .eq('version_id', versionId)
         .eq('activa', true)
         .order('orden', { ascending: true, nullsFirst: false });
       if (error) fallo('evaluacion.listPreguntasActivas', error);
@@ -574,10 +665,10 @@ function evaluacionRepository(db: Db): EvaluacionRepository {
       if (error) fallo('evaluacion.findIntento', error);
       return data && toIntento(data);
     },
-    async crearIntento({ trabajadorId, cursoId, preguntasIds }) {
+    async crearIntento({ trabajadorId, cursoId, versionId, preguntasIds }) {
       const { data, error } = await db
         .from('intentos')
-        .insert({ trabajador_id: trabajadorId, curso_id: cursoId, preguntas_ids: [...preguntasIds] })
+        .insert({ trabajador_id: trabajadorId, curso_id: cursoId, version_id: versionId, preguntas_ids: [...preguntasIds] })
         .select(INTENTO_COLUMNAS)
         .single();
       // Otro clic abrió un intento a la vez: el índice único deja uno solo abierto.
@@ -683,6 +774,8 @@ const DatosCertificadoSchema = z.object({
   empresa_contratista: z.string().nullable().optional(),
   nit_contratista: z.string().nullable().optional(),
   vence_el: z.iso.date().nullable().optional(),
+  programa_version: z.number().int().optional(),
+  evaluacion_version: z.number().int().nullable().optional(),
 }) satisfies z.ZodType<DatosCertificado>;
 
 const CERTIFICADO_COLUMNAS =
@@ -1328,6 +1421,9 @@ const ProgramaRowSchema = z.object({
   audiencia: z.enum(AUDIENCIAS),
   nombre: z.string(),
   proyecto: z.string().nullable(),
+  version: z.number().int(),
+  estado: z.enum(ESTADOS_VERSION),
+  publicado_at: z.string().nullable(),
   secciones: z.array(
     z.object({
       id: z.string(),
@@ -1348,6 +1444,7 @@ const ProgramaRowSchema = z.object({
           curso_id: z.string().nullable(),
           depende_de: z.string().nullable(),
           formato_id: z.string().nullable(),
+          clave: z.string(),
         }),
       ),
     }),
@@ -1425,42 +1522,125 @@ const REGISTRO_ACTIVIDAD_COLUMNAS = 'trabajador_id, actividad_id, estado, comple
 /** `.in()` viaja en la URL: los ids se piden por lotes para no superar su largo máximo. */
 const LOTE_IDS = 100;
 
+const PROGRAMA_COLUMNAS =
+  'id, empresa_id, audiencia, nombre, proyecto, version, estado, publicado_at, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id, clave))' as const;
+
+/** Fila de `programas` con sus secciones y actividades → programa validado (actividades en su orden). */
+export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
+  const row = ProgramaRowSchema.safeParse(data);
+  if (!row.success) {
+    console.error('[db] programa con forma inesperada', row.error.issues[0]);
+    throw errores.baseDeDatos();
+  }
+  const secciones = [...row.data.secciones].sort((a, b) => a.orden - b.orden);
+  return {
+    id: row.data.id,
+    empresaId: row.data.empresa_id,
+    audiencia: row.data.audiencia,
+    nombre: row.data.nombre,
+    proyecto: row.data.proyecto,
+    version: row.data.version,
+    estado: row.data.estado,
+    publicadoAt: row.data.publicado_at,
+    claves: Object.fromEntries(secciones.flatMap((s) => s.actividades.map((a) => [a.id, a.clave] as const))),
+    secciones: secciones.map((s) => ({
+      id: s.id,
+      nombre: s.nombre,
+      descripcion: s.descripcion,
+      orden: s.orden,
+      actividades: [...s.actividades].sort((a, b) => a.orden - b.orden).map(toActividad),
+    })),
+  };
+}
+
+const AUDIENCIA_ROW = z.object({ trabajador_id: z.string(), programa_id: z.string() });
+
 function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
   return {
     async findActivoDeEmpresa(empresaId, audiencia) {
       const { data, error } = await db
         .from('programas')
-        .select(
-          'id, empresa_id, audiencia, nombre, proyecto, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id))',
-        )
+        .select(PROGRAMA_COLUMNAS)
         .eq('empresa_id', empresaId)
         .eq('audiencia', audiencia)
-        .eq('activo', true)
+        .eq('estado', 'publicado')
         .maybeSingle();
       if (error) fallo('programas.findActivoDeEmpresa', error);
-      if (!data) return null;
-      const row = ProgramaRowSchema.safeParse(data);
-      if (!row.success) {
-        console.error('[db] programa con forma inesperada', row.error.issues[0]);
+      return data ? toProgramaEmpresa(data) : null;
+    },
+    async findPorId(programaId) {
+      const { data, error } = await db.from('programas').select(PROGRAMA_COLUMNAS).eq('id', programaId).maybeSingle();
+      if (error) fallo('programas.findPorId', error);
+      return data ? toProgramaEmpresa(data) : null;
+    },
+    async findInscripcion(trabajadorId, audiencia) {
+      const { data, error } = await db
+        .from('programa_inscripciones')
+        .select('programa_id')
+        .eq('trabajador_id', trabajadorId)
+        .eq('audiencia', audiencia)
+        .maybeSingle();
+      if (error) fallo('programas.findInscripcion', error);
+      return data?.programa_id ?? null;
+    },
+    async inscribir(trabajadorId, audiencia, programaId) {
+      // Idempotente: si ya estaba inscrito (o lo inscribió otra petición a la vez), conserva su versión.
+      const { error } = await db
+        .from('programa_inscripciones')
+        .upsert({ trabajador_id: trabajadorId, audiencia, programa_id: programaId }, {
+          onConflict: 'trabajador_id,audiencia',
+          ignoreDuplicates: true,
+        });
+      if (error) fallo('programas.inscribir', error);
+      const inscrito = await this.findInscripcion(trabajadorId, audiencia);
+      if (!inscrito) {
+        console.error('[db] programas.inscribir: la inscripción no quedó guardada');
         throw errores.baseDeDatos();
       }
-      const programa: ProgramaEmpresa = {
-        id: row.data.id,
-        empresaId: row.data.empresa_id,
-        audiencia: row.data.audiencia,
-        nombre: row.data.nombre,
-        proyecto: row.data.proyecto,
-        secciones: [...row.data.secciones]
-          .sort((a, b) => a.orden - b.orden)
-          .map((s) => ({
-            id: s.id,
-            nombre: s.nombre,
-            descripcion: s.descripcion,
-            orden: s.orden,
-            actividades: [...s.actividades].sort((a, b) => a.orden - b.orden).map(toActividad),
-          })),
-      };
-      return programa;
+      return inscrito;
+    },
+    async listInscripciones(empresaId, audiencia) {
+      const filas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('programa_inscripciones')
+          .select('trabajador_id, programa_id, trabajadores!inner(empresa_id)')
+          .eq('audiencia', audiencia)
+          .eq('trabajadores.empresa_id', empresaId)
+          .order('trabajador_id')
+          .range(desde, hasta);
+        if (error) fallo('programas.listInscripciones', error);
+        const parsed = z.array(AUDIENCIA_ROW).safeParse(data);
+        if (!parsed.success) {
+          console.error('[db] programas.listInscripciones: forma inesperada', parsed.error.issues[0]);
+          throw errores.baseDeDatos();
+        }
+        return parsed.data;
+      });
+      return filas.map((f) => ({ trabajadorId: f.trabajador_id, programaId: f.programa_id }));
+    },
+    async listProgresoDeClaves(claves) {
+      const registros: (RegistroActividad & { clave: string })[] = [];
+      const Fila = RegistroActividadRowSchema.extend({ actividades: z.object({ clave: z.string() }) });
+      for (let i = 0; i < claves.length; i += LOTE_IDS) {
+        const lote = claves.slice(i, i + LOTE_IDS);
+        const filas = await todasLasPaginas(async (desde, hasta) => {
+          const { data, error } = await db
+            .from('progreso_actividad')
+            .select(`${REGISTRO_ACTIVIDAD_COLUMNAS}, actividades!inner(clave)`)
+            .in('actividades.clave', [...lote])
+            .order('id')
+            .range(desde, hasta);
+          if (error) fallo('programas.listProgresoDeClaves', error);
+          const parsed = z.array(Fila).safeParse(data);
+          if (!parsed.success) {
+            console.error('[db] programas.listProgresoDeClaves: forma inesperada', parsed.error.issues[0]);
+            throw errores.baseDeDatos();
+          }
+          return parsed.data;
+        });
+        registros.push(...filas.map((f) => ({ ...toRegistroActividad(f), clave: f.actividades.clave })));
+      }
+      return registros;
     },
     async listProgreso(trabajadorId, actividadIds) {
       if (actividadIds.length === 0) return [];
@@ -1486,23 +1666,104 @@ function programasRepository(db: Db, ahora: () => Date = () => new Date()): Prog
       );
       if (error) fallo('programas.guardarProgreso', error);
     },
-    async listProgresoDeActividades(actividadIds) {
-      const registros: RegistroActividad[] = [];
-      for (let i = 0; i < actividadIds.length; i += LOTE_IDS) {
-        const lote = actividadIds.slice(i, i + LOTE_IDS);
-        const filas = await todasLasPaginas(async (desde, hasta) => {
-          const { data, error } = await db
-            .from('progreso_actividad')
-            .select(REGISTRO_ACTIVIDAD_COLUMNAS)
-            .in('actividad_id', [...lote])
-            .order('id')
-            .range(desde, hasta);
-          if (error) fallo('programas.listProgresoDeActividades', error);
-          return registrosActividad('programas.listProgresoDeActividades', data);
-        });
-        registros.push(...filas);
+  };
+}
+
+// ── Versionado del contenido (0016–0017) ─────────────────────────────────────────────────────────────────────
+
+/** `raise ... using errcode = 'P0002'` de las funciones `contenido_*`: la versión ya no es un borrador. */
+const NO_ES_BORRADOR = 'P0002';
+
+const VersionProgramaRowSchema = z.object({
+  id: z.string(),
+  version: z.number().int(),
+  estado: z.enum(ESTADOS_VERSION),
+  nombre: z.string(),
+  publicado_at: z.string().nullable(),
+  updated_at: z.string(),
+});
+
+function contenidoRepository(db: Db): ContenidoRepository {
+  /** Ejecuta una operación que exige un borrador: `false` si ya no lo es. */
+  async function sobreBorrador(operacion: string, llamada: PromiseLike<{ error: PostgrestError | null }>): Promise<boolean> {
+    const { error } = await llamada;
+    if (error?.code === NO_ES_BORRADOR) return false;
+    if (error) fallo(operacion, error);
+    return true;
+  }
+  function idDe(operacion: string, data: unknown): string {
+    const id = z.uuid().safeParse(data);
+    if (!id.success) {
+      console.error(`[db] ${operacion}: no devolvió el borrador`);
+      throw errores.baseDeDatos();
+    }
+    return id.data;
+  }
+  return {
+    async borradorEvaluacion(cursoId, adminId) {
+      const { data, error } = await db.rpc('contenido_borrador_evaluacion', { p_curso_id: cursoId, p_admin_id: adminId });
+      if (error) fallo('contenido.borradorEvaluacion', error);
+      return idDe('contenido.borradorEvaluacion', data);
+    },
+    publicarEvaluacion(versionId, adminId) {
+      return sobreBorrador(
+        'contenido.publicarEvaluacion',
+        db.rpc('contenido_publicar_evaluacion', { p_version_id: versionId, p_admin_id: adminId }),
+      );
+    },
+    descartarEvaluacion(versionId) {
+      return sobreBorrador('contenido.descartarEvaluacion', db.rpc('contenido_descartar_evaluacion', { p_version_id: versionId }));
+    },
+    async listVersionesEvaluacion(cursoId) {
+      const { data, error } = await db
+        .from('evaluacion_versiones')
+        .select(VERSION_EVALUACION_COLUMNAS)
+        .eq('curso_id', cursoId)
+        .order('version', { ascending: false });
+      if (error) fallo('contenido.listVersionesEvaluacion', error);
+      return data.map(toVersionEvaluacion);
+    },
+    async borradorPrograma(empresaId, audiencia, adminId) {
+      const { data, error } = await db.rpc('contenido_borrador_programa', {
+        p_empresa_id: empresaId,
+        p_audiencia: audiencia,
+        p_admin_id: adminId,
+      });
+      if (error) fallo('contenido.borradorPrograma', error);
+      return idDe('contenido.borradorPrograma', data);
+    },
+    publicarPrograma(programaId, adminId) {
+      return sobreBorrador(
+        'contenido.publicarPrograma',
+        db.rpc('contenido_publicar_programa', { p_programa_id: programaId, p_admin_id: adminId }),
+      );
+    },
+    descartarPrograma(programaId) {
+      return sobreBorrador('contenido.descartarPrograma', db.rpc('contenido_descartar_programa', { p_programa_id: programaId }));
+    },
+    async listVersionesPrograma(empresaId, audiencia) {
+      const { data, error } = await db
+        .from('programas')
+        .select('id, version, estado, nombre, publicado_at, updated_at')
+        .eq('empresa_id', empresaId)
+        .eq('audiencia', audiencia)
+        .order('version', { ascending: false });
+      if (error) fallo('contenido.listVersionesPrograma', error);
+      const filas = z.array(VersionProgramaRowSchema).safeParse(data);
+      if (!filas.success) {
+        console.error('[db] contenido.listVersionesPrograma: forma inesperada', filas.error.issues[0]);
+        throw errores.baseDeDatos();
       }
-      return registros;
+      return filas.data.map(
+        (f): VersionPrograma => ({
+          id: f.id,
+          version: f.version,
+          estado: f.estado,
+          nombre: f.nombre,
+          publicadoAt: f.publicado_at,
+          updatedAt: f.updated_at,
+        }),
+      );
     },
   };
 }
@@ -1674,6 +1935,7 @@ function formatosRepository(db: Db): FormatosRepository {
         .insert({
           trabajador_id: nueva.trabajadorId,
           formato_id: nueva.formatoId,
+          programa_id: nueva.programaId ?? null,
           datos: datosJson(nueva.datos),
           firma_path: nueva.firmaPath,
           pdf_path: nueva.pdfPath,
@@ -1783,6 +2045,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     auditoria: auditoriaRepository(db),
     consultasAdmin: consultasAdminRepository(db),
     programas: programasRepository(db),
+    contenido: contenidoRepository(db),
     formatos: formatosRepository(db),
     empresasContratistas: empresasContratistasRepository(db),
     contratistas: contratistasRepository(db),
@@ -2021,10 +2284,19 @@ function contratistasRepository(db: Db): ContratistasRepository {
       if (error) fallo('contratistas.listFormatosEnviados', error);
       return (data ?? []).map((r) => ({ trabajadorId: r.trabajador_id, formatoId: r.formato_id }));
     },
-    async listCertificadosPrograma(programaId) {
-      const { data, error } = await db.from('certificados').select(CERTIFICADO_COLUMNAS).eq('programa_id', programaId);
-      if (error) fallo('contratistas.listCertificadosPrograma', error);
-      return (data ?? []).map(toCertificado);
+    async listCertificadosContratistas(empresaId) {
+      const filas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('certificados')
+          .select(`${CERTIFICADO_COLUMNAS}, programas!inner(empresa_id, audiencia)`)
+          .eq('programas.empresa_id', empresaId)
+          .eq('programas.audiencia', 'contratista')
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('contratistas.listCertificadosContratistas', error);
+        return data;
+      });
+      return filas.map(toCertificado);
     },
   };
 }

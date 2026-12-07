@@ -6,8 +6,10 @@ import type {
   ProgramaEmpresa,
   RegistroActividad,
   Certificado,
+  ConfigEvaluacion,
   Curso,
   EmpresaCertificado,
+  EvaluacionVersion,
   EmpresaContratista,
   EntradaAuditoria,
   FalloLogin,
@@ -26,6 +28,7 @@ import type {
   PerfilLaboral,
 } from '../src/repositories/types.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/repositories/types.ts';
+import type { ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/services/adminService.ts';
 import { actividadesEnOrden } from '../src/services/programaService.ts';
 
@@ -113,7 +116,13 @@ export const CODIGO_OTP_VALIDO = '123456';
 /** `code` del enlace que acepta el doble de Supabase Auth (con el verificador que entregó al enviar). */
 export const CODE_ENLACE_VALIDO = 'a1b2c3d4-0000-4000-8000-00000000c0de';
 
-export const CURSO: Curso = {
+/**
+ * Curso de prueba con la configuración de su evaluación (en la BD va en `evaluacion_versiones`): el doble crea la
+ * versión 1 publicada de cada curso con estos valores.
+ */
+export type CursoPrueba = Curso & Omit<ConfigEvaluacion, 'modoNota'> & { readonly modoNota?: ModoNota };
+
+export const CURSO: CursoPrueba = {
   id: '33333333-3333-4333-8333-333333333333',
   empresaId: EMPRESA.id,
   titulo: 'Tu trabajo tiene riesgos.',
@@ -129,7 +138,7 @@ export const CURSO: Curso = {
 };
 
 /** Curso de solo video (una socialización del programa). */
-export const CURSO_POLITICAS: Curso = {
+export const CURSO_POLITICAS: CursoPrueba = {
   ...CURSO,
   id: '33333333-3333-4333-8333-000000000002',
   titulo: 'Socialización de políticas',
@@ -137,7 +146,7 @@ export const CURSO_POLITICAS: Curso = {
 };
 
 /** Curso del recorrido de contratistas: "Inducción de seguridad para visitantes" (video + evaluación). */
-export const CURSO_VISITANTES: Curso = {
+export const CURSO_VISITANTES: CursoPrueba = {
   ...CURSO,
   id: '33333333-3333-4333-8333-000000000003',
   titulo: 'Inducción de seguridad para visitantes',
@@ -161,6 +170,9 @@ export const ACT = {
 
 const base = { descripcion: null, obligatoria: true, dependeDe: null, codigo: null } as const;
 
+/** Versión 1 publicada (las claves vacías se completan en el doble: clave = id de la actividad). */
+const VERSION_1 = { version: 1, estado: 'publicado', publicadoAt: null, claves: {} } as const;
+
 /**
  * Programa de prueba con la forma del real: formatos, videos, peligros (depende de la evaluación), un enlace
  * opcional, la evaluación (depende del video) y tres asistencias. 10 actividades, 9 obligatorias.
@@ -171,6 +183,7 @@ export const PROGRAMA: ProgramaEmpresa = {
   audiencia: 'trabajador',
   nombre: 'Inducción SG-SST',
   proyecto: 'Proyecto Cobrasco',
+  ...VERSION_1,
   secciones: [
     {
       id: 'cccccccc-0000-4000-8000-000000000001',
@@ -291,6 +304,7 @@ export const PROGRAMA_MODULOS: ProgramaEmpresa = {
   audiencia: 'trabajador',
   nombre: 'Inducción SG-SST',
   proyecto: 'Proyecto Cobrasco',
+  ...VERSION_1,
   secciones: [
     {
       id: 'cccccccc-0000-4000-8000-0000000000d1',
@@ -388,6 +402,7 @@ export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
   audiencia: 'contratista',
   nombre: 'Ingreso de contratistas',
   proyecto: 'Proyecto Cobrasco',
+  ...VERSION_1,
   secciones: [
     {
       id: CTR.seccion,
@@ -451,6 +466,11 @@ export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
   ],
 };
 
+/** Id de la versión 1 (publicada) de la evaluación de un curso de prueba. */
+export function versionUnoDe(cursoId: string): string {
+  return `${cursoId.slice(0, 24)}ffff00000001`;
+}
+
 export function uuid(pregunta: number, opcion = 0): string {
   return `${String(pregunta).padStart(8, '0')}-0000-4000-8000-${String(opcion).padStart(12, '0')}`;
 }
@@ -498,12 +518,38 @@ export function relojEn(iso: string) {
 /** Repositorios en memoria con el mismo contrato que los de Supabase. */
 export function crearRepositoriosEnMemoria(
   ahora: () => Date,
-  cursos: readonly Curso[] = [CURSO, CURSO_POLITICAS, CURSO_VISITANTES],
+  cursos: readonly CursoPrueba[] = [CURSO, CURSO_POLITICAS, CURSO_VISITANTES],
   preguntas: readonly PreguntaConOpciones[] = PREGUNTAS,
   programa: ProgramaEmpresa | null = PROGRAMA,
   programaContratistas: ProgramaEmpresa | null = PROGRAMA_CONTRATISTAS,
 ) {
   const registrosActividad = new Map<string, RegistroActividad>();
+  /** Versiones de la evaluación (la 1 publicada por curso, con las preguntas de prueba) y sus preguntas. */
+  const versiones: EvaluacionVersion[] = cursos.map((c) => ({
+    id: versionUnoDe(c.id),
+    cursoId: c.id,
+    version: 1,
+    estado: 'publicado',
+    preguntasPorIntento: c.preguntasPorIntento,
+    notaMinima: c.notaMinima,
+    modoNota: c.modoNota ?? 'puntaje',
+    maxIntentos: c.maxIntentos,
+    ordenFijo: c.ordenFijo,
+    basadaEn: null,
+    publicadoAt: null,
+    publicadoPor: null,
+    updatedAt: ahora().toISOString(),
+  }));
+  const preguntasDe = new Map<string, PreguntaConOpciones[]>(versiones.map((v) => [v.id, [...preguntas]]));
+  const asignaciones = new Map<string, string>();
+  /** Versiones de los programas (las publicadas de prueba) e inscripciones (`trabajador:audiencia` → programa). */
+  const conClaves = (p: ProgramaEmpresa): ProgramaEmpresa =>
+    Object.keys(p.claves).length > 0
+      ? p
+      : { ...p, claves: Object.fromEntries(actividadesEnOrden(p).map((a) => [a.id, a.id])) };
+  const programas: ProgramaEmpresa[] = [programa, programaContratistas].flatMap((p) => (p ? [conClaves(p)] : []));
+  const inscripciones = new Map<string, string>();
+  const claveDe = (actividadId: string) => programas.map((p) => p.claves[actividadId]).find((c) => c !== undefined);
   const sesiones = new Map<string, { trabajadorId: string; expiresAt: string }>();
   const progresos = new Map<string, RegistroProgreso>();
   const intentos: Intento[] = [];
@@ -717,11 +763,26 @@ export function crearRepositoriosEnMemoria(
       },
     },
     evaluacion: {
-      async listPreguntasActivas(cursoId) {
-        return cursos.some((c) => c.id === cursoId) ? preguntas : [];
+      async listPreguntasActivas(versionId) {
+        return preguntasDe.get(versionId) ?? [];
       },
       async findPreguntas(ids) {
-        return preguntas.filter((p) => ids.includes(p.id));
+        const todas = new Map([...preguntasDe.values()].flat().map((p) => [p.id, p]));
+        return [...todas.values()].filter((p) => ids.includes(p.id));
+      },
+      async findVersion(versionId) {
+        return versiones.find((v) => v.id === versionId) ?? null;
+      },
+      async findVersionPublicada(cursoId) {
+        return versiones.find((v) => v.cursoId === cursoId && v.estado === 'publicado') ?? null;
+      },
+      async findAsignacion(trabajadorId, cursoId) {
+        return asignaciones.get(`${trabajadorId}:${cursoId}`) ?? null;
+      },
+      async asignar(trabajadorId, cursoId, versionId) {
+        const clave = `${trabajadorId}:${cursoId}`;
+        if (!asignaciones.has(clave)) asignaciones.set(clave, versionId);
+        return asignaciones.get(clave) ?? versionId;
       },
       async listIntentos(trabajadorId, cursoId) {
         return intentos.filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId);
@@ -732,7 +793,7 @@ export function crearRepositoriosEnMemoria(
       async findIntento(id) {
         return intentos.find((i) => i.id === id) ?? null;
       },
-      async crearIntento({ trabajadorId, cursoId, preguntasIds }) {
+      async crearIntento({ trabajadorId, cursoId, versionId, preguntasIds }) {
         const abierto = intentos.some(
           (i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && !i.archivado && i.finalizadoAt === null,
         );
@@ -741,6 +802,7 @@ export function crearRepositoriosEnMemoria(
           id: uuid(9000 + intentos.length),
           trabajadorId,
           cursoId,
+          versionId,
           preguntasIds: [...preguntasIds],
           iniciadoAt: ahora().toISOString(),
           finalizadoAt: null,
@@ -1128,8 +1190,9 @@ export function crearRepositoriosEnMemoria(
         const ids = new Set(trabajadores.filter((t) => t.empresaId === empresaId).map((t) => t.id));
         return requisitos.filter((r) => ids.has(r.trabajadorId));
       },
-      async listCertificadosPrograma(programaId) {
-        return certificados.filter((c) => c.programaId === programaId);
+      async listCertificadosContratistas(empresaId) {
+        const ids = new Set(programas.filter((p) => p.empresaId === empresaId && p.audiencia === 'contratista').map((p) => p.id));
+        return certificados.filter((c) => c.programaId !== null && ids.has(c.programaId));
       },
       async listFormatosEnviados(formatoIds) {
         return formatosRespuestas.filter((r) => formatoIds.includes(r.formatoId)).map(({ trabajadorId, formatoId }) => ({ trabajadorId, formatoId }));
@@ -1137,8 +1200,31 @@ export function crearRepositoriosEnMemoria(
     },
     programas: {
       async findActivoDeEmpresa(empresaId, audiencia) {
-        const activo = audiencia === 'contratista' ? programaContratistas : programa;
-        return activo && activo.empresaId === empresaId ? activo : null;
+        return programas.find((p) => p.empresaId === empresaId && p.audiencia === audiencia && p.estado === 'publicado') ?? null;
+      },
+      async findPorId(programaId) {
+        return programas.find((p) => p.id === programaId) ?? null;
+      },
+      async findInscripcion(trabajadorId, audiencia) {
+        return inscripciones.get(`${trabajadorId}:${audiencia}`) ?? null;
+      },
+      async inscribir(trabajadorId, audiencia, programaId) {
+        const clave = `${trabajadorId}:${audiencia}`;
+        if (!inscripciones.has(clave)) inscripciones.set(clave, programaId);
+        return inscripciones.get(clave) ?? programaId;
+      },
+      async listInscripciones(empresaId, audiencia) {
+        return [...inscripciones.entries()].flatMap(([clave, programaId]) => {
+          const [trabajadorId = '', aud] = clave.split(':');
+          const empresa = trabajadores.find((t) => t.id === trabajadorId)?.empresaId;
+          return aud === audiencia && empresa === empresaId ? [{ trabajadorId, programaId }] : [];
+        });
+      },
+      async listProgresoDeClaves(claves) {
+        return [...registrosActividad.values()].flatMap((r) => {
+          const clave = claveDe(r.actividadId);
+          return clave !== undefined && claves.includes(clave) ? [{ ...r, clave }] : [];
+        });
       },
       async listProgreso(trabajadorId, actividadIds) {
         return [...registrosActividad.values()].filter((r) => r.trabajadorId === trabajadorId && actividadIds.includes(r.actividadId));
@@ -1146,11 +1232,129 @@ export function crearRepositoriosEnMemoria(
       async guardarProgreso(registros) {
         for (const r of registros) registrosActividad.set(`${r.trabajadorId}:${r.actividadId}`, r);
       },
-      async listProgresoDeActividades(actividadIds) {
-        return [...registrosActividad.values()].filter((r) => actividadIds.includes(r.actividadId));
+    },
+    contenido: {
+      async borradorEvaluacion(cursoId, adminId) {
+        const existente = versiones.find((v) => v.cursoId === cursoId && v.estado === 'borrador');
+        if (existente) return existente.id;
+        const baseV = versiones
+          .filter((v) => v.cursoId === cursoId)
+          .sort((a, b) => Number(b.estado === 'publicado') - Number(a.estado === 'publicado') || b.version - a.version)[0];
+        const numero = Math.max(0, ...versiones.filter((v) => v.cursoId === cursoId).map((v) => v.version)) + 1;
+        const id = crypto.randomUUID();
+        versiones.push({
+          id,
+          cursoId,
+          version: numero,
+          estado: 'borrador',
+          preguntasPorIntento: baseV?.preguntasPorIntento ?? 10,
+          notaMinima: baseV?.notaMinima ?? 8,
+          modoNota: baseV?.modoNota ?? 'puntaje',
+          maxIntentos: baseV?.maxIntentos ?? 3,
+          ordenFijo: baseV?.ordenFijo ?? false,
+          basadaEn: baseV?.id ?? null,
+          publicadoAt: null,
+          publicadoPor: null,
+          updatedAt: ahora().toISOString(),
+        });
+        void adminId;
+        // Copia con ids nuevos (preguntas y opciones), como la función SQL.
+        preguntasDe.set(
+          id,
+          (baseV ? (preguntasDe.get(baseV.id) ?? []) : []).map((p) => {
+            const nueva = crypto.randomUUID();
+            return { ...p, id: nueva, opciones: p.opciones.map((o) => ({ ...o, id: crypto.randomUUID() })) };
+          }),
+        );
+        return id;
+      },
+      async publicarEvaluacion(versionId, adminId) {
+        const i = versiones.findIndex((v) => v.id === versionId && v.estado === 'borrador');
+        const borrador = versiones[i];
+        if (!borrador) return false;
+        versiones.forEach((v, j) => {
+          if (v.cursoId === borrador.cursoId && v.estado === 'publicado') versiones[j] = { ...v, estado: 'archivado' };
+        });
+        versiones[i] = { ...borrador, estado: 'publicado', publicadoAt: ahora().toISOString(), publicadoPor: adminId };
+        return true;
+      },
+      async descartarEvaluacion(versionId) {
+        const i = versiones.findIndex((v) => v.id === versionId && v.estado === 'borrador');
+        if (i < 0) return false;
+        versiones.splice(i, 1);
+        preguntasDe.delete(versionId);
+        return true;
+      },
+      async listVersionesEvaluacion(cursoId) {
+        return versiones.filter((v) => v.cursoId === cursoId).sort((a, b) => b.version - a.version);
+      },
+      async borradorPrograma(empresaId, audiencia, adminId) {
+        const deLaPieza = programas.filter((p) => p.empresaId === empresaId && p.audiencia === audiencia);
+        const existente = deLaPieza.find((p) => p.estado === 'borrador');
+        if (existente) return existente.id;
+        const baseP = [...deLaPieza].sort(
+          (a, b) => Number(b.estado === 'publicado') - Number(a.estado === 'publicado') || b.version - a.version,
+        )[0];
+        if (!baseP) throw new Error('sin programa');
+        void adminId;
+        return copiarPrograma(baseP, Math.max(...deLaPieza.map((p) => p.version)) + 1).id;
+      },
+      async publicarPrograma(programaId, adminId) {
+        const i = programas.findIndex((p) => p.id === programaId && p.estado === 'borrador');
+        const borrador = programas[i];
+        if (!borrador) return false;
+        programas.forEach((p, j) => {
+          if (p.empresaId === borrador.empresaId && p.audiencia === borrador.audiencia && p.estado === 'publicado') {
+            programas[j] = { ...p, estado: 'archivado' };
+          }
+        });
+        programas[i] = { ...borrador, estado: 'publicado', publicadoAt: ahora().toISOString() };
+        void adminId;
+        return true;
+      },
+      async descartarPrograma(programaId) {
+        const i = programas.findIndex((p) => p.id === programaId && p.estado === 'borrador');
+        if (i < 0) return false;
+        programas.splice(i, 1);
+        return true;
+      },
+      async listVersionesPrograma(empresaId, audiencia) {
+        return programas
+          .filter((p) => p.empresaId === empresaId && p.audiencia === audiencia)
+          .sort((a, b) => b.version - a.version)
+          .map((p) => ({ id: p.id, version: p.version, estado: p.estado, nombre: p.nombre, publicadoAt: p.publicadoAt, updatedAt: '' }));
       },
     },
   };
+
+  /** Copia del programa con ids nuevos (misma clave por actividad; dependencias y asistencias reapuntadas). */
+  function copiarPrograma(origen: ProgramaEmpresa, version: number): ProgramaEmpresa {
+    const ids = new Map(actividadesEnOrden(origen).map((a) => [a.id, crypto.randomUUID()]));
+    const nuevoId = (id: string) => ids.get(id) ?? id;
+    const copia: ProgramaEmpresa = {
+      ...origen,
+      id: crypto.randomUUID(),
+      version,
+      estado: 'borrador',
+      publicadoAt: null,
+      claves: Object.fromEntries(Object.entries(origen.claves).map(([id, clave]) => [nuevoId(id), clave])),
+      secciones: origen.secciones.map((s) => {
+        const seccionId = crypto.randomUUID();
+        return {
+          ...s,
+          id: seccionId,
+          actividades: s.actividades.map((a) => {
+            const movida = { ...a, id: nuevoId(a.id), seccionId, dependeDe: a.dependeDe && nuevoId(a.dependeDe) };
+            return movida.tipo === 'asistencia'
+              ? { ...movida, config: { ...movida.config, actividadOrigenId: nuevoId(movida.config.actividadOrigenId) } }
+              : movida;
+          }),
+        };
+      }),
+    };
+    programas.push(copia);
+    return copia;
+  }
 
   /** Deja el video completado (requisito de la evaluación). */
   async function completarVideo(trabajadorId: string, cursoId: string) {
@@ -1171,6 +1375,7 @@ export function crearRepositoriosEnMemoria(
       id: uuid(9500 + intentos.length),
       trabajadorId,
       cursoId,
+      versionId: versiones.find((v) => v.cursoId === cursoId && v.estado === 'publicado')?.id ?? versionUnoDe(cursoId),
       preguntasIds: PREGUNTAS.slice(0, 10).map((p) => p.id),
       iniciadoAt: ahora().toISOString(),
       finalizadoAt: ahora().toISOString(),
@@ -1183,6 +1388,11 @@ export function crearRepositoriosEnMemoria(
 
   return {
     repos,
+    versiones,
+    preguntasDe,
+    programas,
+    inscripciones,
+    asignaciones,
     admins,
     formatos,
     formatosRespuestas,
@@ -1268,7 +1478,7 @@ export const PREGUNTAS_093: readonly PreguntaConOpciones[] = [
 ];
 
 /** El curso de la inducción configurado como el SST-FOR-093: 12 preguntas en orden, aprueba con 10. */
-export const CURSO_093: Curso = { ...CURSO, preguntasPorIntento: 12, notaMinima: 10, ordenFijo: true };
+export const CURSO_093: CursoPrueba = { ...CURSO, preguntasPorIntento: 12, notaMinima: 10, ordenFijo: true };
 
 /** Respuesta correcta (o incorrecta) a una pregunta del SST-FOR-093 según su tipo. */
 export function respuesta093(p: PreguntaPublica, correcta: boolean) {
