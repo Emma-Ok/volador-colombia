@@ -14,7 +14,7 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 | 3 · Políticas de código | hecha | `4efe79f` (ESLint + 57 excepciones con tope); skills y CLAUDE.md: locales (ver notas) |
 | 4 · Backend hexagonal | hecha | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido, `a97751e` formatos, `3c7f10c` contratistas, `6d1a91c` admin + correo, `ad87d7a` pruebas |
 | 5 · Frontend | hecha | `547443c` CursoVideo, `568141f` regla de respuesta a shared, `395a3b7` EvaluacionWizard, `8b89815` DocumentoPanel, `3d13761` FormatoDigital, `0c79558` hoyBogota único, `c45e5a4` ProgramaShell, `5ebaeac` pasoActual a shared |
-| 6 · Cierre | en curso | `9b85e16` excepciones 61 → 51, `ca09a69` 51 → 39, ADR y reporte (ver abajo) |
+| 6 · Cierre | en curso | `9b85e16` 61 → 51, `ca09a69` 51 → 39, `847bdf3` 39 → 35, `ec76b71` 35 → 29 (adaptadores), `54b4e00` 29 → 23, `afcae7e` 23 → 21, `1c63434` 21 → 19 (backend sin excepciones); ADR y reporte. Falta: componentes del frontend y reporte final |
 
 ## Pendientes y notas
 
