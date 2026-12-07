@@ -99,6 +99,12 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
   const [saving, setSaving] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  /**
+   * Hasta que la isla se hidrata (con poca señal tarda: ~230 KB gzip de JS), el detalle va en un `<fieldset
+   * disabled>`: sus formularios no hacen un envío nativo (sin JS) y se ve "Cargando la actividad…".
+   */
+  const [hidratado, setHidratado] = useState(false);
+  useEffect(() => setHidratado(true), []);
   /** Formatos con cambios o archivos elegidos sin subir: mientras haya alguno, no se muestra "Continuar" abajo. */
   const [enCurso, setEnCurso] = useState<ReadonlySet<string>>(() => new Set());
   const marcarEnCurso = useCallback((id: string, activo: boolean) => {
@@ -530,7 +536,17 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
             <div className="relative min-w-0 desk:flex desk:flex-1 desk:flex-col desk:overflow-y-auto desk:pl-10">
               <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-5 desk:py-8">
                 {encabezado}
-                <TrabajoEnCursoContext.Provider value={marcarEnCurso}>{detalle}</TrabajoEnCursoContext.Provider>
+                {!hidratado && (
+                  <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary" data-hidratando>
+                    <Icon name="loader" className="size-4 motion-safe:animate-spin" />
+                    {texts.hydrating}
+                  </p>
+                )}
+                <TrabajoEnCursoContext.Provider value={marcarEnCurso}>
+                  <fieldset disabled={!hidratado} aria-busy={!hidratado} className="m-0 min-w-0 border-0 p-0" data-detalle>
+                    {detalle}
+                  </fieldset>
+                </TrabajoEnCursoContext.Provider>
                 {nav && <div className="mt-1">{nav}</div>}
               </div>
             </div>

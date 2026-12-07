@@ -2441,7 +2441,7 @@ const BUCKET_CONTRATISTAS = 'contratistas';
 const REQUISITO_COLUMNAS =
   'trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at, rechazo_motivo, revisado_at, enviado_at, updated_at' as const;
 const ARCHIVO_COLUMNAS =
-  'id, trabajador_id, requisito, dosis, fecha_dosis, path, mime, bytes, sha256, nombre_original, created_at' as const;
+  'id, trabajador_id, requisito, dosis, fecha_dosis, path, mime, bytes, sha256, nombre_original, clave_idempotencia, created_at' as const;
 
 const RequisitoRowSchema = z.object({
   trabajador_id: z.string(),
@@ -2467,6 +2467,7 @@ const ArchivoRowSchema = z.object({
   bytes: z.number(),
   sha256: z.string(),
   nombre_original: z.string(),
+  clave_idempotencia: z.string().nullable(),
   created_at: z.string(),
 });
 
@@ -2507,6 +2508,7 @@ function toArchivo(r: z.infer<typeof ArchivoRowSchema>): ArchivoContratista {
     bytes: r.bytes,
     sha256: r.sha256,
     nombreOriginal: r.nombre_original,
+    claveIdempotencia: r.clave_idempotencia,
     createdAt: r.created_at,
   };
 }
@@ -2575,9 +2577,11 @@ function contratistasRepository(db: Db): ContratistasRepository {
           bytes: a.bytes,
           sha256: a.sha256,
           nombre_original: a.nombreOriginal,
+          clave_idempotencia: a.claveIdempotencia,
         })
         .select(ARCHIVO_COLUMNAS)
         .single();
+      if (error?.code === UNIQUE_VIOLATION && a.claveIdempotencia !== null) return 'clave_duplicada';
       if (error) fallo('contratistas.crearArchivo', error);
       const [fila] = filas('contratistas.crearArchivo', ArchivoRowSchema, [data]).map(toArchivo);
       if (!fila) throw errores.baseDeDatos();
@@ -2589,6 +2593,10 @@ function contratistasRepository(db: Db): ContratistasRepository {
         console.error(`[storage] contratistas.subirArchivo: ${error.message}`);
         throw errores.baseDeDatos();
       }
+    },
+    async descartarArchivo(path) {
+      const { error } = await db.storage.from(BUCKET_CONTRATISTAS).remove([path]);
+      if (error) console.error(`[storage] contratistas.descartarArchivo: ${error.message}`);
     },
     async descargarArchivo(path) {
       const { data, error } = await db.storage.from(BUCKET_CONTRATISTAS).download(path);

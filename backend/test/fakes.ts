@@ -1243,6 +1243,8 @@ export function crearRepositoriosEnMemoria(
         return nuevo;
       },
       async crearArchivo(a) {
+        const repetida = a.claveIdempotencia !== null && archivosContratistas.some((x) => x.trabajadorId === a.trabajadorId && x.claveIdempotencia === a.claveIdempotencia);
+        if (repetida) return 'clave_duplicada';
         const nuevo: ArchivoContratista = { ...a, id: uuid(9000 + archivosContratistas.length), createdAt: ahora().toISOString() };
         archivosContratistas.push(nuevo);
         return nuevo;
@@ -1250,6 +1252,9 @@ export function crearRepositoriosEnMemoria(
       async subirArchivo(path, contenido) {
         if (bucketContratistas.has(path)) throw new Error(`ya existe ${path}`);
         bucketContratistas.set(path, contenido);
+      },
+      async descartarArchivo(path) {
+        bucketContratistas.delete(path);
       },
       async descargarArchivo(path) {
         return bucketContratistas.get(path) ?? null;

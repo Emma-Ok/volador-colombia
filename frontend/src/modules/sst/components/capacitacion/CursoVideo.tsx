@@ -37,7 +37,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
     window.location.assign(loginHref);
   }, [loginHref]);
 
-  const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, limpiarError, togglePlay, conectarReproductor, videoHandlers } =
+  const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, cargando, limpiarError, togglePlay, conectarReproductor, videoHandlers } =
     useVideoProgress({ curso, onUnauthenticated: goToLogin });
   /** Cada "Reintentar" monta de nuevo el reproductor (y su fuente); retoma en lo más lejano visto. */
   const [intento, setIntento] = useState(0);
@@ -118,11 +118,18 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
               type="button"
               onClick={togglePlay}
               aria-label={playLabel}
+              aria-busy={playing && cargando ? true : undefined}
               className="absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none focus-visible:ring-inset"
             >
               {!playing && (
                 <span className="flex size-14 items-center justify-center rounded-xl bg-black/65 text-white">
                   <Icon name="play" className="size-6" />
+                </span>
+              )}
+              {playing && cargando && (
+                <span className="flex items-center gap-2 rounded-xl bg-black/65 px-3 py-2 text-sm text-white" data-video-cargando>
+                  <Icon name="loader" className="size-5 motion-safe:animate-spin" />
+                  {texts.buffering}
                 </span>
               )}
             </button>
@@ -152,16 +159,24 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
             </Button>
           </div>
         )}
+        {!videoError && syncState === 'offline' && (
+          <p
+            role="status"
+            className="flex items-start justify-center gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm font-medium text-warning"
+            data-video-sin-red
+          >
+            <Icon name="wifi-off" className="mt-0.5 size-4 shrink-0" />
+            {texts.syncError}
+          </p>
+        )}
         <p role="status" className="min-h-5 text-center text-xs text-ink-subtle">
-          {videoError
+          {videoError || syncState === 'offline'
             ? ''
             : seekBlocked
               ? texts.seekBlocked
-              : syncState === 'offline'
-                ? texts.syncError
-                : syncState === 'unauthenticated'
-                  ? texts.sessionExpired
-                  : ''}
+              : syncState === 'unauthenticated'
+                ? texts.sessionExpired
+                : ''}
         </p>
       </section>
 

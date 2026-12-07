@@ -74,6 +74,10 @@ export const SubidaQuerySchema = z.object({
 });
 export type SubidaQuery = z.infer<typeof SubidaQuerySchema>;
 
+/** Cabecera `Idempotency-Key` de la subida (`REGLAS_DOCUMENTOS.cabeceraIdempotencia`): un UUID por archivo elegido. */
+export const ClaveIdempotenciaSchema = z.uuid();
+export type ClaveIdempotencia = z.infer<typeof ClaveIdempotenciaSchema>;
+
 // ── Panel admin: pestaña Contratistas (0014) ────────────────────────────────────────────────────────────────
 
 export const FiltrosContratistasSchema = z.object({

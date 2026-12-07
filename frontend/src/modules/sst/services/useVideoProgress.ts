@@ -7,6 +7,9 @@ import { useRecorrido } from '@modules/sst/lib/recorrido';
 /** Estado de la sincronización con el servidor (para el aviso discreto bajo el video). */
 export type SyncState = 'ok' | 'offline' | 'unauthenticated';
 
+/** Sin red: cada cuánto se reintenta enviar lo pendiente aunque el video esté en pausa. */
+export const REINTENTO_SIN_RED_MS = 20_000;
+
 /**
  * Lo que el seguimiento usa de un reproductor: el `<video>` nativo o el del SDK de Cloudflare Stream (misma API
  * que `HTMLMediaElement`).
@@ -63,6 +66,8 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
   const [syncState, setSyncState] = useState<SyncState>('ok');
   const [seekBlocked, setSeekBlocked] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  /** Reproduciendo pero sin datos (señal lenta): el reproductor muestra "Cargando…". */
+  const [cargando, setCargando] = useState(false);
 
   /** Punto más lejano visto (servidor o reproducción continua local). Hasta aquí (+2 s) se puede saltar. */
   const allowedMaxRef = useRef(curso.progreso.maxPosicion);
@@ -187,18 +192,39 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
 
   const onPause = useCallback(() => {
     setPlaying(false);
+    setCargando(false);
     void flush();
   }, [flush]);
 
   const onEnded = useCallback(() => {
     setPlaying(false);
+    setCargando(false);
     void flush();
   }, [flush]);
 
   const onError = useCallback(() => {
     setPlaying(false);
+    setCargando(false);
     setVideoError(true);
   }, []);
+
+  const onWaiting = useCallback(() => setCargando(true), []);
+  const onPlaying = useCallback(() => setCargando(false), []);
+  const onCanPlay = useCallback(() => setCargando(false), []);
+
+  // Volvió la señal: se envía lo pendiente sin esperar a que el video siga (p. ej. si quedó en pausa).
+  useEffect(() => {
+    const onOnline = () => void flush();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [flush]);
+
+  // Sin conexión: además del evento `online` (que no todos los celulares disparan), se reintenta cada 20 s.
+  useEffect(() => {
+    if (syncState !== 'offline') return;
+    const id = window.setInterval(() => void flush(), REINTENTO_SIN_RED_MS);
+    return () => window.clearInterval(id);
+  }, [syncState, flush]);
 
   /** "Reintentar" tras un error del video: se limpia el aviso (el reproductor vuelve a conectar la fuente). */
   const limpiarError = useCallback(() => setVideoError(false), []);
@@ -228,9 +254,23 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     syncState,
     seekBlocked,
     videoError,
+    cargando,
     limpiarError,
     togglePlay,
     conectarReproductor,
-    videoHandlers: { onLoadedMetadata, onTimeUpdate, onSeeking, onSeeked, onRateChange, onPlay, onPause, onEnded, onError },
+    videoHandlers: {
+      onLoadedMetadata,
+      onTimeUpdate,
+      onSeeking,
+      onSeeked,
+      onRateChange,
+      onPlay,
+      onPause,
+      onEnded,
+      onError,
+      onWaiting,
+      onPlaying,
+      onCanPlay,
+    },
   } as const;
 }

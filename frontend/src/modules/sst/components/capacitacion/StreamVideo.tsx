@@ -46,6 +46,9 @@ type Handlers = {
   readonly onPause: () => void;
   readonly onEnded: () => void;
   readonly onError: () => void;
+  readonly onWaiting: () => void;
+  readonly onPlaying: () => void;
+  readonly onCanPlay: () => void;
 };
 
 const EVENTOS: readonly (readonly [string, keyof Handlers])[] = [
@@ -58,6 +61,9 @@ const EVENTOS: readonly (readonly [string, keyof Handlers])[] = [
   ['pause', 'onPause'],
   ['ended', 'onEnded'],
   ['error', 'onError'],
+  ['waiting', 'onWaiting'],
+  ['playing', 'onPlaying'],
+  ['canplay', 'onCanPlay'],
 ];
 
 export interface StreamVideoProps {

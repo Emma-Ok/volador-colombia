@@ -14,7 +14,7 @@ import type {
   SesionTrabajador,
   VistaPreviaFormatoPayload,
 } from '@volador/shared';
-import { API_CONTRATISTAS, API_SST, type ApiRecorrido } from '@volador/shared/reglas';
+import { API_CONTRATISTAS, API_SST, REGLAS_DOCUMENTOS, type ApiRecorrido } from '@volador/shared/reglas';
 import {
   isDocumentosContratista,
   isApiError,
@@ -121,6 +121,21 @@ export interface OpcionesSubida {
   readonly onProgreso?: (fraccion: number) => void;
   /** "Cancelar": aborta la subida (`code: 'cancelado'`). */
   readonly signal?: AbortSignal;
+  /**
+   * `Idempotency-Key` (UUID, 0022): la misma en cada reintento del mismo archivo. Si el servidor ya lo guardó (la
+   * respuesta se perdió por la señal), responde el estado actual sin crear otro archivo.
+   */
+  readonly clave?: string;
+}
+
+/** UUID v4 (con `crypto.randomUUID` si existe; si no, con `getRandomValues`, p. ej. fuera de HTTPS en QA). */
+export function nuevaClaveSubida(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
+  b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 /**
@@ -137,7 +152,7 @@ export function subirDocumento(
   extra: { readonly dosis?: number; readonly fecha?: string; readonly vigencia?: string },
   opciones: OpcionesSubida = {},
 ): Promise<ApiResult<DocumentosContratista>> {
-  const { onProgreso, signal } = opciones;
+  const { onProgreso, signal, clave } = opciones;
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     let vigilante = 0;
@@ -169,6 +184,7 @@ export function subirDocumento(
     xhr.responseType = 'text';
     xhr.setRequestHeader('content-type', archivo.type || 'application/octet-stream');
     xhr.setRequestHeader('x-nombre-archivo', encodeURIComponent(archivo.name));
+    if (clave) xhr.setRequestHeader(REGLAS_DOCUMENTOS.cabeceraIdempotencia, clave);
     xhr.upload.onprogress = (event) => {
       vigilar(SUBIDA_SIN_AVANCE_MS);
       if (event.lengthComputable && event.total > 0) onProgreso?.(Math.min(1, event.loaded / event.total));

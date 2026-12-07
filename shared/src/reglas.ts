@@ -220,6 +220,8 @@ export const REGLAS_DOCUMENTOS = {
   tipos: ['application/pdf', 'image/jpeg', 'image/png'],
   maxMotivo: 500,
   maxNombre: 200,
+  /** Cabecera con la clave de la subida (UUID): el reintento del mismo archivo no crea otro (0022). */
+  cabeceraIdempotencia: 'Idempotency-Key',
 } as const;
 export type TipoArchivoDocumento = (typeof REGLAS_DOCUMENTOS.tipos)[number];
 

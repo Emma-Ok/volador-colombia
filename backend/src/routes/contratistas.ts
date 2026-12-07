@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
+import { ClaveIdempotenciaSchema, NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
 import type { AppEnv } from '../env.ts';
 import { errores } from '../lib/errors.ts';
 import { cabecerasArchivoSubido } from '../lib/http.ts';
@@ -50,11 +50,14 @@ export const contratistasRoutes = new Hono<AppEnv>()
       }
       const query = SubidaQuerySchema.safeParse(c.req.query());
       if (!query.success) throw errores.datosDocumentoInvalidos('Revisa la dosis y las fechas del documento.');
+      const claveRaw = c.req.header(REGLAS_DOCUMENTOS.cabeceraIdempotencia);
+      const clave = claveRaw === undefined ? null : ClaveIdempotenciaSchema.safeParse(claveRaw.toLowerCase());
+      if (clave !== null && !clave.success) throw errores.datosDocumentoInvalidos('La clave de la subida no es válida.');
       const contenido = new Uint8Array(await c.req.arrayBuffer());
       const resultado = await c.var.services.contratistas.subir(
         c.var.sesion,
         c.req.param('requisito'),
-        { contenido, tipoDeclarado: tipo, nombre: nombreDe(c.req.header('x-nombre-archivo')) },
+        { contenido, tipoDeclarado: tipo, nombre: nombreDe(c.req.header('x-nombre-archivo')), clave: clave?.data ?? null },
         query.data,
       );
       return c.json(resultado);

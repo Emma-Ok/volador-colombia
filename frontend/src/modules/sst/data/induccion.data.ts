@@ -145,6 +145,7 @@ export const induccionContent = {
     toastComplete: '¡Completaste la inducción! Tu certificado está listo.',
     saveError: 'No se pudo guardar. Revisa tu señal e intenta de nuevo.',
     openSidebar: 'Actividades',
+    hydrating: 'Cargando la actividad…',
     sidebarTitle: 'Tu inducción',
     sectionsLabel: 'Actividades de la inducción',
     evaluacionDoneTitle: 'Aprobaste la evaluación',

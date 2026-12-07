@@ -49,10 +49,15 @@ function montar() {
 
 type Montaje = ReturnType<typeof montar>;
 
-function subir(m: Montaje, cookie: string, requisito: string, cuerpo: Uint8Array, tipo: string, query = '') {
+function subir(m: Montaje, cookie: string, requisito: string, cuerpo: Uint8Array, tipo: string, query = '', clave?: string) {
   return m.request(`/api/contratistas/documentos/${requisito}${query}`, {
     method: 'POST',
-    headers: { cookie, 'content-type': tipo, 'x-nombre-archivo': encodeURIComponent('mi cédula.pdf') },
+    headers: {
+      cookie,
+      'content-type': tipo,
+      'x-nombre-archivo': encodeURIComponent('mi cédula.pdf'),
+      ...(clave === undefined ? {} : { 'idempotency-key': clave }),
+    },
     body: cuerpo,
   });
 }
@@ -289,6 +294,44 @@ describe('API /api/contratistas/documentos', () => {
     const res = await subir(m, login, 'seguridad_social', PDF, 'application/pdf', '?vigencia=2027-06-30');
     expect(res.status).toBe(200);
     expect(requisito((await res.json()) as DocumentosContratista, 'seguridad_social')).toMatchObject({ estado: 'enviado', fechaVigencia: '2027-06-30' });
+  });
+
+  it('Idempotency-Key: el reintento de una subida ya guardada no duplica el archivo (0022)', async () => {
+    const m = montar();
+    const cookie = await m.login(CEDULA_CONTRATISTA);
+    const clave = '0b5d8f1e-3c4a-4e2b-9a7d-6f1c2e3d4a5b';
+    const primera = await subir(m, cookie, 'cedula', PDF, 'application/pdf', '', clave);
+    expect(primera.status).toBe(200);
+    // La respuesta "se perdió": el celular reintenta con la misma clave (en mayúsculas también vale).
+    const reintento = await subir(m, cookie, 'cedula', PDF, 'application/pdf', '', clave.toUpperCase());
+    expect(reintento.status).toBe(200);
+    expect(requisito((await reintento.json()) as DocumentosContratista, 'cedula')?.archivos).toHaveLength(1);
+    expect(m.memoria.archivosContratistas).toHaveLength(1);
+    expect(m.memoria.archivosContratistas[0]?.claveIdempotencia).toBe(clave);
+
+    // Otra clave = otra subida; la misma clave en otro requisito o dosis es un error (409), sin guardar nada.
+    expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf', '', '1c6e9a2f-4d5b-4f3c-8b8e-7a2d3f4e5b6c')).status).toBe(200);
+    const ajena = await subir(m, cookie, 'vacuna_tetano', PDF, 'application/pdf', '?dosis=1&fecha=2020-01-01', clave);
+    expect(ajena.status).toBe(409);
+    expect(((await ajena.json()) as { error: { code: string } }).error.code).toBe('clave_idempotencia_reutilizada');
+    expect(m.memoria.archivosContratistas).toHaveLength(2);
+    // Sin clave sigue funcionando (clientes anteriores); una clave que no es UUID, 400.
+    expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf')).status).toBe(200);
+    expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf', '', 'no-es-uuid')).status).toBe(400);
+    expect(m.memoria.archivosContratistas).toHaveLength(3);
+  });
+
+  it('Idempotency-Key en carrera: si otro envío ya registró la clave, se descarta el objeto subido', async () => {
+    const m = montar();
+    const cookie = await m.login(CEDULA_CONTRATISTA);
+    const clave = '2d7fab30-5e6c-4a4d-9c9f-8b3e4f5a6c7d';
+    const [a, b] = await Promise.all([
+      subir(m, cookie, 'cedula', PDF, 'application/pdf', '', clave),
+      subir(m, cookie, 'cedula', PDF, 'application/pdf', '', clave),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(m.memoria.archivosContratistas).toHaveLength(1);
+    expect(m.memoria.bucketContratistas.size).toBe(1);
   });
 
   it('regla común requisitoEditable: solo bloquea lo aprobado y vigente', () => {

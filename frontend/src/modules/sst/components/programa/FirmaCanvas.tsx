@@ -16,6 +16,23 @@ export interface FirmaCanvasProps {
   readonly disabled?: boolean;
   /** Avisa cuando el recuadro pasa de vacío a firmado (o al revés). */
   readonly onChange?: (firmado: boolean) => void;
+  /** Si al girar el teléfono no se pudo conservar la firma: se muestra al borrarla. */
+  readonly lostNotice?: string;
+}
+
+/** Copia del recuadro (como imagen, en un canvas aparte) antes de redimensionarlo. `null` si no se puede. */
+function copiar(canvas: HTMLCanvasElement): HTMLCanvasElement | null {
+  try {
+    const copia = document.createElement('canvas');
+    copia.width = canvas.width;
+    copia.height = canvas.height;
+    const ctx = copia.getContext('2d');
+    if (!ctx || canvas.width === 0 || canvas.height === 0) return null;
+    ctx.drawImage(canvas, 0, 0);
+    return copia;
+  } catch {
+    return null;
+  }
 }
 
 /** Alto del recuadro en px CSS; el ancho lo da el contenedor (máx. 560). */
@@ -28,7 +45,7 @@ const ESCALA_MAX = 2;
  * transparente; `touch-action: none` evita que el gesto desplace la página. Se exporta como PNG.
  */
 export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(function FirmaCanvas(
-  { label, hint, clearLabel, error, disabled = false, onChange },
+  { label, hint, clearLabel, error, disabled = false, onChange, lostNotice },
   ref,
 ) {
   const id = useId();
@@ -36,6 +53,8 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
   const trazando = useRef(false);
   const ultimo = useRef<{ x: number; y: number } | null>(null);
   const [firmado, setFirmado] = useState(false);
+  const firmadoRef = useRef(false);
+  const [perdida, setPerdida] = useState(false);
 
   /** Ajusta la resolución del canvas al ancho real (y al devicePixelRatio). Borra el contenido. */
   const dimensionar = useCallback(() => {
@@ -56,6 +75,8 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
 
   const marcar = useCallback(
     (valor: boolean) => {
+      firmadoRef.current = valor;
+      if (valor) setPerdida(false);
       setFirmado((antes) => {
         if (antes !== valor) onChange?.(valor);
         return valor;
@@ -66,14 +87,27 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
 
   useEffect(() => {
     dimensionar();
-    // Girar el teléfono cambia el ancho: se redimensiona y la firma se vuelve a trazar.
+    // Girar el teléfono cambia el ancho: el canvas se redimensiona (lo que lo borra), así que antes se copia la
+    // firma como imagen y después se vuelve a dibujar (reducida si el recuadro quedó más angosto). Si no se puede
+    // copiar, se avisa que hay que firmar de nuevo.
     let ancho = canvasRef.current?.clientWidth ?? 0;
     const onResize = () => {
-      const nuevo = canvasRef.current?.clientWidth ?? 0;
-      if (nuevo === ancho) return;
+      const canvas = canvasRef.current;
+      const nuevo = canvas?.clientWidth ?? 0;
+      if (!canvas || nuevo === ancho) return;
+      const anterior = ancho;
       ancho = nuevo;
+      const copia = firmadoRef.current ? copiar(canvas) : null;
       dimensionar();
+      if (!firmadoRef.current) return;
+      const ctx = canvas.getContext('2d');
+      if (copia && ctx && anterior > 0) {
+        const escala = Math.min(1, nuevo / anterior);
+        ctx.drawImage(copia, 0, 0, anterior * escala, ALTO * escala);
+        return;
+      }
       marcar(false);
+      setPerdida(true);
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -168,6 +202,11 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
         onPointerCancel={terminar}
         onPointerLeave={terminar}
       />
+      {perdida && lostNotice && (
+        <p role="alert" className="text-sm font-medium text-warning">
+          {lostNotice}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} role="alert" className="text-xs text-danger">
           {error}

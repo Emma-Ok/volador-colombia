@@ -346,6 +346,7 @@ export type Database = {
       contratista_archivos: {
         Row: {
           bytes: number
+          clave_idempotencia: string | null
           created_at: string
           dosis: number | null
           fecha_dosis: string | null
@@ -360,6 +361,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           bytes: number
+          clave_idempotencia?: string | null
           created_at?: string
           dosis?: number | null
           fecha_dosis?: string | null
@@ -373,6 +375,7 @@ export type Database = {
         }
         Update: {
           bytes?: number
+          clave_idempotencia?: string | null
           created_at?: string
           dosis?: number | null
           fecha_dosis?: string | null

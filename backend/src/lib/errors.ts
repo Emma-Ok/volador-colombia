@@ -47,6 +47,8 @@ export const errores = {
   requisitoAprobado: () =>
     new AppError(409, 'requisito_aprobado', 'Este documento ya fue aprobado por el responsable SST.'),
   archivoVacio: () => new AppError(400, 'archivo_vacio', 'El archivo está vacío.'),
+  claveIdempotenciaReutilizada: () =>
+    new AppError(409, 'clave_idempotencia_reutilizada', 'Vuelve a elegir el archivo e intenta de nuevo.'),
   archivoDemasiadoGrande: () => new AppError(413, 'archivo_demasiado_grande', 'El archivo supera los 10 MB.'),
   tipoArchivoNoPermitido: () =>
     new AppError(415, 'tipo_no_permitido', 'El archivo debe ser un PDF, JPG o PNG válido.'),

@@ -316,6 +316,8 @@ export interface ProgramaTexts {
   readonly saveError: string;
   /** Móvil: botón que abre el panel lateral en un drawer. */
   readonly openSidebar: string;
+  /** Mientras llega el JavaScript de la página (señal lenta): los controles aún no responden. */
+  readonly hydrating: string;
   readonly sidebarTitle: string;
   /** Sección del panel lateral (región accesible). */
   readonly sectionsLabel: string;
@@ -529,6 +531,8 @@ export interface CapacitacionPlayerTexts {
   readonly videoError: string;
   /** Botón tras un error del video: vuelve a conectar la fuente y retoma en lo más lejano visto. */
   readonly retry: string;
+  /** Reproduciendo pero esperando datos (señal lenta). */
+  readonly buffering: string;
   readonly sessionExpired: string;
   readonly syncError: string;
 }
@@ -666,6 +670,8 @@ export interface CapacitacionFormatoTexts {
   readonly signatureHint: string;
   readonly clearSignature: string;
   readonly signatureRequired: string;
+  /** Al girar el teléfono no se pudo conservar la firma (raro: el navegador no permitió copiarla). */
+  readonly signatureLost: string;
   readonly preview: string;
   readonly previewing: string;
   readonly previewError: string;

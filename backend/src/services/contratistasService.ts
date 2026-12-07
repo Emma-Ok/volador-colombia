@@ -167,6 +167,11 @@ export interface ArchivoSubido {
   readonly tipoDeclarado: string;
   /** Nombre original (cabecera `X-Nombre-Archivo`), opcional. */
   readonly nombre: string | null;
+  /**
+   * Cabecera `Idempotency-Key` (UUID, 0022), opcional: el navegador la repite en cada reintento del mismo archivo.
+   * Si ya hay un archivo del trabajador con esa clave, la subida no guarda otro y responde el estado actual.
+   */
+  readonly clave: string | null;
 }
 
 export interface ContratistasService {
@@ -223,7 +228,15 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
     async subir(sesion, valor, archivo, query) {
       const regla = await requisitoDelPrograma(sesion, valor);
       const { requisito } = regla;
-      const { contenido } = archivo;
+      const { contenido, clave } = archivo;
+      // Reintento de una subida que ya se guardó (la respuesta se perdió por la señal): mismo estado, sin duplicar.
+      if (clave !== null) {
+        const previo = (await contratistas.listArchivos(sesion.trabajadorId)).find((a) => a.claveIdempotencia === clave);
+        if (previo) {
+          if (previo.requisito !== requisito || previo.dosis !== (query.dosis ?? null)) throw errores.claveIdempotenciaReutilizada();
+          return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+        }
+      }
       if (contenido.byteLength === 0) throw errores.archivoVacio();
       if (contenido.byteLength > REGLAS_DOCUMENTOS.maxBytes) throw errores.archivoDemasiadoGrande();
       const declarado = archivo.tipoDeclarado.split(';')[0]?.trim().toLowerCase() ?? '';
@@ -240,7 +253,7 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
       const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
       const path = `${sesion.empresaId}/${sesion.trabajadorId}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
       await contratistas.subirArchivo(path, contenido, real);
-      await contratistas.crearArchivo({
+      const creado = await contratistas.crearArchivo({
         trabajadorId: sesion.trabajadorId,
         requisito,
         dosis: datos.dosis,
@@ -250,7 +263,13 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
         bytes: contenido.byteLength,
         sha256: await sha256Bytes(contenido),
         nombreOriginal: limpiarNombre(archivo.nombre, real),
+        claveIdempotencia: clave,
       });
+      if (creado === 'clave_duplicada') {
+        // Dos envíos simultáneos con la misma clave: el otro ya registró el archivo y actualizó el requisito.
+        await contratistas.descartarArchivo(path);
+        return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+      }
 
       const archivos = await contratistas.listArchivos(sesion.trabajadorId);
       const estado = estadoTrasSubir(regla, archivos);

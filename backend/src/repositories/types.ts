@@ -481,6 +481,8 @@ export interface ArchivoContratista {
   readonly bytes: number;
   readonly sha256: string;
   readonly nombreOriginal: string;
+  /** `Idempotency-Key` de la subida (0022): un reintento con la misma clave no crea otro archivo. */
+  readonly claveIdempotencia: string | null;
   readonly createdAt: string;
 }
 
@@ -491,9 +493,12 @@ export interface ContratistasRepository {
   findArchivo(id: string): Promise<ArchivoContratista | null>;
   /** Crea el requisito si no existía y aplica los cambios (`updated_at` = `ahora`). */
   guardarRequisito(trabajadorId: string, requisito: RequisitoContratista, cambios: CambioRequisito, ahora: string): Promise<RequisitoRegistro>;
-  crearArchivo(archivo: Omit<ArchivoContratista, 'id' | 'createdAt'>): Promise<ArchivoContratista>;
+  /** `'clave_duplicada'`: otra petición con la misma clave de idempotencia ya creó su archivo (carrera). */
+  crearArchivo(archivo: Omit<ArchivoContratista, 'id' | 'createdAt'>): Promise<ArchivoContratista | 'clave_duplicada'>;
   /** Bucket privado `contratistas` (sin sobrescribir: cada subida usa un path nuevo). */
   subirArchivo(path: string, contenido: Uint8Array, mime: TipoArchivoDocumento): Promise<void>;
+  /** Quita del bucket un objeto que no llegó a registrarse (carrera de idempotencia). Sin error si falla. */
+  descartarArchivo(path: string): Promise<void>;
   descargarArchivo(path: string): Promise<Uint8Array | null>;
   // ── Panel admin (0014) ──
   /** Contratistas de la empresa (tipo `Contratista`) con su empresa contratista, por nombre. */

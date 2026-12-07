@@ -21,7 +21,7 @@ import type { DocumentosTexts } from '@modules/sst/domain/types';
 import { reducirFoto } from '@modules/sst/lib/comprimirImagen';
 import { fechaCorta, hoyBogota } from '@modules/sst/lib/programa';
 import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
-import { noPoseeDocumento, subirDocumento, type ApiResult } from '@modules/sst/services/capacitacionApi';
+import { noPoseeDocumento, nuevaClaveSubida, subirDocumento, type ApiResult } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
 
 export interface DocumentoPanelProps {
@@ -236,6 +236,12 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
   const [reintentable, setReintentable] = useState(false);
   const cancelarRef = useRef<AbortController | null>(null);
   const eleccion = useRef(0);
+  /**
+   * Clave de idempotencia de esta subida: nueva al elegir otro archivo o cambiar la fecha, y la misma en cada
+   * reintento (si el servidor ya lo guardó y la respuesta se perdió, no queda duplicado).
+   */
+  const claveRef = useRef<string | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const pideVigencia = requisito === 'seguridad_social';
   const pideFecha = dosis !== null || pideVigencia;
   const anio = new Date().getFullYear();
@@ -246,6 +252,7 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
 
   const elegir = async (elegido: File | null) => {
     const turno = ++eleccion.current;
+    claveRef.current = null;
     setError(null);
     setAviso(null);
     setReintentable(false);
@@ -281,13 +288,14 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
     if (problema || !archivo) return;
     const controlador = new AbortController();
     cancelarRef.current = controlador;
+    claveRef.current ??= nuevaClaveSubida();
     setEnviando(true);
     setProgreso(0);
     const result = await subirDocumento(
       requisito,
       archivo,
       dosis !== null ? { dosis, fecha } : pideVigencia ? { vigencia: fecha } : {},
-      { onProgreso: setProgreso, signal: controlador.signal },
+      { onProgreso: setProgreso, signal: controlador.signal, clave: claveRef.current },
     );
     cancelarRef.current = null;
     setEnviando(false);
@@ -304,8 +312,12 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
     setReintentable(fallo !== null && !result.ok && result.status === 0);
     setError(fallo);
     if (fallo === null) {
+      // Enviado: el formulario queda limpio (el input de archivo también) para otro soporte.
+      claveRef.current = null;
+      formRef.current?.reset();
       setArchivo(null);
       setOriginal(null);
+      setFecha('');
       onEnviado?.();
     }
   };
@@ -313,7 +325,7 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
   const errorId = `${id}-error`;
   const porcentaje = Math.round(progreso * 100);
   return (
-    <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-3" aria-busy={enviando || preparando}>
+    <form ref={formRef} onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-3" aria-busy={enviando || preparando}>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-archivo`} className={fieldLabel}>
           {texts.elegirArchivo}
@@ -352,6 +364,7 @@ function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormPro
           onChange={(v) => {
             setFecha(v);
             setError(null);
+            claveRef.current = null;
           }}
           maxYear={pideVigencia ? anio + 5 : anio}
           minYear={pideVigencia ? anio : anio - 90}

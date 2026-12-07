@@ -289,6 +289,7 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
             label={esquema.firma.etiqueta}
             hint={texts.signatureHint}
             clearLabel={texts.clearSignature}
+            lostNotice={texts.signatureLost}
             error={firmaError ?? undefined}
             disabled={enviando}
             onChange={(conFirma) => {

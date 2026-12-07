@@ -151,9 +151,9 @@ describe('editor de programas', () => {
       ['entrega_epp', true, null],
     ]);
     expect(await codigoDeError(services.contratistas.noPosee(ctr, 'cedula', undefined))).toBe('409 no_posee_no_permitido');
-    const subida = await services.contratistas.subir(ctr, 'cedula', { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'cedula.pdf' }, {});
+    const subida = await services.contratistas.subir(ctr, 'cedula', { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'cedula.pdf', clave: null }, {});
     expect(subida.requisitos.find((r) => r.requisito === 'cedula')?.fechaVigencia).toBe('2027-01-04');
-    expect(await codigoDeError(services.contratistas.subir(ctr, 'vacuna_tetano', { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'v.pdf' }, { dosis: 3, fecha: '2026-01-01' }))).toBe(
+    expect(await codigoDeError(services.contratistas.subir(ctr, 'vacuna_tetano', { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'v.pdf', clave: null }, { dosis: 3, fecha: '2026-01-01' }))).toBe(
       '400 datos_documento_invalidos',
     );
   });
