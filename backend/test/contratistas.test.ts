@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requisitoEditable } from '@volador/shared';
 import type { DocumentosContratista, EsquemaFormato, ProgramaTrabajador, RequisitoEstado } from '@volador/shared';
 import { createApp } from '../src/app.ts';
 import { PERFIL_LABORAL_VACIO, type PreguntaConOpciones } from '../src/repositories/types.ts';
@@ -43,7 +44,7 @@ function montar() {
     });
     return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   }
-  return { memoria, services, request, login };
+  return { reloj, memoria, services, request, login };
 }
 
 type Montaje = ReturnType<typeof montar>;
@@ -253,6 +254,49 @@ describe('API /api/contratistas/documentos', () => {
       body: '{}',
     });
     expect(noPosee.status).toBe(409);
+  });
+
+  it('vacuna rechazada con todas sus dosis: cada dosis se reemplaza y vuelve a revisión (el carné nuevo es el que se ve)', async () => {
+    const m = montar();
+    const cookie = await m.login(CEDULA_CONTRATISTA);
+    for (const n of [1, 2, 3]) await subir(m, cookie, 'vacuna_tetano', PDF, 'application/pdf', `?dosis=${n}&fecha=2020-01-0${n}`);
+    const i = m.memoria.requisitos.findIndex((r) => r.requisito === 'vacuna_tetano');
+    const actual = m.memoria.requisitos[i];
+    if (!actual) throw new Error('sin requisito');
+    expect(actual.estado).toBe('enviado');
+    m.memoria.requisitos[i] = { ...actual, estado: 'rechazado', rechazoMotivo: 'La dosis 2 no se lee' };
+
+    const res = await subir(m, cookie, 'vacuna_tetano', PNG, 'image/png', '?dosis=2&fecha=2020-01-02');
+    expect(res.status).toBe(200);
+    const tetano = requisito((await res.json()) as DocumentosContratista, 'vacuna_tetano');
+    expect(tetano).toMatchObject({ estado: 'enviado', rechazoMotivo: null, estadoVacuna: 'completo' });
+    // La dosis 2 conserva el historial y el primero de la lista (lo que muestra el panel) es el reemplazo.
+    expect(tetano?.archivos.filter((a) => a.dosis === 2).map((a) => a.tipo)).toEqual(['image/png', 'application/pdf']);
+  });
+
+  it('seguridad social aprobada: vigente no se cambia (409); vencida se renueva con un soporte nuevo', async () => {
+    const m = montar();
+    const cookie = await m.login(CEDULA_CONTRATISTA);
+    await subir(m, cookie, 'seguridad_social', PDF, 'application/pdf', '?vigencia=2026-12-31');
+    const i = m.memoria.requisitos.findIndex((r) => r.requisito === 'seguridad_social');
+    const actual = m.memoria.requisitos[i];
+    if (!actual) throw new Error('sin requisito');
+    m.memoria.requisitos[i] = { ...actual, estado: 'aprobado' };
+    expect((await subir(m, cookie, 'seguridad_social', PDF, 'application/pdf', '?vigencia=2027-06-30')).status).toBe(409);
+
+    m.reloj.avanzar(30 * 86_400); // 2027-01-05: venció el 2026-12-31
+    const login = await m.login(CEDULA_CONTRATISTA);
+    const res = await subir(m, login, 'seguridad_social', PDF, 'application/pdf', '?vigencia=2027-06-30');
+    expect(res.status).toBe(200);
+    expect(requisito((await res.json()) as DocumentosContratista, 'seguridad_social')).toMatchObject({ estado: 'enviado', fechaVigencia: '2027-06-30' });
+  });
+
+  it('regla común requisitoEditable: solo bloquea lo aprobado y vigente', () => {
+    const hoy = '2027-01-05';
+    expect(requisitoEditable('aprobado', null, hoy)).toBe(false);
+    expect(requisitoEditable('aprobado', '2027-01-05', hoy)).toBe(false); // vence hoy: aún vigente
+    expect(requisitoEditable('aprobado', '2027-01-04', hoy)).toBe(true);
+    for (const estado of ['pendiente', 'enviado', 'no_posee', 'rechazado'] as const) expect(requisitoEditable(estado, null, hoy)).toBe(true);
   });
 
   it('IDOR: un trabajador no llama la API de documentos (403); sin sesión, 401', async () => {

@@ -712,6 +712,8 @@ export function crearRepositoriosEnMemoria(
         }
         const actualizado = { ...actual, ...cambios };
         trabajadores[i] = actualizado;
+        // Como `aColumnasTrabajador`: volver a Trabajador suelta la empresa contratista.
+        if (cambios.tipo === 'Trabajador') empresaContratistaDe.delete(id);
         return actualizado;
       },
       async listCedulas(empresaId) {
@@ -727,6 +729,8 @@ export function crearRepositoriosEnMemoria(
           if (actual) trabajadores[i] = { ...actual, ...datos, fechaExpedicion };
           else trabajadores.push({ id, empresaId, ...datos, fechaExpedicion });
           if (fila.empresaContratistaId) empresaContratistaDe.set(id, fila.empresaContratistaId);
+          // Como `filaUpsertTrabajador`: una fila Trabajador suelta la empresa contratista.
+          if (fila.tipo === 'Trabajador') empresaContratistaDe.delete(id);
           if (perfil) {
             const limpio = Object.fromEntries(Object.entries(perfil).filter(([, v]) => v !== undefined));
             perfiles.set(id, { ...(perfiles.get(id) ?? PERFIL_LABORAL_VACIO), ...limpio });

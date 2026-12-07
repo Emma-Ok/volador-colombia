@@ -136,6 +136,11 @@ export function aDocumento(actividad: ActividadFormato): DocumentActivity {
   };
 }
 
+/** Hoy en Colombia, `aaaa-mm-dd` (para comparar con las fechas de vigencia). */
+export function hoyBogota(momento: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(momento);
+}
+
 /** Fecha ISO → "05/12/2026" en la hora de Colombia. */
 export function fechaCorta(iso: string): string {
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }).format(

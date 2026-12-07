@@ -3,6 +3,7 @@ import {
   REQUISITOS_CONTRATISTA,
   VACUNAS_CONTRATISTA,
   reglasDeActividad,
+  requisitoEditable,
   type ReglaRequisito,
   type ArchivoRequisito,
   type DocumentosContratista,
@@ -231,8 +232,9 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
       if (!real || real !== declarado) throw errores.tipoArchivoNoPermitido();
 
       const registro = await registroDe(sesion.trabajadorId, requisito);
-      if (registro?.estado === 'aprobado') throw errores.requisitoAprobado();
       const momento = ahora();
+      // Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo.
+      if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento))) throw errores.requisitoAprobado();
       const datos = validarSubida(regla, query, fechaBogota(momento));
 
       const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
@@ -280,7 +282,7 @@ export function createContratistasService(deps: ContratistasServiceDeps): Contra
       if (!regla.permiteNoPosee) throw errores.noPoseeNoPermitido();
       const { requisito } = regla;
       const registro = await registroDe(sesion.trabajadorId, requisito);
-      if (registro?.estado === 'aprobado') throw errores.requisitoAprobado();
+      if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(ahora()))) throw errores.requisitoAprobado();
       const iso = ahora().toISOString();
       await contratistas.guardarRequisito(
         sesion.trabajadorId,

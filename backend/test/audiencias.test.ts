@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { AppError } from '../src/lib/errors.ts';
+import { aColumnasTrabajador, filaUpsertTrabajador } from '../src/repositories/supabaseRepositories.ts';
 import { prepararImportacion } from '../src/services/adminService.ts';
 import { createServices } from '../src/services/index.ts';
 import {
@@ -160,7 +161,7 @@ describe('IDOR entre audiencias', () => {
 });
 
 describe('importación CSV con contratistas', () => {
-  it('acepta tipo, empresa_contratista y nit; valida que vayan juntos y solo en contratistas', () => {
+  it('acepta tipo, empresa_contratista y nit; valida que vayan juntos; en un Trabajador se ignoran', () => {
     const csv = [
       'cedula;nombre;cargo;tipo;empresa_contratista;nit',
       '7000000001;Ana Ruiz;Soldadora;Contratista;Perforaciones del Sur SAS;900.555.111-2',
@@ -174,9 +175,61 @@ describe('importación CSV con contratistas', () => {
     expect(validas.map((v) => [v.cedula, v.tipo, v.empresaContratista?.nit ?? null])).toEqual([
       ['7000000001', 'Contratista', '900.555.111-2'],
       ['7000000002', 'Contratista', '900555111-2'],
+      ['7000000003', 'Trabajador', null],
       ['7000000006', 'Contratista', null],
     ]);
-    expect(errores.map((e) => e.cedula)).toEqual(['7000000003', '7000000004', '7000000005']);
+    expect(errores.map((e) => e.cedula)).toEqual(['7000000004', '7000000005']);
+  });
+
+  it('una columna genérica "Empresa" / "NIT empresa" (la propia, en nóminas) no rompe la importación', () => {
+    const csv = [
+      'Cédula;Nombre;Cargo;Tipo;Empresa;NIT empresa',
+      '7000000021;Ana Ruiz;Soldadora;Trabajador;Volador Colombia SAS;900.111.222-3',
+      '7000000022;Beto Gil;Ayudante;Trabajador;Volador Colombia SAS;900.111.222-3',
+      '7000000023;Carla Paz;Auxiliar;Contratista;Volador Colombia SAS;900.111.222-3',
+    ].join('\n');
+    const { validas, errores } = prepararImportacion(csv);
+    expect(errores).toEqual([]);
+    // Sin alias: "Empresa" no se toma como empresa contratista, ni siquiera en el contratista.
+    expect(validas.map((v) => [v.cedula, v.empresaContratista ?? null])).toEqual([
+      ['7000000021', null],
+      ['7000000022', null],
+      ['7000000023', null],
+    ]);
+  });
+});
+
+describe('reclasificar Contratista → Trabajador (CHECK de 0012)', () => {
+  it('PATCH: el tipo Trabajador pone empresa_contratista_id en NULL; otros cambios no la tocan', () => {
+    expect(aColumnasTrabajador({ tipo: 'Trabajador' })).toEqual({ tipo: 'Trabajador', empresa_contratista_id: null });
+    expect(aColumnasTrabajador({ tipo: 'Contratista' })).toEqual({ tipo: 'Contratista' });
+    expect(aColumnasTrabajador({ nombre: 'Ana' })).not.toHaveProperty('empresa_contratista_id');
+  });
+
+  it('importación: la fila Trabajador lleva empresa_contratista_id NULL; la del contratista conserva la suya', () => {
+    const base = { cedula: '7000000031', nombre: 'Ana', cargo: 'Soldadora' } as const;
+    expect(filaUpsertTrabajador('e', { ...base, tipo: 'Trabajador' })).toMatchObject({ tipo: 'Trabajador', empresa_contratista_id: null });
+    expect(filaUpsertTrabajador('e', { ...base, tipo: 'Contratista', empresaContratistaId: 'ec-1' })).toMatchObject({ empresa_contratista_id: 'ec-1' });
+    expect(filaUpsertTrabajador('e', { ...base, tipo: 'Contratista' })).not.toHaveProperty('empresa_contratista_id');
+  });
+
+  it('API: el contratista asociado vuelve a Trabajador por PATCH y por CSV sin error', async () => {
+    const m = montar();
+    await m.request('/api/admin/login/solicitar', json({ email: ADMIN.email }));
+    const cookie = m.cookieDe(await m.request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: CODIGO_OTP_VALIDO })));
+    const csv = (tipo: string) => `cedula,nombre,cargo,tipo,empresa_contratista,nit\n7000000041,Ana Ruiz,Soldadora,${tipo},Perforaciones del Sur SAS,900.555.111-2\n`;
+    expect((await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Contratista') }, cookie))).status).toBe(200);
+    const id = m.memoria.trabajadores.find((t) => t.cedula === '7000000041')?.id ?? '';
+    expect(m.memoria.empresaContratistaDe.get(id)).toBeTruthy();
+    expect(await (await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Trabajador') }, cookie))).json()).toMatchObject({ errores: [] });
+    expect(m.memoria.trabajadores.find((t) => t.id === id)?.tipo).toBe('Trabajador');
+    expect(m.memoria.empresaContratistaDe.has(id)).toBe(false);
+    // Y por PATCH: se vuelve a asociar con el CSV y se reclasifica desde el panel.
+    await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Contratista') }, cookie));
+    expect(m.memoria.empresaContratistaDe.has(id)).toBe(true);
+    const patch = await m.request(`/api/admin/trabajadores/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ tipo: 'Trabajador' }) });
+    expect(patch.status).toBe(200);
+    expect(m.memoria.empresaContratistaDe.has(id)).toBe(false);
   });
 
   it('crea la empresa contratista una vez por NIT y la asocia al contratista', async () => {

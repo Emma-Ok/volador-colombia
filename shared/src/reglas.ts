@@ -182,6 +182,15 @@ export function requisitosDeActividad(config: ConfigDocumento): readonly Requisi
 export const ESTADOS_REQUISITO = ['pendiente', 'enviado', 'no_posee', 'aprobado', 'rechazado'] as const;
 export type EstadoRequisito = (typeof ESTADOS_REQUISITO)[number];
 
+/**
+ * ¿El contratista puede volver a subir el soporte (o registrar "No poseo")? Siempre, salvo que esté aprobado y
+ * vigente: aprobado con `fechaVigencia` anterior a `hoy` (aaaa-mm-dd, Bogotá) vuelve a ser editable para renovarlo.
+ * La usan el servidor (`contratistasService`) y el panel del contratista (`DocumentoPanel`).
+ */
+export function requisitoEditable(estado: EstadoRequisito, fechaVigencia: string | null, hoy: string): boolean {
+  return estado !== 'aprobado' || (fechaVigencia !== null && fechaVigencia < hoy);
+}
+
 /** Estado del esquema de una vacuna según las dosis con soporte. */
 export const ESTADOS_VACUNA = ['completo', 'parcial', 'sin_soporte'] as const;
 export type EstadoVacuna = (typeof ESTADOS_VACUNA)[number];

@@ -3,6 +3,7 @@ import type { ActividadDocumento, ArchivoRequisito, DocumentosContratista, Requi
 import {
   API_CONTRATISTAS,
   REGLAS_DOCUMENTOS,
+  requisitoEditable,
   requisitosDeActividad,
   type EstadoRequisito,
   type RequisitoContratista,
@@ -16,7 +17,7 @@ import { Icon } from '@core/ui/icons/Icon';
 import { DateSelects } from '@core/ui/molecules/DateSelects';
 import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import type { DocumentosTexts } from '@modules/sst/domain/types';
-import { fechaCorta } from '@modules/sst/lib/programa';
+import { fechaCorta, hoyBogota } from '@modules/sst/lib/programa';
 import { noPoseeDocumento, subirDocumento, type ApiResult } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
 
@@ -90,7 +91,9 @@ interface RequisitoCardProps {
 
 function RequisitoCard({ estado, titulo, texts, aplicar }: RequisitoCardProps) {
   const { requisito, dosisRequeridas } = estado;
-  const editable = estado.estado !== 'aprobado';
+  // Aprobado y vigente: solo lectura. Aprobado pero vencido (seguridad social): se renueva con un soporte nuevo.
+  const editable = requisitoEditable(estado.estado, estado.fechaVigencia, hoyBogota());
+  const vencido = estado.estado === 'aprobado' && editable;
   return (
     <section className={cn(cardSurface, 'flex min-w-0 flex-col gap-4 p-4 sm:p-5')} data-requisito={requisito}>
       <header className="flex flex-wrap items-center gap-2">
@@ -105,7 +108,12 @@ function RequisitoCard({ estado, titulo, texts, aplicar }: RequisitoCardProps) {
           {estado.rechazoMotivo && <p className="mt-1 text-ink-secondary">{estado.rechazoMotivo}</p>}
         </div>
       )}
-      {estado.estado === 'aprobado' && <p className="text-sm text-ink-secondary">{texts.aprobadoMensaje}</p>}
+      {estado.estado === 'aprobado' && !vencido && <p className="text-sm text-ink-secondary">{texts.aprobadoMensaje}</p>}
+      {vencido && (
+        <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-ink" role="status">
+          <p className="font-medium">{texts.aprobadoVencido}</p>
+        </div>
+      )}
       {estado.estado === 'no_posee' && (
         <div className="rounded-lg border border-line bg-surface-subtle p-3 text-sm text-ink-secondary" role="status">
           <p>{texts.noPoseeRegistrada}</p>
@@ -125,7 +133,11 @@ function RequisitoCard({ estado, titulo, texts, aplicar }: RequisitoCardProps) {
               <li key={n} className="flex flex-col gap-2 rounded-lg border border-line p-3">
                 <p className="text-sm font-medium text-ink">{formatTemplate(texts.dosisTitulo, { n, total: dosisRequeridas })}</p>
                 {archivo ? (
-                  <ArchivoFila archivo={archivo} texts={texts} detalle={archivo.fecha ? formatTemplate(texts.dosisConSoporte, { fecha: fechaLocal(archivo.fecha) }) : null} />
+                  <>
+                    <ArchivoFila archivo={archivo} texts={texts} detalle={archivo.fecha ? formatTemplate(texts.dosisConSoporte, { fecha: fechaLocal(archivo.fecha) }) : null} />
+                    {/* Rechazada (carné ilegible) o en revisión: la dosis se puede reemplazar mientras sea editable. */}
+                    {editable && <ReemplazarDosis requisito={requisito} dosis={n} texts={texts} aplicar={aplicar} />}
+                  </>
                 ) : (
                   editable && <SubirForm requisito={requisito} dosis={n} texts={texts} aplicar={aplicar} />
                 )}
@@ -172,15 +184,41 @@ function ArchivoFila({ archivo, texts, detalle }: { readonly archivo: ArchivoReq
   );
 }
 
+/** Dosis que ya tiene soporte: "Reemplazar" abre el formulario de subida (el archivo nuevo es el que cuenta). */
+function ReemplazarDosis({ requisito, dosis, texts, aplicar }: Omit<SubirFormProps, 'onEnviado'> & { readonly dosis: number }) {
+  const [abierto, setAbierto] = useState(false);
+  if (!abierto) {
+    return (
+      <div>
+        <Button variant="outline" size="sm" icon="upload" onClick={() => setAbierto(true)}>
+          {texts.reemplazar}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <SubirForm requisito={requisito} dosis={dosis} texts={texts} aplicar={aplicar} onEnviado={() => setAbierto(false)} />
+      <div>
+        <Button variant="ghost" size="sm" onClick={() => setAbierto(false)}>
+          {texts.cancelar}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 interface SubirFormProps {
   readonly requisito: RequisitoContratista;
   /** Vacunas: número de dosis (pide la fecha de aplicación). */
   readonly dosis: number | null;
   readonly texts: DocumentosTexts;
   readonly aplicar: Aplicar;
+  /** Tras un envío aceptado (cierra el reemplazo). */
+  readonly onEnviado?: () => void;
 }
 
-function SubirForm({ requisito, dosis, texts, aplicar }: SubirFormProps) {
+function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormProps) {
   const id = useId();
   const [archivo, setArchivo] = useState<File | null>(null);
   const [fecha, setFecha] = useState('');
@@ -212,7 +250,9 @@ function SubirForm({ requisito, dosis, texts, aplicar }: SubirFormProps) {
       dosis !== null ? { dosis, fecha } : pideVigencia ? { vigencia: fecha } : {},
     );
     setEnviando(false);
-    setError(aplicar(result, texts.toastSubido));
+    const fallo = aplicar(result, texts.toastSubido);
+    setError(fallo);
+    if (fallo === null) onEnviado?.();
   };
 
   const errorId = `${id}-error`;

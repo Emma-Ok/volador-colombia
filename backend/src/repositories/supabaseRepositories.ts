@@ -50,6 +50,7 @@ import type {
   EmpresasContratistasRepository,
   EnlacesAdminRepository,
   FilaCumplimiento,
+  FilaImportacion,
   IdentificacionConTrabajador,
   IdentificacionGuardada,
   LoginEventosRepository,
@@ -121,13 +122,38 @@ function toTrabajador(
 }
 
 /** Campos del dominio → columnas de `trabajadores` (solo los presentes). */
-function aColumnasTrabajador(datos: Partial<DatosTrabajador>): TablesUpdate<'trabajadores'> {
+/**
+ * Cambios del PATCH del panel → columnas. Volver a `Trabajador` suelta la empresa contratista: la CHECK
+ * `trabajadores_empresa_contratista_solo_contratista` (0012) rechazaría la fila (500) si quedara asociada.
+ */
+export function aColumnasTrabajador(datos: Partial<DatosTrabajador>): TablesUpdate<'trabajadores'> {
   const fila: TablesUpdate<'trabajadores'> = {};
   if (datos.cedula !== undefined) fila.cedula = datos.cedula;
   if (datos.nombre !== undefined) fila.nombre = datos.nombre;
   if (datos.cargo !== undefined) fila.cargo = datos.cargo;
   if (datos.tipo !== undefined) fila.tipo = datos.tipo;
+  if (datos.tipo === 'Trabajador') fila.empresa_contratista_id = null;
   if (datos.fechaExpedicion !== undefined) fila.fecha_expedicion = datos.fechaExpedicion;
+  return fila;
+}
+
+/**
+ * Fila del upsert de la importación. Solo lleva las columnas opcionales que vienen (una vacía no borra lo guardado),
+ * salvo `empresa_contratista_id`: una fila de tipo `Trabajador` la pone en NULL (reclasificar a un contratista ya
+ * asociado violaría la CHECK de 0012 con un 500 y dejaría la importación a medias).
+ */
+export function filaUpsertTrabajador(empresaId: string, f: FilaImportacion): TablesInsert<'trabajadores'> {
+  const fila: TablesInsert<'trabajadores'> = { empresa_id: empresaId, cedula: f.cedula, nombre: f.nombre, cargo: f.cargo, tipo: f.tipo };
+  if (f.fechaExpedicion) fila.fecha_expedicion = f.fechaExpedicion;
+  if (f.empresaContratistaId) fila.empresa_contratista_id = f.empresaContratistaId;
+  if (f.tipo === 'Trabajador') fila.empresa_contratista_id = null;
+  const p = f.perfil ?? {};
+  if (p.tipoDocumento) fila.tipo_documento = p.tipoDocumento;
+  if (p.area) fila.area = p.area;
+  if (p.sede) fila.sede = p.sede;
+  if (p.fechaIngreso) fila.fecha_ingreso = p.fechaIngreso;
+  if (p.relacionLaboral) fila.relacion_laboral = p.relacionLaboral;
+  if (p.formaVinculacion) fila.forma_vinculacion = p.formaVinculacion;
   return fila;
 }
 
@@ -294,16 +320,7 @@ function trabajadoresRepository(db: Db): TrabajadoresRepository {
       // opcionales que traen (fecha de expedición y perfil laboral), para que una vacía no borre lo que ya estaba.
       const grupos = new Map<string, TablesInsert<'trabajadores'>[]>();
       for (const f of filas) {
-        const fila: TablesInsert<'trabajadores'> = { empresa_id: empresaId, cedula: f.cedula, nombre: f.nombre, cargo: f.cargo, tipo: f.tipo };
-        if (f.fechaExpedicion) fila.fecha_expedicion = f.fechaExpedicion;
-        if (f.empresaContratistaId) fila.empresa_contratista_id = f.empresaContratistaId;
-        const p = f.perfil ?? {};
-        if (p.tipoDocumento) fila.tipo_documento = p.tipoDocumento;
-        if (p.area) fila.area = p.area;
-        if (p.sede) fila.sede = p.sede;
-        if (p.fechaIngreso) fila.fecha_ingreso = p.fechaIngreso;
-        if (p.relacionLaboral) fila.relacion_laboral = p.relacionLaboral;
-        if (p.formaVinculacion) fila.forma_vinculacion = p.formaVinculacion;
+        const fila = filaUpsertTrabajador(empresaId, f);
         const forma = Object.keys(fila).sort().join(',');
         grupos.set(forma, [...(grupos.get(forma) ?? []), fila]);
       }

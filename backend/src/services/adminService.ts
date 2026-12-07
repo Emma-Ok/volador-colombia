@@ -140,9 +140,8 @@ function normalizarEncabezado(valor: string): string {
     fecha_inicio_contrato: 'fecha_ingreso',
     forma_de_vinculacion: 'forma_vinculacion',
     sede_de_trabajo: 'sede',
-    empresa: 'empresa_contratista',
+    // Sin `empresa` ni `nit_empresa`: en las nóminas suelen ser la empresa propia (no la contratista).
     empresa_contratista_nombre: 'empresa_contratista',
-    nit_empresa: 'nit',
     nit_contratista: 'nit',
     nit_empresa_contratista: 'nit',
   };
@@ -250,16 +249,16 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
       erroresFila.push({ fila: linea, cedula: cedulaTexto, mensaje: errorPerfil });
       continue;
     }
-    // Empresa contratista (solo contratistas): nombre y NIT juntos.
-    const empresaTexto = valor(campos, 'empresa_contratista');
-    const nitTexto = valor(campos, 'nit');
+    // Empresa contratista (solo contratistas): nombre y NIT juntos. En una fila de tipo Trabajador se ignoran
+    // (no se rechaza la fila: la columna puede venir llena para toda la nómina).
+    const esContratista = parsed.data.tipo === 'Contratista';
+    const empresaTexto = esContratista ? valor(campos, 'empresa_contratista') : '';
+    const nitTexto = esContratista ? valor(campos, 'nit') : '';
     let empresaContratista: FilaImportacionPreparada['empresaContratista'];
     if (empresaTexto || nitTexto) {
       const nit = normalizarNit(nitTexto);
       const error =
-        parsed.data.tipo !== 'Contratista'
-          ? 'Solo los contratistas llevan empresa contratista y NIT.'
-          : !empresaTexto || !nitTexto
+        !empresaTexto || !nitTexto
             ? 'La empresa contratista necesita nombre y NIT.'
             : empresaTexto.length > 160
               ? 'El nombre de la empresa contratista es muy largo (máx. 160 caracteres).'

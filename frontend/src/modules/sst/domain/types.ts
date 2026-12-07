@@ -222,6 +222,8 @@ export interface DocumentosTexts {
   readonly novedadAceptada: string;
   readonly rechazadoTitulo: string;
   readonly aprobadoMensaje: string;
+  /** Aprobado pero con la vigencia vencida (seguridad social): hay que subir el soporte renovado. */
+  readonly aprobadoVencido: string;
   readonly faltaArchivo: string;
   readonly faltaFecha: string;
   readonly archivoGrande: string;
