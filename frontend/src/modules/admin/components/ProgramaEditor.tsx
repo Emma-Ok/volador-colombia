@@ -461,6 +461,12 @@ function ActividadForm({
                 })}
               </p>
             )}
+            {curso?.videoRespaldo && (
+              <p className="flex items-start gap-1.5 text-xs font-medium text-warning" data-video-respaldo>
+                <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
+                {e.videoRespaldo}
+              </p>
+            )}
             <p className="flex flex-wrap gap-3 text-xs">
               <a href={videosHref} className={cn('text-ink-secondary underline underline-offset-4 hover:text-ink', focusRing)}>
                 {e.irVideos}

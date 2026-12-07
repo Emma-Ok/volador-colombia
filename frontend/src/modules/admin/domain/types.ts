@@ -124,6 +124,8 @@ export interface AdminProgramasTexts {
     readonly cursoInfo: string;
     readonly videoPropio: string;
     readonly sinVideo: string;
+    /** El módulo usa el video de respaldo del curso (sin un video de Stream listo). */
+    readonly videoRespaldo: string;
     readonly sinEvaluacion: string;
     /** "v{n} publicada" */
     readonly evaluacionVersion: string;
@@ -215,6 +217,8 @@ export interface AdminVideosTexts {
     /** "Video de {modulo}". */
     readonly etiqueta: string;
     readonly asignar: string;
+    /** Aviso: el módulo usa el video de respaldo del curso. */
+    readonly respaldo: string;
   };
   readonly guardado: string;
 }

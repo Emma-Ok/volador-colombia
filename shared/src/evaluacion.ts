@@ -7,7 +7,7 @@
  * En el navegador: `import type` de estos tipos (sin cargar zod).
  */
 import { z } from 'zod';
-import { DESEMPENOS, MAX_RESPUESTA_ABIERTA, TIPOS_PREGUNTA } from './reglas.ts';
+import { DESEMPENOS, MAX_RESPUESTA_ABIERTA, REGLAS_CONTENIDO, TIPOS_PREGUNTA } from './reglas.ts';
 
 // ── Evaluación ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -21,8 +21,8 @@ export type OpcionPublica = z.infer<typeof OpcionPublicaSchema>;
 /** Grupo de una pregunta `grupos`: el trabajador marca `seleccionar` opciones para él. */
 export const GrupoPreguntaSchema = z.object({
   id: z.string().min(1).max(40),
-  titulo: z.string(),
-  seleccionar: z.number().int().min(1),
+  titulo: z.string().max(REGLAS_CONTENIDO.maxTextoOpcion),
+  seleccionar: z.number().int().min(1).max(REGLAS_CONTENIDO.maxOpciones),
 });
 export type GrupoPregunta = z.infer<typeof GrupoPreguntaSchema>;
 

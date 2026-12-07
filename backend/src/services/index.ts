@@ -180,6 +180,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       contenido: repos.contenido,
       auditoria: repos.auditoria,
       videos: repos.videos,
+      programas: repos.programas,
       stream: config.stream ?? null,
       aleatorio,
     }),

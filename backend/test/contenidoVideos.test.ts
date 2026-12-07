@@ -145,9 +145,53 @@ describe('gestor de videos', () => {
     const detalle = await services.cursos.obtenerDetalle(SESION, CURSO.id);
     expect(detalle).toMatchObject({ streamId: subida.video.streamUid, duracionSeg: 75, porcentajeMinimo: 80 });
 
-    // Quitarlo vuelve al video propio del curso.
-    await contenido.asignarVideo(SST, CURSO.id, null);
+    // El módulo está en el programa publicado: no se puede dejar sin video (caería al de respaldo).
+    expect(await codigoDeError(contenido.asignarVideo(SST, CURSO.id, null))).toBe('409 video_en_programa_publicado');
+    expect(await services.cursos.obtenerDetalle(SESION, CURSO.id)).toMatchObject({ streamId: subida.video.streamUid, duracionSeg: 75 });
+  });
+
+  it('fuera de un programa publicado, quitar el video vuelve al de respaldo y el panel lo advierte', async () => {
+    const stream = streamFalso();
+    const { contenido, services, memoria } = montar(stream.cliente);
+    const subida = await contenido.crearSubida(SST, 'Inducción');
+    stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: null });
+    await contenido.refrescarVideo(SST, subida.video.id);
+    const asignado = await contenido.asignarVideo(SST, CURSO.id, subida.video.id);
+    expect(asignado.modulos.find((m) => m.cursoId === CURSO.id)?.respaldo).toBe(false);
+    // Sin programa publicado que use el curso (p. ej. todos archivados), sí se puede quitar.
+    for (const [i, p] of memoria.programas.entries()) memoria.programas[i] = { ...p, estado: 'archivado' };
+    const sin = await contenido.asignarVideo(SST, CURSO.id, null);
+    expect(sin.modulos.find((m) => m.cursoId === CURSO.id)).toMatchObject({ videoId: null, respaldo: true });
     expect(await services.cursos.obtenerDetalle(SESION, CURSO.id)).toMatchObject({ streamId: null, duracionSeg: 100 });
+  });
+
+  it('refrescar no degrada un video listo: si Stream lo reprocesa, el módulo no cae al de respaldo', async () => {
+    const stream = streamFalso();
+    const { contenido, services } = montar(stream.cliente);
+    const subida = await contenido.crearSubida(SST, 'Inducción');
+    stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: null });
+    await contenido.refrescarVideo(SST, subida.video.id);
+    await contenido.asignarVideo(SST, CURSO.id, subida.video.id);
+
+    stream.detalles.set(subida.video.streamUid, { estado: 'procesando', duracionSeg: null, miniaturaUrl: 'https://x.test/nueva.jpg' });
+    const lista = await contenido.refrescarVideo(SST, subida.video.id);
+    expect(lista.videos[0]).toMatchObject({ estado: 'listo', duracionSeg: 75, miniaturaUrl: 'https://x.test/nueva.jpg' });
+    expect(lista.modulos.find((m) => m.cursoId === CURSO.id)?.respaldo).toBe(false);
+    expect(await services.cursos.obtenerDetalle(SESION, CURSO.id)).toMatchObject({ streamId: subida.video.streamUid, duracionSeg: 75 });
+  });
+
+  it('refrescar el estado queda en audit_log con el antes y el después (solo si cambia)', async () => {
+    const stream = streamFalso();
+    const { contenido, memoria } = montar(stream.cliente);
+    const subida = await contenido.crearSubida(SST, 'Inducción');
+    const refrescos = () => memoria.auditoria.filter((a) => a.accion === 'contenido_video_refrescar');
+    await contenido.refrescarVideo(SST, subida.video.id);
+    expect(refrescos()).toHaveLength(0);
+    stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: null });
+    await contenido.refrescarVideo(SST, subida.video.id);
+    expect(refrescos()).toHaveLength(1);
+    expect(String(refrescos()[0]?.detalle['antes'])).toContain('"estado":"subiendo"');
+    expect(String(refrescos()[0]?.detalle['despues'])).toContain('"duracionSeg":75');
   });
 
   it('el rol consulta ve la lista pero no sube, registra ni asigna', async () => {

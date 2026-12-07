@@ -1,4 +1,5 @@
 import { PreguntaPayloadSchema, erroresVersion, type PreguntaPayload, type SesionTrabajador } from '@volador/shared';
+import { REGLAS_CONTENIDO } from '@volador/shared/reglas';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import type { AdminSesionActiva } from '../src/repositories/types.ts';
@@ -126,6 +127,30 @@ describe('gestor de evaluaciones', () => {
     expect(await codigoDeError(contenido.crearBorrador(CONSULTA, CURSO.id))).toBe('403 solo_lectura');
     expect(await codigoDeError(contenido.agregarPregunta(CONSULTA, CURSO.id, pregunta()))).toBe('403 solo_lectura');
     expect(await codigoDeError(contenido.publicar(CONSULTA, CURSO.id))).toBe('403 solo_lectura');
+  });
+
+  it('el rol consulta ve las preguntas sin las claves; el rol sst las ve', async () => {
+    const { contenido } = montar();
+    const claves = (d: Awaited<ReturnType<typeof contenido.evaluacion>>) =>
+      (d.publicada?.preguntas ?? []).flatMap((p) => p.opciones).filter((o) => o.esCorrecta).length;
+    const deConsulta = await contenido.evaluacion(CONSULTA, CURSO.id);
+    expect(deConsulta.publicada?.preguntas).toHaveLength(12);
+    expect(claves(deConsulta)).toBe(0);
+    expect(claves(await contenido.evaluacion(SST, CURSO.id))).toBeGreaterThan(0);
+  });
+
+  it('una versión admite hasta REGLAS_CONTENIDO.maxPreguntas preguntas; los grupos tienen límites (zod)', async () => {
+    const { contenido, memoria } = montar();
+    const { borrador } = await contenido.crearBorrador(SST, CURSO.id);
+    const primera = memoria.preguntasDe.get(borrador?.id ?? '')?.[0];
+    if (!borrador || !primera) throw new Error('sin borrador');
+    memoria.preguntasDe.set(borrador.id, Array.from({ length: REGLAS_CONTENIDO.maxPreguntas }, (_, i) => ({ ...primera, id: crypto.randomUUID(), orden: i + 1 })));
+    expect(await codigoDeError(contenido.agregarPregunta(SST, CURSO.id, pregunta()))).toBe('409 demasiadas_preguntas');
+
+    const grupos = (titulo: string, seleccionar: number) =>
+      PreguntaPayloadSchema.safeParse({ ...pregunta(), tipo: 'grupos', grupos: [{ id: 'g1', titulo, seleccionar }] }).success;
+    expect(grupos('x'.repeat(REGLAS_CONTENIDO.maxTextoOpcion + 1), 1)).toBe(false);
+    expect(grupos('Grupo', REGLAS_CONTENIDO.maxOpciones + 1)).toBe(false);
   });
 
   it('otra empresa no ve el curso (404)', async () => {

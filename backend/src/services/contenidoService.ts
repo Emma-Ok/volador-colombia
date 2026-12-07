@@ -15,7 +15,7 @@ import {
   type VideosContenido,
   type VistaPreviaEvaluacion,
 } from '@volador/shared';
-import { REGLAS_VIDEO } from '@volador/shared/reglas';
+import { AUDIENCIAS, REGLAS_CONTENIDO, REGLAS_VIDEO } from '@volador/shared/reglas';
 import type { StreamCliente } from '../lib/cloudflareStream.ts';
 import { AppError, errores } from '../lib/errors.ts';
 import type {
@@ -28,10 +28,12 @@ import type {
   EvaluacionRepository,
   EvaluacionVersion,
   PreguntaConOpciones,
+  ProgramasRepository,
   VideoRegistro,
   VideosRepository,
 } from '../repositories/types.ts';
 import { aPreguntaPublica } from './evaluacionService.ts';
+import { actividadesEnOrden } from './programaService.ts';
 
 /**
  * Gestor de contenido del panel: evaluaciones versionadas. Solo el rol `sst` cambia algo (`consulta` solo ve).
@@ -44,6 +46,8 @@ export interface ContenidoServiceDeps {
   readonly contenido: ContenidoRepository;
   readonly auditoria: AuditoriaRepository;
   readonly videos: VideosRepository;
+  /** Programas publicados: un módulo que está en uno no puede quedarse sin video. */
+  readonly programas: Pick<ProgramasRepository, 'findActivoDeEmpresa'>;
   /** `null`: faltan CF_ACCOUNT_ID / CF_STREAM_API_TOKEN (solo se puede pegar un Video ID con su duración). */
   readonly stream: StreamCliente | null;
   readonly aleatorio: () => number;
@@ -88,6 +92,8 @@ export const erroresContenido = {
   sinBorrador: () => new AppError(409, 'sin_borrador', 'No hay un borrador en edición. Crea uno para hacer cambios.'),
   noPublicable: (detalle: string) => new AppError(409, 'borrador_invalido', `El borrador no se puede publicar: ${detalle}`),
   preguntaNoEncontrada: () => new AppError(404, 'pregunta_no_encontrada', 'Esta pregunta no está en el borrador.'),
+  demasiadasPreguntas: () =>
+    new AppError(409, 'demasiadas_preguntas', `Una evaluación admite hasta ${REGLAS_CONTENIDO.maxPreguntas} preguntas.`),
   versionCambio: () =>
     new AppError(409, 'version_cambio', 'Otro responsable publicó o descartó este borrador. Recarga la página.'),
   streamNoConfigurado: () =>
@@ -96,6 +102,12 @@ export const erroresContenido = {
   videoNoEnStream: () => new AppError(404, 'video_no_en_stream', 'Ese Video ID no existe en la cuenta de Cloudflare Stream.'),
   videoDuplicado: () => new AppError(409, 'video_duplicado', 'Ese Video ID ya está registrado.'),
   videoNoListo: () => new AppError(409, 'video_no_listo', 'El video aún no está listo: espera a que Stream termine de procesarlo.'),
+  videoEnProgramaPublicado: () =>
+    new AppError(
+      409,
+      'video_en_programa_publicado',
+      'Este módulo está en un programa publicado: asígnale otro video listo en lugar de quitarlo.',
+    ),
   duracionRequerida: () =>
     new AppError(400, 'duracion_requerida', 'Sin Stream configurado, escribe la duración del video en segundos.'),
   actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no está en el borrador.'),
@@ -124,6 +136,11 @@ function aVideoAdmin(v: VideoRegistro, cursosConVideo: readonly { readonly id: s
 }
 
 /** Pregunta del repositorio → forma del editor (con la clave). */
+/** Pregunta sin su clave: ninguna opción marcada como correcta. */
+export function sinClaves(p: PreguntaEditable): PreguntaEditable {
+  return { ...p, opciones: p.opciones.map((o) => ({ ...o, esCorrecta: false })) };
+}
+
 export function aEditable(p: PreguntaConOpciones, i: number): PreguntaEditable {
   const tipo = p.tipo ?? 'unica';
   return {
@@ -196,7 +213,13 @@ export function resumirCambios(publicada: EvaluacionVersionAdmin | null, borrado
 }
 
 export function createContenidoService(deps: ContenidoServiceDeps): ContenidoService {
-  const { cursos, evaluacion, contenido, auditoria, videos, stream, aleatorio } = deps;
+  const { cursos, evaluacion, contenido, auditoria, videos, programas, stream, aleatorio } = deps;
+
+  /** ¿El curso está en el programa publicado de la empresa (de cualquier audiencia)? */
+  async function enProgramaPublicado(empresaId: string, cursoId: string): Promise<boolean> {
+    const publicados = await Promise.all(AUDIENCIAS.map((a) => programas.findActivoDeEmpresa(empresaId, a)));
+    return publicados.some((p) => p !== null && actividadesEnOrden(p).some((a) => 'cursoId' in a && a.cursoId === cursoId));
+  }
 
   /** Estado del video según Stream (si está configurado); los errores de Stream no bloquean la lista. */
   async function sincronizarVideo(v: VideoRegistro): Promise<VideoRegistro> {
@@ -213,7 +236,8 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
     return {
       streamConfigurado: stream !== null,
       videos: actuales.map((v) => aVideoAdmin(v, modulos)),
-      modulos: modulos.map((c) => ({ cursoId: c.id, titulo: c.titulo, videoId: c.videoId })),
+      // Respaldo: sin un video de Stream listo, el curso usa su `video_url` (puede no ser el video real).
+      modulos: modulos.map((c) => ({ cursoId: c.id, titulo: c.titulo, videoId: c.videoId, respaldo: c.streamId === null })),
       editable: admin.rol === 'sst',
     };
   }
@@ -241,15 +265,16 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
     return curso;
   }
 
-  async function aAdmin(v: EvaluacionVersion): Promise<EvaluacionVersionAdmin> {
-    const preguntas = await evaluacion.listPreguntasActivas(v.id);
+  /** El rol `consulta` ve las preguntas sin las claves (no salen ni en la respuesta ni en el HTML del panel). */
+  async function aAdmin(admin: AdminSesionActiva, v: EvaluacionVersion): Promise<EvaluacionVersionAdmin> {
+    const preguntas = (await evaluacion.listPreguntasActivas(v.id)).map(aEditable);
     return {
       id: v.id,
       version: v.version,
       estado: v.estado,
       publicadoAt: v.publicadoAt,
       config: configDe(v),
-      preguntas: preguntas.map(aEditable),
+      preguntas: admin.rol === 'sst' ? preguntas : preguntas.map(sinClaves),
     };
   }
 
@@ -259,8 +284,8 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
     const borrador = versiones.find((v) => v.estado === 'borrador');
     return {
       curso: { id: curso.id, titulo: curso.titulo },
-      publicada: publicada ? await aAdmin(publicada) : null,
-      borrador: borrador ? await aAdmin(borrador) : null,
+      publicada: publicada ? await aAdmin(admin, publicada) : null,
+      borrador: borrador ? await aAdmin(admin, borrador) : null,
       versiones: versiones.map((v) => ({ id: v.id, version: v.version, estado: v.estado, publicadoAt: v.publicadoAt })),
       editable: admin.rol === 'sst',
     };
@@ -352,6 +377,8 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
 
     async agregarPregunta(admin, cursoId, pregunta) {
       const { curso, borrador } = await borradorDe(admin, cursoId);
+      const actuales = await evaluacion.listPreguntasActivas(borrador.id);
+      if (actuales.length >= REGLAS_CONTENIDO.maxPreguntas) throw erroresContenido.demasiadasPreguntas();
       const id = await contenido.crearPregunta(borrador.id, curso.id, pregunta);
       if (id === null) throw erroresContenido.versionCambio();
       await auditar(admin, {
@@ -524,7 +551,17 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
       const video = await videoDe(admin, videoId);
       const d = await stream.detalle(video.streamUid);
       if (!d) throw erroresContenido.videoNoEnStream();
-      await videos.actualizar(video.id, { estado: d.estado, duracionSeg: d.duracionSeg, miniaturaUrl: d.miniaturaUrl });
+      // Un video listo (con duración) no se degrada: si Stream lo reprocesa, los módulos que lo usan no caen al
+      // video de respaldo. Solo se actualiza la miniatura.
+      const degradaria = video.estado === 'listo' && video.duracionSeg !== null && (d.estado !== 'listo' || d.duracionSeg === null);
+      const despues = await videos.actualizar(
+        video.id,
+        degradaria ? { miniaturaUrl: d.miniaturaUrl } : { estado: d.estado, duracionSeg: d.duracionSeg, miniaturaUrl: d.miniaturaUrl },
+      );
+      // El estado y la duración cambian el % visto de quienes lo ven: queda el antes y el después.
+      if (despues.estado !== video.estado || despues.duracionSeg !== video.duracionSeg) {
+        await auditar(admin, { accion: 'contenido_video_refrescar', entidad: 'video', entidadId: video.id, detalle: { antes: datosVideo(video), despues: datosVideo(despues) } });
+      }
       return videosDe(admin);
     },
 
@@ -534,6 +571,9 @@ export function createContenidoService(deps: ContenidoServiceDeps): ContenidoSer
       if (videoId !== null) {
         const video = await videoDe(admin, videoId);
         if (video.estado !== 'listo' || video.duracionSeg === null) throw erroresContenido.videoNoListo();
+      } else if (curso.videoId !== null && (await enProgramaPublicado(admin.empresaId, curso.id))) {
+        // Quitarlo haría que el módulo publicado caiga al video de respaldo del curso (p. ej. de 52 s).
+        throw erroresContenido.videoEnProgramaPublicado();
       }
       await videos.asignarACurso(curso.id, videoId);
       await auditar(admin, {

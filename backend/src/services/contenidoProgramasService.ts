@@ -204,6 +204,7 @@ export function createContenidoProgramasService(deps: ContenidoProgramasDeps): C
         titulo: c.titulo,
         videoListo: c.duracionSeg !== null && (c.videoUrl !== null || c.streamId !== null),
         videoTitulo: c.videoId ? (tituloVideo.get(c.videoId) ?? null) : null,
+        videoRespaldo: c.streamId === null,
         evaluacionVersion: (await evaluacion.findVersionPublicada(c.id))?.version ?? null,
       })),
     );

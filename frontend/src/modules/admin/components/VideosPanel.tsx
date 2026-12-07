@@ -232,9 +232,17 @@ export function VideosPanel({ inicial, texts: t, networkError }: VideosPanelProp
         <ul className="divide-y divide-line-soft">
           {modulos.map((m) => (
             <li key={m.cursoId} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-              <label htmlFor={`${id}-mod-${m.cursoId}`} className="text-sm font-medium text-ink">
-                {m.titulo}
-              </label>
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor={`${id}-mod-${m.cursoId}`} className="text-sm font-medium text-ink">
+                  {m.titulo}
+                </label>
+                {m.respaldo && (
+                  <p className="flex items-start gap-1.5 text-xs font-medium text-warning" data-video-respaldo>
+                    <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
+                    {t.modulos.respaldo}
+                  </p>
+                )}
+              </div>
               <select
                 id={`${id}-mod-${m.cursoId}`}
                 value={m.videoId ?? ''}

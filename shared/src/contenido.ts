@@ -170,7 +170,13 @@ export const VideoAdminSchema = z.object({
 });
 export type VideoAdmin = z.infer<typeof VideoAdminSchema>;
 
-export const ModuloVideoSchema = z.object({ cursoId: z.uuid(), titulo: z.string(), videoId: z.uuid().nullable() });
+export const ModuloVideoSchema = z.object({
+  cursoId: z.uuid(),
+  titulo: z.string(),
+  videoId: z.uuid().nullable(),
+  /** Sin un video de Stream listo: el módulo usa el video de respaldo del curso (el panel lo advierte). */
+  respaldo: z.boolean(),
+});
 export type ModuloVideo = z.infer<typeof ModuloVideoSchema>;
 
 export const VideosContenidoSchema = z.object({
@@ -235,6 +241,8 @@ export const CursoOpcionSchema = z.object({
   /** Duración conocida: hay un video que medir. */
   videoListo: z.boolean(),
   videoTitulo: z.string().nullable(),
+  /** Sin un video de Stream listo: usa el video de respaldo del curso (el editor lo advierte). */
+  videoRespaldo: z.boolean(),
   /** Versión publicada de su evaluación (`null`: sin evaluación publicada). */
   evaluacionVersion: z.number().int().nullable(),
 });
