@@ -34,11 +34,11 @@ const tones: Record<IconButtonTone, string> = {
   primary: 'border-ink bg-ink text-white',
 };
 
-/** Botón (o enlace) cuadrado de 40px con icono y tooltip. Requiere `TooltipProvider`. */
+/** Botón (o enlace) cuadrado con icono y tooltip: 44px en táctil y 40px en escritorio. Requiere `TooltipProvider`. */
 export function IconButton(props: IconButtonProps) {
   const { icon, label, tone = 'neutral', tooltipSide = 'right', className, badge } = props;
   const classes = cn(
-    'relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border disabled:cursor-not-allowed disabled:opacity-50',
+    'relative flex size-11 shrink-0 cursor-pointer desk:size-10 items-center justify-center rounded-lg border disabled:cursor-not-allowed disabled:opacity-50',
     tones[tone],
     pressable,
     focusRing,

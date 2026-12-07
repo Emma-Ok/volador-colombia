@@ -311,25 +311,35 @@ function Diligenciar({ actividadId, formato, texts, loginHref, onEnviado }: Dili
         </p>
       )}
 
+      {ultimo ? (
+        // Celular: "Enviar" arriba a todo el ancho y debajo "Anterior" | "Vista previa"; desde `sm`, en una fila.
+        <div className="grid grid-cols-2 gap-2 border-t border-line-soft pt-4 sm:flex sm:items-center sm:justify-between sm:gap-3">
+          <Button
+            icon="send"
+            onClick={() => void enviar()}
+            disabled={enviando}
+            className="order-first col-span-2 w-full sm:order-last sm:w-auto"
+            data-formato-enviar
+          >
+            {enviando ? texts.sending : texts.send}
+          </Button>
+          <Button variant="outline" icon="arrow-left" onClick={() => irA(paso - 1)} disabled={paso === 0 || enviando} className="w-full sm:w-auto">
+            {texts.previous}
+          </Button>
+          <Button variant="outline" icon="eye" onClick={() => void verPdf()} disabled={previsualizando || enviando} className="w-full sm:ml-auto sm:w-auto">
+            {previsualizando ? texts.previewing : texts.preview}
+          </Button>
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
         <Button variant="outline" icon="arrow-left" onClick={() => irA(paso - 1)} disabled={paso === 0 || enviando}>
           {texts.previous}
         </Button>
-        {ultimo ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" icon="eye" onClick={() => void verPdf()} disabled={previsualizando || enviando}>
-              {previsualizando ? texts.previewing : texts.preview}
-            </Button>
-            <Button icon="send" onClick={() => void enviar()} disabled={enviando} data-formato-enviar>
-              {enviando ? texts.sending : texts.send}
-            </Button>
-          </div>
-        ) : (
-          <Button icon="arrow-right" iconPosition="end" onClick={siguiente}>
-            {texts.next}
-          </Button>
-        )}
+        <Button icon="arrow-right" iconPosition="end" onClick={siguiente}>
+          {texts.next}
+        </Button>
       </div>
+      )}
     </div>
   );
 }

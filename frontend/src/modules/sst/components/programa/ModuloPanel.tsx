@@ -86,7 +86,7 @@ export function ModuloPanel({
               <span
                 aria-hidden="true"
                 className={cn(
-                  'flex size-5 items-center justify-center rounded-full font-mono text-[11px] tabular-nums',
+                  'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs tabular-nums',
                   hecho ? 'bg-success-graphic text-white' : actual ? 'bg-ink text-white' : 'border border-line-strong text-ink-subtle',
                 )}
               >
@@ -106,13 +106,13 @@ export function ModuloPanel({
                   onClick={() => setVista(p.paso === 'asistencia' ? 'completado' : p.paso)}
                   aria-current={actual ? 'step' : undefined}
                   aria-label={formatTemplate(texts.pasoAria, { n: i + 1, total: pasos.length, paso: texts.pasos[p.paso], estado })}
-                  className="flex min-h-9 items-center gap-1.5 rounded-lg px-1.5 hover:bg-surface-muted"
+                  className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 hover:bg-surface-muted desk:min-h-9 desk:px-1.5"
                 >
                   {contenido}
                 </button>
               ) : (
                 <span
-                  className="flex min-h-9 items-center gap-1.5 px-1.5"
+                  className="flex min-h-11 items-center gap-1.5 px-2 desk:min-h-9 desk:px-1.5"
                   aria-label={formatTemplate(texts.pasoAria, { n: i + 1, total: pasos.length, paso: texts.pasos[p.paso], estado })}
                 >
                   {contenido}

@@ -487,34 +487,32 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
         <div data-programa data-completadas={summary.completed} data-total={summary.total} className="desk:h-full">
           {/* Móvil: barra fija con el progreso siempre visible y el acceso al panel lateral (drawer). */}
           <div className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur desk:hidden" data-mobile-progress>
+            {/* 360 px: el título usa todo el ancho junto al botón (que queda solo con icono bajo 380 px) y el contador
+                va al lado de la barra, no del título. */}
             <Container className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-2 font-mono text-xs tabular-nums">
-                  <span className="truncate font-sans font-medium text-ink">{titulo}</span>
-                  <span className="shrink-0 text-ink">
+                <p className="truncate text-xs font-medium text-ink">{titulo}</p>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <Progress
+                    value={summary.percent}
+                    aria-label={labels.progressAriaLabel}
+                    aria-valuetext={progressText}
+                    className={cn('min-w-0 flex-1', progressTrack, summary.isComplete ? progressDone : progressFill)}
+                  />
+                  <span className="shrink-0 font-mono text-xs text-ink tabular-nums">
                     {formatTemplate(labels.stepProgressTemplate, { completed: summary.completed, total: summary.total })}
                     <span className="text-ink-subtle">{` · ${formatTemplate(labels.percentTemplate, { percent: summary.percent })}`}</span>
                   </span>
                 </div>
-                <Progress
-                  value={summary.percent}
-                  aria-label={labels.progressAriaLabel}
-                  aria-valuetext={progressText}
-                  className={cn(
-                    'mt-1.5',
-                    progressTrack,
-                    summary.isComplete ? progressDone : progressFill,
-                  )}
-                />
               </div>
               <Button variant="outline" size="sm" icon="list" aria-haspopup="dialog" onClick={() => setDrawerOpen(true)} data-open-sidebar>
-                {texts.openSidebar}
+                <span className="max-[379px]:sr-only">{texts.openSidebar}</span>
               </Button>
             </Container>
           </div>
 
           {/* Móvil: con la barra inferior fija, espacio para que no tape Anterior/Siguiente. */}
-          <Container className={cn('flex flex-col desk:h-full desk:flex-row desk:pb-0', dockMovil ? 'pb-24' : 'pb-4')}>
+          <Container className={cn('flex flex-col desk:h-full desk:flex-row desk:pb-0', dockMovil ? 'pb-28' : 'pb-4')}>
             {/* Escritorio: panel lateral de 24rem; el blanco llega al borde izquierdo. */}
             <aside
               aria-labelledby="induccion-titulo"
@@ -555,11 +553,16 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
           {/* Móvil: "Continuar" en la zona del pulgar (oculto con un formato o un archivo a medias). */}
           {dockMovil && (
             <ActionDock className="desk:hidden">
-              <span className="font-mono text-xs text-ink-subtle tabular-nums">
-                {formatTemplate(labels.stepProgressTemplate, { completed: summary.completed, total: summary.total })}
-              </span>
-              <Button id={DOCK_CTA_DOM_ID} href={dockMovil.href} size="md" icon={dockMovil.icon} iconPosition="end" className="min-w-0 flex-1 justify-between">
-                <span className="truncate">{dockMovil.label}</span>
+              {/* Sin contador (ya está en la barra de arriba): el nombre de la actividad se lee en hasta dos líneas. */}
+              <Button
+                id={DOCK_CTA_DOM_ID}
+                href={dockMovil.href}
+                size="md"
+                icon={dockMovil.icon}
+                iconPosition="end"
+                className="h-auto min-h-11 min-w-0 flex-1 justify-between py-2"
+              >
+                <span className="line-clamp-2 text-left whitespace-normal">{dockMovil.label}</span>
               </Button>
             </ActionDock>
           )}

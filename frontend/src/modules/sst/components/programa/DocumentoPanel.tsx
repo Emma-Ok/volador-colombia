@@ -438,11 +438,12 @@ function NoPoseeForm({ requisito, texts, aplicar }: { readonly requisito: Requis
         value={motivo}
         maxLength={REGLAS_DOCUMENTOS.maxMotivo}
         rows={3}
+        disabled={enviando}
         onChange={(e) => setMotivo(e.target.value)}
         aria-describedby={`${id}-hint`}
         className={cn(fieldControl, 'py-2')}
       />
-      <p id={`${id}-hint`} className="text-xs text-ink-subtle">
+      <p id={`${id}-hint`} className={fieldHint}>
         {texts.noPoseeMotivoHint}
       </p>
       {error && (
@@ -451,10 +452,10 @@ function NoPoseeForm({ requisito, texts, aplicar }: { readonly requisito: Requis
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" icon="ban" disabled={enviando} onClick={() => void confirmar()}>
+        <Button variant="outline" icon={enviando ? 'loader' : 'ban'} disabled={enviando} onClick={() => void confirmar()}>
           {texts.noPoseeConfirmar}
         </Button>
-        <Button variant="ghost" onClick={() => setAbierto(false)}>
+        <Button variant="ghost" disabled={enviando} onClick={() => setAbierto(false)}>
           {texts.cancelar}
         </Button>
       </div>

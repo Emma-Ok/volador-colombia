@@ -420,7 +420,7 @@ function SummaryScreen({ headingRef, intento, respuestas, texts, submitting, sub
                   <span className="font-mono text-ink-subtle tabular-nums">{i + 1}. </span>
                   {pregunta.enunciado}
                 </p>
-                <p className={cn('mt-1 line-clamp-3 text-xs text-pretty', resumen ? 'text-ink-secondary' : 'font-medium text-danger')}>
+                <p className={cn('mt-1 text-xs text-pretty break-words', resumen ? 'text-ink-secondary' : 'font-medium text-danger')}>
                   {resumen ?? texts.unanswered}
                 </p>
               </div>
