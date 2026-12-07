@@ -19,7 +19,7 @@
     "./formatos-reglas": "./src/formatosReglas.ts"
   },
   "scripts": {
-    "check": "tsc -p tsconfig.json"
+    "check": "tsc -p tsconfig.json && eslint src"
   },
   "dependencies": {
     "zod": "^4.6.7"
