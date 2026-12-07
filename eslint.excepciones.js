@@ -2,8 +2,6 @@
 // valor al crear la lista (líneas sin vacías ni comentarios, complejidad, profundidad): puede bajar, no subir.
 // Al partir un archivo, baja su tope o quítalo de la lista. Objetivo: vaciarla (fase 6).
 export const EXCEPCIONES = {
-  'backend/src/aplicacion/admin.ts': { 'max-lines': 536, 'max-lines-per-function': 397, 'complexity': 18 },
-  'backend/src/aplicacion/adminContratistas.ts': { 'max-lines': 517, 'max-lines-per-function': 394, 'complexity': 17 },
   'frontend/src/modules/admin/components/AdminLogin.tsx': { 'max-lines-per-function': 142 },
   'frontend/src/modules/admin/components/ContratistaRevision.tsx': { 'max-lines-per-function': 174, 'complexity': 26, 'no-nested-ternary': 'off' },
   'frontend/src/modules/admin/components/EvaluacionEditor.tsx': { 'max-lines': 534, 'max-lines-per-function': 416, 'complexity': 59, 'no-nested-ternary': 'off' },

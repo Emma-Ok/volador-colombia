@@ -1,0 +1,112 @@
+/** Tablero de contratistas del panel: filas, semáforo y alertas. */
+import {
+  type AlertaVencimiento,
+  type ColumnaContratista,
+  type ContratistaFila,
+  REGLAS_CONTRATISTAS,
+  type RequisitoContratista,
+  type Semaforo,
+} from '@volador/shared';
+import type { AdminSesionActiva } from '../puertos/admin.ts';
+import type { ContratistaBase } from '../puertos/contratistas.ts';
+import { diasEntre } from '../dominio/certificados.ts';
+import {
+  aCertificadoIngreso,
+  combinarSemaforos,
+  estadoContratista,
+  semaforoRequisito,
+} from '../dominio/contratistas.ts';
+import type { ContextoAdminContratistas } from './adminContratistas.ts';
+import { ahoraHoy, clavesDe, COLUMNA_DE, type Contexto } from './adminContratistasComun.ts';
+
+/** Filas del tablero de contratistas (semáforo por requisito) y alertas de vencimiento. */
+export async function filasContratistas(ctx: ContextoAdminContratistas, admin: AdminSesionActiva, info: Contexto | null): Promise<{ filas: ContratistaFila[]; alertas: AlertaVencimiento[] }> {
+  const { contratistas, programas, ahora } = ctx;
+  const hoy = ahoraHoy(ahora);
+  const formatoIds = [...new Set(info?.formatosRequeridos.map((f) => f.formatoId))];
+  const [personas, registros, progreso, certs, respuestas] = await Promise.all([
+    contratistas.listContratistasEmpresa(admin.empresaId),
+    contratistas.listRequisitosEmpresa(admin.empresaId),
+    // La evaluación en cualquier versión (misma clave) y los certificados de todas las versiones.
+    info?.evaluacionActividadId ? programas.listProgresoDeClaves(clavesDe(info, [info.evaluacionActividadId])) : Promise.resolve([]),
+    contratistas.listCertificadosContratistas(admin.empresaId),
+    contratistas.listFormatosEnviados(formatoIds),
+  ]);
+  const completadas = progreso.filter((p) => p.estado === 'completada');
+  const requisitos = info?.requisitos ?? [];
+  const alertas: AlertaVencimiento[] = [];
+
+  const filasCalculadas = personas.map((p: ContratistaBase): ContratistaFila => {
+    const propios = new Map(registros.filter((r) => r.trabajadorId === p.id).map((r) => [r.requisito, r]));
+    const induccion = completadas.some((c) => c.trabajadorId === p.id && c.actividadId === info?.evaluacionActividadId);
+    // Formatos enviados: las respuestas (inmutables), no la materialización del programa.
+    const enviados = new Set(respuestas.filter((r) => r.trabajadorId === p.id).map((r) => r.formatoId)).size;
+    const formatosCompletos = enviados >= formatoIds.length;
+    const cert = aCertificadoIngreso(certs.find((c) => c.trabajadorId === p.id) ?? null, hoy);
+    const semaforo = semaforoDe(induccion, formatosCompletos, requisitos, propios, hoy);
+    const seguridad = propios.get('seguridad_social');
+    const seguridadVence = seguridad && seguridad.estado !== 'no_posee' ? seguridad.fechaVigencia : null;
+    alertas.push(...alertasDe(p, cert?.revocado ? null : (cert?.venceEl ?? null), seguridadVence, hoy));
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      cedula: p.cedula,
+      cargo: p.cargo,
+      empresaContratista: p.empresaContratista,
+      estado: estadoContratista({ certificado: cert, induccion, formatosCompletos, requisitos, registros: propios, hoy }),
+      semaforo,
+      novedades: [...propios.values()].filter((r) => r.estado === 'no_posee' && r.novedadAceptadaAt === null).length,
+      formatos: { enviados, total: formatoIds.length },
+      certificado: cert,
+      seguridadSocialVence: seguridadVence,
+    };
+  });
+  alertas.sort((a, b) => a.dias - b.dias);
+  return { filas: filasCalculadas, alertas };
+}
+
+type Registros = Parameters<typeof estadoContratista>[0]['registros'];
+
+/** Semáforo por columna: inducción y formatos, y cada requisito (las vacunas se combinan en una columna). */
+function semaforoDe(
+  induccion: boolean,
+  formatosCompletos: boolean,
+  requisitos: readonly RequisitoContratista[],
+  propios: Registros,
+  hoy: string,
+): Record<ColumnaContratista, Semaforo> {
+  const semaforo: Record<ColumnaContratista, Semaforo> = {
+    induccion: induccion ? 'ok' : 'pendiente',
+    formatos: formatosCompletos ? 'ok' : 'pendiente',
+    cedula: 'pendiente',
+    seguridad_social: 'pendiente',
+    entrega_epp: 'pendiente',
+    induccion_empresa: 'pendiente',
+    vacunas: 'pendiente',
+  };
+  const porColumna = new Map<ColumnaContratista, Semaforo[]>();
+  for (const r of requisitos) {
+    const col = COLUMNA_DE[r];
+    porColumna.set(col, [...(porColumna.get(col) ?? []), semaforoRequisito(propios.get(r), hoy)]);
+  }
+  for (const [col, valores] of porColumna) semaforo[col] = combinarSemaforos(valores);
+  return semaforo;
+}
+
+/** Alertas de vencimiento próximo (≤ `diasAlerta`) del certificado de ingreso (no revocado) y de la seguridad social. */
+function alertasDe(
+  p: { readonly id: string; readonly nombre: string },
+  certificadoVence: string | null,
+  seguridadVence: string | null,
+  hoy: string,
+): AlertaVencimiento[] {
+  const fechas = [
+    ['certificado', certificadoVence],
+    ['seguridad_social', seguridadVence],
+  ] as const;
+  return fechas.flatMap(([tipo, venceEl]) => {
+    if (!venceEl) return [];
+    const dias = diasEntre(hoy, venceEl);
+    return dias <= REGLAS_CONTRATISTAS.diasAlerta ? [{ trabajadorId: p.id, nombre: p.nombre, tipo, venceEl, dias }] : [];
+  });
+}

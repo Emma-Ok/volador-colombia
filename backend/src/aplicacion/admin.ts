@@ -1,27 +1,18 @@
-import { consolidarPeligros, aIdentificacionResumen } from '../dominio/peligros.ts';
 import {
-  REGLAS_ADMIN,
-  RUTA_INGRESO_TRABAJADOR,
   type AdminSesion,
   type ConsolidadoPeligros,
-  type Actividad,
-  type ActividadAdmin,
-  type CursoAdmin,
   type EnlaceFormato,
-  type FormatoAdmin,
-  type ProgramaAdmin,
   type FiltrosTrabajadores,
   type ImportacionResultado,
   type ListaTrabajadores,
+  REGLAS_ADMIN,
   type ResumenAdmin,
+  RUTA_INGRESO_TRABAJADOR,
   type TrabajadorBasico,
   type TrabajadorDetalle,
   type TrabajadorPayloadValidado,
-  API_ADMIN,
-  audienciaDeTipo,
-  tieneDatosSensibles,
 } from '@volador/shared';
-import { hmacSha256Hex, igualesHex } from '../lib/crypto.ts';
+import { hmacSha256Hex } from '../lib/crypto.ts';
 import { errores } from '../lib/errors.ts';
 import { qrSvg } from '../lib/qr.ts';
 import type {
@@ -37,26 +28,26 @@ import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { TrabajadorCertificado } from '../puertos/certificados.ts';
-import type { EvaluacionVersion, EvaluacionRepository } from '../puertos/evaluacion.ts';
+import type { EvaluacionRepository, EvaluacionVersion } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cursos.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import type { CertificadoService, PdfCertificado } from './certificados.ts';
 import { enmascararCedula, fechaBogota } from '../dominio/certificados.ts';
-import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
-import { base64ABytes } from './formatoPdf.ts';
 import type { PdfFormato } from './formatos.ts';
-import { nombreArchivoFormato } from '../dominio/formatos.ts';
-import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
-import type { Persona, ProgramaService } from './programa.ts';
+import type { ProgramaService } from './programa.ts';
 import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
+import { porcentajeCumplimiento, prepararImportacion } from '../dominio/admin.ts';
+import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
+import { detalleTrabajador } from './adminDetalle.ts';
 import {
-  estadoTrabajador,
-  porcentajeCumplimiento,
-  tipoValido,
-  prepararImportacion,
-  csvCumplimiento,
-  csvPeligros,
-} from '../dominio/admin.ts';
+  consolidadoPeligros,
+  exportarCumplimiento,
+  exportarPeligros,
+  matrizSociodemografica,
+} from './adminExportes.ts';
+import { archivoFormato, enlaceFormato } from './adminFormatos.ts';
+
+export { CODIGO_MATRIZ_SOCIODEMOGRAFICA } from './adminExportes.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -80,7 +71,6 @@ export interface AdminServiceDeps {
 }
 
 /** Código del formato de la encuesta cuya matriz descarga el panel. */
-export const CODIGO_MATRIZ_SOCIODEMOGRAFICA = 'SST-FOR-011';
 
 export interface ArchivoXlsx {
   readonly contenido: Uint8Array;
@@ -125,48 +115,8 @@ export interface AdminService {
   archivoFormato(admin: AdminSesionActiva, token: string): Promise<PdfFormato>;
 }
 
-/** Curso de la evaluación con la configuración de una versión (la publicada o la del trabajador). */
-function aCursoAdmin(curso: Curso | null, version: EvaluacionVersion | null): CursoAdmin | null {
-  return (
-    curso && {
-      id: curso.id,
-      titulo: curso.titulo,
-      maxIntentos: version?.maxIntentos ?? 0,
-      notaMinima: version?.notaMinima ?? 0,
-      preguntasPorIntento: version?.preguntasPorIntento ?? 0,
-      requierePeligros: curso.requierePeligros,
-    }
-  );
-}
-
-function aProgramaAdmin(programa: ProgramaEmpresa | null): ProgramaAdmin | null {
-  return (
-    programa && {
-      id: programa.id,
-      nombre: programa.nombre,
-      proyecto: programa.proyecto,
-      actividades: programa.secciones.reduce((n, s) => n + s.actividades.length, 0),
-    }
-  );
-}
-
-/** El trabajador visto desde el panel, con su audiencia (programa) según su tipo. */
-function personaDe(t: TrabajadorCertificado): Persona {
-  return { trabajadorId: t.id, empresaId: t.empresaId, audiencia: audienciaDeTipo(t.tipo) };
-}
-
-function aBasico(t: TrabajadorCertificado): TrabajadorBasico {
-  return {
-    id: t.id,
-    cedula: t.cedula,
-    nombre: t.nombre,
-    cargo: t.cargo,
-    tipo: tipoValido(t.tipo),
-    fechaExpedicion: t.fechaExpedicion,
-  };
-}
-
-export function createAdminService(deps: AdminServiceDeps): AdminService {
+/** Dependencias y ayudantes compartidos por los casos de uso de AdminService. */
+function contextoAdmin(deps: AdminServiceDeps) {
   const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora } = deps;
   const { empresasContratistas } = deps;
 
@@ -214,109 +164,6 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
     return `${deps.publicSiteUrl.replace(/\/+$/, '')}${RUTA_INGRESO_TRABAJADOR}?empresa=${encodeURIComponent(admin.codigoEmpresa)}`;
   }
 
-  async function detalle(admin: AdminSesionActiva, trabajadorId: string): Promise<TrabajadorDetalle> {
-    const trabajador = await trabajadorDe(admin, trabajadorId);
-    const { curso, version: publicada } = await contexto(admin.empresaId);
-    const [calculo, registro, intentos, identificacion, revision, version] = await Promise.all([
-      programa.consultar(personaDe(trabajador)),
-      curso ? progreso.find(trabajador.id, curso.id) : Promise.resolve(null),
-      curso ? evaluacion.listIntentos(trabajador.id, curso.id) : Promise.resolve([]),
-      curso ? peligros.findIdentificacion(trabajador.id, curso.id) : Promise.resolve(null),
-      curso ? evaluacion.listRespuestasParaRevision(trabajador.id, curso.id) : Promise.resolve([]),
-      versionDe(trabajador.id, curso, publicada),
-    ]);
-    const emitido = calculo?.certificado ?? null;
-    const formatosDelPrograma = await formatosDe(trabajador.id, admin.empresaId, calculo?.actividades ?? []);
-    const seccionDe = new Map(calculo?.programa.secciones.flatMap((s) => s.actividades.map((a) => [a.id, s.nombre] as const)));
-    const estadoDe = new Map(calculo?.estados.map((e) => [e.actividadId, e]));
-    const actividades: ActividadAdmin[] = (calculo?.actividades ?? []).map((a) => {
-      const e = estadoDe.get(a.id);
-      return {
-        id: a.id,
-        seccion: seccionDe.get(a.id) ?? '',
-        codigo: a.codigo,
-        titulo: a.titulo,
-        tipo: a.tipo,
-        estado: e?.estado ?? 'pendiente',
-        bloqueada: e?.bloqueada ?? false,
-        completadaAt: e?.completadaAt ?? null,
-        pasos: e?.pasos ?? null,
-      };
-    });
-    return {
-      trabajador: aBasico(trabajador),
-      programa: aProgramaAdmin(calculo?.programa ?? null),
-      actividades,
-      curso: aCursoAdmin(curso, version),
-      estado: estadoTrabajador({
-        actividadIniciada: actividades.some((a) => a.estado !== 'pendiente'),
-        progreso: registro,
-        intentos,
-        identificacion: identificacion !== null,
-        certificado: emitido,
-      }),
-      progreso: registro && {
-        porcentaje: registro.porcentaje,
-        segundosVistos: registro.segundosVistos,
-        completadoAt: registro.completadoAt,
-        actualizadoAt: registro.updatedAt,
-      },
-      intentos: intentos
-        .filter((i) => i.finalizadoAt !== null || !i.archivado)
-        .map((i) => ({
-          id: i.id,
-          iniciadoAt: i.iniciadoAt,
-          finalizadoAt: i.finalizadoAt,
-          puntaje: i.puntaje,
-          total: i.total,
-          aprobado: i.aprobado,
-          archivado: i.archivado,
-        })),
-      revision: revision.map(({ preguntaId, enunciado, texto, opciones, respondidaAt }) => ({
-        preguntaId,
-        enunciado,
-        texto,
-        opciones: [...opciones],
-        respondidaAt,
-      })),
-      identificacion: identificacion && aIdentificacionResumen(identificacion),
-      formatos: formatosDelPrograma,
-      certificado: emitido && {
-        codigo: emitido.codigo,
-        fecha: emitido.datos.fecha,
-        emitidoAt: emitido.emitidoAt,
-        puntaje: emitido.datos.puntaje,
-        total: emitido.datos.total,
-        revocado: emitido.revocado,
-        revocadoAt: emitido.revocadoAt,
-        revocadoMotivo: emitido.revocadoMotivo,
-      },
-    };
-  }
-
-  /** Formatos digitales del programa con la fecha de envío (nunca las respuestas: esas van solo en el PDF). */
-  async function formatosDe(trabajadorId: string, empresaId: string, actividades: readonly Actividad[]): Promise<FormatoAdmin[]> {
-    const ids = [...new Set(actividades.flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])))];
-    const enviados = new Map((ids.length > 0 ? await formatos.listEnviados(trabajadorId) : []).map((e) => [e.formatoId, e]));
-    const filas = await Promise.all(
-      ids.map(async (id) => {
-        const [definicion, respuesta] = await Promise.all([
-          formatos.findFormato(id, empresaId),
-          enviados.has(id) ? formatos.findRespuesta(trabajadorId, id) : Promise.resolve(null),
-        ]);
-        return definicion && {
-          formatoId: definicion.id,
-          codigo: definicion.codigo,
-          titulo: definicion.titulo,
-          sensible: tieneDatosSensibles(definicion.esquema),
-          enviadoAt: respuesta?.enviadoAt ?? null,
-          hash: respuesta?.hashSha256 ?? null,
-        };
-      }),
-    );
-    return filas.filter((f): f is FormatoAdmin => f !== null);
-  }
-
   /** Enlace firmado: `<trabajador>.<formato>.<vence (s)>.<HMAC>`; el HMAC incluye al admin (no sirve a otro). */
   async function firmaEnlace(adminId: string, trabajadorId: string, formatoId: string, vence: number): Promise<string> {
     return hmacSha256Hex(deps.claveEnlaces, `formato:${adminId}:${trabajadorId}:${formatoId}:${vence}`);
@@ -334,277 +181,205 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
 
   const sufijoArchivo = (admin: AdminSesionActiva) => `${admin.codigoEmpresa.toLowerCase()}-${fechaBogota(ahora())}`;
 
+  return { deps, cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora, empresasContratistas, contexto, versionDe, cursoPrincipal, auditar, exigirProgramaContratistas, trabajadorDe, urlAcceso, firmaEnlace, respuestaDe, sufijoArchivo };
+}
+
+export type ContextoAdmin = ReturnType<typeof contextoAdmin>;
+
+function me(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['me']>): ReturnType<AdminService['me']> {
+  const { urlAcceso } = ctx;
   return {
-    me(admin) {
-      return {
-        adminId: admin.adminId,
-        email: admin.email,
-        nombre: admin.nombre,
-        empresaId: admin.empresaId,
-        empresaNombre: admin.empresaNombre,
-        codigoEmpresa: admin.codigoEmpresa,
-        rol: admin.rol,
-        urlAcceso: urlAcceso(admin),
-      };
-    },
+    adminId: admin.adminId,
+    email: admin.email,
+    nombre: admin.nombre,
+    empresaId: admin.empresaId,
+    empresaNombre: admin.empresaNombre,
+    codigoEmpresa: admin.codigoEmpresa,
+    rol: admin.rol,
+    urlAcceso: urlAcceso(admin),
+  };
+}
 
-    async resumen(admin) {
-      const { programa: activo, curso, version } = await contexto(admin.empresaId);
-      const [conteos, sinFechaExpedicion] = await Promise.all([
-        consultas.resumen(admin.empresaId, activo?.id ?? null),
-        trabajadores.contarSinFechaExpedicion(admin.empresaId),
-      ]);
-      return {
-        programa: aProgramaAdmin(activo),
-        curso: aCursoAdmin(curso, version),
-        ...conteos,
-        porcentajeCumplimiento: porcentajeCumplimiento(conteos.completados, conteos.trabajadores),
-        sinFechaExpedicion,
-      };
-    },
+async function resumen(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['resumen']>): ReturnType<AdminService['resumen']> {
+  const { trabajadores, consultas, contexto } = ctx;
+  const { programa: activo, curso, version } = await contexto(admin.empresaId);
+  const [conteos, sinFechaExpedicion] = await Promise.all([
+    consultas.resumen(admin.empresaId, activo?.id ?? null),
+    trabajadores.contarSinFechaExpedicion(admin.empresaId),
+  ]);
+  return {
+    programa: aProgramaAdmin(activo),
+    curso: aCursoAdmin(curso, version),
+    ...conteos,
+    porcentajeCumplimiento: porcentajeCumplimiento(conteos.completados, conteos.trabajadores),
+    sinFechaExpedicion,
+  };
+}
 
-    async listar(admin, filtros) {
-      const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
-      const porPagina = REGLAS_ADMIN.porPagina;
-      const { filas, total } = await consultas.listar({
-        empresaId: admin.empresaId,
-        programaId: activo?.id ?? null,
-        buscar: filtros.buscar,
-        estado: filtros.estado,
-        tipo: filtros.tipo,
-        formatosPendientes: filtros.formatosPendientes,
-        limite: porPagina,
-        offset: (filtros.pagina - 1) * porPagina,
-      });
-      const sinFecha = await trabajadores.idsSinFechaExpedicion(
-        admin.empresaId,
-        filas.map((f) => f.trabajadorId),
-      );
-      return {
-        filas: filas.map((f) => ({
-          id: f.trabajadorId,
-          cedula: f.cedula,
-          nombre: f.nombre,
-          cargo: f.cargo,
-          tipo: f.tipo,
-          estado: f.estado,
-          actividadesCompletadas: f.actividadesCompletadas,
-          actividadesTotal: f.actividadesTotal,
-          porcentajeVideo: f.porcentajeVideo,
-          videoCompletado: f.videoCompletado,
-          intentosUsados: f.intentosUsados,
-          mejorPuntaje: f.mejorPuntaje,
-          totalPreguntas: f.totalPreguntas,
-          peligros: f.peligros,
-          certificadoCodigo: f.certificadoCodigo,
-          certificadoFecha: f.certificadoFecha,
-          certificadoRevocado: f.certificadoRevocado,
-          sinFechaExpedicion: sinFecha.has(f.trabajadorId),
-        })),
-        total,
-        pagina: filtros.pagina,
-        porPagina,
-      };
-    },
+async function listar(ctx: ContextoAdmin, ...[admin, filtros]: Parameters<AdminService['listar']>): ReturnType<AdminService['listar']> {
+  const { trabajadores, consultas, programas } = ctx;
+  const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
+  const porPagina = REGLAS_ADMIN.porPagina;
+  const { filas, total } = await consultas.listar({
+    empresaId: admin.empresaId,
+    programaId: activo?.id ?? null,
+    buscar: filtros.buscar,
+    estado: filtros.estado,
+    tipo: filtros.tipo,
+    formatosPendientes: filtros.formatosPendientes,
+    limite: porPagina,
+    offset: (filtros.pagina - 1) * porPagina,
+  });
+  const sinFecha = await trabajadores.idsSinFechaExpedicion(
+    admin.empresaId,
+    filas.map((f) => f.trabajadorId),
+  );
+  return {
+    filas: filas.map((f) => ({
+      id: f.trabajadorId,
+      cedula: f.cedula,
+      nombre: f.nombre,
+      cargo: f.cargo,
+      tipo: f.tipo,
+      estado: f.estado,
+      actividadesCompletadas: f.actividadesCompletadas,
+      actividadesTotal: f.actividadesTotal,
+      porcentajeVideo: f.porcentajeVideo,
+      videoCompletado: f.videoCompletado,
+      intentosUsados: f.intentosUsados,
+      mejorPuntaje: f.mejorPuntaje,
+      totalPreguntas: f.totalPreguntas,
+      peligros: f.peligros,
+      certificadoCodigo: f.certificadoCodigo,
+      certificadoFecha: f.certificadoFecha,
+      certificadoRevocado: f.certificadoRevocado,
+      sinFechaExpedicion: sinFecha.has(f.trabajadorId),
+    })),
+    total,
+    pagina: filtros.pagina,
+    porPagina,
+  };
+}
 
-    detalle,
+async function crear(ctx: ContextoAdmin, ...[admin, payload]: Parameters<AdminService['crear']>): ReturnType<AdminService['crear']> {
+  const { trabajadores, auditar, exigirProgramaContratistas } = ctx;
+  if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
+  const creado = await trabajadores.crear(admin.empresaId, payload);
+  if (creado === 'cedula_duplicada') throw errores.cedulaDuplicada();
+  await auditar(admin, { accion: 'crear_trabajador', entidad: 'trabajador', entidadId: creado.id, detalle: { cedula: enmascararCedula(creado.cedula) } });
+  return aBasico(creado);
+}
 
-    async crear(admin, payload) {
-      if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
-      const creado = await trabajadores.crear(admin.empresaId, payload);
-      if (creado === 'cedula_duplicada') throw errores.cedulaDuplicada();
-      await auditar(admin, { accion: 'crear_trabajador', entidad: 'trabajador', entidadId: creado.id, detalle: { cedula: enmascararCedula(creado.cedula) } });
-      return aBasico(creado);
+async function editar(ctx: ContextoAdmin, ...[admin, trabajadorId, cambios]: Parameters<AdminService['editar']>): ReturnType<AdminService['editar']> {
+  const { trabajadores, auditar, exigirProgramaContratistas, trabajadorDe } = ctx;
+  const anterior = await trabajadorDe(admin, trabajadorId);
+  if (cambios.tipo === 'Contratista' && anterior.tipo !== 'Contratista') await exigirProgramaContratistas(admin);
+  const actualizado = await trabajadores.actualizar(anterior.id, admin.empresaId, cambios);
+  if (actualizado === 'cedula_duplicada') throw errores.cedulaDuplicada();
+  if (!actualizado) throw errores.trabajadorNoEncontrado();
+  await auditar(admin, {
+    accion: 'editar_trabajador',
+    entidad: 'trabajador',
+    entidadId: actualizado.id,
+    detalle: {
+      campos: Object.keys(cambios).join(','),
+      cedulaAnterior: enmascararCedula(anterior.cedula),
+      cedula: enmascararCedula(actualizado.cedula),
     },
+  });
+  return aBasico(actualizado);
+}
 
-    async editar(admin, trabajadorId, cambios) {
-      const anterior = await trabajadorDe(admin, trabajadorId);
-      if (cambios.tipo === 'Contratista' && anterior.tipo !== 'Contratista') await exigirProgramaContratistas(admin);
-      const actualizado = await trabajadores.actualizar(anterior.id, admin.empresaId, cambios);
-      if (actualizado === 'cedula_duplicada') throw errores.cedulaDuplicada();
-      if (!actualizado) throw errores.trabajadorNoEncontrado();
-      await auditar(admin, {
-        accion: 'editar_trabajador',
-        entidad: 'trabajador',
-        entidadId: actualizado.id,
-        detalle: {
-          campos: Object.keys(cambios).join(','),
-          cedulaAnterior: enmascararCedula(anterior.cedula),
-          cedula: enmascararCedula(actualizado.cedula),
-        },
-      });
-      return aBasico(actualizado);
-    },
+async function importar(ctx: ContextoAdmin, ...[admin, csv]: Parameters<AdminService['importar']>): ReturnType<AdminService['importar']> {
+  const { trabajadores, programas, empresasContratistas, auditar } = ctx;
+  const preparacion = prepararImportacion(csv);
+  // Sin programa de contratistas publicado, las filas Contratista no se importan (cada una con su error).
+  const sinPrograma =
+    preparacion.validas.some((f) => f.tipo === 'Contratista') && !(await programas.findActivoDeEmpresa(admin.empresaId, 'contratista'));
+  const preparadas = sinPrograma ? preparacion.validas.filter((f) => f.tipo !== 'Contratista') : preparacion.validas;
+  const erroresFila = sinPrograma
+    ? [
+        ...preparacion.errores,
+        ...preparacion.validas
+          .filter((f) => f.tipo === 'Contratista')
+          .map((f) => ({ fila: f.linea, cedula: f.cedula, mensaje: errores.sinProgramaContratistas().message })),
+      ].sort((a, b) => a.fila - b.fila)
+    : preparacion.errores;
+  // Empresas contratistas nuevas (por NIT; manda el nombre de la primera fila) y el id de cada una.
+  const porNit = new Map<string, { readonly nombre: string; readonly nit: string }>();
+  for (const f of preparadas) if (f.empresaContratista && !porNit.has(f.empresaContratista.nit)) porNit.set(f.empresaContratista.nit, f.empresaContratista);
+  const ids = porNit.size > 0 ? await empresasContratistas.asegurar(admin.empresaId, [...porNit.values()]) : new Map<string, string>();
+  const validas: FilaImportacion[] = preparadas.map(({ empresaContratista, linea: _linea, ...fila }) => {
+    const id = empresaContratista && ids.get(empresaContratista.nit);
+    return id ? { ...fila, empresaContratistaId: id } : fila;
+  });
+  const existentes = await trabajadores.listCedulas(admin.empresaId);
+  if (validas.length > 0) await trabajadores.upsertMuchos(admin.empresaId, validas);
+  const actualizados = validas.filter((v) => existentes.has(v.cedula)).length;
+  const resultado = { creados: validas.length - actualizados, actualizados, errores: erroresFila };
+  await auditar(admin, {
+    accion: 'importar_trabajadores',
+    entidad: 'trabajador',
+    entidadId: null,
+    detalle: { creados: resultado.creados, actualizados, errores: erroresFila.length },
+  });
+  return resultado;
+}
 
-    async importar(admin, csv) {
-      const preparacion = prepararImportacion(csv);
-      // Sin programa de contratistas publicado, las filas Contratista no se importan (cada una con su error).
-      const sinPrograma =
-        preparacion.validas.some((f) => f.tipo === 'Contratista') && !(await programas.findActivoDeEmpresa(admin.empresaId, 'contratista'));
-      const preparadas = sinPrograma ? preparacion.validas.filter((f) => f.tipo !== 'Contratista') : preparacion.validas;
-      const erroresFila = sinPrograma
-        ? [
-            ...preparacion.errores,
-            ...preparacion.validas
-              .filter((f) => f.tipo === 'Contratista')
-              .map((f) => ({ fila: f.linea, cedula: f.cedula, mensaje: errores.sinProgramaContratistas().message })),
-          ].sort((a, b) => a.fila - b.fila)
-        : preparacion.errores;
-      // Empresas contratistas nuevas (por NIT; manda el nombre de la primera fila) y el id de cada una.
-      const porNit = new Map<string, { readonly nombre: string; readonly nit: string }>();
-      for (const f of preparadas) if (f.empresaContratista && !porNit.has(f.empresaContratista.nit)) porNit.set(f.empresaContratista.nit, f.empresaContratista);
-      const ids = porNit.size > 0 ? await empresasContratistas.asegurar(admin.empresaId, [...porNit.values()]) : new Map<string, string>();
-      const validas: FilaImportacion[] = preparadas.map(({ empresaContratista, linea: _linea, ...fila }) => {
-        const id = empresaContratista && ids.get(empresaContratista.nit);
-        return id ? { ...fila, empresaContratistaId: id } : fila;
-      });
-      const existentes = await trabajadores.listCedulas(admin.empresaId);
-      if (validas.length > 0) await trabajadores.upsertMuchos(admin.empresaId, validas);
-      const actualizados = validas.filter((v) => existentes.has(v.cedula)).length;
-      const resultado = { creados: validas.length - actualizados, actualizados, errores: erroresFila };
-      await auditar(admin, {
-        accion: 'importar_trabajadores',
-        entidad: 'trabajador',
-        entidadId: null,
-        detalle: { creados: resultado.creados, actualizados, errores: erroresFila.length },
-      });
-      return resultado;
-    },
+async function reiniciar(ctx: ContextoAdmin, ...[admin, trabajadorId]: Parameters<AdminService['reiniciar']>): ReturnType<AdminService['reiniciar']> {
+  const { progreso, evaluacion, programa, ahora, cursoPrincipal, auditar, trabajadorDe } = ctx;
+  const trabajador = await trabajadorDe(admin, trabajadorId);
+  const curso = await cursoPrincipal(admin.empresaId);
+  if (!curso) throw errores.sinCurso();
+  await progreso.reiniciar(trabajador.id, curso.id, ahora().toISOString());
+  await evaluacion.archivarIntentos(trabajador.id, curso.id);
+  // El video y la evaluación (y la asistencia que depende del video) vuelven a pendiente en el programa.
+  await programa.sincronizar(personaDe(trabajador));
+  await auditar(admin, { accion: 'reiniciar_trabajador', entidad: 'trabajador', entidadId: trabajador.id, detalle: { cursoId: curso.id } });
+  return detalleTrabajador(ctx, admin, trabajador.id);
+}
 
-    async reiniciar(admin, trabajadorId) {
-      const trabajador = await trabajadorDe(admin, trabajadorId);
-      const curso = await cursoPrincipal(admin.empresaId);
-      if (!curso) throw errores.sinCurso();
-      await progreso.reiniciar(trabajador.id, curso.id, ahora().toISOString());
-      await evaluacion.archivarIntentos(trabajador.id, curso.id);
-      // El video y la evaluación (y la asistencia que depende del video) vuelven a pendiente en el programa.
-      await programa.sincronizar(personaDe(trabajador));
-      await auditar(admin, { accion: 'reiniciar_trabajador', entidad: 'trabajador', entidadId: trabajador.id, detalle: { cursoId: curso.id } });
-      return detalle(admin, trabajador.id);
-    },
+async function revocar(ctx: ContextoAdmin, ...[admin, codigo, motivo]: Parameters<AdminService['revocar']>): ReturnType<AdminService['revocar']> {
+  const { certificado, auditar } = ctx;
+  const revocado = await certificado.revocar(admin.empresaId, codigo, motivo);
+  await auditar(admin, {
+    accion: 'revocar_certificado',
+    entidad: 'certificado',
+    // El id, no el código: la auditoría no guarda códigos de certificado.
+    entidadId: revocado.id,
+    detalle: { motivo, trabajadorId: revocado.trabajadorId },
+  });
+}
 
-    async revocar(admin, codigo, motivo) {
-      const revocado = await certificado.revocar(admin.empresaId, codigo, motivo);
-      await auditar(admin, {
-        accion: 'revocar_certificado',
-        entidad: 'certificado',
-        // El id, no el código: la auditoría no guarda códigos de certificado.
-        entidadId: revocado.id,
-        detalle: { motivo, trabajadorId: revocado.trabajadorId },
-      });
-    },
+function pdf(ctx: ContextoAdmin, ...[admin, codigo]: Parameters<AdminService['pdf']>): ReturnType<AdminService['pdf']> {
+  const { certificado } = ctx;
+  return certificado.pdfDeEmpresa(admin.empresaId, codigo);
+}
 
-    pdf(admin, codigo) {
-      return certificado.pdfDeEmpresa(admin.empresaId, codigo);
-    },
+function qrAcceso(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['qrAcceso']>): ReturnType<AdminService['qrAcceso']> {
+  const { urlAcceso } = ctx;
+  return qrSvg(urlAcceso(admin), `Acceso a la capacitación de ${admin.empresaNombre}`);
+}
 
-    async exportarCumplimiento(admin) {
-      const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
-      const actividades = activo ? actividadesEnOrden(activo) : [];
-      // Columnas = actividades publicadas; el avance se lee por su clave (estable entre versiones) para incluir a
-      // quienes siguen en una versión anterior.
-      const claves = actividades.flatMap((a) => {
-        const clave = activo?.claves[a.id];
-        return clave ? [clave] : [];
-      });
-      const idPorClave = new Map(actividades.map((a) => [activo?.claves[a.id] ?? a.id, a.id]));
-      const [{ filas }, porClave] = await Promise.all([
-        consultas.listar({ empresaId: admin.empresaId, programaId: activo?.id ?? null }),
-        claves.length > 0 ? programas.listProgresoDeClaves(claves) : Promise.resolve([]),
-      ]);
-      const registros = porClave.flatMap(({ clave, ...r }) => {
-        const actividadId = idPorClave.get(clave);
-        return actividadId ? [{ ...r, actividadId }] : [];
-      });
-      await auditar(admin, { accion: 'exportar_cumplimiento', entidad: 'exportacion', entidadId: null, detalle: { filas: filas.length } });
-      return {
-        contenido: csvCumplimiento(filas, activo, actividades, registros),
-        nombreArchivo: `cumplimiento-${sufijoArchivo(admin)}.csv`,
-      };
-    },
-
-    async exportarPeligros(admin) {
-      const curso = await cursoPrincipal(admin.empresaId);
-      const identificaciones = curso ? await peligros.listIdentificaciones(admin.empresaId, curso.id) : [];
-      await auditar(admin, {
-        accion: 'exportar_peligros',
-        entidad: 'exportacion',
-        entidadId: null,
-        detalle: { reportes: identificaciones.length },
-      });
-      return { contenido: csvPeligros(identificaciones), nombreArchivo: `peligros-${sufijoArchivo(admin)}.csv` };
-    },
-
-    async matrizSociodemografica(admin) {
-      if (admin.rol !== 'sst') {
-        await auditar(admin, { accion: 'matriz_denegada', entidad: 'exportacion', entidadId: null, detalle: { rol: admin.rol } });
-        throw errores.datosSensibles();
-      }
-      const formato = await formatos.findFormatoPorCodigo(admin.empresaId, CODIGO_MATRIZ_SOCIODEMOGRAFICA);
-      if (!formato) throw errores.matrizNoDisponible();
-      const [trabajadoresEmpresa, respuestas] = await Promise.all([
-        formatos.listTrabajadoresConPerfil(admin.empresaId),
-        formatos.listRespuestasDeFormato(formato.id),
-      ]);
-      const filas = filasMatriz(
-        formato.esquema,
-        trabajadoresEmpresa,
-        new Map(respuestas.map((r) => [r.trabajadorId, r.datos])),
-        admin.empresaNombre,
-        fechaBogota(ahora()),
-      );
-      const contenido = generarMatrizXlsx(base64ABytes(PLANTILLA_SST011_XLSX_BASE64), formato.esquema, filas);
-      await auditar(admin, {
-        accion: 'exportar_matriz_sociodemografica',
-        entidad: 'exportacion',
-        entidadId: null,
-        detalle: { filas: filas.length, respondidas: respuestas.length },
-      });
-      return { contenido, nombreArchivo: `SST-FOR-011-matriz-sociodemografica-${sufijoArchivo(admin)}.xlsx` };
-    },
-
-    async consolidadoPeligros(admin) {
-      const { curso, version } = await contexto(admin.empresaId);
-      const identificaciones = curso ? await peligros.listIdentificaciones(admin.empresaId, curso.id) : [];
-      return { curso: aCursoAdmin(curso, version), ...consolidarPeligros(identificaciones) };
-    },
-
-    qrAcceso(admin) {
-      return qrSvg(urlAcceso(admin), `Acceso a la capacitación de ${admin.empresaNombre}`);
-    },
-
-    async enlaceFormato(admin, trabajadorId, formatoId) {
-      const { trabajador, formato, respuesta } = await respuestaDe(admin, trabajadorId, formatoId);
-      const sensible = tieneDatosSensibles(formato.esquema);
-      const detalle = { codigo: formato.codigo, sensible, rol: admin.rol };
-      if (sensible && admin.rol !== 'sst') {
-        await auditar(admin, { accion: 'formato_denegado', entidad: 'formatos_respuestas', entidadId: respuesta.id, detalle });
-        throw errores.datosSensibles();
-      }
-      const segundos = REGLAS_ADMIN.segundosEnlaceFormato;
-      const vence = Math.floor(ahora().getTime() / 1000) + segundos;
-      const token = `${trabajador.id}.${formato.id}.${vence}.${await firmaEnlace(admin.adminId, trabajador.id, formato.id, vence)}`;
-      await auditar(admin, { accion: 'formato_consultado', entidad: 'formatos_respuestas', entidadId: respuesta.id, detalle });
-      return { url: API_ADMIN.formatoArchivo(token), expiraEnSegundos: segundos };
-    },
-
-    async archivoFormato(admin, token) {
-      const [trabajadorId, formatoId, venceTexto, firma] = token.split('.');
-      const vence = Number(venceTexto);
-      const vigente =
-        trabajadorId !== undefined &&
-        formatoId !== undefined &&
-        firma !== undefined &&
-        Number.isInteger(vence) &&
-        vence >= Math.floor(ahora().getTime() / 1000) &&
-        igualesHex(firma, await firmaEnlace(admin.adminId, trabajadorId, formatoId, vence));
-      if (!vigente) throw errores.enlaceVencido();
-      const { trabajador, formato, respuesta } = await respuestaDe(admin, trabajadorId, formatoId);
-      // El rol se vuelve a comprobar: un enlace no sobrevive a un cambio de rol.
-      if (tieneDatosSensibles(formato.esquema) && admin.rol !== 'sst') throw errores.datosSensibles();
-      const contenido = await formatos.descargarArchivo(respuesta.pdfPath);
-      if (!contenido) throw errores.formatoNoEnviado();
-      return { contenido, nombreArchivo: nombreArchivoFormato(formato.codigo, trabajador.cedula) };
-    },
+export function createAdminService(deps: AdminServiceDeps): AdminService {
+  const ctx = contextoAdmin(deps);
+  return {
+    me: (...args) => me(ctx, ...args),
+    resumen: (...args) => resumen(ctx, ...args),
+    listar: (...args) => listar(ctx, ...args),
+    detalle: (...args) => detalleTrabajador(ctx, ...args),
+    crear: (...args) => crear(ctx, ...args),
+    editar: (...args) => editar(ctx, ...args),
+    importar: (...args) => importar(ctx, ...args),
+    reiniciar: (...args) => reiniciar(ctx, ...args),
+    revocar: (...args) => revocar(ctx, ...args),
+    pdf: (...args) => pdf(ctx, ...args),
+    exportarCumplimiento: (...args) => exportarCumplimiento(ctx, ...args),
+    exportarPeligros: (...args) => exportarPeligros(ctx, ...args),
+    matrizSociodemografica: (...args) => matrizSociodemografica(ctx, ...args),
+    consolidadoPeligros: (...args) => consolidadoPeligros(ctx, ...args),
+    qrAcceso: (...args) => qrAcceso(ctx, ...args),
+    enlaceFormato: (...args) => enlaceFormato(ctx, ...args),
+    archivoFormato: (...args) => archivoFormato(ctx, ...args),
   };
 }
