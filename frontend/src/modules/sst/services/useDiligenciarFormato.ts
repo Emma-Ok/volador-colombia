@@ -4,14 +4,12 @@ import { calcularCampos, validarCampo, validarDatosFormato, type ErrorCampo, typ
 import { toast } from 'sonner';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { formatoInicial, reducirFormato, type AccionFormato, type EstadoFormato, type Valores } from '@modules/sst/lib/formatoReducer';
+import { hoyBogota } from '@modules/sst/lib/programa';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
 import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
 import type { FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
-
-/** Hoy en Colombia (`aaaa-mm-dd`): igual en el servidor (SSR) y en el celular, para los campos calculados. */
-export const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
 
 interface UseDiligenciarOptions {
   readonly actividadId: string;
