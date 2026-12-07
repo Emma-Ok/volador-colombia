@@ -1,3 +1,4 @@
+import { pasoActual } from '@volador/shared/reglas';
 import { IdentificacionPayloadSchema, type ActividadModulo, type SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -5,7 +6,6 @@ import {
   actividadDeEvaluacion,
   actividadesEnOrden,
   calcularEstados,
-  pasoActual,
   pasosModulo,
   type FuentesLogros,
 } from '../src/dominio/programa.ts';

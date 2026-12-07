@@ -1,4 +1,5 @@
 import type { ActividadModulo, CursoDetalle, EstadoPaso, PeligroCatalogo } from '@volador/shared';
+import { pasoActual } from '@volador/shared/reglas';
 import { useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
@@ -8,7 +9,7 @@ import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
 import { EstadoCard } from '@modules/sst/components/programa/ActividadPaneles';
-import { fechaCorta, pasoActual, type PasoTrabajador } from '@modules/sst/lib/programa';
+import { fechaCorta, type PasoTrabajador } from '@modules/sst/lib/programa';
 import { formatTemplate } from '@modules/sst/services/progress';
 
 export interface ModuloPanelProps {

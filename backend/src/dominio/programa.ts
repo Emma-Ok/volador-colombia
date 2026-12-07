@@ -11,7 +11,6 @@ import {
   type EstadoActividadValor,
   type Programa,
   type ProgresoPrograma,
-  type PasoModulo,
   type TipoActividad,
 } from '@volador/shared';
 import type { RequisitoRegistro } from '../puertos/contratistas.ts';
@@ -119,15 +118,6 @@ export function pasosModulo(modulo: ActividadModulo, fuentes: FuentesLogros): Es
       : { paso: 'asistencia', ...PENDIENTE },
   );
   return pasos;
-}
-
-/**
- * Paso en el que se retoma el módulo (al recargar o volver): el primero sin completar. La asistencia es
- * automática: si solo falta ella (no pasa) o todo está completo, `'completado'`.
- */
-export function pasoActual(pasos: readonly EstadoPaso[]): Exclude<PasoModulo, 'asistencia'> | 'completado' {
-  const pendiente = pasos.find((p) => p.estado !== 'completada' && p.paso !== 'asistencia');
-  return pendiente && pendiente.paso !== 'asistencia' ? pendiente.paso : 'completado';
 }
 
 /** Estado del módulo: completo con la asistencia; en progreso si algún paso avanzó. */

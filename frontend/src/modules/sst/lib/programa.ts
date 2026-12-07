@@ -6,6 +6,7 @@ import type {
   ProgramaTrabajador,
   ProgresoPrograma,
 } from '@volador/shared';
+import { pasoActual, type PasoModulo } from '@volador/shared/reglas';
 import type { DocumentActivity, ModuloTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import type { ProgressSummary } from '@modules/sst/services/progress';
@@ -27,19 +28,7 @@ export function buscarActividad(pt: ProgramaTrabajador, id: string): Actividad |
 const SIN_ESTADO: EstadoActividad = { actividadId: '', estado: 'pendiente', bloqueada: false, completadaAt: null, pasos: null };
 
 /** Pasos que hace el trabajador (la asistencia se registra sola). */
-export type PasoTrabajador = 'video' | 'evaluacion' | 'peligros';
-
-/**
- * Paso en el que se retoma un módulo: el primero sin completar (misma regla que el servidor, que es quien calcula
- * los pasos). `'completado'` si solo falta la asistencia o ya está todo.
- */
-export function pasoActual(pasos: readonly EstadoPaso[]): PasoTrabajador | 'completado' {
-  for (const p of pasos) {
-    if (p.paso === 'asistencia') break;
-    if (p.estado !== 'completada') return p.paso;
-  }
-  return 'completado';
-}
+export type PasoTrabajador = Exclude<PasoModulo, 'asistencia'>;
 
 /** Resumen de la fila del panel lateral: "Video ✓ · Evaluación pendiente" o "Asistencia registrada". */
 export function resumenPasos(pasos: readonly EstadoPaso[], texts: ModuloTexts): string {

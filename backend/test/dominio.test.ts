@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gruposCompletos, seleccionCompleta, textoAbiertoCompleto } from '@volador/shared/reglas';
+import { gruposCompletos, pasoActual, seleccionCompleta, textoAbiertoCompleto } from '@volador/shared/reglas';
 import { normalizarFechaCsv, normalizarNit, porcentajeCumplimiento, urlRetornoEnlace } from '../src/dominio/admin.ts';
 import { combinarSemaforos } from '../src/dominio/contratistas.ts';
 import { urlHlsStream } from '../src/dominio/cursos.ts';
@@ -62,5 +62,21 @@ describe('reglas de respuesta compartidas (shared/reglas: navegador y servidor)'
     expect(textoAbiertoCompleto('  hola ')).toBe(true);
     expect(textoAbiertoCompleto('   ')).toBe(false);
     expect(textoAbiertoCompleto(undefined)).toBe(false);
+  });
+});
+
+describe('pasoActual (shared/reglas: retoma de un módulo en el servidor y en el navegador)', () => {
+  const paso = (p: 'video' | 'evaluacion' | 'peligros' | 'asistencia', estado: 'pendiente' | 'en_progreso' | 'completada') => ({ paso: p, estado });
+
+  it('el primer paso sin completar, en orden', () => {
+    expect(pasoActual([paso('video', 'en_progreso'), paso('evaluacion', 'pendiente'), paso('asistencia', 'pendiente')])).toBe('video');
+    expect(pasoActual([paso('video', 'completada'), paso('evaluacion', 'en_progreso'), paso('peligros', 'pendiente')])).toBe('evaluacion');
+    expect(pasoActual([paso('video', 'completada'), paso('evaluacion', 'completada'), paso('peligros', 'pendiente')])).toBe('peligros');
+  });
+
+  it('la asistencia no se retoma: solo ella pendiente (o nada) → completado', () => {
+    expect(pasoActual([paso('video', 'completada'), paso('asistencia', 'pendiente')])).toBe('completado');
+    expect(pasoActual([paso('video', 'completada'), paso('asistencia', 'completada')])).toBe('completado');
+    expect(pasoActual([])).toBe('completado');
   });
 });
