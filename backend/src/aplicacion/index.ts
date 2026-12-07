@@ -1,14 +1,11 @@
-import type { StreamCliente } from '../adaptadores/stream/cloudflareStream.ts';
+import type { StreamCliente } from '../puertos/stream.ts';
 import type { Repositories } from '../puertos/index.ts';
 import { createAdminAuthService, type AdminAuthService } from '../services/adminAuthService.ts';
 import { createAdminContratistasService, type AdminContratistasService } from '../services/adminContratistasService.ts';
 import { createAdminService, type AdminService } from '../services/adminService.ts';
 import { correoDeshabilitado, type CorreoService } from '../services/correoService.ts';
-import {
-  createContenidoProgramasService,
-  type ContenidoProgramasService,
-} from '../services/contenidoProgramasService.ts';
-import { createContenidoService, type ContenidoService } from '../services/contenidoService.ts';
+import { createContenidoProgramasService, type ContenidoProgramasService } from './contenidoProgramas.ts';
+import { createContenidoService, type ContenidoService } from './contenido.ts';
 import { createAuthService, type AuthService } from './acceso.ts';
 import { createCertificadoService, type CertificadoService } from './certificados.ts';
 import { createContratistasService, type ContratistasService } from '../services/contratistasService.ts';

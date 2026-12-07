@@ -3,7 +3,6 @@ import {
   AUDIENCIAS,
   type Actividad,
   type ActividadCambios,
-  type ActividadDocumentoRequisito,
   type AgregarActividadPayload,
   type Audiencia,
   type AyudasFormatoPayload,
@@ -13,25 +12,24 @@ import {
   type ProgramaContenido,
   type ProgramaFila,
   type ProgramasContenido,
-  type ProgramaVersionAdmin,
   type ResumenCambios,
 } from '@volador/shared';
 import { errores } from '../lib/errors.ts';
-import type {
-  ActividadCatalogo,
-  AdminSesionActiva,
-  AuditoriaRepository,
-  ContenidoRepository,
-  EntradaAuditoria,
-  FormatoDefinicion,
-  FormatosRepository,
-  VideosRepository,
-} from '../puertos/index.ts';
+import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria, FormatosRepository } from '../puertos/index.ts';
+import type { ActividadCatalogo, ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';
 import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
-import { erroresContenido, json } from './contenidoService.ts';
+import { erroresContenido, json } from './contenido.ts';
 import { actividadesEnOrden } from '../dominio/programa.ts';
+import {
+  TITULOS_REQUISITO,
+  llavesFormato,
+  aVersionAdmin,
+  huellaActividad,
+  resumirPrograma,
+  camposConAyuda,
+} from '../dominio/contenido.ts';
 
 /**
  * Editor de programas del gestor de contenido (`/admin/contenido/programas`, 0019). Se edita SIEMPRE el borrador
@@ -62,102 +60,6 @@ export interface ContenidoProgramasDeps {
   readonly videos: Pick<VideosRepository, 'listar'>;
   readonly formatos: Pick<FormatosRepository, 'findFormato'>;
   readonly auditoria: AuditoriaRepository;
-}
-
-/** Título de un requisito al activarlo (el admin puede cambiarlo después). */
-export const TITULOS_REQUISITO: Readonly<Record<ActividadDocumentoRequisito, string>> = {
-  cedula: 'Cédula',
-  seguridad_social: 'Seguridad social / ARL',
-  entrega_epp: 'Entrega de EPP',
-  induccion_empresa: 'Inducción de tu empresa',
-  vacunas: 'Esquema de vacunación',
-};
-
-/**
- * Identidad de un formato entre programas: su archivo y, si es digital, el formato. Una versión antigua puede tener
- * el mismo archivo sin `formato_id` (era de descarga): coincide por cualquiera de los dos.
- */
-function llavesFormato(formatoId: string | null, archivo: unknown): string[] {
-  return [...(typeof archivo === 'string' ? [`archivo:${archivo}`] : []), ...(formatoId ? [`formato:${formatoId}`] : [])];
-}
-
-function aVersionAdmin(p: ProgramaEmpresa): ProgramaVersionAdmin {
-  return { id: p.id, version: p.version, estado: p.estado, publicadoAt: p.publicadoAt, nombre: p.nombre, secciones: p.secciones };
-}
-
-/** Lo editable de una actividad, para comparar versiones y auditar. */
-function huellaActividad(a: Actividad): Record<string, unknown> {
-  return {
-    titulo: a.titulo,
-    descripcion: a.descripcion,
-    obligatoria: a.obligatoria,
-    ...(a.tipo === 'modulo' ? { cursoId: a.cursoId, config: a.config } : {}),
-    ...(a.tipo === 'documento' ? { config: a.config } : {}),
-  };
-}
-
-function describirCambio(antes: Actividad, despues: Actividad): string | null {
-  const partes: string[] = [];
-  if (antes.titulo !== despues.titulo) partes.push(`título «${antes.titulo}» → «${despues.titulo}»`);
-  if (antes.descripcion !== despues.descripcion) partes.push('descripción');
-  if (antes.obligatoria !== despues.obligatoria) partes.push(despues.obligatoria ? 'ahora obligatoria' : 'ahora opcional');
-  if (antes.tipo === 'modulo' && despues.tipo === 'modulo') {
-    if (antes.cursoId !== despues.cursoId) partes.push('otro curso (video y evaluación)');
-    if (antes.config.evaluacion !== despues.config.evaluacion) partes.push(despues.config.evaluacion ? 'con evaluación' : 'sin evaluación');
-    if (antes.config.peligros !== despues.config.peligros) partes.push(despues.config.peligros ? 'con peligros' : 'sin peligros');
-  }
-  if (antes.tipo === 'documento' && despues.tipo === 'documento') {
-    const a = antes.config;
-    const d = despues.config;
-    if (a.vigenciaDias !== d.vigenciaDias) partes.push(d.vigenciaDias === null ? 'sin vigencia' : `vigencia ${d.vigenciaDias} días`);
-    if (a.permiteNoPosee !== d.permiteNoPosee) partes.push(d.permiteNoPosee ? 'permite "No poseo"' : 'sin "No poseo"');
-    if (JSON.stringify(a.dosis) !== JSON.stringify(d.dosis)) partes.push('vacunas / dosis');
-  }
-  return partes.length > 0 ? `${despues.titulo}: ${partes.join(', ')}` : null;
-}
-
-/** Diferencias del borrador frente a la publicada, por la clave estable de cada actividad. */
-export function resumirPrograma(publicada: ProgramaEmpresa | null, borrador: ProgramaEmpresa, errores: readonly string[]): ResumenCambios {
-  const porClave = (p: ProgramaEmpresa | null) =>
-    new Map((p ? actividadesEnOrden(p) : []).map((a) => [p?.claves[a.id] ?? a.id, a] as const));
-  const antes = porClave(publicada);
-  const despues = porClave(borrador);
-  const modificadas: string[] = [];
-  for (const [clave, d] of despues) {
-    const a = antes.get(clave);
-    const cambio = a ? describirCambio(a, d) : null;
-    if (cambio) modificadas.push(cambio);
-  }
-  const orden = (p: ProgramaEmpresa | null, seccion: string) =>
-    (p?.secciones.find((s) => s.nombre === seccion)?.actividades ?? [])
-      .map((a) => p?.claves[a.id])
-      .filter((c) => c !== undefined && antes.has(c) && despues.has(c))
-      .join('|');
-  const configuracion = borrador.secciones
-    .filter((s) => publicada !== null && orden(publicada, s.nombre) !== orden(borrador, s.nombre))
-    .map((s) => `Nuevo orden en «${s.nombre}»`);
-  return {
-    version: borrador.version,
-    reemplaza: publicada?.version ?? null,
-    agregadas: [...despues].filter(([c]) => !antes.has(c)).map(([, a]) => a.titulo),
-    quitadas: [...antes].filter(([c]) => !despues.has(c)).map(([, a]) => a.titulo),
-    modificadas,
-    configuracion,
-    errores: [...errores],
-  };
-}
-
-function camposConAyuda(def: FormatoDefinicion): FormatoAyudas {
-  return {
-    formatoId: def.id,
-    codigo: def.codigo,
-    titulo: def.titulo,
-    campos: def.esquema.secciones.flatMap((s) =>
-      s.campos
-        .filter((c) => c.tipo !== 'texto_legal' && c.tipo !== 'calculado')
-        .map((c) => ({ campoId: c.id, seccion: s.titulo, etiqueta: c.etiqueta, ayuda: c.ayuda ?? null })),
-    ),
-  };
 }
 
 export function createContenidoProgramasService(deps: ContenidoProgramasDeps): ContenidoProgramasService {

@@ -1,36 +1,30 @@
-import {
-  erroresVersion,
-  type ConfigEvaluacion,
-  type Direccion,
-  type EvaluacionContenido,
-  type EvaluacionesContenido,
-  type EvaluacionVersionAdmin,
-  type PreguntaEditable,
-  type PreguntaPayload,
-  type ResumenCambios,
-  type SubidaVideo,
-  type VideoAdmin,
-  type VideoCambios,
-  type VideoManualPayload,
-  type VideosContenido,
-  type VistaPreviaEvaluacion,
+import type {
+  ConfigEvaluacion,
+  Direccion,
+  EvaluacionContenido,
+  EvaluacionesContenido,
+  EvaluacionVersionAdmin,
+  PreguntaEditable,
+  PreguntaPayload,
+  ResumenCambios,
+  SubidaVideo,
+  VideoAdmin,
+  VideoCambios,
+  VideoManualPayload,
+  VideosContenido,
+  VistaPreviaEvaluacion,
 } from '@volador/shared';
 import { AUDIENCIAS, REGLAS_CONTENIDO, REGLAS_VIDEO } from '@volador/shared/reglas';
-import type { StreamCliente } from '../adaptadores/stream/cloudflareStream.ts';
+import type { StreamCliente } from '../puertos/stream.ts';
 import { AppError, errores } from '../lib/errors.ts';
-import type {
-  AdminSesionActiva,
-  AuditoriaRepository,
-  ContenidoRepository,
-  EntradaAuditoria,
-  VideoRegistro,
-  VideosRepository,
-} from '../puertos/index.ts';
+import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/index.ts';
+import type { ContenidoRepository, VideoRegistro, VideosRepository } from '../puertos/contenido.ts';
 import type { ProgramasRepository } from '../puertos/programa.ts';
-import type { EvaluacionRepository, EvaluacionVersion, PreguntaConOpciones } from '../puertos/evaluacion.ts';
+import type { EvaluacionRepository, EvaluacionVersion } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository } from '../puertos/cursos.ts';
 import { aPreguntaPublica } from '../dominio/evaluacion.ts';
 import { actividadesEnOrden } from '../dominio/programa.ts';
+import { sinClaves, aEditable, configDe, resumirCambios } from '../dominio/contenido.ts';
 
 /**
  * Gestor de contenido del panel: evaluaciones versionadas. Solo el rol `sst` cambia algo (`consulta` solo ve).
@@ -129,83 +123,6 @@ function aVideoAdmin(v: VideoRegistro, cursosConVideo: readonly { readonly id: s
     origen: v.origen,
     createdAt: v.createdAt,
     cursos: cursosConVideo.filter((c) => c.videoId === v.id).map((c) => c.id),
-  };
-}
-
-/** Pregunta del repositorio → forma del editor (con la clave). */
-/** Pregunta sin su clave: ninguna opción marcada como correcta. */
-export function sinClaves(p: PreguntaEditable): PreguntaEditable {
-  return { ...p, opciones: p.opciones.map((o) => ({ ...o, esCorrecta: false })) };
-}
-
-export function aEditable(p: PreguntaConOpciones, i: number): PreguntaEditable {
-  const tipo = p.tipo ?? 'unica';
-  return {
-    id: p.id,
-    orden: i + 1,
-    tipo,
-    enunciado: p.enunciado,
-    ayuda: p.ayuda ?? null,
-    seleccionar: p.seleccionar ?? null,
-    grupos: p.grupos ? p.grupos.map((g) => ({ ...g })) : null,
-    califica: tipo === 'abierta' ? false : (p.califica ?? true),
-    puntos: p.puntos ?? 1,
-    opciones: p.opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.esCorrecta, grupo: o.grupo ?? null, fija: o.fija ?? false })),
-  };
-}
-
-function configDe(v: EvaluacionVersion): ConfigEvaluacion {
-  return {
-    preguntasPorIntento: v.preguntasPorIntento,
-    notaMinima: v.notaMinima,
-    modoNota: v.modoNota,
-    maxIntentos: v.maxIntentos,
-    ordenFijo: v.ordenFijo,
-  };
-}
-
-/** Huella de una pregunta para comparar versiones (las copias tienen ids nuevos). */
-function huella(p: PreguntaEditable): string {
-  const { id: _id, orden: _orden, opciones, ...resto } = p;
-  return JSON.stringify({ ...resto, opciones: opciones.map(({ id: _o, ...o }) => o) });
-}
-
-const ETIQUETAS_CONFIG: Readonly<Record<keyof ConfigEvaluacion, string>> = {
-  preguntasPorIntento: 'Preguntas por intento',
-  notaMinima: 'Nota mínima',
-  modoNota: 'Se aprueba por',
-  maxIntentos: 'Intentos',
-  ordenFijo: 'Orden',
-};
-
-function valorConfig(clave: keyof ConfigEvaluacion, config: ConfigEvaluacion): string {
-  if (clave === 'modoNota') return config.modoNota === 'aciertos' ? 'número de aciertos' : 'puntaje';
-  if (clave === 'ordenFijo') return config.ordenFijo ? 'fijo' : 'aleatorio';
-  return String(config[clave]);
-}
-
-/** Cambios del borrador frente a la publicada (por enunciado) y errores que impiden publicar. */
-export function resumirCambios(publicada: EvaluacionVersionAdmin | null, borrador: EvaluacionVersionAdmin): ResumenCambios {
-  const antes = new Map((publicada?.preguntas ?? []).map((p) => [p.enunciado, p]));
-  const despues = new Map(borrador.preguntas.map((p) => [p.enunciado, p]));
-  const configuracion = publicada
-    ? (Object.keys(ETIQUETAS_CONFIG) as (keyof ConfigEvaluacion)[]).flatMap((clave) =>
-        publicada.config[clave] === borrador.config[clave]
-          ? []
-          : [`${ETIQUETAS_CONFIG[clave]}: ${valorConfig(clave, publicada.config)} → ${valorConfig(clave, borrador.config)}`],
-      )
-    : [];
-  return {
-    version: borrador.version,
-    reemplaza: publicada?.version ?? null,
-    agregadas: borrador.preguntas.filter((p) => !antes.has(p.enunciado)).map((p) => p.enunciado),
-    quitadas: (publicada?.preguntas ?? []).filter((p) => !despues.has(p.enunciado)).map((p) => p.enunciado),
-    modificadas: borrador.preguntas.flatMap((p) => {
-      const previa = antes.get(p.enunciado);
-      return previa && huella(previa) !== huella(p) ? [p.enunciado] : [];
-    }),
-    configuracion,
-    errores: erroresVersion(borrador.config, borrador.preguntas),
   };
 }
 

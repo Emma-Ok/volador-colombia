@@ -12,7 +12,6 @@ import type {
   ArchivoContratista,
   RequisitoRegistro,
   AdminCuenta,
-  VideoRegistro,
   EmpresaContratista,
   EntradaAuditoria,
   FilaCumplimiento,
@@ -22,6 +21,7 @@ import type {
   TipoEventoOtp,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { VideoRegistro } from '../src/puertos/contenido.ts';
 import type { ProgramaEmpresa, RegistroActividad } from '../src/puertos/programa.ts';
 import type { IdentificacionGuardada, PeligroCatalogo } from '../src/puertos/peligros.ts';
 import type { Certificado, EmpresaCertificado, TrabajadorCertificado } from '../src/puertos/certificados.ts';
