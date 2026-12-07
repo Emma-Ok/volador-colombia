@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gruposCompletos, seleccionCompleta, textoAbiertoCompleto } from '@volador/shared/reglas';
 import { normalizarFechaCsv, normalizarNit, porcentajeCumplimiento, urlRetornoEnlace } from '../src/dominio/admin.ts';
 import { combinarSemaforos } from '../src/dominio/contratistas.ts';
 import { urlHlsStream } from '../src/dominio/cursos.ts';
@@ -38,5 +39,28 @@ describe('reglas puras del dominio', () => {
     expect(igualesHex('ab12', 'ab13')).toBe(false);
     expect(igualesHex('ab', 'ab12')).toBe(false);
     expect(escaparHtml(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
+  });
+});
+
+describe('reglas de respuesta compartidas (shared/reglas: navegador y servidor)', () => {
+  it('cuántas opciones exige cada tipo', () => {
+    expect(seleccionCompleta('unica', 1, null)).toBe(true);
+    expect(seleccionCompleta('unica', 2, null)).toBe(false);
+    expect(seleccionCompleta('multiple_exacta', 1, null)).toBe(true);
+    expect(seleccionCompleta('multiple_exacta', 0, null)).toBe(false);
+    expect(seleccionCompleta('multiple_n', 2, 2)).toBe(true);
+    expect(seleccionCompleta('multiple_n', 3, 2)).toBe(false);
+  });
+
+  it('grupos: cada uno con exactamente las que pide; abierta: texto sin contar espacios', () => {
+    const grupos = [
+      { id: 'a', seleccionar: 1 },
+      { id: 'b', seleccionar: 2 },
+    ];
+    expect(gruposCompletos(grupos, (id) => (id === 'a' ? 1 : 2))).toBe(true);
+    expect(gruposCompletos(grupos, (id) => (id === 'a' ? 1 : 1))).toBe(false);
+    expect(textoAbiertoCompleto('  hola ')).toBe(true);
+    expect(textoAbiertoCompleto('   ')).toBe(false);
+    expect(textoAbiertoCompleto(undefined)).toBe(false);
   });
 });

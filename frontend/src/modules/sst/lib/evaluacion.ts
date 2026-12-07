@@ -1,5 +1,5 @@
 import type { PreguntaPublica, RespuestaPayload } from '@volador/shared';
-import { MAX_RESPUESTA_ABIERTA } from '@volador/shared/reglas';
+import { MAX_RESPUESTA_ABIERTA, gruposCompletos, seleccionCompleta, textoAbiertoCompleto } from '@volador/shared/reglas';
 
 /**
  * Respuestas de la evaluación en el navegador, según el tipo de pregunta (funciones puras). Solo se guarda lo
@@ -51,15 +51,13 @@ export function respuestaCompleta(pregunta: PreguntaPublica, r: RespuestaUi | un
   const ids = r.opcionIds ?? [];
   switch (pregunta.tipo) {
     case 'unica':
-      return ids.length === 1;
     case 'multiple_exacta':
-      return ids.length >= 1;
     case 'multiple_n':
-      return ids.length === pregunta.seleccionar;
+      return seleccionCompleta(pregunta.tipo, ids.length, pregunta.seleccionar);
     case 'grupos':
-      return (pregunta.grupos ?? []).every((g) => (r.grupos?.[g.id]?.length ?? 0) === g.seleccionar);
+      return gruposCompletos(pregunta.grupos ?? [], (id) => r.grupos?.[id]?.length ?? 0);
     case 'abierta':
-      return (r.texto?.trim().length ?? 0) > 0;
+      return textoAbiertoCompleto(r.texto);
   }
 }
 

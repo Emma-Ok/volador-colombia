@@ -1,5 +1,13 @@
 import type { EnviarRespuestasPayload, PreguntaPublica, RespuestaPayload } from '@volador/shared';
-import { ESCALA_DESEMPENO, type Desempeno, type ModoNota, type TipoPregunta } from '@volador/shared/reglas';
+import {
+  ESCALA_DESEMPENO,
+  gruposCompletos,
+  seleccionCompleta,
+  textoAbiertoCompleto,
+  type Desempeno,
+  type ModoNota,
+  type TipoPregunta,
+} from '@volador/shared/reglas';
 import type { Intento, PreguntaConOpciones, RespuestaCalificada, RespuestaElegida } from '../puertos/evaluacion.ts';
 
 // ── Lógica pura (sin E/S): el servidor elige, baraja y califica ──────────────────────────────────────────────
@@ -110,28 +118,27 @@ function idsValidos(ids: readonly string[], pregunta: PreguntaConOpciones): bool
 export function validarRespuesta(pregunta: PreguntaConOpciones, r: RespuestaPayload): RespuestaElegida | null {
   const opcionIds = r.opcionIds ?? [];
   const base = { preguntaId: pregunta.id };
-  switch (tipoDe(pregunta)) {
+  const tipo = tipoDe(pregunta);
+  switch (tipo) {
     case 'unica':
-      if (r.grupos || r.texto !== undefined || opcionIds.length !== 1 || !idsValidos(opcionIds, pregunta)) return null;
-      return { ...base, opcionIds, grupos: null, texto: null };
     case 'multiple_exacta':
-      if (r.grupos || r.texto !== undefined || opcionIds.length < 1 || !idsValidos(opcionIds, pregunta)) return null;
+    case 'multiple_n': {
+      if (r.grupos || r.texto !== undefined || !seleccionCompleta(tipo, opcionIds.length, pregunta.seleccionar ?? null)) return null;
+      if (!idsValidos(opcionIds, pregunta)) return null;
       return { ...base, opcionIds, grupos: null, texto: null };
-    case 'multiple_n':
-      if (r.grupos || r.texto !== undefined || opcionIds.length !== pregunta.seleccionar || !idsValidos(opcionIds, pregunta)) {
-        return null;
-      }
-      return { ...base, opcionIds, grupos: null, texto: null };
+    }
     case 'grupos': {
       const grupos = pregunta.grupos ?? [];
       const enviados = r.grupos;
       if (!enviados || r.texto !== undefined || opcionIds.length > 0) return null;
       if (Object.keys(enviados).length !== grupos.length) return null;
+      // Un grupo ausente cuenta -1: nunca completa.
+      if (!gruposCompletos(grupos, (id) => enviados[id]?.length ?? -1)) return null;
       const porGrupo: Record<string, readonly string[]> = {};
       const todas: string[] = [];
       for (const g of grupos) {
         const ids = enviados[g.id];
-        if (!ids || ids.length !== g.seleccionar) return null;
+        if (!ids) return null;
         porGrupo[g.id] = ids;
         todas.push(...ids);
       }
@@ -141,7 +148,7 @@ export function validarRespuesta(pregunta: PreguntaConOpciones, r: RespuestaPayl
     }
     case 'abierta': {
       const texto = r.texto?.trim() ?? '';
-      if (r.grupos || opcionIds.length > 0 || texto.length === 0) return null;
+      if (r.grupos || opcionIds.length > 0 || !textoAbiertoCompleto(texto)) return null;
       return { ...base, opcionIds: [], grupos: null, texto };
     }
   }

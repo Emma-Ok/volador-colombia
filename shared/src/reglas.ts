@@ -250,6 +250,26 @@ export type PasoModulo = (typeof PASOS_MODULO)[number];
 export const TIPOS_PREGUNTA = ['unica', 'multiple_exacta', 'multiple_n', 'grupos', 'abierta'] as const;
 export type TipoPregunta = (typeof TIPOS_PREGUNTA)[number];
 
+/**
+ * ¿Ya eligió las opciones que exige la pregunta? Misma regla en el navegador (habilita "Siguiente") y en el
+ * servidor (valida la respuesta): única = 1, varias = al menos 1, elegir N = exactamente N.
+ */
+export function seleccionCompleta(tipo: 'unica' | 'multiple_exacta' | 'multiple_n', elegidas: number, seleccionar: number | null): boolean {
+  if (tipo === 'unica') return elegidas === 1;
+  if (tipo === 'multiple_exacta') return elegidas >= 1;
+  return elegidas === seleccionar;
+}
+
+/** Pregunta por grupos: cada grupo con exactamente las opciones que pide. */
+export function gruposCompletos(grupos: readonly { readonly id: string; readonly seleccionar: number }[], elegidas: (grupoId: string) => number): boolean {
+  return grupos.every((g) => elegidas(g.id) === g.seleccionar);
+}
+
+/** Pregunta abierta: cuenta si tiene texto (sin contar los espacios). */
+export function textoAbiertoCompleto(texto: string | null | undefined): boolean {
+  return (texto?.trim().length ?? 0) > 0;
+}
+
 // ── Versionado del contenido (0016) ─────────────────────────────────────────────────────────────────────────
 
 /** Estado de una versión de evaluación o de programa: una sola publicada (y un solo borrador) por pieza. */
