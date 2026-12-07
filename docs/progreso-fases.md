@@ -5,15 +5,15 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 
 ## Estado
 
-- **Fase actual:** 5 · Frontend
+- **Fase actual:** 6 · Cierre
 
 | Fase | Estado | Commits |
 |---|---|---|
 | 1 · Celular | hecha | `a47485a` (Alta 1–4), `5cc6ed6` (Media 5–9, migración 0022), `4f590a6` (Baja 10–16), `b239eaa` (encabezado en drawer) |
 | 2 · Seguridad del gestor | hecha | `f2a3f1a` (Media 1 + Baja 5, migraciones 0023/0024), `4cd3b8d` (Media 2 + Bajas 3, 4, 8) |
 | 3 · Políticas de código | hecha | `4efe79f` (ESLint + 57 excepciones con tope); skills y CLAUDE.md: locales (ver notas) |
-| 4 · Backend hexagonal | hecha | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido, `a97751e` formatos, `3c7f10c` contratistas, `6d1a91c` admin + correo; pruebas: ver log |
-| 5 · Frontend | pendiente | |
+| 4 · Backend hexagonal | hecha | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido, `a97751e` formatos, `3c7f10c` contratistas, `6d1a91c` admin + correo, `ad87d7a` pruebas |
+| 5 · Frontend | hecha | `547443c` CursoVideo, `568141f` regla de respuesta a shared, `395a3b7` EvaluacionWizard, `8b89815` DocumentoPanel, `3d13761` FormatoDigital, `0c79558` hoyBogota único, `c45e5a4` ProgramaShell, `5ebaeac` pasoActual a shared |
 | 6 · Cierre | pendiente | |
 
 ## Pendientes y notas
@@ -42,3 +42,12 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
   `repositories/`, `routes/`, `middleware/` y `db/` ya no existen. Pruebas 273 → 285 (arquitectura.test.ts verifica
   las dependencias entre capas; dominio.test.ts, reglas puras). Las rutas ya solo validaban y delegaban. Los topes de ESLint se recalculan con `ESLINT_SIN_EXCEPCIONES=1` (bajan o
   siguen al código movido).
+
+- Fase 5: los cinco componentes salieron de la lista de excepciones (lógica en hooks `services/use*.ts`,
+  reducers puros en `lib/*Reducer.ts`, subcomponentes en `programa/{documento,formato,shell}/` y
+  `capacitacion/evaluacion/`). Reglas duplicadas a `@volador/shared/reglas` con pruebas: respuesta completa
+  (`seleccionCompleta`, `gruposCompletos`, `textoAbiertoCompleto`) y `pasoActual`. Pruebas 285 → 289.
+  E2E `programa` contra dev: 5 pasan; fallan "Recorrido completo (escritorio)" (espera 12 actividades y el programa
+  de dev tiene 6) y la de celular (busca "Marcar como firmado"): ambas por los datos de dev, no por el refactor.
+  Humo temporal (no commiteado) contra dev en celular y escritorio, 4/4: pasos del formato digital, errores,
+  borrador restaurado, dock oculto a medias, drawer, sin scroll horizontal, atajo →, certificado bloqueado y módulo.
