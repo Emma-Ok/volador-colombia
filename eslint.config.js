@@ -54,5 +54,6 @@ export default [
       'politicas/max-lines-error': ['error', { max: POLITICAS.maxLineasError, ...sinVaciosNiComentarios }],
     },
   },
-  ...Object.entries(EXCEPCIONES).map(bloqueDeExcepcion),
+  // `ESLINT_SIN_EXCEPCIONES=1 pnpm exec eslint -f json .` mide los valores reales (para bajar los topes de la lista).
+  ...(process.env.ESLINT_SIN_EXCEPCIONES ? [] : Object.entries(EXCEPCIONES).map(bloqueDeExcepcion)),
 ];

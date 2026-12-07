@@ -2,9 +2,11 @@
 // valor al crear la lista (líneas sin vacías ni comentarios, complejidad, profundidad): puede bajar, no subir.
 // Al partir un archivo, baja su tope o quítalo de la lista. Objetivo: vaciarla (fase 6).
 export const EXCEPCIONES = {
+  'backend/src/adaptadores/supabase/acceso.ts': { 'max-lines-per-function': 111 },
+  'backend/src/adaptadores/supabase/index.ts': { 'max-lines': 2190, 'max-lines-per-function': 206, 'complexity': 16, 'no-nested-ternary': 'off' },
+  'backend/src/aplicacion/index.ts': { 'max-lines-per-function': 134 },
   'backend/src/lib/csv.ts': { 'complexity': 17, 'no-nested-ternary': 'off' },
-  'backend/src/adaptadores/supabase/index.ts': { 'max-lines': 2464, 'max-lines-per-function': 206, 'complexity': 16, 'no-nested-ternary': 'off' },
-  'backend/src/puertos/index.ts': { 'max-lines': 713 },
+  'backend/src/puertos/index.ts': { 'max-lines': 665 },
   'backend/src/services/adminAuthService.ts': { 'max-lines-per-function': 82 },
   'backend/src/services/adminContratistasService.ts': { 'max-lines': 585, 'max-lines-per-function': 394, 'complexity': 17 },
   'backend/src/services/adminService.ts': { 'max-lines': 895, 'max-lines-per-function': 397, 'complexity': 40, 'no-nested-ternary': 'off' },
@@ -15,8 +17,7 @@ export const EXCEPCIONES = {
   'backend/src/services/contratistasService.ts': { 'max-lines-per-function': 121, 'complexity': 18, 'no-nested-ternary': 'off' },
   'backend/src/services/evaluacionService.ts': { 'max-lines-per-function': 134, 'complexity': 33 },
   'backend/src/services/formatoPdf.ts': { 'max-depth': 5 },
-  'backend/src/services/formatosService.ts': { 'max-lines': 443, 'max-lines-per-function': 133, 'complexity': 32, 'no-nested-ternary': 'off' },
-  'backend/src/aplicacion/index.ts': { 'max-lines-per-function': 134 },
+  'backend/src/services/formatosService.ts': { 'max-lines': 442, 'max-lines-per-function': 133, 'complexity': 32, 'no-nested-ternary': 'off' },
   'backend/src/services/matrizSociodemografica.ts': { 'no-nested-ternary': 'off' },
   'backend/src/services/programaService.ts': { 'max-lines-per-function': 145 },
   'frontend/src/core/ui/atoms/StatusDot.tsx': { 'complexity': 17, 'no-nested-ternary': 'off' },

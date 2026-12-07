@@ -6,9 +6,8 @@ import type {
   CertificadosRepository,
   DatosCertificado,
   EmpresaCertificado,
-  EmpresasRepository,
-  TrabajadoresRepository,
 } from '../puertos/index.ts';
+import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { generarPdfCertificado } from './certificadoPdf.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────

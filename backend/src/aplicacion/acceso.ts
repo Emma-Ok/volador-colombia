@@ -7,8 +7,8 @@ import type {
   MotivoFalloLogin,
   SesionesRepository,
   TrabajadoresRepository,
-} from '../puertos/index.ts';
-import { enmascararCedula } from './certificadoService.ts';
+} from '../puertos/acceso.ts';
+import { enmascararCedula } from '../services/certificadoService.ts';
 
 export interface AuthServiceDeps {
   readonly empresas: EmpresasRepository;

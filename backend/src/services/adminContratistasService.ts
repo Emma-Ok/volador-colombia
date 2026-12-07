@@ -40,8 +40,8 @@ import type {
   ProgramasRepository,
   RequisitoRegistro,
   AuditoriaRepository,
-  TrabajadoresRepository,
 } from '../puertos/index.ts';
+import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import { igualesHex } from './adminService.ts';
 import { diasEntre, fechaBogota, type CertificadoService, type PdfCertificado } from './certificadoService.ts';
 import { aRequisitoEstado, reglaPorDefecto } from './contratistasService.ts';

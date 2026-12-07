@@ -22,13 +22,12 @@ import { hmacSha256Hex } from '../lib/crypto.ts';
 import { errores } from '../lib/errors.ts';
 import type {
   EmpresasContratistasRepository,
-  EmpresasRepository,
   FormatoDefinicion,
   FormatosRepository,
   PerfilLaboral,
   RespuestaFormato,
-  TrabajadoresRepository,
 } from '../puertos/index.ts';
+import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { fechaBogota } from './certificadoService.ts';
 import { enmascararIp, generarPdfFormato } from './formatoPdf.ts';
 import type { ProgramaService } from './programaService.ts';

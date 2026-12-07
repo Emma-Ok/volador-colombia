@@ -22,7 +22,6 @@ import type {
   VideoRegistro,
   EmpresaContratista,
   EntradaAuditoria,
-  FalloLogin,
   FilaCumplimiento,
   FormatoDefinicion,
   IdentificacionGuardada,
@@ -37,6 +36,7 @@ import type {
   TrabajadorCertificado,
   PerfilLaboral,
 } from '../src/puertos/index.ts';
+import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/index.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/services/adminService.ts';
