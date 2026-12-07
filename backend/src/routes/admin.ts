@@ -1,5 +1,9 @@
 import {
   ConfirmarEnlacePayloadSchema,
+  EnviarCertificadoPayloadSchema,
+  FiltrosContratistasSchema,
+  GenerarCertificadoPayloadSchema,
+  RechazoPayloadSchema,
   FiltrosTrabajadoresSchema,
   ImportarPayloadSchema,
   RevocarPayloadSchema,
@@ -23,6 +27,12 @@ const IdSchema = z.uuid();
 function trabajadorId(raw: string): string {
   const id = IdSchema.safeParse(raw);
   if (!id.success) throw errores.trabajadorNoEncontrado();
+  return id.data;
+}
+
+function contratistaId(raw: string): string {
+  const id = IdSchema.safeParse(raw);
+  if (!id.success) throw errores.contratistaNoEncontrado();
   return id.data;
 }
 
@@ -163,6 +173,79 @@ export const adminRoutes = new Hono<AppEnv>()
     c.header('Cache-Control', 'private, no-store');
     c.header('Referrer-Policy', 'no-referrer');
     return responderPdf(c, pdf, c.req.query('vista') === '1');
+  })
+
+  // ── Contratistas (0014) ──
+  .get('/contratistas', requireAdmin, async (c) => {
+    const filtros = FiltrosContratistasSchema.safeParse(c.req.query());
+    if (!filtros.success) throw new AppError(400, 'datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
+    return c.json(await c.var.services.adminContratistas.listar(c.var.admin, filtros.data));
+  })
+
+  /** Antes de `/contratistas/:id` (si no, `archivo` se tomaría como id). */
+  .get('/contratistas/archivo', requireAdmin, async (c) => {
+    const token = c.req.query('t') ?? '';
+    if (token.length > 300) throw errores.enlaceVencido();
+    const archivo = await c.var.services.adminContratistas.archivo(c.var.admin, token);
+    const nombre = archivo.nombreArchivo.replace(/[^\w.-]+/g, '_');
+    return c.body(new Uint8Array(archivo.contenido), 200, {
+      'Content-Type': archivo.tipo,
+      'Content-Disposition': `${c.req.query('descargar') === '1' ? 'attachment' : 'inline'}; filename="${nombre}"`,
+      'Content-Length': String(archivo.contenido.byteLength),
+      'Cache-Control': 'private, no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    });
+  })
+
+  .post('/contratistas/archivos/:archivoId/enlace', requireAdmin, async (c) => {
+    const id = IdSchema.safeParse(c.req.param('archivoId'));
+    if (!id.success) throw errores.archivoNoEncontrado();
+    await leerJson(c, SinDatosPayloadSchema);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.adminContratistas.enlaceArchivo(c.var.admin, id.data));
+  })
+
+  .get('/contratistas/:id', requireAdmin, async (c) =>
+    c.json(await c.var.services.adminContratistas.detalle(c.var.admin, contratistaId(c.req.param('id')))),
+  )
+
+  .post('/contratistas/:id/requisitos/:requisito/:accion', requireAdmin, async (c) => {
+    const id = contratistaId(c.req.param('id'));
+    const requisito = c.req.param('requisito');
+    const servicio = c.var.services.adminContratistas;
+    switch (c.req.param('accion')) {
+      case 'aprobar':
+        await leerJson(c, SinDatosPayloadSchema);
+        return c.json(await servicio.aprobar(c.var.admin, id, requisito));
+      case 'aceptar-novedad':
+        await leerJson(c, SinDatosPayloadSchema);
+        return c.json(await servicio.aceptarNovedad(c.var.admin, id, requisito));
+      case 'rechazar': {
+        const { motivo } = await leerJson(c, RechazoPayloadSchema);
+        return c.json(await servicio.rechazar(c.var.admin, id, requisito, motivo));
+      }
+      default:
+        throw errores.requisitoNoEncontrado();
+    }
+  })
+
+  .post('/contratistas/:id/certificado', requireAdmin, async (c) => {
+    const id = contratistaId(c.req.param('id'));
+    const { vigenciaMeses } = await leerJson(c, GenerarCertificadoPayloadSchema);
+    return c.json(await c.var.services.adminContratistas.generarCertificado(c.var.admin, id, vigenciaMeses));
+  })
+
+  .post('/contratistas/:id/certificado/enviar', requireAdmin, async (c) => {
+    const id = contratistaId(c.req.param('id'));
+    const { correos } = await leerJson(c, EnviarCertificadoPayloadSchema);
+    return c.json(await c.var.services.adminContratistas.enviarCertificado(c.var.admin, id, correos));
+  })
+
+  .get('/exportar/contratistas.csv', requireAdmin, async (c) => {
+    const { contenido, nombreArchivo } = await c.var.services.adminContratistas.exportarCsv(c.var.admin);
+    return responderDescarga(c, contenido, CSV, nombreArchivo);
   })
 
   .get('/qr-acceso.svg', requireAdmin, (c) => {

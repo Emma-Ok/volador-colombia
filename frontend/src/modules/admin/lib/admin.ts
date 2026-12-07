@@ -4,13 +4,48 @@ import type {
   ImportacionResultado,
   TrabajadorBasico,
   EnlaceFormato,
+  ContratistaDetalle,
+  EnvioCertificado,
 } from '@volador/shared';
-import { ESTADOS_TRABAJADOR, TIPOS_TRABAJADOR, type EstadoTrabajador, type TipoTrabajador } from '@volador/shared/reglas';
+import {
+  ESTADOS_CONTRATISTA,
+  ESTADOS_TRABAJADOR,
+  TIPOS_TRABAJADOR,
+  type EstadoTrabajador,
+  type FiltrosContratistasQuery,
+  type TipoTrabajador,
+} from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
 
 const { routes } = adminContent;
 
 // ── Rutas ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function contratistaHref(id: string): string {
+  return `${routes.contratistas}/${encodeURIComponent(id)}`;
+}
+
+/** Filtros de `/admin/contratistas` desde la URL (valores inválidos se ignoran). */
+export function filtrosContratistasDesdeUrl(url: URL): FiltrosContratistasQuery {
+  const estado = url.searchParams.get('estado');
+  const empresa = url.searchParams.get('empresa') ?? '';
+  const q = (url.searchParams.get('q') ?? '').trim().slice(0, 80);
+  return {
+    empresa: /^[0-9a-f-]{36}$/i.test(empresa) ? empresa : undefined,
+    estado: isOneOf(estado, ESTADOS_CONTRATISTA) ? estado : undefined,
+    novedades: url.searchParams.get('novedades') === '1' ? '1' : undefined,
+    q: q || undefined,
+  };
+}
+
+/** Respuesta de las acciones del detalle (revisión y certificado): basta comprobar la forma básica. */
+export function isContratistaDetalle(value: unknown): value is ContratistaDetalle {
+  return isRecord(value) && typeof value['id'] === 'string' && Array.isArray(value['requisitos']) && Array.isArray(value['faltantes']);
+}
+
+export function isEnvioCertificado(value: unknown): value is EnvioCertificado {
+  return isRecord(value) && typeof value['enviados'] === 'number';
+}
 
 export function trabajadorHref(id: string): string {
   return `${routes.trabajadorBase}/${encodeURIComponent(id)}`;

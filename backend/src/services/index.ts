@@ -1,6 +1,8 @@
 import type { Repositories } from '../repositories/types.ts';
 import { createAdminAuthService, type AdminAuthService } from './adminAuthService.ts';
+import { createAdminContratistasService, type AdminContratistasService } from './adminContratistasService.ts';
 import { createAdminService, type AdminService } from './adminService.ts';
+import { correoDeshabilitado, type CorreoService } from './correoService.ts';
 import { createAuthService, type AuthService } from './authService.ts';
 import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
 import { createContratistasService, type ContratistasService } from './contratistasService.ts';
@@ -28,6 +30,9 @@ export interface Services {
   readonly formatos: FormatosService;
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
+  readonly adminContratistas: AdminContratistasService;
+  /** El panel muestra "Correo pendiente de configurar" si está deshabilitado. */
+  readonly correo: CorreoService;
 }
 
 export interface ServicesConfig {
@@ -44,6 +49,8 @@ export interface ServicesConfig {
   readonly videoContratistas?: VideoProveedor | undefined;
   /** Aviso al responsable SST cuando llega un formato (EMAIL_ENABLED; apagado por defecto). */
   readonly notificador?: NotificadorFormatos;
+  /** Envío del certificado de ingreso por correo (Resend). Sin configurar: deshabilitado. */
+  readonly correo?: CorreoService;
   readonly ahora?: () => Date;
   readonly aleatorio?: () => number;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
@@ -53,6 +60,7 @@ export interface ServicesConfig {
 export function createServices(repos: Repositories, config: ServicesConfig): Services {
   const ahora = config.ahora ?? (() => new Date());
   const aleatorio = config.aleatorio ?? aleatorioSeguro;
+  const correo = config.correo ?? correoDeshabilitado;
   const certificado = createCertificadoService({
     empresas: repos.empresas,
     trabajadores: repos.trabajadores,
@@ -146,5 +154,21 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       publicSiteUrl: config.publicSiteUrl,
       claveEnlaces: config.claveHmacLogin,
     }),
+    adminContratistas: createAdminContratistasService({
+      trabajadores: repos.trabajadores,
+      contratistas: repos.contratistas,
+      empresasContratistas: repos.empresasContratistas,
+      programas: repos.programas,
+      programa,
+      evaluacion: repos.evaluacion,
+      formatos: repos.formatos,
+      certificados: repos.certificados,
+      certificado,
+      auditoria: repos.auditoria,
+      correo,
+      ahora,
+      claveEnlaces: config.claveHmacLogin,
+    }),
+    correo,
   };
 }

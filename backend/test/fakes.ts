@@ -769,6 +769,7 @@ export function crearRepositoriosEnMemoria(
         }
         const certificado: Certificado = {
           ...nuevo,
+          venceEl: nuevo.venceEl ?? null,
           id: uuid(8000 + certificados.length),
           pdfPath: null,
           revocado: false,
@@ -1071,6 +1072,28 @@ export function crearRepositoriosEnMemoria(
       },
       async descargarArchivo(path) {
         return bucketContratistas.get(path) ?? null;
+      },
+      async listContratistasEmpresa(empresaId) {
+        return trabajadores
+          .filter((t) => t.empresaId === empresaId && t.tipo === 'Contratista')
+          .sort((a, b) => a.nombre.localeCompare(b.nombre))
+          .map((t) => {
+            const e = empresasContratistas.find((x) => x.id === empresaContratistaDe.get(t.id));
+            return {
+              id: t.id,
+              cedula: t.cedula,
+              nombre: t.nombre,
+              cargo: t.cargo,
+              empresaContratista: e ? { id: e.id, nombre: e.nombre, nit: e.nit } : null,
+            };
+          });
+      },
+      async listRequisitosEmpresa(empresaId) {
+        const ids = new Set(trabajadores.filter((t) => t.empresaId === empresaId).map((t) => t.id));
+        return requisitos.filter((r) => ids.has(r.trabajadorId));
+      },
+      async listCertificadosPrograma(programaId) {
+        return certificados.filter((c) => c.programaId === programaId);
       },
     },
     programas: {

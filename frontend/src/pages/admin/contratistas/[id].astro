@@ -1,0 +1,89 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { cn } from '@core/lib/cn';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
+import { loadContratista } from '@modules/admin/services/adminServer';
+import AdminShell from '@modules/admin/components/AdminShell.astro';
+import AdminNotice from '@modules/admin/components/AdminNotice.astro';
+import { ContratistaRevision } from '@modules/admin/components/ContratistaRevision';
+import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+
+/** Detalle del contratista: inducción, formatos firmados, documentos y vacunas (revisión) y certificado de ingreso. */
+export const prerender = false;
+
+const admin = Astro.locals.admin;
+const id = Astro.params['id'] ?? '';
+const detalle = admin ? await loadContratista(Astro.request, id) : ({ kind: 'unavailable' } as const);
+if (detalle.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
+if (detalle.kind === 'not-found') Astro.response.status = 404;
+else if (detalle.kind !== 'ok') Astro.response.status = 503;
+
+const { meta, contratistas, detalle: detalleTexts, errores, routes } = adminContent;
+const texts = contratistas.detalle;
+const d = detalle.kind === 'ok' ? detalle.data : undefined;
+const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'success', certificado: 'success', vencido: 'danger' } as const;
+---
+
+<BaseLayout title={d ? `${d.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
+  {admin && <AdminShell admin={admin} active="contratistas" />}
+  {
+    d && admin ? (
+      <Container class="flex max-w-4xl flex-col gap-5 py-6 sm:py-8">
+        <div>
+          <Button href={routes.contratistas} variant="ghost" size="sm" icon="arrow-left">{texts.back}</Button>
+        </div>
+        <header class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <h1 class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{d.nombre}</h1>
+            <Badge variant={estadoVariant[d.estado]}>{contratistas.estados[d.estado]}</Badge>
+          </div>
+          <p class="text-sm text-ink-secondary">
+            <span class="font-mono tabular-nums">{d.cedula}</span>
+            {d.cargo && <span> · {d.cargo}</span>}
+            <span> · {d.empresaContratista ? `${d.empresaContratista.nombre} (NIT ${d.empresaContratista.nit})` : texts.sinEmpresa}</span>
+          </p>
+        </header>
+
+        <section aria-labelledby="induccion-titulo" class={cn(cardSurface, 'flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5')}>
+          <div>
+            <h2 id="induccion-titulo" class="text-sm font-semibold text-ink">{texts.evaluacionTitle}</h2>
+            <p class={cn('mt-1 text-sm', d.evaluacion.aprobado ? 'text-success' : 'text-ink-secondary')}>
+              {
+                d.evaluacion.aprobado && d.evaluacion.puntaje !== null && d.evaluacion.total !== null
+                  ? formatTemplate(texts.evaluacionAprobada, { puntaje: d.evaluacion.puntaje, total: d.evaluacion.total })
+                  : texts.evaluacionPendiente
+              }
+            </p>
+          </div>
+          <span class="font-mono text-xs text-ink-subtle">{formatTemplate(texts.intentos, { n: d.evaluacion.intentos })}</span>
+        </section>
+
+        {
+          d.formatos.length > 0 && (
+            <TrabajadorFormatos
+              client:load
+              trabajadorId={d.id}
+              formatos={d.formatos.map((f) => ({ ...f, hash: null }))}
+              rol={admin.rol}
+              texts={detalleTexts.formatos}
+              networkError={texts.networkError}
+            />
+          )
+        }
+
+        <ContratistaRevision client:load detalle={d} texts={texts} />
+      </Container>
+    ) : (
+      <AdminNotice
+        title={detalle.kind === 'not-found' ? errores.notFoundTitle : errores.unavailableTitle}
+        message={detalle.kind === 'not-found' ? errores.notFoundMessage : errores.unavailableMessage}
+        back
+      />
+    )
+  }
+</BaseLayout>

@@ -216,6 +216,8 @@ export const capacitacionContent = {
     revokedTitle: 'Certificado revocado',
     revokedMessage: 'Este certificado existió, pero fue revocado y ya no es válido.',
     revokedOn: 'Revocado el {fecha}.',
+    expiredTitle: 'Certificado vencido',
+    expiredMessage: 'Este certificado de ingreso fue emitido por la empresa, pero su vigencia terminó.',
     notFoundTitle: 'Certificado no encontrado',
     notFoundMessage: 'No existe un certificado con este código. Revisa que esté escrito completo, por ejemplo VC-2026-ABCD2345.',
     unavailableTitle: 'No pudimos verificar el certificado',
@@ -227,6 +229,8 @@ export const capacitacionContent = {
       empresa: 'Empresa',
       fecha: 'Fecha de emisión',
       codigo: 'Código',
+      venceEl: 'Vigente hasta',
+      empresaContratista: 'Empresa contratista',
     },
   },
   notFound: {

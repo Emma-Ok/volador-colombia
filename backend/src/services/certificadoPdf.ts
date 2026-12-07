@@ -50,6 +50,9 @@ export const TEXTO_CERTIFICA =
 export const TEXTO_CERTIFICA_CON_PELIGROS =
   'completó satisfactoriamente la inducción, aprobó la evaluación de seguridad y salud en el trabajo y participó en la identificación de peligros para la gestión del riesgo, conforme a los procedimientos internos y la reglamentación normativa vigente en materia de seguridad y salud en el trabajo.';
 
+export const TEXTO_CERTIFICA_INGRESO =
+  'cumplió los requisitos de ingreso de seguridad y salud en el trabajo para contratistas: inducción de seguridad con evaluación aprobada, formatos diligenciados y documentos soporte revisados por el responsable SST.';
+
 /** `aaaa-mm-dd` → `dd/mm/aaaa`. */
 export function fechaDDMMAAAA(isoDate: string): string {
   const [anio, mes, dia] = isoDate.split('-');
@@ -231,12 +234,18 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
     color: COLOR.brand,
   });
   centrado(page, `Identificación: ${formatearCedula(datos.cedula)}`, CENTRO, 311, { font: regular, size: 11, color: COLOR.zinc700 });
-  const cargoTipo = [datos.cargo && `Cargo: ${datos.cargo}`, datos.tipo && `Tipo: ${datos.tipo}`].filter(Boolean).join('  ·  ');
-  if (cargoTipo) centrado(page, cargoTipo, CENTRO, 295, { font: regular, size: 11, color: COLOR.zinc700 });
+  const ingreso = datos.clase === 'ingreso_contratista';
+  const contratista = datos.empresa_contratista
+    ? `Empresa contratista: ${datos.empresa_contratista}${datos.nit_contratista ? ` (NIT ${datos.nit_contratista})` : ''}`
+    : null;
+  const cargoTipo = [datos.cargo && `Cargo: ${datos.cargo}`, ingreso ? contratista : datos.tipo && `Tipo: ${datos.tipo}`]
+    .filter(Boolean)
+    .join('  ·  ');
+  if (cargoTipo) centrado(page, cargoTipo, CENTRO, 295, ajustar(cargoTipo, 680, { font: regular, size: 11, color: COLOR.zinc700 }, 8));
 
   // ── Texto de la certificación ────────────────────────────────────────────────────────────────────────────
   const parrafo: Estilo = { font: regular, size: 11, color: COLOR.zinc600 };
-  const textoCertifica = datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
+  const textoCertifica = ingreso ? TEXTO_CERTIFICA_INGRESO : datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
   lineas(textoCertifica, 600, parrafo).forEach((linea, i) => centrado(page, linea, CENTRO, 266 - i * 15.5, parrafo));
 
   // ── Firmas ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -259,7 +268,10 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
   const curso = lineas(`Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
   page.drawText(curso, { x: 48, y: 87, font: regular, size: 8.5, color: COLOR.zinc600 });
   page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}`), { x: 48, y: 73, font: regular, size: 8.5, color: COLOR.zinc600 });
-  page.drawText(`Fecha: ${fechaDDMMAAAA(datos.fecha)}`, { x: 48, y: 59, font: regular, size: 8.5, color: COLOR.zinc600 });
+  const fechas = datos.vence_el
+    ? `Fecha: ${fechaDDMMAAAA(datos.fecha)}  ·  Vigente hasta: ${fechaDDMMAAAA(datos.vence_el)}`
+    : `Fecha: ${fechaDDMMAAAA(datos.fecha)}`;
+  page.drawText(fechas, { x: 48, y: 59, font: regular, size: 8.5, color: COLOR.zinc600 });
   page.drawText(texto(negrita, `Código: ${codigo}`), { x: 48, y: 42, font: negrita, size: 9.5, color: COLOR.zinc900 });
 
   const ladoQr = 62;

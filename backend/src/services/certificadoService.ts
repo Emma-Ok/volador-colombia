@@ -38,6 +38,23 @@ export function enmascararCedula(cedula: string): string {
   return `****${cedula.slice(-4)}`;
 }
 
+/**
+ * Último día de vigencia: la misma fecha `meses` después, menos un día (2026-12-06 + 12 → 2027-12-05). Si el mes
+ * de destino es más corto, se toma su último día (2026-01-31 + 1 → 2026-02-27).
+ */
+export function venceTras(fechaIso: string, meses: number): string {
+  const [anio, mes, dia] = fechaIso.split('-').map(Number) as [number, number, number];
+  const ultimoDelMes = new Date(Date.UTC(anio, mes - 1 + meses + 1, 0)).getUTCDate();
+  const destino = new Date(Date.UTC(anio, mes - 1 + meses, Math.min(dia, ultimoDelMes)));
+  destino.setUTCDate(destino.getUTCDate() - 1);
+  return destino.toISOString().slice(0, 10);
+}
+
+/** Días de `desde` a `hasta` (ambos `aaaa-mm-dd`); negativo si `hasta` ya pasó. */
+export function diasEntre(desde: string, hasta: string): number {
+  return Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000);
+}
+
 export function rutaPdf(empresaId: string, codigo: string): string {
   return `${empresaId}/${codigo}.pdf`;
 }
@@ -70,6 +87,11 @@ export interface EmisionCertificado {
   readonly intento: { readonly id: string; readonly puntaje: number; readonly total: number };
   /** El programa incluye la identificación de peligros (cambia el texto del certificado). */
   readonly requierePeligros: boolean;
+  /** Certificado de ingreso de contratistas (lo genera el responsable SST): vigencia y empresa contratista. */
+  readonly ingreso?: {
+    readonly vigenciaMeses: number;
+    readonly empresaContratista: { readonly nombre: string; readonly nit: string } | null;
+  };
 }
 
 /** Nombre que lleva el certificado: "Inducción SG-SST · Proyecto Cobrasco". */
@@ -155,7 +177,7 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
   }
 
   return {
-    async emitir({ trabajadorId, programa, cursoId, intento, requierePeligros }) {
+    async emitir({ trabajadorId, programa, cursoId, intento, requierePeligros, ingreso }) {
       const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
       if (existente) return existente;
 
@@ -164,7 +186,9 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
       if (!trabajador || !empresa) throw errores.baseDeDatos();
 
       const momento = ahora();
-      const datos: DatosCertificado = {
+      const fecha = fechaBogota(momento);
+      const venceEl = ingreso ? venceTras(fecha, ingreso.vigenciaMeses) : null;
+      const base: DatosCertificado = {
         empresa: empresa.nombre,
         nit: empresa.nit,
         nombre: trabajador.nombre,
@@ -174,11 +198,20 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
         curso: tituloPrograma(programa),
         puntaje: intento.puntaje,
         total: intento.total,
-        fecha: fechaBogota(momento),
+        fecha,
         responsable_sst: empresa.responsableSst,
         representante_legal: empresa.representanteLegal,
         requiere_peligros: requierePeligros,
       };
+      const datos: DatosCertificado = ingreso
+        ? {
+            ...base,
+            clase: 'ingreso_contratista',
+            empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
+            nit_contratista: ingreso.empresaContratista?.nit ?? null,
+            vence_el: venceEl,
+          }
+        : base;
 
       for (let i = 0; i < MAX_REINTENTOS_CODIGO; i++) {
         const resultado = await certificados.crear({
@@ -188,6 +221,7 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
           programaId: programa.id,
           intentoId: intento.id,
           emitidoAt: momento.toISOString(),
+          venceEl,
           datos,
         });
         if (resultado.kind === 'codigo_repetido') continue;
@@ -219,16 +253,19 @@ export function createCertificadoService(deps: CertificadoServiceDeps): Certific
     },
 
     async verificar(codigo) {
-      const { datos, revocado, revocadoAt } = await buscarPorCodigo(codigo);
+      const { datos, revocado, revocadoAt, venceEl } = await buscarPorCodigo(codigo);
+      const vencido = venceEl !== null && venceEl < fechaBogota(ahora());
       return {
         codigo,
-        valido: !revocado,
+        valido: !revocado && !vencido,
         nombre: datos.nombre,
         cedulaEnmascarada: enmascararCedula(datos.cedula),
         curso: datos.curso,
         empresa: datos.empresa,
         fecha: datos.fecha,
         revocadoFecha: revocado && revocadoAt ? fechaBogota(new Date(revocadoAt)) : null,
+        venceEl,
+        empresaContratista: datos.empresa_contratista ?? null,
       };
     },
 

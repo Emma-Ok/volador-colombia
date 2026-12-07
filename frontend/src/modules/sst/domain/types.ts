@@ -753,6 +753,9 @@ export interface CapacitacionVerificacionTexts {
   readonly revokedMessage: string;
   /** "Revocado el {fecha}." */
   readonly revokedOn: string;
+  /** Certificado de ingreso de contratistas cuya vigencia terminó. */
+  readonly expiredTitle: string;
+  readonly expiredMessage: string;
   readonly notFoundTitle: string;
   readonly notFoundMessage: string;
   readonly unavailableTitle: string;
@@ -764,5 +767,7 @@ export interface CapacitacionVerificacionTexts {
     readonly empresa: string;
     readonly fecha: string;
     readonly codigo: string;
+    readonly venceEl: string;
+    readonly empresaContratista: string;
   };
 }

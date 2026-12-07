@@ -507,5 +507,68 @@ begin
 end;
 $$;
 
+-- ── Estado de los contratistas de prueba (0014) ─────────────────────────────────────────────────────────────
+-- El primero (Perforador) queda LISTO PARA CERTIFICAR: inducción aprobada y documentos aprobados (la seguridad
+-- social vence en 10 días: aparece en las alertas). El segundo (Ayudante de sondeo) tiene NOVEDADES: dos "No poseo
+-- este documento" y la seguridad social rechazada. Sin archivos en Storage (un seed SQL no puede subirlos): los
+-- soportes se suben desde la app. Idempotente: vuelve a dejar ese estado.
+do $$
+declare
+  v_empresa  uuid;
+  v_curso    uuid;
+  v_listo    uuid;
+  v_novedad  uuid;
+  v_ids      uuid[];
+begin
+  select id into v_empresa from public.empresas where codigo_acceso = 'VOLADOR';
+  select a.curso_id into v_curso
+  from public.programas p
+  join public.secciones s on s.programa_id = p.id
+  join public.actividades a on a.seccion_id = s.id
+  where p.empresa_id = v_empresa and p.audiencia = 'contratista' and p.activo and a.tipo = 'modulo'
+  limit 1;
+  select id into v_listo from public.trabajadores
+  where empresa_id = v_empresa and tipo = 'Contratista' and cargo = 'Perforador' and fecha_expedicion = '2011-04-18';
+  select id into v_novedad from public.trabajadores
+  where empresa_id = v_empresa and tipo = 'Contratista' and cargo = 'Ayudante de sondeo' and fecha_expedicion = '2013-09-02';
+  if v_curso is null or v_listo is null or v_novedad is null then
+    return;
+  end if;
+  select array_agg(id order by orden) into v_ids from public.preguntas where curso_id = v_curso and activa;
+
+  -- Inducción del primero: video completo y evaluación aprobada (86/100).
+  insert into public.progreso_video (trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at)
+  select v_listo, c.id, c.duracion_seg, c.duracion_seg, 100, now() from public.cursos c where c.id = v_curso
+  on conflict (trabajador_id, curso_id) do update
+    set segundos_vistos = excluded.segundos_vistos, max_posicion = excluded.max_posicion,
+        porcentaje = 100, completado_at = coalesce(public.progreso_video.completado_at, now());
+  if not exists (select 1 from public.intentos where trabajador_id = v_listo and curso_id = v_curso and aprobado) then
+    insert into public.intentos (trabajador_id, curso_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado)
+    values (v_listo, v_curso, v_ids, now() - interval '20 minutes', now() - interval '12 minutes', 86, 100, true);
+  end if;
+
+  insert into public.contratista_requisitos
+    (trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at,
+     rechazo_motivo, enviado_at, revisado_at)
+  values
+    (v_listo, 'cedula',                 'aprobado', null, null, null, null, null, now(), now()),
+    (v_listo, 'seguridad_social',       'aprobado', current_date + 10, null, null, null, null, now(), now()),
+    (v_listo, 'entrega_epp',            'aprobado', null, null, null, null, null, now(), now()),
+    (v_listo, 'induccion_empresa',      'aprobado', null, null, null, null, null, now(), now()),
+    (v_listo, 'vacuna_tetano',          'aprobado', null, null, null, null, null, now(), now()),
+    (v_listo, 'vacuna_hepatitis_b',     'aprobado', null, null, null, null, null, now(), now()),
+    (v_listo, 'vacuna_fiebre_amarilla', 'no_posee', null, 'No he viajado a zonas que la exijan.', now(), now(), null, null, now()),
+    (v_novedad, 'seguridad_social',     'rechazado', current_date + 5, null, null, null,
+       'El certificado no muestra la fecha de vigencia de la afiliación.', now(), now()),
+    (v_novedad, 'induccion_empresa',    'no_posee', null, 'Mi empresa no hizo una inducción propia.', now(), null, null, null, null),
+    (v_novedad, 'vacuna_hepatitis_b',   'no_posee', null, 'Perdí el carné de vacunación.', now(), null, null, null, null)
+  on conflict (trabajador_id, requisito) do update
+    set estado = excluded.estado, fecha_vigencia = excluded.fecha_vigencia, no_posee_motivo = excluded.no_posee_motivo,
+        novedad_at = excluded.novedad_at, novedad_aceptada_at = excluded.novedad_aceptada_at,
+        rechazo_motivo = excluded.rechazo_motivo, enviado_at = excluded.enviado_at, revisado_at = excluded.revisado_at,
+        updated_at = now();
+end;
+$$;
+
 -- ── Administrador de prueba ──────────────────────────────────────────────────────────────────────────────────
 -- No va aquí (el correo no se versiona): `pnpm admin:crear` lo toma de ADMIN_SEED_EMAIL en backend/.dev.vars.

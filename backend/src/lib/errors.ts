@@ -1,6 +1,6 @@
 import type { ApiError } from '@volador/shared';
 
-export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 429 | 500;
+export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 429 | 500 | 502;
 
 /** Error de negocio con estado HTTP y mensaje en español apto para mostrar al trabajador. */
 export class AppError extends Error {
@@ -105,5 +105,19 @@ export const errores = {
   cedulaDuplicada: () => new AppError(409, 'cedula_duplicada', 'Ya existe un trabajador con esa cédula en tu empresa.'),
   certificadoYaRevocado: () => new AppError(409, 'certificado_ya_revocado', 'Este certificado ya estaba revocado.'),
   sinCurso: () => new AppError(404, 'sin_curso', 'Tu empresa aún no tiene una inducción activa.'),
+  // ── Panel de contratistas (0014) ──
+  contratistaNoEncontrado: () => new AppError(404, 'contratista_no_encontrado', 'Este contratista no existe en tu empresa.'),
+  requisitoSinEnvio: () =>
+    new AppError(409, 'requisito_sin_envio', 'El contratista aún no ha enviado este documento ni registrado una novedad.'),
+  requisitoSinNovedad: () => new AppError(409, 'requisito_sin_novedad', 'Este requisito no tiene una novedad por aceptar.'),
+  certificadoIngresoNoDisponible: (faltan: number) =>
+    new AppError(
+      409,
+      'requisitos_incompletos',
+      `Aún no se puede generar el certificado: falta${faltan === 1 ? '' : 'n'} ${faltan} requisito${faltan === 1 ? '' : 's'}.`,
+    ),
+  sinCertificadoIngreso: () => new AppError(409, 'sin_certificado', 'Primero genera el certificado de ingreso.'),
+  correoNoConfigurado: () => new AppError(409, 'correo_no_configurado', 'Correo pendiente de configurar.'),
+  correoFallido: () => new AppError(502, 'correo_fallido', 'No se pudo enviar el correo. Intenta de nuevo en unos minutos.'),
   baseDeDatos: () => new AppError(500, 'error_interno', 'No pudimos procesar la solicitud. Intenta de nuevo.'),
 } as const;

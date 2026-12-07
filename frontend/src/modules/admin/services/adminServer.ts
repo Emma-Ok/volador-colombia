@@ -3,9 +3,12 @@ import {
   API_ADMIN,
   AdminSesionSchema,
   ConsolidadoPeligrosSchema,
+  ContratistaDetalleSchema,
+  ContratistasAdminSchema,
   ListaTrabajadoresSchema,
   ResumenAdminSchema,
   TrabajadorDetalleSchema,
+  type FiltrosContratistasQuery,
 } from '@volador/shared';
 import { getFromApi, postJsonToApi } from '@core/api/apiBinding';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
@@ -59,6 +62,11 @@ export const loadTrabajadores = (request: Request, filtros: FiltrosLista) =>
 export const loadTrabajador = (request: Request, id: string) => load(API_ADMIN.trabajador(id), request, TrabajadorDetalleSchema);
 
 export const loadConsolidadoPeligros = (request: Request) => load(API_ADMIN.peligros, request, ConsolidadoPeligrosSchema);
+
+export const loadContratistas = (request: Request, filtros: FiltrosContratistasQuery) =>
+  load(API_ADMIN.contratistas(filtros), request, ContratistasAdminSchema);
+
+export const loadContratista = (request: Request, id: string) => load(API_ADMIN.contratista(id), request, ContratistaDetalleSchema);
 
 export type ConfirmacionEnlace =
   | { readonly kind: 'ok'; readonly setCookie: string }

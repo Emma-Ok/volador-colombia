@@ -204,6 +204,12 @@ export interface DatosCertificado {
   readonly representante_legal: string | null;
   /** Cambia el texto del certificado ("y participó en la identificación de peligros…"). */
   readonly requiere_peligros: boolean;
+  /** Certificado de ingreso de contratistas (0014): cambia el título y el texto del PDF. */
+  readonly clase?: 'ingreso_contratista' | undefined;
+  readonly empresa_contratista?: string | null | undefined;
+  readonly nit_contratista?: string | null | undefined;
+  /** Último día de vigencia (`aaaa-mm-dd`). */
+  readonly vence_el?: string | null | undefined;
 }
 
 export interface Certificado {
@@ -215,6 +221,8 @@ export interface Certificado {
   readonly programaId: string | null;
   readonly intentoId: string;
   readonly emitidoAt: string;
+  /** Último día de vigencia (certificado de ingreso de contratistas); `null` = sin vencimiento. */
+  readonly venceEl: string | null;
   readonly pdfPath: string | null;
   readonly datos: DatosCertificado;
   readonly revocado: boolean;
@@ -229,6 +237,7 @@ export interface NuevoCertificado {
   readonly programaId: string;
   readonly intentoId: string;
   readonly emitidoAt: string;
+  readonly venceEl?: string | null;
   readonly datos: DatosCertificado;
 }
 
@@ -452,6 +461,21 @@ export interface ContratistasRepository {
   /** Bucket privado `contratistas` (sin sobrescribir: cada subida usa un path nuevo). */
   subirArchivo(path: string, contenido: Uint8Array, mime: TipoArchivoDocumento): Promise<void>;
   descargarArchivo(path: string): Promise<Uint8Array | null>;
+  // ── Panel admin (0014) ──
+  /** Contratistas de la empresa (tipo `Contratista`) con su empresa contratista, por nombre. */
+  listContratistasEmpresa(empresaId: string): Promise<readonly ContratistaBase[]>;
+  /** Requisitos de todos los contratistas de la empresa. */
+  listRequisitosEmpresa(empresaId: string): Promise<readonly RequisitoRegistro[]>;
+  /** Certificados emitidos de un programa. */
+  listCertificadosPrograma(programaId: string): Promise<readonly Certificado[]>;
+}
+
+export interface ContratistaBase {
+  readonly id: string;
+  readonly cedula: string;
+  readonly nombre: string;
+  readonly cargo: string | null;
+  readonly empresaContratista: { readonly id: string; readonly nombre: string; readonly nit: string } | null;
 }
 
 export interface EmpresasRepository {

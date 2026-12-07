@@ -5,7 +5,16 @@
  * En el navegador: `import type` de estos tipos y constantes de `@volador/shared/reglas` (sin cargar zod).
  */
 import { z } from 'zod';
-import { ESTADOS_REQUISITO, ESTADOS_VACUNA, REGLAS_DOCUMENTOS, REQUISITOS_CONTRATISTA } from './reglas.ts';
+import {
+  COLUMNAS_CONTRATISTA,
+  ESTADOS_CONTRATISTA,
+  ESTADOS_REQUISITO,
+  ESTADOS_VACUNA,
+  REGLAS_CONTRATISTAS,
+  REGLAS_DOCUMENTOS,
+  REQUISITOS_CONTRATISTA,
+  SEMAFOROS,
+} from './reglas.ts';
 
 const FechaSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -60,3 +69,122 @@ export const SubidaQuerySchema = z.object({
   vigencia: FechaSchema.optional(),
 });
 export type SubidaQuery = z.infer<typeof SubidaQuerySchema>;
+
+// ── Panel admin: pestaña Contratistas (0014) ────────────────────────────────────────────────────────────────
+
+export const FiltrosContratistasSchema = z.object({
+  empresa: z.uuid().optional(),
+  estado: z.enum(ESTADOS_CONTRATISTA).optional(),
+  novedades: z.literal('1').optional(),
+  q: z.string().trim().max(80).optional(),
+});
+export type FiltrosContratistas = z.infer<typeof FiltrosContratistasSchema>;
+
+export const EmpresaContratistaSchema = z.object({ id: z.uuid(), nombre: z.string(), nit: z.string() });
+export type EmpresaContratista = z.infer<typeof EmpresaContratistaSchema>;
+
+export const CertificadoIngresoSchema = z.object({
+  codigo: z.string(),
+  /** Emisión (`aaaa-mm-dd`, Bogotá). */
+  fecha: FechaSchema,
+  venceEl: FechaSchema.nullable(),
+  revocado: z.boolean(),
+  /** No revocado y sin vencer. */
+  vigente: z.boolean(),
+});
+export type CertificadoIngreso = z.infer<typeof CertificadoIngresoSchema>;
+
+export const ContratistaFilaSchema = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+  cedula: z.string(),
+  cargo: z.string().nullable(),
+  empresaContratista: EmpresaContratistaSchema.nullable(),
+  estado: z.enum(ESTADOS_CONTRATISTA),
+  semaforo: z.record(z.enum(COLUMNAS_CONTRATISTA), z.enum(SEMAFOROS)),
+  /** "No poseo este documento" sin aceptar todavía. */
+  novedades: z.number().int().nonnegative(),
+  formatos: z.object({ enviados: z.number().int(), total: z.number().int() }),
+  certificado: CertificadoIngresoSchema.nullable(),
+  seguridadSocialVence: FechaSchema.nullable(),
+});
+export type ContratistaFila = z.infer<typeof ContratistaFilaSchema>;
+
+export const AlertaVencimientoSchema = z.object({
+  trabajadorId: z.uuid(),
+  nombre: z.string(),
+  tipo: z.enum(['certificado', 'seguridad_social']),
+  venceEl: FechaSchema,
+  /** Días que faltan (negativo: ya venció). */
+  dias: z.number().int(),
+});
+export type AlertaVencimiento = z.infer<typeof AlertaVencimientoSchema>;
+
+export const ContratistasAdminSchema = z.object({
+  kpis: z.object({
+    total: z.number().int(),
+    certificados: z.number().int(),
+    listos: z.number().int(),
+    enRevision: z.number().int(),
+    conNovedades: z.number().int(),
+    porVencer: z.number().int(),
+  }),
+  empresas: z.array(EmpresaContratistaSchema),
+  alertas: z.array(AlertaVencimientoSchema),
+  filas: z.array(ContratistaFilaSchema),
+  /** Hay programa activo de contratistas en la empresa. */
+  conPrograma: z.boolean(),
+});
+export type ContratistasAdmin = z.infer<typeof ContratistasAdminSchema>;
+
+export const RequisitoAdminSchema = RequisitoEstadoSchema.extend({
+  novedadAt: z.string().nullable(),
+  revisadoAt: z.string().nullable(),
+  enviadoAt: z.string().nullable(),
+});
+export type RequisitoAdmin = z.infer<typeof RequisitoAdminSchema>;
+
+export const ContratistaDetalleSchema = z.object({
+  id: z.uuid(),
+  nombre: z.string(),
+  cedula: z.string(),
+  cargo: z.string().nullable(),
+  empresaContratista: EmpresaContratistaSchema.nullable(),
+  estado: z.enum(ESTADOS_CONTRATISTA),
+  evaluacion: z.object({
+    aprobado: z.boolean(),
+    puntaje: z.number().nullable(),
+    total: z.number().nullable(),
+    intentos: z.number().int(),
+  }),
+  formatos: z.array(
+    z.object({ formatoId: z.uuid(), codigo: z.string(), titulo: z.string(), sensible: z.boolean(), enviadoAt: z.string().nullable() }),
+  ),
+  requisitos: z.array(RequisitoAdminSchema),
+  certificado: CertificadoIngresoSchema.nullable(),
+  /** Qué falta para generar el certificado (vacío = se puede generar). */
+  faltantes: z.array(z.string()),
+  correoHabilitado: z.boolean(),
+});
+export type ContratistaDetalle = z.infer<typeof ContratistaDetalleSchema>;
+
+export const RechazoPayloadSchema = z.strictObject({
+  motivo: z.string().trim().min(3, 'Escribe el motivo del rechazo.').max(REGLAS_CONTRATISTAS.maxMotivoRechazo),
+});
+export type RechazoPayload = z.infer<typeof RechazoPayloadSchema>;
+
+export const GenerarCertificadoPayloadSchema = z.strictObject({
+  vigenciaMeses: z.number().int().min(1).max(REGLAS_CONTRATISTAS.vigenciaMesesMax).optional(),
+});
+export type GenerarCertificadoPayload = z.infer<typeof GenerarCertificadoPayloadSchema>;
+
+export const EnviarCertificadoPayloadSchema = z.strictObject({
+  correos: z
+    .array(z.string().trim().toLowerCase().pipe(z.email('Correo inválido.')))
+    .min(1, 'Escribe al menos un correo.')
+    .max(REGLAS_CONTRATISTAS.maxCorreos),
+});
+export type EnviarCertificadoPayload = z.infer<typeof EnviarCertificadoPayloadSchema>;
+
+export const EnvioCertificadoSchema = z.object({ enviados: z.number().int() });
+export type EnvioCertificado = z.infer<typeof EnvioCertificadoSchema>;

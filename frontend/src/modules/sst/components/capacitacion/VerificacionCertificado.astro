@@ -19,17 +19,23 @@ const certificado = result.kind === 'ok' ? result.data : undefined;
 
 type Tone = 'valid' | 'revoked' | 'missing';
 const tone: Tone = certificado ? (certificado.valido ? 'valid' : 'revoked') : 'missing';
+// No válido sin revocación = certificado de ingreso vencido.
+const vencido = certificado !== undefined && !certificado.valido && certificado.revocadoFecha === null && certificado.venceEl !== null;
 const title = certificado
   ? certificado.valido
     ? texts.validTitle
-    : texts.revokedTitle
+    : vencido
+      ? texts.expiredTitle
+      : texts.revokedTitle
   : result.kind === 'not-found'
     ? texts.notFoundTitle
     : texts.unavailableTitle;
 const message = certificado
   ? certificado.valido
     ? texts.validMessage
-    : certificado.revocadoFecha
+    : vencido
+      ? texts.expiredMessage
+      : certificado.revocadoFecha
       ? `${texts.revokedMessage} ${formatTemplate(texts.revokedOn, { fecha: formatFecha(certificado.revocadoFecha) })}`
       : texts.revokedMessage
   : result.kind === 'not-found'
@@ -49,7 +55,9 @@ const campos = certificado
       { label: texts.fields.cedula, value: certificado.cedulaEnmascarada, mono: true },
       { label: texts.fields.curso, value: certificado.curso },
       { label: texts.fields.empresa, value: certificado.empresa },
+      ...(certificado.empresaContratista ? [{ label: texts.fields.empresaContratista, value: certificado.empresaContratista }] : []),
       { label: texts.fields.fecha, value: formatFecha(certificado.fecha), mono: true },
+      ...(certificado.venceEl ? [{ label: texts.fields.venceEl, value: formatFecha(certificado.venceEl), mono: true }] : []),
       { label: texts.fields.codigo, value: certificado.codigo, mono: true },
     ]
   : [];

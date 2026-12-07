@@ -2,6 +2,7 @@ import { createApp } from './app.ts';
 import { crearClienteAuth, getSupabase } from './db/supabase.ts';
 import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './repositories/supabaseRepositories.ts';
+import { crearCorreoResend } from './services/correoService.ts';
 import { crearNotificadorCorreo } from './services/formatosService.ts';
 import type { Env } from './env.ts';
 import type { VideoProveedor } from './services/cursosService.ts';
@@ -24,6 +25,7 @@ const app = createApp((env) =>
     cargarImagen: cargarImagenRemota,
     notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
     videoContratistas: videoContratistas(env),
+    correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
   }),
 );
 

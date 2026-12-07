@@ -273,6 +273,7 @@ export type Database = {
           revocado_at: string | null
           revocado_motivo: string | null
           trabajador_id: string
+          vence_el: string | null
         }
         ComputedFields: never
         Insert: {
@@ -288,6 +289,7 @@ export type Database = {
           revocado_at?: string | null
           revocado_motivo?: string | null
           trabajador_id: string
+          vence_el?: string | null
         }
         Update: {
           codigo?: string
@@ -302,6 +304,7 @@ export type Database = {
           revocado_at?: string | null
           revocado_motivo?: string | null
           trabajador_id?: string
+          vence_el?: string | null
         }
         Relationships: [
           {

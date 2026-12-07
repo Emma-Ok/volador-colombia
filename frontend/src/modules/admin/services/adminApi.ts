@@ -1,17 +1,21 @@
 import type {
   AdminSesion,
+  ContratistaDetalle,
   EnlaceFormato,
+  EnvioCertificado,
   ImportacionResultado,
   RevocarPayload,
   TrabajadorBasico,
   TrabajadorCambios,
   TrabajadorPayload,
 } from '@volador/shared';
-import { API_ADMIN } from '@volador/shared/reglas';
+import { API_ADMIN, type AccionRequisito } from '@volador/shared/reglas';
 import {
   isAdminSesion,
   isApiError,
+  isContratistaDetalle,
   isEnlaceFormato,
+  isEnvioCertificado,
   isImportacionResultado,
   isObjetoConTrabajador,
   isSolicitudCodigo,
@@ -83,4 +87,30 @@ export function revocarCertificado(codigo: string, payload: RevocarPayload): Pro
 /** Enlace firmado (60 s) al PDF de un formato enviado. La consulta queda en la auditoría. */
 export function enlaceFormato(trabajadorId: string, formatoId: string): Promise<AdminResult<EnlaceFormato>> {
   return send(API_ADMIN.formatoEnlace(trabajadorId, formatoId), json('POST', {}), isEnlaceFormato);
+}
+
+// ── Contratistas (0014) ─────────────────────────────────────────────────────────────────────────────────────
+
+/** Aprobar, rechazar (con motivo) o aceptar la novedad de un requisito. Devuelve el detalle actualizado. */
+export function revisarRequisito(
+  contratistaId: string,
+  requisito: string,
+  accion: AccionRequisito,
+  motivo?: string,
+): Promise<AdminResult<ContratistaDetalle>> {
+  const body = accion === 'rechazar' ? { motivo: motivo ?? '' } : {};
+  return send(API_ADMIN.contratistaRequisito(contratistaId, requisito, accion), json('POST', body), isContratistaDetalle);
+}
+
+/** Enlace firmado (60 s) a un archivo adjunto del contratista (queda en la auditoría). */
+export function enlaceArchivoContratista(archivoId: string): Promise<AdminResult<EnlaceFormato>> {
+  return send(API_ADMIN.contratistaArchivoEnlace(archivoId), json('POST', {}), isEnlaceFormato);
+}
+
+export function generarCertificadoIngreso(contratistaId: string, vigenciaMeses: number): Promise<AdminResult<ContratistaDetalle>> {
+  return send(API_ADMIN.contratistaCertificado(contratistaId), json('POST', { vigenciaMeses }), isContratistaDetalle);
+}
+
+export function enviarCertificadoIngreso(contratistaId: string, correos: readonly string[]): Promise<AdminResult<EnvioCertificado>> {
+  return send(API_ADMIN.contratistaCertificadoEnviar(contratistaId), json('POST', { correos }), isEnvioCertificado);
 }

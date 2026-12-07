@@ -679,10 +679,14 @@ const DatosCertificadoSchema = z.object({
   responsable_sst: z.string().nullable(),
   representante_legal: z.string().nullable(),
   requiere_peligros: z.boolean().default(false),
+  clase: z.literal('ingreso_contratista').optional(),
+  empresa_contratista: z.string().nullable().optional(),
+  nit_contratista: z.string().nullable().optional(),
+  vence_el: z.iso.date().nullable().optional(),
 }) satisfies z.ZodType<DatosCertificado>;
 
 const CERTIFICADO_COLUMNAS =
-  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, emitido_at, pdf_path, datos, revocado, revocado_at, revocado_motivo' as const;
+  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, emitido_at, vence_el, pdf_path, datos, revocado, revocado_at, revocado_motivo' as const;
 
 type CertificadoRow = Pick<
   Tables<'certificados'>,
@@ -693,6 +697,7 @@ type CertificadoRow = Pick<
   | 'programa_id'
   | 'intento_id'
   | 'emitido_at'
+  | 'vence_el'
   | 'pdf_path'
   | 'datos'
   | 'revocado'
@@ -714,6 +719,7 @@ function toCertificado(row: CertificadoRow): Certificado {
     programaId: row.programa_id,
     intentoId: row.intento_id,
     emitidoAt: row.emitido_at,
+    venceEl: row.vence_el,
     pdfPath: row.pdf_path,
     datos: datos.data,
     revocado: row.revocado,
@@ -749,6 +755,7 @@ function certificadosRepository(db: Db): CertificadosRepository {
           programa_id: nuevo.programaId,
           intento_id: nuevo.intentoId,
           emitido_at: nuevo.emitidoAt,
+          vence_el: nuevo.venceEl ?? null,
           datos: { ...nuevo.datos },
         })
         .select(CERTIFICADO_COLUMNAS)
@@ -1983,6 +1990,35 @@ function contratistasRepository(db: Db): ContratistasRepository {
         return null;
       }
       return new Uint8Array(await data.arrayBuffer());
+    },
+    async listContratistasEmpresa(empresaId) {
+      const { data, error } = await db
+        .from('trabajadores')
+        .select('id, cedula, nombre, cargo, empresas_contratistas(id, nombre, nit)')
+        .eq('empresa_id', empresaId)
+        .eq('tipo', 'Contratista')
+        .order('nombre');
+      if (error) fallo('contratistas.listContratistasEmpresa', error);
+      return (data ?? []).map((t) => ({
+        id: t.id,
+        cedula: t.cedula,
+        nombre: t.nombre,
+        cargo: t.cargo,
+        empresaContratista: t.empresas_contratistas ?? null,
+      }));
+    },
+    async listRequisitosEmpresa(empresaId) {
+      const { data, error } = await db
+        .from('contratista_requisitos')
+        .select(`${REQUISITO_COLUMNAS}, trabajadores!inner(empresa_id)`)
+        .eq('trabajadores.empresa_id', empresaId);
+      if (error) fallo('contratistas.listRequisitosEmpresa', error);
+      return filas('contratistas.listRequisitosEmpresa', RequisitoRowSchema, data).map(toRequisito);
+    },
+    async listCertificadosPrograma(programaId) {
+      const { data, error } = await db.from('certificados').select(CERTIFICADO_COLUMNAS).eq('programa_id', programaId);
+      if (error) fallo('contratistas.listCertificadosPrograma', error);
+      return (data ?? []).map(toCertificado);
     },
   };
 }

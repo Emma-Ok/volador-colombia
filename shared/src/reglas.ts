@@ -325,7 +325,58 @@ export const API_ADMIN = {
     `/api/admin/trabajadores/${encodeURIComponent(trabajadorId)}/formatos/${encodeURIComponent(formatoId)}/enlace`,
   /** GET: el PDF de un enlace firmado (vence en `REGLAS_ADMIN.segundosEnlaceFormato`; exige además la sesión). */
   formatoArchivo: (token: string) => `/api/admin/formatos/archivo?t=${encodeURIComponent(token)}`,
+  // ── Contratistas (0014) ──
+  contratistas: (filtros: FiltrosContratistasQuery = {}) => {
+    const pares = Object.entries(filtros).filter((par): par is [string, string] => typeof par[1] === 'string' && par[1] !== '');
+    const qs = pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    return qs ? `/api/admin/contratistas?${qs}` : '/api/admin/contratistas';
+  },
+  contratista: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}`,
+  /** POST: `aprobar` y `aceptar-novedad` con `{}`; `rechazar` con `{motivo}`. */
+  contratistaRequisito: (id: string, requisito: string, accion: AccionRequisito) =>
+    `/api/admin/contratistas/${encodeURIComponent(id)}/requisitos/${encodeURIComponent(requisito)}/${accion}`,
+  /** POST `{}`: enlace firmado de vida corta a un archivo adjunto (auditado). */
+  contratistaArchivoEnlace: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/enlace`,
+  contratistaArchivo: (token: string) => `/api/admin/contratistas/archivo?t=${encodeURIComponent(token)}`,
+  /** POST `{vigenciaMeses?}`: genera el certificado de ingreso. */
+  contratistaCertificado: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado`,
+  /** POST `{correos}`: envía el certificado por correo (si hay proveedor configurado). */
+  contratistaCertificadoEnviar: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado/enviar`,
+  exportarContratistas: '/api/admin/exportar/contratistas.csv',
 } as const;
+
+// ── Panel de contratistas (0014) ────────────────────────────────────────────────────────────────────────────
+
+export const REGLAS_CONTRATISTAS = {
+  vigenciaMesesDefecto: 12,
+  vigenciaMesesMax: 36,
+  /** Alertas: certificados de ingreso y seguridad social que vencen en estos días o menos. */
+  diasAlerta: 15,
+  maxCorreos: 5,
+  maxMotivoRechazo: 500,
+} as const;
+
+/** Columnas del semáforo de la tabla de contratistas. */
+export const COLUMNAS_CONTRATISTA = ['induccion', 'formatos', 'cedula', 'seguridad_social', 'entrega_epp', 'induccion_empresa', 'vacunas'] as const;
+export type ColumnaContratista = (typeof COLUMNAS_CONTRATISTA)[number];
+
+/** `ok` aprobado/hecho · `revision` espera al responsable SST · `alerta` rechazado o novedad · `pendiente`. */
+export const SEMAFOROS = ['ok', 'revision', 'alerta', 'pendiente'] as const;
+export type Semaforo = (typeof SEMAFOROS)[number];
+
+/** Estado global del contratista en el panel. */
+export const ESTADOS_CONTRATISTA = ['pendiente', 'en_revision', 'listo', 'certificado', 'vencido'] as const;
+export type EstadoContratista = (typeof ESTADOS_CONTRATISTA)[number];
+
+export const ACCIONES_REQUISITO = ['aprobar', 'rechazar', 'aceptar-novedad'] as const;
+export type AccionRequisito = (typeof ACCIONES_REQUISITO)[number];
+
+export interface FiltrosContratistasQuery {
+  readonly empresa?: string | undefined;
+  readonly estado?: EstadoContratista | undefined;
+  readonly novedades?: '1' | undefined;
+  readonly q?: string | undefined;
+}
 
 /** Roles del panel: `sst` ve los datos sensibles (SST-FOR-057); `consulta`, solo el cumplimiento. */
 export const ROLES_ADMIN = ['sst', 'consulta'] as const;

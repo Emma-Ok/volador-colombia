@@ -7,13 +7,14 @@ import { AdminActions } from '@modules/admin/components/AdminActions';
 
 interface Props {
   readonly admin: AdminSesion;
-  readonly active: 'resumen' | 'peligros';
+  readonly active: 'resumen' | 'peligros' | 'contratistas';
 }
 
 const { admin, active } = Astro.props;
 const { routes, nav, shell, qr } = adminContent;
 const tabs = [
   { id: 'resumen', label: nav.resumen, href: routes.inicio },
+  { id: 'contratistas', label: nav.contratistas, href: routes.contratistas },
   { id: 'peligros', label: nav.peligros, href: routes.peligros },
 ] as const;
 ---

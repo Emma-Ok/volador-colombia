@@ -118,5 +118,9 @@ export const CertificadoPublicoSchema = z.object({
   fecha: z.iso.date(),
   /** Fecha de la revocación (America/Bogota, `aaaa-mm-dd`) o `null` si está vigente. */
   revocadoFecha: z.iso.date().nullable(),
+  /** Certificado de ingreso de contratistas (0014): último día de vigencia; `null` = sin vencimiento. */
+  venceEl: z.iso.date().nullable(),
+  /** Empresa contratista del snapshot (certificado de ingreso). */
+  empresaContratista: z.string().nullable(),
 });
 export type CertificadoPublico = z.infer<typeof CertificadoPublicoSchema>;

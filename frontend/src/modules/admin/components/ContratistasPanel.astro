@@ -1,0 +1,204 @@
+---
+import type { ContratistasAdmin } from '@volador/shared';
+import { API_ADMIN, COLUMNAS_CONTRATISTA, ESTADOS_CONTRATISTA, type FiltrosContratistasQuery } from '@volador/shared/reglas';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { Icon } from '@core/ui/icons/Icon';
+import { cardSurface, fieldControl, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { contratistaHref, formatFecha, formatTemplate } from '@modules/admin/lib/admin';
+import SemaforoDot from '@modules/admin/components/SemaforoDot.astro';
+
+interface Props {
+  readonly datos: ContratistasAdmin;
+  readonly filtros: FiltrosContratistasQuery;
+}
+const { datos, filtros } = Astro.props;
+const { contratistas: texts, routes } = adminContent;
+const conFiltros = Boolean(filtros.empresa || filtros.estado || filtros.novedades || filtros.q);
+const controlClass = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
+const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'success', certificado: 'success', vencido: 'danger' } as const;
+const kpis = [
+  { id: 'total', label: texts.kpis.total, value: datos.kpis.total },
+  { id: 'certificados', label: texts.kpis.certificados, value: datos.kpis.certificados, tone: 'text-success' },
+  { id: 'listos', label: texts.kpis.listos, value: datos.kpis.listos },
+  { id: 'revision', label: texts.kpis.enRevision, value: datos.kpis.enRevision, tone: 'text-warning' },
+  { id: 'novedades', label: texts.kpis.conNovedades, value: datos.kpis.conNovedades, tone: 'text-warning' },
+  { id: 'vencer', label: texts.kpis.porVencer, value: datos.kpis.porVencer, tone: datos.kpis.porVencer > 0 ? 'text-danger' : undefined },
+];
+const cuando = (dias: number) => (dias < 0 ? texts.alertas.vencido : dias === 0 ? texts.alertas.hoy : formatTemplate(texts.alertas.faltan, { dias }));
+---
+
+<section aria-labelledby="contratistas-titulo" class="flex flex-col gap-4">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="min-w-0">
+      <h1 id="contratistas-titulo" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
+      <p class="mt-1 max-w-2xl text-sm text-pretty text-ink-secondary">{datos.conPrograma ? texts.intro : texts.sinPrograma}</p>
+    </div>
+    <div>
+      <Button href={API_ADMIN.exportarContratistas} variant="outline" icon="file-spreadsheet" download>{texts.exportar}</Button>
+    </div>
+  </div>
+
+  <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-contratistas-kpis>
+    {
+      kpis.map((k) => (
+        <li class={cn(cardSurface, 'flex flex-col gap-1 p-4')} data-kpi={k.id}>
+          <span class="text-xs text-ink-secondary">{k.label}</span>
+          <span class={cn('font-mono text-2xl font-semibold tabular-nums', k.tone ?? 'text-ink')}>{k.value}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  {
+    datos.alertas.length > 0 && (
+      <section aria-labelledby="alertas-titulo" class={cn(cardSurface, 'border-warning-line p-4')} data-contratistas-alertas>
+        <h2 id="alertas-titulo" class="flex items-center gap-2 text-sm font-semibold text-ink">
+          <Icon name="alert" className="size-4 text-warning" />
+          {texts.alertas.title}
+        </h2>
+        <ul class="mt-2 flex flex-col divide-y divide-line-soft">
+          {datos.alertas.map((a) => (
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <a href={contratistaHref(a.trabajadorId)} class={cn('rounded-md font-medium text-ink hover:underline', focusRing)}>
+                {a.nombre}
+              </a>
+              <span class="flex items-center gap-2 text-ink-secondary">
+                {a.tipo === 'certificado' ? texts.alertas.certificado : texts.alertas.seguridadSocial}
+                <span class="font-mono text-xs tabular-nums">{formatFecha(a.venceEl)}</span>
+                <Badge variant={a.dias < 0 ? 'danger' : 'warning'}>{cuando(a.dias)}</Badge>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <!-- Filtros por GET: funcionan sin JavaScript y la URL se puede compartir. -->
+  <form method="get" action={routes.contratistas} class={cn(cardSurface, 'grid grid-cols-1 gap-3 p-3 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end')}>
+    <div class="flex flex-col gap-1">
+      <label for="c-q" class="text-xs font-medium text-ink-secondary">{texts.filtros.buscar}</label>
+      <div class="relative">
+        <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" />
+        <input id="c-q" name="q" type="search" value={filtros.q ?? ''} placeholder={texts.filtros.buscarPlaceholder} maxlength="80" class={cn(controlClass, 'pl-9')} />
+      </div>
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="c-empresa" class="text-xs font-medium text-ink-secondary">{texts.filtros.empresa}</label>
+      <select id="c-empresa" name="empresa" class={controlClass}>
+        <option value="">{texts.filtros.todas}</option>
+        {datos.empresas.map((e) => <option value={e.id} selected={filtros.empresa === e.id}>{e.nombre}</option>)}
+      </select>
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="c-estado" class="text-xs font-medium text-ink-secondary">{texts.filtros.estado}</label>
+      <select id="c-estado" name="estado" class={controlClass}>
+        <option value="">{texts.filtros.todos}</option>
+        {ESTADOS_CONTRATISTA.map((e) => <option value={e} selected={filtros.estado === e}>{texts.estados[e]}</option>)}
+      </select>
+    </div>
+    <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-zinc-700 desk:min-h-9">
+      <input type="checkbox" name="novedades" value="1" checked={filtros.novedades === '1'} class="size-4 accent-zinc-900" />
+      {texts.filtros.conNovedades}
+    </label>
+    <div class="flex gap-2">
+      <Button type="submit" icon="search">{texts.filtros.filtrar}</Button>
+      {conFiltros && <Button href={routes.contratistas} variant="ghost">{texts.filtros.limpiar}</Button>}
+    </div>
+  </form>
+
+  {
+    datos.filas.length === 0 ? (
+      <p class={cn(cardSurface, 'p-6 text-center text-sm text-ink-secondary')}>{conFiltros ? texts.vacioFiltros : texts.vacio}</p>
+    ) : (
+      <div class={cn(cardSurface, 'overflow-hidden')}>
+        <!-- Móvil: filas apiladas con el semáforo compacto. -->
+        <ul class="divide-y divide-line-soft lg:hidden">
+          {datos.filas.map((f) => (
+            <li>
+              <a href={contratistaHref(f.id)} class={cn('flex flex-col gap-2 px-4 py-3 hover:bg-surface-subtle', focusRing)}>
+                <span class="flex items-start justify-between gap-3">
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm font-medium text-ink">{f.nombre}</span>
+                    <span class="block truncate text-xs text-ink-subtle">{f.empresaContratista?.nombre ?? texts.detalle.sinEmpresa}</span>
+                  </span>
+                  <Badge variant={estadoVariant[f.estado]}>{texts.estados[f.estado]}</Badge>
+                </span>
+                <span class="flex flex-wrap gap-x-3 gap-y-1">
+                  {COLUMNAS_CONTRATISTA.map((c) => (
+                    <span class="flex items-center gap-1 text-xs text-ink-secondary">
+                      <SemaforoDot valor={f.semaforo[c]} label={texts.semaforos[f.semaforo[c]]} />
+                      {texts.columnas.requisitos[c]}
+                    </span>
+                  ))}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <!-- Escritorio: tabla con un semáforo por requisito. -->
+        <div class="hidden overflow-x-auto lg:block">
+          <table class={tableRoot}>
+            <thead class={tableHead}>
+              <tr>
+                <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.contratista}</th>
+                <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.estado}</th>
+                {COLUMNAS_CONTRATISTA.map((c) => <th scope="col" class="px-2 py-3 text-center font-medium">{texts.columnas.requisitos[c]}</th>)}
+                <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.certificado}</th>
+              </tr>
+            </thead>
+            <tbody class={tableBody}>
+              {datos.filas.map((f) => (
+                <tr class={tableRow} data-contratista={f.id}>
+                  <td class="px-4 py-3">
+                    <a href={contratistaHref(f.id)} class={cn('rounded-md font-medium text-ink hover:underline', focusRing)} aria-label={`${texts.verDetalle} ${f.nombre}`}>
+                      {f.nombre}
+                    </a>
+                    <span class="block text-xs text-ink-subtle">
+                      <span class="font-mono tabular-nums">{f.cedula}</span> · {f.empresaContratista?.nombre ?? texts.detalle.sinEmpresa}
+                    </span>
+                  </td>
+                  <td class="px-3 py-3">
+                    <span class="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={estadoVariant[f.estado]}>{texts.estados[f.estado]}</Badge>
+                      {f.novedades > 0 && <Badge variant="warning">{formatTemplate(texts.novedades, { n: f.novedades })}</Badge>}
+                    </span>
+                  </td>
+                  {COLUMNAS_CONTRATISTA.map((c) => (
+                    <td class="px-2 py-3 text-center" data-columna={c} data-semaforo={f.semaforo[c]}>
+                      {c === 'formatos' ? (
+                        <span class="inline-flex items-center gap-1.5">
+                          <SemaforoDot valor={f.semaforo[c]} label={texts.semaforos[f.semaforo[c]]} />
+                          <span class="font-mono text-xs text-zinc-700 tabular-nums">{f.formatos.enviados}/{f.formatos.total}</span>
+                        </span>
+                      ) : (
+                        <SemaforoDot valor={f.semaforo[c]} label={texts.semaforos[f.semaforo[c]]} />
+                      )}
+                    </td>
+                  ))}
+                  <td class="px-4 py-3">
+                    {f.certificado ? (
+                      <span class="flex flex-col gap-0.5">
+                        <span class="font-mono text-xs text-zinc-700">{f.certificado.codigo}</span>
+                        {f.certificado.venceEl && (
+                          <span class={cn('text-xs', f.certificado.vigente ? 'text-ink-subtle' : 'text-danger')}>
+                            {formatTemplate(texts.venceEl, { fecha: formatFecha(f.certificado.venceEl) })}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span class="text-ink-subtle">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
+</section>
