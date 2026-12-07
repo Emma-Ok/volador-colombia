@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CursoDetalle, ProgresoVideo } from '@volador/shared';
 import { REGLAS_PROGRESO } from '@volador/shared/reglas';
 import { sendHeartbeat } from '@modules/sst/services/capacitacionApi';
@@ -6,6 +6,28 @@ import { useRecorrido } from '@modules/sst/lib/recorrido';
 
 /** Estado de la sincronización con el servidor (para el aviso discreto bajo el video). */
 export type SyncState = 'ok' | 'offline' | 'unauthenticated';
+
+/**
+ * Lo que el seguimiento usa de un reproductor: el `<video>` nativo o el del SDK de Cloudflare Stream (misma API
+ * que `HTMLMediaElement`).
+ */
+export interface MediaLike {
+  currentTime: number;
+  readonly duration: number;
+  readonly paused: boolean;
+  readonly ended: boolean;
+  /** El SDK de Stream no lo expone: se toma como `false`. */
+  readonly seeking?: boolean;
+  playbackRate: number;
+  defaultPlaybackRate?: number;
+  play(): Promise<void> | void;
+  pause(): void;
+}
+
+/** Evento de un reproductor (el sintético de React o el que arma el adaptador de Stream). */
+export interface MediaEvent {
+  readonly currentTarget: MediaLike;
+}
 
 /** Un salto de `currentTime` mayor que esto entre dos `timeupdate` no es reproducción continua (fue un salto). */
 const MAX_CONTINUOUS_STEP_SEG = 1.5;
@@ -31,6 +53,9 @@ interface UseVideoProgressOptions {
 export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressOptions) {
   const { api } = useRecorrido();
   const videoRef = useRef<HTMLVideoElement>(null);
+  /** Reproductor externo (Cloudflare Stream); si no hay, el `<video>`. */
+  const externoRef = useRef<MediaLike | null>(null);
+  const media = useCallback((): MediaLike | null => externoRef.current ?? videoRef.current, []);
   const [progreso, setProgreso] = useState<ProgresoVideo>(curso.progreso);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(curso.progreso.maxPosicion);
@@ -49,7 +74,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
   onUnauthenticatedRef.current = onUnauthenticated;
 
   const flush = useCallback(async function flushPending(keepalive = false): Promise<void> {
-    const video = videoRef.current;
+    const video = media();
     if (!video || inFlightRef.current) return;
     const delta = Math.min(Math.floor(pendingRef.current), REGLAS_PROGRESO.deltaMaximoSeg);
     if (delta < 1) return;
@@ -80,13 +105,13 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg || (video.paused && pendingRef.current >= 1 && result.ok)) {
       void flushPending(keepalive);
     }
-  }, [api, curso.id]);
+  }, [api, curso.id, media]);
 
   // Al ocultar la página: pausa (lo que dispara un heartbeat) y envío que sobrevive al cierre de la pestaña.
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState !== 'hidden') return;
-      videoRef.current?.pause();
+      media()?.pause();
       void flush(true);
     };
     const onPageHide = () => void flush(true);
@@ -96,7 +121,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, [flush]);
+  }, [flush, media]);
 
   // El aviso de "no se puede adelantar" se oculta solo.
   useEffect(() => {
@@ -105,7 +130,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     return () => window.clearTimeout(id);
   }, [seekBlocked]);
 
-  const onLoadedMetadata = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+  const onLoadedMetadata = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
     const real = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : curso.duracionSeg;
     setDuration(real);
@@ -115,7 +140,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     setCurrentTime(resumeAt);
   }, [curso.duracionSeg]);
 
-  const onTimeUpdate = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+  const onTimeUpdate = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
     const t = video.currentTime;
     if (!video.seeking && !video.paused) {
@@ -133,7 +158,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg) void flush();
   }, [flush]);
 
-  const onSeeking = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+  const onSeeking = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
     const limit = allowedMaxRef.current;
     if (video.currentTime > limit + REGLAS_PROGRESO.toleranciaAdelantarSeg) {
@@ -143,17 +168,17 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     lastTimeRef.current = video.currentTime;
   }, []);
 
-  const onSeeked = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+  const onSeeked = useCallback((event: MediaEvent) => {
     lastTimeRef.current = event.currentTarget.currentTime;
   }, []);
 
-  const onRateChange = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+  const onRateChange = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
     if (video.playbackRate !== 1) video.playbackRate = 1;
-    if (video.defaultPlaybackRate !== 1) video.defaultPlaybackRate = 1;
+    if (video.defaultPlaybackRate !== undefined && video.defaultPlaybackRate !== 1) video.defaultPlaybackRate = 1;
   }, []);
 
-  const onPlay = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+  const onPlay = useCallback((event: MediaEvent) => {
     lastTimeRef.current = event.currentTarget.currentTime;
     setVideoError(false);
     setPlaying(true);
@@ -175,14 +200,19 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
   }, []);
 
   const togglePlay = useCallback(() => {
-    const video = videoRef.current;
+    const video = media();
     if (!video) return;
     if (video.paused || video.ended) {
       video.playbackRate = 1;
-      void video.play().catch(() => setPlaying(false));
+      void Promise.resolve(video.play()).catch(() => setPlaying(false));
     } else {
       video.pause();
     }
+  }, [media]);
+
+  /** El adaptador de Stream registra su reproductor (o `null` al desmontarse). */
+  const conectarReproductor = useCallback((reproductor: MediaLike | null) => {
+    externoRef.current = reproductor;
   }, []);
 
   return {
@@ -195,6 +225,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
     seekBlocked,
     videoError,
     togglePlay,
+    conectarReproductor,
     videoHandlers: { onLoadedMetadata, onTimeUpdate, onSeeking, onSeeked, onRateChange, onPlay, onPause, onEnded, onError },
   } as const;
 }

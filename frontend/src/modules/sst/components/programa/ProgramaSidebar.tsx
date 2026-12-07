@@ -23,6 +23,7 @@ export const tipoIcon: Readonly<Record<TipoActividadUi, IconName>> = {
   peligros: 'hazard',
   asistencia: 'circle-check',
   modulo: 'layers',
+  documento: 'upload',
 };
 
 export interface ProgramaSidebarProps {

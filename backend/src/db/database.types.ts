@@ -334,6 +334,134 @@ export type Database = {
           },
         ]
       }
+      contratista_archivos: {
+        Row: {
+          bytes: number
+          created_at: string
+          dosis: number | null
+          fecha_dosis: string | null
+          id: string
+          mime: string
+          nombre_original: string
+          path: string
+          requisito: string
+          sha256: string
+          trabajador_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes: number
+          created_at?: string
+          dosis?: number | null
+          fecha_dosis?: string | null
+          id?: string
+          mime: string
+          nombre_original: string
+          path: string
+          requisito: string
+          sha256: string
+          trabajador_id: string
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          dosis?: number | null
+          fecha_dosis?: string | null
+          id?: string
+          mime?: string
+          nombre_original?: string
+          path?: string
+          requisito?: string
+          sha256?: string
+          trabajador_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contratista_archivos_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contratista_requisitos: {
+        Row: {
+          created_at: string
+          enviado_at: string | null
+          estado: string
+          fecha_vigencia: string | null
+          id: string
+          no_posee_motivo: string | null
+          novedad_aceptada_at: string | null
+          novedad_aceptada_por: string | null
+          novedad_at: string | null
+          rechazo_motivo: string | null
+          requisito: string
+          revisado_at: string | null
+          revisado_por: string | null
+          trabajador_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enviado_at?: string | null
+          estado?: string
+          fecha_vigencia?: string | null
+          id?: string
+          no_posee_motivo?: string | null
+          novedad_aceptada_at?: string | null
+          novedad_aceptada_por?: string | null
+          novedad_at?: string | null
+          rechazo_motivo?: string | null
+          requisito: string
+          revisado_at?: string | null
+          revisado_por?: string | null
+          trabajador_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enviado_at?: string | null
+          estado?: string
+          fecha_vigencia?: string | null
+          id?: string
+          no_posee_motivo?: string | null
+          novedad_aceptada_at?: string | null
+          novedad_aceptada_por?: string | null
+          novedad_at?: string | null
+          rechazo_motivo?: string | null
+          requisito?: string
+          revisado_at?: string | null
+          revisado_por?: string | null
+          trabajador_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contratista_requisitos_novedad_aceptada_por_fkey"
+            columns: ["novedad_aceptada_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratista_requisitos_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratista_requisitos_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cursos: {
         Row: {
           activo: boolean
@@ -817,6 +945,7 @@ export type Database = {
           grupos: Json | null
           id: string
           orden: number | null
+          puntos: number
           seleccionar: number | null
           tipo: string
         }
@@ -825,6 +954,7 @@ export type Database = {
           activa?: boolean
           ayuda?: string | null
           califica?: boolean
+          puntos?: number
           curso_id: string
           enunciado: string
           es_prueba?: boolean

@@ -11,6 +11,7 @@ import type { CapacitacionPlayerTexts } from '@modules/sst/domain/types';
 import { formatPercent } from '@modules/sst/lib/capacitacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useVideoProgress } from '@modules/sst/services/useVideoProgress';
+import { StreamVideo } from '@modules/sst/components/capacitacion/StreamVideo';
 
 export interface CursoVideoProps {
   readonly curso: CursoDetalle;
@@ -35,7 +36,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
     window.location.assign(loginHref);
   }, [loginHref]);
 
-  const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, togglePlay, videoHandlers } =
+  const { videoRef, progreso, playing, currentTime, duration, syncState, seekBlocked, videoError, togglePlay, conectarReproductor, videoHandlers } =
     useVideoProgress({ curso, onUnauthenticated: goToLogin });
   const { stageRef, triggerRef, closeRef, mode, expanded, enter, exit } = useFullscreenStage<HTMLDivElement>();
 
@@ -86,6 +87,9 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
             </button>
           )}
           <div className={cn('relative', expanded ? 'aspect-video max-h-full w-full max-w-[calc(100dvh*16/9)]' : 'aspect-video w-full')}>
+            {curso.streamId ? (
+              <StreamVideo streamId={curso.streamId} title={curso.titulo} handlers={videoHandlers} conectar={conectarReproductor} />
+            ) : (
             <video
               ref={videoRef}
               src={curso.videoUrl}
@@ -98,6 +102,7 @@ export function CursoVideo({ curso, texts, loginHref, onCompletado, accion }: Cu
               className="size-full bg-black object-contain"
               {...videoHandlers}
             />
+            )}
             {/* Toda la superficie del video reproduce/pausa (objetivo táctil grande). */}
             <button
               type="button"

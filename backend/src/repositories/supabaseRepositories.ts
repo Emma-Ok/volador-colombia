@@ -2,6 +2,9 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import {
   ActividadSchema,
   AUDIENCIAS,
+  ESTADOS_REQUISITO,
+  REGLAS_DOCUMENTOS,
+  REQUISITOS_CONTRATISTA,
   audienciaDeTipo,
   CATEGORIAS_PELIGRO,
   EsquemaFormatoSchema,
@@ -23,6 +26,10 @@ import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from '../db/supabase.ts
 import type { Json, Tables, TablesInsert, TablesUpdate } from '../db/database.types.ts';
 import { errores } from '../lib/errors.ts';
 import type {
+  ArchivoContratista,
+  CambioRequisito,
+  ContratistasRepository,
+  RequisitoRegistro,
   AdminSesionesRepository,
   AdminsRepository,
   ArchivosRepository,
@@ -476,7 +483,7 @@ function toIntento(row: IntentoRow): Intento {
 }
 
 const PREGUNTA_COLUMNAS =
-  'id, enunciado, tipo, ayuda, seleccionar, grupos, califica, opciones(id, texto, es_correcta, grupo, orden, fija)' as const;
+  'id, enunciado, tipo, ayuda, seleccionar, grupos, califica, puntos, opciones(id, texto, es_correcta, grupo, orden, fija)' as const;
 
 /** Valida los jsonb y enums de una pregunta al leerla (la base solo garantiza la forma básica). */
 const PreguntaRowSchema = z.object({
@@ -485,7 +492,7 @@ const PreguntaRowSchema = z.object({
 });
 
 function toPregunta(
-  row: Pick<Tables<'preguntas'>, 'id' | 'enunciado' | 'tipo' | 'ayuda' | 'seleccionar' | 'grupos' | 'califica'> & {
+  row: Pick<Tables<'preguntas'>, 'id' | 'enunciado' | 'tipo' | 'ayuda' | 'seleccionar' | 'grupos' | 'califica' | 'puntos'> & {
     opciones: Pick<Tables<'opciones'>, 'id' | 'texto' | 'es_correcta' | 'grupo' | 'orden' | 'fija'>[];
   },
 ): PreguntaConOpciones {
@@ -504,6 +511,7 @@ function toPregunta(
     seleccionar: row.seleccionar,
     grupos: parsed.data.grupos,
     califica: row.califica,
+    puntos: row.puntos,
     opciones: opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.es_correcta, grupo: o.grupo, fija: o.fija })),
   };
 }
@@ -1375,7 +1383,9 @@ function toActividad(row: ActividadRow): Actividad {
           ? { ...base, config: { url: c['url'] } }
           : row.tipo === 'modulo'
             ? { ...base, cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }
-            : { ...base, cursoId: row.curso_id };
+            : row.tipo === 'documento'
+              ? { ...base, config: { requisito: c['requisito'] } }
+              : { ...base, cursoId: row.curso_id };
   const actividad = ActividadSchema.safeParse(candidata);
   if (!actividad.success) {
     console.error(`[db] actividad ${row.id}: configuración inválida`, actividad.error.issues[0]);
@@ -1768,6 +1778,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     programas: programasRepository(db),
     formatos: formatosRepository(db),
     empresasContratistas: empresasContratistasRepository(db),
+    contratistas: contratistasRepository(db),
   };
 }
 
@@ -1797,6 +1808,181 @@ function empresasContratistasRepository(db: Db): EmpresasContratistasRepository 
         if (error) fallo('empresasContratistas.asegurar', error);
       }
       return new Map((await listar(empresaId)).map((e) => [e.nit, e.id]));
+    },
+    async findDeTrabajador(trabajadorId) {
+      const { data, error } = await db
+        .from('trabajadores')
+        .select('empresas_contratistas(id, nombre, nit)')
+        .eq('id', trabajadorId)
+        .maybeSingle();
+      if (error) fallo('empresasContratistas.findDeTrabajador', error);
+      return data?.empresas_contratistas ?? null;
+    },
+  };
+}
+
+// ── Requisitos documentales del contratista (0013) ──────────────────────────────────────────────────────────
+
+const BUCKET_CONTRATISTAS = 'contratistas';
+const REQUISITO_COLUMNAS =
+  'trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at, rechazo_motivo, revisado_at, enviado_at, updated_at' as const;
+const ARCHIVO_COLUMNAS =
+  'id, trabajador_id, requisito, dosis, fecha_dosis, path, mime, bytes, sha256, nombre_original, created_at' as const;
+
+const RequisitoRowSchema = z.object({
+  trabajador_id: z.string(),
+  requisito: z.enum(REQUISITOS_CONTRATISTA),
+  estado: z.enum(ESTADOS_REQUISITO),
+  fecha_vigencia: z.string().nullable(),
+  no_posee_motivo: z.string().nullable(),
+  novedad_at: z.string().nullable(),
+  novedad_aceptada_at: z.string().nullable(),
+  rechazo_motivo: z.string().nullable(),
+  revisado_at: z.string().nullable(),
+  enviado_at: z.string().nullable(),
+  updated_at: z.string(),
+});
+const ArchivoRowSchema = z.object({
+  id: z.string(),
+  trabajador_id: z.string(),
+  requisito: z.enum(REQUISITOS_CONTRATISTA),
+  dosis: z.number().nullable(),
+  fecha_dosis: z.string().nullable(),
+  path: z.string(),
+  mime: z.enum(REGLAS_DOCUMENTOS.tipos),
+  bytes: z.number(),
+  sha256: z.string(),
+  nombre_original: z.string(),
+  created_at: z.string(),
+});
+
+function filas<S extends z.ZodType>(operacion: string, schema: S, data: unknown): z.output<S>[] {
+  const r = z.array(schema).safeParse(data);
+  if (!r.success) {
+    console.error(`[db] ${operacion}: forma inesperada`, r.error.issues[0]);
+    throw errores.baseDeDatos();
+  }
+  return r.data;
+}
+
+function toRequisito(r: z.infer<typeof RequisitoRowSchema>): RequisitoRegistro {
+  return {
+    trabajadorId: r.trabajador_id,
+    requisito: r.requisito,
+    estado: r.estado,
+    fechaVigencia: r.fecha_vigencia,
+    noPoseeMotivo: r.no_posee_motivo,
+    novedadAt: r.novedad_at,
+    novedadAceptadaAt: r.novedad_aceptada_at,
+    rechazoMotivo: r.rechazo_motivo,
+    revisadoAt: r.revisado_at,
+    enviadoAt: r.enviado_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function toArchivo(r: z.infer<typeof ArchivoRowSchema>): ArchivoContratista {
+  return {
+    id: r.id,
+    trabajadorId: r.trabajador_id,
+    requisito: r.requisito,
+    dosis: r.dosis,
+    fechaDosis: r.fecha_dosis,
+    path: r.path,
+    mime: r.mime,
+    bytes: r.bytes,
+    sha256: r.sha256,
+    nombreOriginal: r.nombre_original,
+    createdAt: r.created_at,
+  };
+}
+
+/** Cambios del dominio → columnas (solo las presentes). */
+function columnasRequisito(c: CambioRequisito): TablesUpdate<'contratista_requisitos'> {
+  const fila: TablesUpdate<'contratista_requisitos'> = {};
+  if (c.estado !== undefined) fila.estado = c.estado;
+  if (c.fechaVigencia !== undefined) fila.fecha_vigencia = c.fechaVigencia;
+  if (c.noPoseeMotivo !== undefined) fila.no_posee_motivo = c.noPoseeMotivo;
+  if (c.novedadAt !== undefined) fila.novedad_at = c.novedadAt;
+  if (c.novedadAceptadaAt !== undefined) fila.novedad_aceptada_at = c.novedadAceptadaAt;
+  if (c.novedadAceptadaPor !== undefined) fila.novedad_aceptada_por = c.novedadAceptadaPor;
+  if (c.rechazoMotivo !== undefined) fila.rechazo_motivo = c.rechazoMotivo;
+  if (c.revisadoAt !== undefined) fila.revisado_at = c.revisadoAt;
+  if (c.revisadoPor !== undefined) fila.revisado_por = c.revisadoPor;
+  if (c.enviadoAt !== undefined) fila.enviado_at = c.enviadoAt;
+  return fila;
+}
+
+function contratistasRepository(db: Db): ContratistasRepository {
+  return {
+    async listRequisitos(trabajadorId) {
+      const { data, error } = await db.from('contratista_requisitos').select(REQUISITO_COLUMNAS).eq('trabajador_id', trabajadorId);
+      if (error) fallo('contratistas.listRequisitos', error);
+      return filas('contratistas.listRequisitos', RequisitoRowSchema, data).map(toRequisito);
+    },
+    async listArchivos(trabajadorId) {
+      const { data, error } = await db
+        .from('contratista_archivos')
+        .select(ARCHIVO_COLUMNAS)
+        .eq('trabajador_id', trabajadorId)
+        .order('created_at', { ascending: false });
+      if (error) fallo('contratistas.listArchivos', error);
+      return filas('contratistas.listArchivos', ArchivoRowSchema, data).map(toArchivo);
+    },
+    async findArchivo(id) {
+      const { data, error } = await db.from('contratista_archivos').select(ARCHIVO_COLUMNAS).eq('id', id).maybeSingle();
+      if (error) fallo('contratistas.findArchivo', error);
+      return data ? (filas('contratistas.findArchivo', ArchivoRowSchema, [data]).map(toArchivo)[0] ?? null) : null;
+    },
+    async guardarRequisito(trabajadorId, requisito, cambios, ahora) {
+      const { data, error } = await db
+        .from('contratista_requisitos')
+        .upsert(
+          { trabajador_id: trabajadorId, requisito, ...columnasRequisito(cambios), updated_at: ahora },
+          { onConflict: 'trabajador_id,requisito' },
+        )
+        .select(REQUISITO_COLUMNAS)
+        .single();
+      if (error) fallo('contratistas.guardarRequisito', error);
+      const [fila] = filas('contratistas.guardarRequisito', RequisitoRowSchema, [data]).map(toRequisito);
+      if (!fila) throw errores.baseDeDatos();
+      return fila;
+    },
+    async crearArchivo(a) {
+      const { data, error } = await db
+        .from('contratista_archivos')
+        .insert({
+          trabajador_id: a.trabajadorId,
+          requisito: a.requisito,
+          dosis: a.dosis,
+          fecha_dosis: a.fechaDosis,
+          path: a.path,
+          mime: a.mime,
+          bytes: a.bytes,
+          sha256: a.sha256,
+          nombre_original: a.nombreOriginal,
+        })
+        .select(ARCHIVO_COLUMNAS)
+        .single();
+      if (error) fallo('contratistas.crearArchivo', error);
+      const [fila] = filas('contratistas.crearArchivo', ArchivoRowSchema, [data]).map(toArchivo);
+      if (!fila) throw errores.baseDeDatos();
+      return fila;
+    },
+    async subirArchivo(path, contenido, mime) {
+      const { error } = await db.storage.from(BUCKET_CONTRATISTAS).upload(path, contenido, { contentType: mime, upsert: false });
+      if (error) {
+        console.error(`[storage] contratistas.subirArchivo: ${error.message}`);
+        throw errores.baseDeDatos();
+      }
+    },
+    async descargarArchivo(path) {
+      const { data, error } = await db.storage.from(BUCKET_CONTRATISTAS).download(path);
+      if (error || !data) {
+        console.error(`[storage] contratistas.descargarArchivo: ${error?.message ?? 'sin datos'}`);
+        return null;
+      }
+      return new Uint8Array(await data.arrayBuffer());
     },
   };
 }

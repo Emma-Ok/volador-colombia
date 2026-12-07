@@ -1,4 +1,4 @@
-import type { Actividad, CursoDetalle, FormatoTrabajador, PeligroCatalogo, ProgramaTrabajador } from '@volador/shared';
+import type { Actividad, CursoDetalle, DocumentosContratista, FormatoTrabajador, PeligroCatalogo, ProgramaTrabajador } from '@volador/shared';
 import type { Audiencia } from '@volador/shared/reglas';
 import { LayoutGroup, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { DetailSheet } from '@core/ui/molecules/DetailSheet';
 import { Toaster } from '@core/ui/molecules/Toaster';
 import { Progress } from '@core/ui/primitives/progress';
 import { TooltipProvider } from '@core/ui/primitives/tooltip';
-import type { CapacitacionContent, InduccionContent, QuickLink } from '@modules/sst/domain/types';
+import type { CapacitacionContent, DocumentosTexts, InduccionContent, QuickLink } from '@modules/sst/domain/types';
 import { ActivityNav } from '@modules/sst/components/ActivityNav';
 import { WizardHeader } from '@modules/sst/components/WizardHeader';
 import { CertificadoViewer } from '@modules/sst/components/capacitacion/CertificadoViewer';
@@ -25,6 +25,7 @@ import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
 import { EnlacePanel, EstadoCard, FormatoPanel } from '@modules/sst/components/programa/ActividadPaneles';
+import { DocumentoPanel } from '@modules/sst/components/programa/DocumentoPanel';
 import { FormatoDigital } from '@modules/sst/components/programa/FormatoDigital';
 import { ModuloPanel } from '@modules/sst/components/programa/ModuloPanel';
 import { ProgramaSidebar, tipoIcon } from '@modules/sst/components/programa/ProgramaSidebar';
@@ -54,6 +55,8 @@ export type ProgramaVista =
       readonly catalogo?: readonly PeligroCatalogo[] | undefined;
       /** Formato digital: esquema, datos prellenados y la respuesta si ya lo envió. */
       readonly formato?: FormatoTrabajador | undefined;
+      /** Documento del contratista: estado de sus requisitos y archivos. */
+      readonly documentos?: DocumentosContratista | undefined;
     }
   | { readonly kind: 'certificado' };
 
@@ -66,6 +69,8 @@ export interface ProgramaShellProps {
   readonly quickLinks: readonly QuickLink[];
   /** Ingreso con regreso a esta página (sesión vencida). */
   readonly loginHref: string;
+  /** Recorrido de contratistas: textos del panel de documentos y vacunas. */
+  readonly documentosTexts?: DocumentosTexts | undefined;
 }
 
 const ROW_INDICATOR_ID = 'induccion-fila-activa';
@@ -87,7 +92,7 @@ export function ProgramaShell({ audiencia = 'trabajador', ...props }: ProgramaSh
   );
 }
 
-function ProgramaShellContenido({ programa: inicial, vista, content, capacitacion, quickLinks, loginHref }: ProgramaShellProps) {
+function ProgramaShellContenido({ programa: inicial, vista, content, capacitacion, quickLinks, loginHref, documentosTexts }: ProgramaShellProps) {
   const { api, rutas } = useRecorrido();
   const [programa, setPrograma] = useState(inicial);
   const [saving, setSaving] = useState(false);
@@ -270,6 +275,17 @@ function ProgramaShellContenido({ programa: inicial, vista, content, capacitacio
             onConfirm={() => void confirmar(actividad.id)}
           />
         );
+      case 'documento':
+        return documentosTexts ? (
+          <DocumentoPanel
+            actividad={actividad}
+            documentos={vista.documentos}
+            texts={documentosTexts}
+            loginHref={loginHref}
+            onCambio={() => void refrescar()}
+            accion={accionContinuar}
+          />
+        ) : null;
       case 'enlace':
         return (
           <EnlacePanel

@@ -13,6 +13,7 @@
     "./programa": "./src/programa.ts",
     "./reglas": "./src/reglas.ts",
     "./formatos": "./src/formatos.ts",
+    "./contratistas": "./src/contratistas.ts",
     "./formatos-reglas": "./src/formatosReglas.ts"
   },
   "scripts": {

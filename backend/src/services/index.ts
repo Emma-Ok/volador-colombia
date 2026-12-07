@@ -3,6 +3,7 @@ import { createAdminAuthService, type AdminAuthService } from './adminAuthServic
 import { createAdminService, type AdminService } from './adminService.ts';
 import { createAuthService, type AuthService } from './authService.ts';
 import { createCertificadoService, type CertificadoService } from './certificadoService.ts';
+import { createContratistasService, type ContratistasService } from './contratistasService.ts';
 import { createCursosService, type CursosService, type VideoProveedor } from './cursosService.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacionService.ts';
 import {
@@ -23,6 +24,7 @@ export interface Services {
   readonly certificado: CertificadoService;
   readonly peligros: PeligrosService;
   readonly programa: ProgramaService;
+  readonly contratistas: ContratistasService;
   readonly formatos: FormatosService;
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
@@ -67,6 +69,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     evaluacion: repos.evaluacion,
     peligros: repos.peligros,
     formatos: repos.formatos,
+    contratistas: repos.contratistas,
     certificados: repos.certificados,
     certificado,
     ahora,
@@ -99,10 +102,17 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       programa,
     }),
     programa,
+    contratistas: createContratistasService({
+      contratistas: repos.contratistas,
+      programa,
+      ahora,
+      ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
+    }),
     formatos: createFormatosService({
       formatos: repos.formatos,
       trabajadores: repos.trabajadores,
       empresas: repos.empresas,
+      empresasContratistas: repos.empresasContratistas,
       programa,
       notificador: config.notificador ?? crearNotificadorCorreo(false),
       claveHmac: config.claveHmacLogin,

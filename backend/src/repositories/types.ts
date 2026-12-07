@@ -4,12 +4,15 @@ import type {
   DatosFormato,
   EsquemaFormato,
   EstadoActividadValor,
+  EstadoRequisito,
   EstadoTrabajador,
   GrupoPregunta,
   ModalidadVinculacion,
   NivelPeligro,
   Programa,
+  RequisitoContratista,
   RolAdmin,
+  TipoArchivoDocumento,
   TipoPregunta,
   TipoTrabajador,
 } from '@volador/shared';
@@ -51,7 +54,7 @@ export interface Curso {
   readonly porcentajeMinimo: number;
   /** Preguntas que se eligen al azar en cada intento. */
   readonly preguntasPorIntento: number;
-  /** Respuestas correctas necesarias para aprobar. */
+  /** Puntos necesarios para aprobar (con 1 punto por pregunta, respuestas correctas). */
   readonly notaMinima: number;
   /** Intentos (no archivados) antes de tener que volver a ver el video. */
   readonly maxIntentos: number;
@@ -104,6 +107,8 @@ export interface PreguntaConOpciones {
   readonly grupos?: readonly GrupoPregunta[] | null;
   /** Por defecto `true`; `false` = se guarda pero la revisa el responsable SST. */
   readonly califica?: boolean;
+  /** Puntos que vale la pregunta (0013; por defecto 1 = cuenta respuestas correctas). */
+  readonly puntos?: number;
 }
 
 export interface Intento {
@@ -385,6 +390,68 @@ export interface EmpresasContratistasRepository {
   /** Crea las que no existen (por NIT) y devuelve el id de cada NIT. El nombre de una existente no cambia. */
   asegurar(empresaId: string, empresas: readonly Omit<EmpresaContratista, 'id'>[]): Promise<ReadonlyMap<string, string>>;
   listar(empresaId: string): Promise<readonly EmpresaContratista[]>;
+  /** Empresa contratista de la persona (`null` si no tiene). */
+  findDeTrabajador(trabajadorId: string): Promise<EmpresaContratista | null>;
+}
+
+// ── Requisitos documentales del contratista (0013) ──────────────────────────────────────────────────────────
+
+export interface RequisitoRegistro {
+  readonly trabajadorId: string;
+  readonly requisito: RequisitoContratista;
+  readonly estado: EstadoRequisito;
+  /** `aaaa-mm-dd`: solo seguridad social. */
+  readonly fechaVigencia: string | null;
+  readonly noPoseeMotivo: string | null;
+  /** ISO 8601: cuándo declaró "No poseo este documento". */
+  readonly novedadAt: string | null;
+  readonly novedadAceptadaAt: string | null;
+  readonly rechazoMotivo: string | null;
+  readonly revisadoAt: string | null;
+  readonly enviadoAt: string | null;
+  readonly updatedAt: string;
+}
+
+/** Columnas que cambian en un requisito (las omitidas no se tocan). */
+export interface CambioRequisito {
+  readonly estado?: EstadoRequisito;
+  readonly fechaVigencia?: string | null;
+  readonly noPoseeMotivo?: string | null;
+  readonly novedadAt?: string | null;
+  readonly novedadAceptadaAt?: string | null;
+  readonly novedadAceptadaPor?: string | null;
+  readonly rechazoMotivo?: string | null;
+  readonly revisadoAt?: string | null;
+  readonly revisadoPor?: string | null;
+  readonly enviadoAt?: string | null;
+}
+
+export interface ArchivoContratista {
+  readonly id: string;
+  readonly trabajadorId: string;
+  readonly requisito: RequisitoContratista;
+  readonly dosis: number | null;
+  /** `aaaa-mm-dd`: fecha de aplicación de la dosis. */
+  readonly fechaDosis: string | null;
+  readonly path: string;
+  readonly mime: TipoArchivoDocumento;
+  readonly bytes: number;
+  readonly sha256: string;
+  readonly nombreOriginal: string;
+  readonly createdAt: string;
+}
+
+export interface ContratistasRepository {
+  listRequisitos(trabajadorId: string): Promise<readonly RequisitoRegistro[]>;
+  /** Del más reciente al más antiguo. */
+  listArchivos(trabajadorId: string): Promise<readonly ArchivoContratista[]>;
+  findArchivo(id: string): Promise<ArchivoContratista | null>;
+  /** Crea el requisito si no existía y aplica los cambios (`updated_at` = `ahora`). */
+  guardarRequisito(trabajadorId: string, requisito: RequisitoContratista, cambios: CambioRequisito, ahora: string): Promise<RequisitoRegistro>;
+  crearArchivo(archivo: Omit<ArchivoContratista, 'id' | 'createdAt'>): Promise<ArchivoContratista>;
+  /** Bucket privado `contratistas` (sin sobrescribir: cada subida usa un path nuevo). */
+  subirArchivo(path: string, contenido: Uint8Array, mime: TipoArchivoDocumento): Promise<void>;
+  descargarArchivo(path: string): Promise<Uint8Array | null>;
 }
 
 export interface EmpresasRepository {
@@ -722,4 +789,5 @@ export interface Repositories {
   readonly programas: ProgramasRepository;
   readonly formatos: FormatosRepository;
   readonly empresasContratistas: EmpresasContratistasRepository;
+  readonly contratistas: ContratistasRepository;
 }

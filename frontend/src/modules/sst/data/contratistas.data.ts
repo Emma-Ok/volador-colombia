@@ -1,4 +1,4 @@
-import type { InduccionContent } from '@modules/sst/domain/types';
+import type { DocumentosTexts, InduccionContent } from '@modules/sst/domain/types';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 
 /**
@@ -24,8 +24,59 @@ const induccion = {
   },
 } satisfies InduccionContent;
 
+const documentos = {
+  nombres: {
+    cedula: 'Cédula',
+    seguridad_social: 'Seguridad social / ARL',
+    entrega_epp: 'Entrega de EPP',
+    induccion_empresa: 'Inducción de tu empresa',
+    vacuna_tetano: 'Tétano',
+    vacuna_hepatitis_b: 'Hepatitis B',
+    vacuna_fiebre_amarilla: 'Fiebre amarilla',
+  },
+  estados: {
+    pendiente: 'Pendiente',
+    enviado: 'En revisión',
+    no_posee: 'Novedad: no lo tienes',
+    aprobado: 'Aprobado',
+    rechazado: 'Rechazado',
+  },
+  estadosVacuna: { completo: 'Esquema completo', parcial: 'Esquema parcial', sin_soporte: 'Sin soporte' },
+  ayudaArchivo: 'PDF, JPG o PNG, máximo 10 MB. Puedes tomar una foto desde el celular.',
+  elegirArchivo: 'Archivo',
+  subir: 'Subir',
+  subiendo: 'Subiendo…',
+  reemplazar: 'Subir otro archivo',
+  vigenciaLegend: 'Vigente hasta',
+  vigenciaHint: 'La fecha hasta la que está vigente tu afiliación.',
+  vigente: 'Vigente hasta el {fecha}',
+  dosisTitulo: 'Dosis {n} de {total}',
+  dosisFechaLegend: 'Fecha de aplicación',
+  dosisConSoporte: 'Aplicada el {fecha}',
+  archivosTitulo: 'Archivos enviados',
+  verArchivo: 'Ver',
+  noPosee: 'No poseo este documento',
+  noPoseeMotivo: 'Motivo (opcional)',
+  noPoseeMotivoHint: 'Cuéntale al responsable SST por qué no lo tienes.',
+  noPoseeConfirmar: 'Confirmar novedad',
+  cancelar: 'Cancelar',
+  noPoseeRegistrada: 'Registraste que no tienes este documento. El responsable SST revisará la novedad.',
+  novedadAceptada: 'El responsable SST aceptó la novedad.',
+  rechazadoTitulo: 'Rechazado por el responsable SST',
+  aprobadoMensaje: 'El responsable SST aprobó este documento.',
+  faltaArchivo: 'Elige el archivo.',
+  faltaFecha: 'Completa la fecha.',
+  archivoGrande: 'El archivo supera los 10 MB.',
+  archivoTipo: 'El archivo debe ser PDF, JPG o PNG.',
+  toastSubido: 'Documento enviado',
+  toastNoPosee: 'Novedad registrada',
+  errorRed: 'No se pudo enviar. Revisa tu señal e intenta de nuevo.',
+  sinDatos: 'No pudimos cargar tus documentos. Recarga la página.',
+} satisfies DocumentosTexts;
+
 export const contratistasContent = {
   title: induccion.title,
   intro: induccion.intro,
   induccion,
+  documentos,
 } as const;

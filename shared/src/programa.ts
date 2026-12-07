@@ -6,7 +6,7 @@
  * En el navegador: `import type` de estos tipos y constantes de `@volador/shared/reglas` (sin cargar zod).
  */
 import { z } from 'zod';
-import { ESTADOS_ACTIVIDAD, FORMATOS_ARCHIVO, MODALIDADES_ACTIVIDAD, PASOS_MODULO } from './reglas.ts';
+import { ACTIVIDADES_DOCUMENTO, ESTADOS_ACTIVIDAD, FORMATOS_ARCHIVO, MODALIDADES_ACTIVIDAD, PASOS_MODULO } from './reglas.ts';
 
 // ── Actividades (unión discriminada por `tipo`) ──────────────────────────────────────────────────────────────
 
@@ -71,8 +71,18 @@ export const ActividadModuloSchema = ActividadBaseSchema.extend({
   config: z.object({ evaluacion: z.boolean(), peligros: z.boolean() }),
 });
 
+/**
+ * Documento del contratista (0013): se adjunta en la app (o se declara "No poseo este documento"). Se completa sola
+ * cuando todos sus requisitos están enviados, aprobados o con novedad; un rechazo la devuelve a en progreso.
+ */
+export const ActividadDocumentoSchema = ActividadBaseSchema.extend({
+  tipo: z.literal('documento'),
+  config: z.object({ requisito: z.enum(ACTIVIDADES_DOCUMENTO) }),
+});
+
 export const ActividadSchema = z.discriminatedUnion('tipo', [
   ActividadModuloSchema,
+  ActividadDocumentoSchema,
   ActividadFormatoSchema,
   ActividadEnlaceSchema,
   ActividadVideoSchema,
@@ -88,6 +98,7 @@ export type ActividadEvaluacion = z.infer<typeof ActividadEvaluacionSchema>;
 export type ActividadPeligros = z.infer<typeof ActividadPeligrosSchema>;
 export type ActividadAsistencia = z.infer<typeof ActividadAsistenciaSchema>;
 export type ActividadModulo = z.infer<typeof ActividadModuloSchema>;
+export type ActividadDocumento = z.infer<typeof ActividadDocumentoSchema>;
 
 export const SeccionSchema = z.object({
   id: z.uuid(),

@@ -1,6 +1,6 @@
 import type { ApiError } from '@volador/shared';
 
-export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 415 | 429 | 500;
+export type HttpErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 429 | 500;
 
 /** Error de negocio con estado HTTP y mensaje en español apto para mostrar al trabajador. */
 export class AppError extends Error {
@@ -39,6 +39,16 @@ export const errores = {
   audienciaNoPermitida: () =>
     new AppError(403, 'audiencia_no_permitida', 'Esta sección no corresponde a tu tipo de ingreso.'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
+  // Documentos del contratista (0013)
+  requisitoNoEncontrado: () => new AppError(404, 'requisito_no_encontrado', 'Este documento no hace parte de tu ingreso.'),
+  requisitoAprobado: () =>
+    new AppError(409, 'requisito_aprobado', 'Este documento ya fue aprobado por el responsable SST.'),
+  archivoVacio: () => new AppError(400, 'archivo_vacio', 'El archivo está vacío.'),
+  archivoDemasiadoGrande: () => new AppError(413, 'archivo_demasiado_grande', 'El archivo supera los 10 MB.'),
+  tipoArchivoNoPermitido: () =>
+    new AppError(415, 'tipo_no_permitido', 'El archivo debe ser un PDF, JPG o PNG válido.'),
+  datosDocumentoInvalidos: (message: string) => new AppError(400, 'datos_documento_invalidos', message),
+  archivoNoEncontrado: () => new AppError(404, 'archivo_no_encontrado', 'El archivo no existe.'),
   videoPendiente: () => new AppError(409, 'video_pendiente', 'Primero completa el video de la capacitación.'),
   evaluacionNoDisponible: () =>
     new AppError(404, 'evaluacion_no_disponible', 'La evaluación de esta capacitación aún no está publicada.'),

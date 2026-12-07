@@ -1,4 +1,5 @@
 import type { IconName } from '@core/ui/icons/iconNames';
+import type { EstadoRequisito, EstadoVacuna, RequisitoContratista } from '@volador/shared/reglas';
 
 /* ------------------------------------------------------------------ */
 /* Medios compartidos (inducción + biblioteca de capacitaciones)       */
@@ -192,7 +193,44 @@ export interface InductionLabels {
 }
 
 /** Tipos de actividad del programa (los define el servidor; aquí solo sus textos). */
-export type TipoActividadUi = 'formato' | 'enlace' | 'video' | 'evaluacion' | 'peligros' | 'asistencia' | 'modulo';
+export type TipoActividadUi = 'formato' | 'enlace' | 'video' | 'evaluacion' | 'peligros' | 'asistencia' | 'modulo' | 'documento';
+
+/** Documentos y vacunas del contratista (0013). */
+export interface DocumentosTexts {
+  readonly nombres: Readonly<Record<RequisitoContratista, string>>;
+  readonly estados: Readonly<Record<EstadoRequisito, string>>;
+  readonly estadosVacuna: Readonly<Record<EstadoVacuna, string>>;
+  readonly ayudaArchivo: string;
+  readonly elegirArchivo: string;
+  readonly subir: string;
+  readonly subiendo: string;
+  readonly reemplazar: string;
+  readonly vigenciaLegend: string;
+  readonly vigenciaHint: string;
+  readonly vigente: string;
+  readonly dosisTitulo: string;
+  readonly dosisFechaLegend: string;
+  readonly dosisConSoporte: string;
+  readonly archivosTitulo: string;
+  readonly verArchivo: string;
+  readonly noPosee: string;
+  readonly noPoseeMotivo: string;
+  readonly noPoseeMotivoHint: string;
+  readonly noPoseeConfirmar: string;
+  readonly cancelar: string;
+  readonly noPoseeRegistrada: string;
+  readonly novedadAceptada: string;
+  readonly rechazadoTitulo: string;
+  readonly aprobadoMensaje: string;
+  readonly faltaArchivo: string;
+  readonly faltaFecha: string;
+  readonly archivoGrande: string;
+  readonly archivoTipo: string;
+  readonly toastSubido: string;
+  readonly toastNoPosee: string;
+  readonly errorRed: string;
+  readonly sinDatos: string;
+}
 
 /** Módulo (video → evaluación → peligros → asistencia automática): stepper, resumen en el panel lateral y cierre. */
 export interface ModuloTexts {

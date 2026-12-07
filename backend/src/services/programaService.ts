@@ -1,6 +1,10 @@
 import {
   TIPOS_ACTIVIDAD_MANUAL,
+  requisitosDeActividad,
   type Actividad,
+  type ActividadDocumento,
+  type EstadoRequisito,
+  type RequisitoContratista,
   type ActividadModulo,
   type EstadoActividad,
   type EstadoPaso,
@@ -17,6 +21,7 @@ import { AppError, errores } from '../lib/errors.ts';
 import type {
   Certificado,
   CertificadosRepository,
+  ContratistasRepository,
   EvaluacionRepository,
   FormatosRepository,
   Intento,
@@ -25,6 +30,7 @@ import type {
   ProgramasRepository,
   ProgresoRepository,
   RegistroActividad,
+  RequisitoRegistro,
 } from '../repositories/types.ts';
 import type { CertificadoService } from './certificadoService.ts';
 
@@ -49,7 +55,12 @@ export interface FuentesLogros {
   readonly registros: ReadonlyMap<string, RegistroActividad>;
   /** Por formato digital: fecha de envío (`formatos_respuestas`). */
   readonly formatos: ReadonlyMap<string, string>;
+  /** Contratistas (0013): estado de cada requisito documental (`contratista_requisitos`). */
+  readonly requisitos?: ReadonlyMap<RequisitoContratista, Pick<RequisitoRegistro, 'estado' | 'updatedAt'>>;
 }
+
+/** El contratista ya hizo su parte: lo subió, declaró que no lo tiene o ya está aprobado. */
+const REQUISITO_HECHO: readonly EstadoRequisito[] = ['enviado', 'no_posee', 'aprobado'];
 
 /** Formato que se diligencia y firma en la app: se completa solo al enviarlo (no se marca a mano). */
 export function esFormatoDigital(actividad: Actividad): boolean {
@@ -83,6 +94,18 @@ function estadoEvaluacion(cursoId: string, fuentes: FuentesLogros): Estado {
   const aprobado = intentoAprobado(intentos);
   if (aprobado) return { estado: 'completada', completadaAt: aprobado.finalizadoAt };
   return intentos.length > 0 ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
+}
+
+/**
+ * Documento del contratista: completo cuando todos sus requisitos (uno, o las tres vacunas) están enviados, con
+ * novedad o aprobados; un rechazo (o una vacuna con dosis faltantes) lo deja en progreso.
+ */
+function estadoDocumento(actividad: ActividadDocumento, fuentes: FuentesLogros): Estado {
+  const registros = requisitosDeActividad(actividad.config.requisito).map((r) => fuentes.requisitos?.get(r));
+  if (registros.every((r) => r !== undefined && REQUISITO_HECHO.includes(r.estado))) {
+    return { estado: 'completada', completadaAt: masReciente(registros.map((r) => r?.updatedAt ?? null)) };
+  }
+  return registros.some((r) => r !== undefined) ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
 }
 
 function estadoPeligros(cursoId: string, fuentes: FuentesLogros): Estado {
@@ -166,6 +189,8 @@ function estadoPropio(actividad: Actividad, fuentes: FuentesLogros): Estado {
       return estadoPeligros(actividad.cursoId, fuentes);
     case 'modulo':
       return estadoDeModulo(pasosModulo(actividad, fuentes));
+    case 'documento':
+      return estadoDocumento(actividad, fuentes);
     case 'asistencia':
       return PENDIENTE; // se resuelve con su origen
   }
@@ -256,6 +281,8 @@ export interface ProgramaServiceDeps {
   readonly evaluacion: EvaluacionRepository;
   readonly peligros: PeligrosRepository;
   readonly formatos: FormatosRepository;
+  /** Requisitos documentales de los contratistas (actividades `documento`). */
+  readonly contratistas: Pick<ContratistasRepository, 'listRequisitos'>;
   readonly certificados: CertificadosRepository;
   readonly certificado: CertificadoService;
   readonly ahora: () => Date;
@@ -323,12 +350,13 @@ export interface ProgramaService {
 }
 
 export function createProgramaService(deps: ProgramaServiceDeps): ProgramaService {
-  const { programas, progreso, evaluacion, peligros, formatos, certificados, certificado, ahora } = deps;
+  const { programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora } = deps;
 
   async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
     const cursosDe = (tipo: TipoAutomatico) => cursosCon(actividades, tipo);
     const digitales = actividades.some(esFormatoDigital);
-    const [registros, videos, intentos, identificaciones, enviados] = await Promise.all([
+    const documentos = actividades.some((a) => a.tipo === 'documento');
+    const [registros, videos, intentos, identificaciones, enviados, requisitos] = await Promise.all([
       programas.listProgreso(
         trabajadorId,
         actividades.map((a) => a.id),
@@ -337,6 +365,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       Promise.all(cursosDe('evaluacion').map(async (c) => [c, await evaluacion.listIntentosVigentes(trabajadorId, c)] as const)),
       Promise.all(cursosDe('peligros').map(async (c) => [c, await peligros.findIdentificacion(trabajadorId, c)] as const)),
       digitales ? formatos.listEnviados(trabajadorId) : Promise.resolve([]),
+      documentos ? contratistas.listRequisitos(trabajadorId) : Promise.resolve([]),
     ]);
     return {
       registros: new Map(registros.map((r) => [r.actividadId, r])),
@@ -344,6 +373,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
       intentos: new Map(intentos),
       peligros: new Map(identificaciones.flatMap(([c, i]) => (i ? [[c, i.createdAt] as const] : []))),
       formatos: new Map(enviados.map((e) => [e.formatoId, e.enviadoAt])),
+      requisitos: new Map(requisitos.map((r) => [r.requisito, r])),
     };
   }
 

@@ -110,9 +110,59 @@ export const API_CONTRATISTAS = {
   archivo: (archivoId: string) => `/api/contratistas/archivos/${encodeURIComponent(archivoId)}`,
 } as const;
 
+// ── Requisitos documentales del contratista (0013) ──────────────────────────────────────────────────────────
+
+/** Documentos que adjunta el contratista (uno por actividad `documento`). */
+export const DOCUMENTOS_CONTRATISTA = ['cedula', 'seguridad_social', 'entrega_epp', 'induccion_empresa'] as const;
+export type DocumentoContratista = (typeof DOCUMENTOS_CONTRATISTA)[number];
+
+/** Esquema de vacunación: dosis exigidas por vacuna (un carné y una fecha por dosis). */
+export const VACUNAS_CONTRATISTA = { vacuna_tetano: 3, vacuna_hepatitis_b: 3, vacuna_fiebre_amarilla: 1 } as const;
+export type VacunaContratista = keyof typeof VACUNAS_CONTRATISTA;
+export const VACUNAS = Object.keys(VACUNAS_CONTRATISTA) as readonly VacunaContratista[];
+
+/** Cada requisito que se revisa por separado (un documento o una vacuna). */
+export const REQUISITOS_CONTRATISTA = [
+  ...DOCUMENTOS_CONTRATISTA,
+  'vacuna_tetano',
+  'vacuna_hepatitis_b',
+  'vacuna_fiebre_amarilla',
+] as const satisfies readonly (DocumentoContratista | VacunaContratista)[];
+export type RequisitoContratista = (typeof REQUISITOS_CONTRATISTA)[number];
+
+/** `config.requisito` de una actividad `documento`: un documento o el esquema de vacunación completo. */
+export const ACTIVIDADES_DOCUMENTO = [...DOCUMENTOS_CONTRATISTA, 'vacunas'] as const;
+export type ActividadDocumentoRequisito = (typeof ACTIVIDADES_DOCUMENTO)[number];
+
+/** Requisitos que cubre una actividad `documento`. */
+export function requisitosDeActividad(requisito: ActividadDocumentoRequisito): readonly RequisitoContratista[] {
+  return requisito === 'vacunas' ? VACUNAS : [requisito];
+}
+
+/**
+ * pendiente → enviado (lo subió) | no_posee (novedad para el responsable SST) → aprobado | rechazado (con motivo;
+ * el contratista vuelve a subir). Una vacuna queda `enviado` cuando tiene el carné de todas sus dosis.
+ */
+export const ESTADOS_REQUISITO = ['pendiente', 'enviado', 'no_posee', 'aprobado', 'rechazado'] as const;
+export type EstadoRequisito = (typeof ESTADOS_REQUISITO)[number];
+
+/** Estado del esquema de una vacuna según las dosis con soporte. */
+export const ESTADOS_VACUNA = ['completo', 'parcial', 'sin_soporte'] as const;
+export type EstadoVacuna = (typeof ESTADOS_VACUNA)[number];
+
+export const REGLAS_DOCUMENTOS = {
+  /** 10 MB por archivo. */
+  maxBytes: 10 * 1024 * 1024,
+  /** El tipo se comprueba por los primeros bytes del archivo, no por la extensión. */
+  tipos: ['application/pdf', 'image/jpeg', 'image/png'],
+  maxMotivo: 500,
+  maxNombre: 200,
+} as const;
+export type TipoArchivoDocumento = (typeof REGLAS_DOCUMENTOS.tipos)[number];
+
 // ── Programa (inducción unificada en `/sst`) ─────────────────────────────────────────────────────────────────
 
-export const TIPOS_ACTIVIDAD = ['formato', 'video', 'evaluacion', 'peligros', 'asistencia', 'enlace', 'modulo'] as const;
+export const TIPOS_ACTIVIDAD = ['formato', 'video', 'evaluacion', 'peligros', 'asistencia', 'enlace', 'modulo', 'documento'] as const;
 export type TipoActividad = (typeof TIPOS_ACTIVIDAD)[number];
 
 /** Tipos que marca el trabajador (`POST /api/sst/actividades/:id/completar`); los demás se completan solos. */

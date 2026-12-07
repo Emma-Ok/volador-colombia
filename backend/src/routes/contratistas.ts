@@ -1,9 +1,77 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
 import type { AppEnv } from '../env.ts';
-import { recorridoRoutes } from './recorrido.ts';
+import { errores } from '../lib/errors.ts';
+import { leerJson } from '../lib/validation.ts';
+import { requireAudiencia } from '../middleware/auth.ts';
+import { idValido, recorridoRoutes } from './recorrido.ts';
+
+/** Ruta de la subida (fuera del límite general de 2 MB: tiene el suyo de 10 MB). */
+export const RUTA_SUBIDA = /^\/api\/contratistas\/documentos\/[a-z_]+$/;
+
+const soloContratista = requireAudiencia('contratista');
+
+/** Nombre original del archivo (cabecera `X-Nombre-Archivo`, codificada con `encodeURIComponent`). */
+function nombreDe(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Recorrido del contratista, montado en `/api/contratistas`. El login es el común (`/api/sst/login`); todas estas
  * rutas exigen una sesión de audiencia `contratista` (un trabajador recibe 403).
  */
-export const contratistasRoutes = new Hono<AppEnv>().route('/', recorridoRoutes('contratista'));
+export const contratistasRoutes = new Hono<AppEnv>()
+  .route('/', recorridoRoutes('contratista'))
+  .get('/documentos', soloContratista, async (c) => c.json(await c.var.services.contratistas.documentos(c.var.sesion)))
+  /**
+   * Cuerpo = el archivo (no multipart), con su `Content-Type`: un formulario de otro sitio no puede enviarlo así
+   * (defensa CSRF, igual que exigir JSON). El tipo real se comprueba por los primeros bytes.
+   */
+  .post(
+    '/documentos/:requisito',
+    soloContratista,
+    bodyLimit({
+      maxSize: REGLAS_DOCUMENTOS.maxBytes + 64 * 1024,
+      onError: () => {
+        throw errores.archivoDemasiadoGrande();
+      },
+    }),
+    async (c) => {
+      const tipo = c.req.header('content-type') ?? '';
+      if (!(REGLAS_DOCUMENTOS.tipos as readonly string[]).includes(tipo.split(';')[0]?.trim().toLowerCase() ?? '')) {
+        throw errores.tipoArchivoNoPermitido();
+      }
+      const query = SubidaQuerySchema.safeParse(c.req.query());
+      if (!query.success) throw errores.datosDocumentoInvalidos('Revisa la dosis y las fechas del documento.');
+      const contenido = new Uint8Array(await c.req.arrayBuffer());
+      const resultado = await c.var.services.contratistas.subir(
+        c.var.sesion,
+        c.req.param('requisito'),
+        { contenido, tipoDeclarado: tipo, nombre: nombreDe(c.req.header('x-nombre-archivo')) },
+        query.data,
+      );
+      return c.json(resultado);
+    },
+  )
+  .post('/documentos/:requisito/no-posee', soloContratista, async (c) => {
+    const { motivo } = await leerJson(c, NoPoseePayloadSchema);
+    return c.json(await c.var.services.contratistas.noPosee(c.var.sesion, c.req.param('requisito'), motivo));
+  })
+  .get('/archivos/:archivoId', soloContratista, async (c) => {
+    const id = idValido(c.req.param('archivoId'), errores.archivoNoEncontrado);
+    const archivo = await c.var.services.contratistas.archivo(c.var.sesion, id);
+    const nombre = archivo.nombre.replace(/[^\w.-]+/g, '_');
+    return c.body(new Uint8Array(archivo.contenido), 200, {
+      'Content-Type': archivo.tipo,
+      'Content-Disposition': `inline; filename="${nombre}"`,
+      'Content-Length': String(archivo.contenido.byteLength),
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    });
+  });

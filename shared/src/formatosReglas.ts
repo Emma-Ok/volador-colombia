@@ -38,6 +38,9 @@ export const PRELLENAR_DESDE = [
   'fecha_ingreso',
   'sede',
   'area',
+  // Contratistas (0013): su empresa contratista (nombre y NIT); si no la tiene, la diligencia.
+  'empresa_contratista',
+  'nit_contratista',
 ] as const;
 export type PrellenarDesde = (typeof PRELLENAR_DESDE)[number];
 

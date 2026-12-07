@@ -44,6 +44,24 @@ export function seCalifica(pregunta: PreguntaConOpciones): boolean {
   return tipoDe(pregunta) !== 'abierta' && pregunta.califica !== false;
 }
 
+/** Puntos que vale la pregunta (0013): por defecto 1, así el puntaje es el número de respuestas correctas. */
+export function puntosDe(pregunta: PreguntaConOpciones): number {
+  return pregunta.puntos ?? 1;
+}
+
+/**
+ * Puntaje del intento: suma de los puntos de las respuestas correctas sobre la suma de los puntos de todas las
+ * preguntas (con 1 punto cada una: correctas / preguntas, como antes de 0013).
+ */
+export function puntuar(
+  preguntas: readonly PreguntaConOpciones[],
+  calificadas: readonly { readonly preguntaId: string; readonly correcta: boolean | null }[],
+): { readonly puntaje: number; readonly total: number } {
+  const puntos = new Map(preguntas.map((p) => [p.id, puntosDe(p)]));
+  const puntaje = calificadas.reduce((t, r) => t + (r.correcta === true ? (puntos.get(r.preguntaId) ?? 0) : 0), 0);
+  return { puntaje, total: preguntas.reduce((t, p) => t + puntosDe(p), 0) };
+}
+
 /**
  * Una pregunta es utilizable si su configuración permite responderla (y, si se califica, acertarla):
  * unica = 2+ opciones y exactamente una correcta; multiple_exacta = 2+ opciones (y 1+ correcta si se califica);
@@ -315,7 +333,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       const disponibles = (await evaluacion.listPreguntasActivas(curso.id)).filter(preguntaValida);
       // Orden fijo (SST-FOR-093): las primeras en su `orden`; si no, al azar.
       const elegidas = (curso.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, curso.preguntasPorIntento);
-      const calificables = elegidas.filter(seCalifica).length;
+      const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p), 0);
       if (disponibles.length < curso.preguntasPorIntento || calificables < curso.notaMinima) {
         // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
         console.error(
@@ -349,8 +367,7 @@ export function createEvaluacionService(deps: EvaluacionServiceDeps): Evaluacion
       if (!respuestas) throw errores.respuestasInvalidas();
 
       const calificadas = calificarRespuestas(preguntas, respuestas);
-      const puntaje = calificadas.filter((r) => r.correcta === true).length;
-      const total = preguntas.length;
+      const { puntaje, total } = puntuar(preguntas, calificadas);
       const aprobado = puntaje >= curso.notaMinima;
       const cerrado = await evaluacion.cerrarIntento(intento.id, {
         respuestas: calificadas,

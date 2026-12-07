@@ -103,6 +103,7 @@ export const induccionContent = {
       peligros: 'Identificación de peligros',
       asistencia: 'Asistencia',
       modulo: 'Módulo',
+      documento: 'Documento',
     },
     modulo: {
       pasos: { video: 'Video', evaluacion: 'Evaluación', peligros: 'Peligros', asistencia: 'Asistencia' },

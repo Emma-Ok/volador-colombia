@@ -1,4 +1,5 @@
 import type {
+  DocumentosContratista,
   ApiError,
   IntentoActivo,
   PeligroCatalogo,
@@ -10,7 +11,15 @@ import type {
   ResultadoIntento,
   SesionTrabajador,
 } from '@volador/shared';
-import { AUDIENCIAS, CATEGORIAS_PELIGRO, ESTADOS_ACTIVIDAD, TIPOS_ACTIVIDAD, type Audiencia } from '@volador/shared/reglas';
+import {
+  AUDIENCIAS,
+  CATEGORIAS_PELIGRO,
+  ESTADOS_ACTIVIDAD,
+  ESTADOS_REQUISITO,
+  REQUISITOS_CONTRATISTA,
+  TIPOS_ACTIVIDAD,
+  type Audiencia,
+} from '@volador/shared/reglas';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 
 const { routes } = capacitacionContent;
@@ -130,6 +139,21 @@ export function destinoTrasLogin(destino: string, audiencia: Audiencia): string 
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
   return typeof value === 'string' && (options as readonly string[]).includes(value);
+}
+
+/** `DocumentosContratista` (0013): requisitos con estado y archivos. */
+export function isDocumentosContratista(value: unknown): value is DocumentosContratista {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['requisitos']) &&
+    value['requisitos'].every(
+      (r) =>
+        isRecord(r) &&
+        isOneOf(r['requisito'], REQUISITOS_CONTRATISTA) &&
+        isOneOf(r['estado'], ESTADOS_REQUISITO) &&
+        Array.isArray(r['archivos']),
+    )
+  );
 }
 
 function isActividad(value: unknown): boolean {

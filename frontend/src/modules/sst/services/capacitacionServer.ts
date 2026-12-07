@@ -4,6 +4,8 @@ import {
   API_SST,
   CertificadoPublicoSchema,
   CursoDetalleSchema,
+  DocumentosContratistaSchema,
+  API_CONTRATISTAS,
   FormatoTrabajadorSchema,
   PeligroCatalogoSchema,
   ProgramaTrabajadorSchema,
@@ -70,6 +72,9 @@ export const loadCatalogoPeligros = (request: Request, api: ApiRecorrido = API_S
 /** Formato digital de la actividad (esquema, prellenado y respuesta enviada). */
 export const loadFormato = (request: Request, actividadId: string, api: ApiRecorrido = API_SST) =>
   load(api.formato(actividadId), request, FormatoTrabajadorSchema);
+
+/** Documentos y vacunas del contratista (actividades `documento`). */
+export const loadDocumentos = (request: Request) => load(API_CONTRATISTAS.documentos, request, DocumentosContratistaSchema);
 
 /** Verificación pública: no reenvía la cookie del visitante. */
 export const loadCertificadoPublico = (request: Request, codigo: string) =>

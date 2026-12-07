@@ -1,5 +1,7 @@
 import { audienciaDeTipo, type DatosFormato, type IntentoActivo, type PreguntaPublica, type RolAdmin } from '@volador/shared';
 import type {
+  ArchivoContratista,
+  RequisitoRegistro,
   AdminCuenta,
   ProgramaEmpresa,
   RegistroActividad,
@@ -351,7 +353,24 @@ const ctr = (n: number) => `eeeeeeee-0000-4000-8000-${String(n).padStart(12, '0'
 export const CTR = {
   seccion: ctr(1),
   modulo: ctr(2),
+  documentos: ctr(3),
+  cedula: ctr(4),
+  seguridadSocial: ctr(5),
+  vacunas: ctr(6),
 } as const;
+
+const documento = (id: string, orden: number, titulo: string, requisito: 'cedula' | 'seguridad_social' | 'vacunas') => ({
+  id,
+  seccionId: CTR.documentos,
+  codigo: null,
+  titulo,
+  descripcion: null,
+  orden,
+  obligatoria: true,
+  dependeDe: null,
+  tipo: 'documento' as const,
+  config: { requisito },
+});
 
 /** Programa de ingreso de contratistas (audiencia `contratista`): el módulo de visitantes (video → evaluación). */
 export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
@@ -380,6 +399,17 @@ export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
           cursoId: CURSO_VISITANTES.id,
           config: { evaluacion: true, peligros: false },
         },
+      ],
+    },
+    {
+      id: CTR.documentos,
+      nombre: 'Documentos',
+      descripcion: null,
+      orden: 2,
+      actividades: [
+        documento(CTR.cedula, 1, 'Cédula', 'cedula'),
+        documento(CTR.seguridadSocial, 2, 'Seguridad social / ARL', 'seguridad_social'),
+        documento(CTR.vacunas, 3, 'Esquema de vacunación', 'vacunas'),
       ],
     },
   ],
@@ -445,6 +475,11 @@ export function crearRepositoriosEnMemoria(
   const certificados: Certificado[] = [];
   const archivos = new Map<string, Uint8Array>();
   const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA, CONTRATISTA];
+  /** Empresa contratista de cada contratista (`trabajadores.empresa_contratista_id`). */
+  const empresaContratistaDe = new Map<string, string>();
+  const requisitos: RequisitoRegistro[] = [];
+  const archivosContratistas: ArchivoContratista[] = [];
+  const bucketContratistas = new Map<string, Uint8Array>();
   const empresasContratistas: (EmpresaContratista & { empresaId: string })[] = [];
   const identificaciones: IdentificacionGuardada[] = [];
   const admins: (AdminCuenta & { rol?: RolAdmin })[] = [ADMIN, ADMIN_OTRA_EMPRESA];
@@ -565,6 +600,7 @@ export function crearRepositoriosEnMemoria(
           const id = actual?.id ?? uuid(5000 + trabajadores.length);
           if (actual) trabajadores[i] = { ...actual, ...datos, fechaExpedicion };
           else trabajadores.push({ id, empresaId, ...datos, fechaExpedicion });
+          if (fila.empresaContratistaId) empresaContratistaDe.set(id, fila.empresaContratistaId);
           if (perfil) {
             const limpio = Object.fromEntries(Object.entries(perfil).filter(([, v]) => v !== undefined));
             perfiles.set(id, { ...(perfiles.get(id) ?? PERFIL_LABORAL_VACIO), ...limpio });
@@ -988,6 +1024,54 @@ export function crearRepositoriosEnMemoria(
       async listar(empresaId) {
         return empresasContratistas.filter((x) => x.empresaId === empresaId).map(({ id, nombre, nit }) => ({ id, nombre, nit }));
       },
+      async findDeTrabajador(trabajadorId) {
+        const e = empresasContratistas.find((x) => x.id === empresaContratistaDe.get(trabajadorId));
+        return e ? { id: e.id, nombre: e.nombre, nit: e.nit } : null;
+      },
+    },
+    contratistas: {
+      async listRequisitos(trabajadorId) {
+        return requisitos.filter((r) => r.trabajadorId === trabajadorId);
+      },
+      async listArchivos(trabajadorId) {
+        return archivosContratistas.filter((a) => a.trabajadorId === trabajadorId).reverse();
+      },
+      async findArchivo(id) {
+        return archivosContratistas.find((a) => a.id === id) ?? null;
+      },
+      async guardarRequisito(trabajadorId, requisito, cambios, ahoraIso) {
+        const i = requisitos.findIndex((r) => r.trabajadorId === trabajadorId && r.requisito === requisito);
+        const base: RequisitoRegistro = requisitos[i] ?? {
+          trabajadorId,
+          requisito,
+          estado: 'pendiente',
+          fechaVigencia: null,
+          noPoseeMotivo: null,
+          novedadAt: null,
+          novedadAceptadaAt: null,
+          rechazoMotivo: null,
+          revisadoAt: null,
+          enviadoAt: null,
+          updatedAt: ahoraIso,
+        };
+        const { novedadAceptadaPor: _n, revisadoPor: _r, ...columnas } = cambios;
+        const nuevo: RequisitoRegistro = { ...base, ...columnas, updatedAt: ahoraIso };
+        if (i >= 0) requisitos[i] = nuevo;
+        else requisitos.push(nuevo);
+        return nuevo;
+      },
+      async crearArchivo(a) {
+        const nuevo: ArchivoContratista = { ...a, id: uuid(9000 + archivosContratistas.length), createdAt: ahora().toISOString() };
+        archivosContratistas.push(nuevo);
+        return nuevo;
+      },
+      async subirArchivo(path, contenido) {
+        if (bucketContratistas.has(path)) throw new Error(`ya existe ${path}`);
+        bucketContratistas.set(path, contenido);
+      },
+      async descargarArchivo(path) {
+        return bucketContratistas.get(path) ?? null;
+      },
     },
     programas: {
       async findActivoDeEmpresa(empresaId, audiencia) {
@@ -1051,6 +1135,10 @@ export function crearRepositoriosEnMemoria(
     archivos,
     trabajadores,
     empresasContratistas,
+    empresaContratistaDe,
+    requisitos,
+    archivosContratistas,
+    bucketContratistas,
     identificaciones,
     adminSesiones,
     otpEventos,

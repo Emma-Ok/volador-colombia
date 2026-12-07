@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './lib/errors.ts';
 import { adminRoutes } from './routes/admin.ts';
-import { contratistasRoutes } from './routes/contratistas.ts';
+import { contratistasRoutes, RUTA_SUBIDA } from './routes/contratistas.ts';
 import { publicoRoutes } from './routes/publico.ts';
 import { sstRoutes } from './routes/sst.ts';
 import type { Services } from './services/index.ts';
@@ -23,14 +23,15 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
     c.header('Cache-Control', 'no-store');
   });
 
-  // Cuerpos de más de 2 MB (la importación CSV admite 1 MB de texto) se rechazan antes de leerlos.
-  app.use(
-    '/api/*',
-    bodyLimit({
-      maxSize: 2 * 1024 * 1024,
-      onError: (c) =>
-        c.json<ApiError>({ error: { code: 'cuerpo_demasiado_grande', message: 'La solicitud es demasiado grande.' } }, 413),
-    }),
+  // Cuerpos de más de 2 MB (la importación CSV admite 1 MB de texto) se rechazan antes de leerlos. La subida de
+  // documentos del contratista tiene su propio límite (10 MB) en su ruta.
+  const limiteGeneral = bodyLimit({
+    maxSize: 2 * 1024 * 1024,
+    onError: (c) =>
+      c.json<ApiError>({ error: { code: 'cuerpo_demasiado_grande', message: 'La solicitud es demasiado grande.' } }, 413),
+  });
+  app.use('/api/*', (c, next) =>
+    c.req.method === 'POST' && RUTA_SUBIDA.test(c.req.path) ? next() : limiteGeneral(c, next),
   );
 
   app.route('/api/sst', sstRoutes);

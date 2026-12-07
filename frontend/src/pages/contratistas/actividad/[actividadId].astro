@@ -7,7 +7,7 @@ import { RECORRIDOS } from '@modules/sst/lib/recorrido';
 import { contratistasContent } from '@modules/sst/data/contratistas.data';
 import { actividadHref, ingresarHref, inicioDeOtraAudiencia } from '@modules/sst/lib/capacitacion';
 import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
-import { loadCatalogoPeligros, loadCurso, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { loadCatalogoPeligros, loadCurso, loadDocumentos, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
@@ -37,11 +37,21 @@ const curso = actividad && conVideo && 'cursoId' in actividad && !bloqueada ? aw
 const catalogo = conPeligros && !bloqueada ? await loadCatalogoPeligros(Astro.request, api) : undefined;
 const conFormato = actividad?.tipo === 'formato' && actividad.formatoId !== null && !bloqueada;
 const formato = conFormato ? await loadFormato(Astro.request, actividadId, api) : undefined;
-if (curso?.kind === 'unauthenticated' || catalogo?.kind === 'unauthenticated' || formato?.kind === 'unauthenticated') {
+const documentos = actividad?.tipo === 'documento' && !bloqueada ? await loadDocumentos(Astro.request) : undefined;
+if (
+  curso?.kind === 'unauthenticated' ||
+  catalogo?.kind === 'unauthenticated' ||
+  formato?.kind === 'unauthenticated' ||
+  documentos?.kind === 'unauthenticated'
+) {
   return Astro.redirect(loginHref);
 }
 
-const fallo = (curso && curso.kind !== 'ok') || (catalogo && catalogo.kind !== 'ok') || (formato && formato.kind !== 'ok');
+const fallo =
+  (curso && curso.kind !== 'ok') ||
+  (catalogo && catalogo.kind !== 'ok') ||
+  (formato && formato.kind !== 'ok') ||
+  (documentos && documentos.kind !== 'ok');
 const notice =
   programa.kind === 'not-found'
     ? capacitacionContent.noProgram
@@ -72,7 +82,9 @@ if (notice) Astro.response.status = notice === capacitacionContent.apiUnavailabl
           curso: curso?.kind === 'ok' ? curso.data : undefined,
           catalogo: catalogo?.kind === 'ok' ? catalogo.data : undefined,
           formato: formato?.kind === 'ok' ? formato.data : undefined,
+          documentos: documentos?.kind === 'ok' ? documentos.data : undefined,
         }}
+        documentosTexts={contratistasContent.documentos}
         audiencia="contratista"
         content={contratistasContent.induccion}
         capacitacion={capacitacionContent}

@@ -1,4 +1,5 @@
 import type {
+  DocumentosContratista,
   EnviarFormatoPayload,
   EnviarRespuestasPayload,
   HeartbeatPayload,
@@ -13,8 +14,9 @@ import type {
   SesionTrabajador,
   VistaPreviaFormatoPayload,
 } from '@volador/shared';
-import { API_SST, type ApiRecorrido } from '@volador/shared/reglas';
+import { API_CONTRATISTAS, API_SST, type ApiRecorrido } from '@volador/shared/reglas';
 import {
+  isDocumentosContratista,
   isApiError,
   isIntentoActivo,
   isProgramaTrabajador,
@@ -100,6 +102,33 @@ export function registrarPeligros(api: ApiRecorrido, payload: IdentificacionPayl
 /** Envía el formato firmado (queda inmutable). Si con él el programa queda completo, trae el certificado. */
 export function enviarFormato(api: ApiRecorrido, actividadId: string, payload: EnviarFormatoPayload): Promise<ApiResult<ResultadoEnvioFormato>> {
   return send(api.formatoEnviar(actividadId), postJson(payload), isResultadoEnvioFormato);
+}
+
+// ── Documentos del contratista (0013) ───────────────────────────────────────────────────────────────────────
+
+/**
+ * Sube el soporte de un requisito: el cuerpo es el archivo con su `Content-Type` (el servidor comprueba el tipo
+ * real por los primeros bytes). Vacunas: `dosis` y `fecha`; seguridad social: `vigencia`.
+ */
+export function subirDocumento(
+  requisito: string,
+  archivo: File,
+  extra: { readonly dosis?: number; readonly fecha?: string; readonly vigencia?: string },
+): Promise<ApiResult<DocumentosContratista>> {
+  return send(
+    API_CONTRATISTAS.subirDocumento(requisito, extra),
+    {
+      method: 'POST',
+      headers: { 'content-type': archivo.type || 'application/octet-stream', 'x-nombre-archivo': encodeURIComponent(archivo.name) },
+      body: archivo,
+    },
+    isDocumentosContratista,
+  );
+}
+
+/** "No poseo este documento" (novedad para el responsable SST). */
+export function noPoseeDocumento(requisito: string, motivo: string): Promise<ApiResult<DocumentosContratista>> {
+  return send(API_CONTRATISTAS.noPosee(requisito), postJson(motivo.trim() ? { motivo: motivo.trim() } : {}), isDocumentosContratista);
 }
 
 /** PDF de vista previa (no se guarda). */

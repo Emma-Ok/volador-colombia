@@ -21,6 +21,7 @@ import {
 import { hmacSha256Hex } from '../lib/crypto.ts';
 import { errores } from '../lib/errors.ts';
 import type {
+  EmpresasContratistasRepository,
   EmpresasRepository,
   FormatoDefinicion,
   FormatosRepository,
@@ -39,6 +40,8 @@ export interface PerfilFormato extends PerfilLaboral {
   readonly nombre: string;
   readonly cedula: string;
   readonly empresa: string;
+  /** Contratistas: su empresa contratista (0012), o `null`. */
+  readonly empresaContratista?: { readonly nombre: string; readonly nit: string } | null;
   readonly cargo: string | null;
   /** `aaaa-mm-dd` (Colombia). */
   readonly hoy: string;
@@ -149,6 +152,10 @@ function desdePerfil(campo: CampoFormato, perfil: PerfilFormato): { readonly val
       return { valor: convertirValor(perfil.sede, campo), bloquear: true };
     case 'area':
       return { valor: convertirValor(perfil.area, campo), bloquear: true };
+    case 'empresa_contratista':
+      return { valor: perfil.empresaContratista?.nombre ?? null, bloquear: true };
+    case 'nit_contratista':
+      return { valor: perfil.empresaContratista?.nit ?? null, bloquear: true };
     case undefined:
       return { valor: null, bloquear: false };
   }
@@ -360,6 +367,8 @@ export interface FormatosServiceDeps {
   readonly trabajadores: TrabajadoresRepository;
   readonly empresas: EmpresasRepository;
   readonly programa: ProgramaService;
+  /** Empresa contratista de la persona (prellenado `empresa_contratista`). */
+  readonly empresasContratistas?: Pick<EmpresasContratistasRepository, 'findDeTrabajador'>;
   readonly notificador: NotificadorFormatos;
   /** Clave del HMAC de la IP (`ip_hash`). */
   readonly claveHmac: string;
@@ -379,13 +388,16 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
 
   async function contexto(sesion: SesionTrabajador, actividadId: string) {
     const { formatoId } = await programa.formatoDisponible(sesion, actividadId);
-    const [formato, trabajador, empresa, laboral, respuesta, otras] = await Promise.all([
+    const [formato, trabajador, empresa, laboral, respuesta, otras, empresaContratista] = await Promise.all([
       formatos.findFormato(formatoId, sesion.empresaId),
       trabajadores.findParaCertificado(sesion.trabajadorId),
       empresas.findParaCertificado(sesion.empresaId),
       formatos.findPerfilLaboral(sesion.trabajadorId),
       formatos.findRespuesta(sesion.trabajadorId, formatoId),
       formatos.respuestasPorCodigo(sesion.trabajadorId, sesion.empresaId),
+      sesion.audiencia === 'contratista' && deps.empresasContratistas
+        ? deps.empresasContratistas.findDeTrabajador(sesion.trabajadorId)
+        : Promise.resolve(null),
     ]);
     if (!formato || !trabajador || !empresa) throw errores.actividadNoEncontrada();
     const perfil: PerfilFormato = {
@@ -393,6 +405,7 @@ export function createFormatosService(deps: FormatosServiceDeps): FormatosServic
       nombre: trabajador.nombre,
       cedula: trabajador.cedula,
       empresa: empresa.nombre,
+      empresaContratista: empresaContratista && { nombre: empresaContratista.nombre, nit: empresaContratista.nit },
       cargo: trabajador.cargo,
       hoy: fechaBogota(ahora()),
     };

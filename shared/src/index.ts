@@ -5,3 +5,4 @@ export * from './admin.ts';
 export * from './programa.ts';
 export * from './formatos.ts';
 export * from './formatosReglas.ts';
+export * from './contratistas.ts';
