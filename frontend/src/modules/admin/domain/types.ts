@@ -641,6 +641,8 @@ export interface AdminContratistaDetalleTexts {
   readonly intentos: string;
   readonly requisitosTitle: string;
   readonly requisitosIntro: string;
+  /** Rol consulta: ve el estado, sin soportes ni acciones (son del responsable SST). */
+  readonly soloLectura: string;
   readonly nombres: Readonly<Record<RequisitoContratista, string>>;
   readonly estados: Readonly<Record<EstadoRequisito, string>>;
   readonly estadosVacuna: Readonly<Record<EstadoVacuna, string>>;

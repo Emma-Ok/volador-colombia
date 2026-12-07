@@ -340,6 +340,8 @@ export const adminContent = {
       intentos: '{n} intento(s)',
       requisitosTitle: 'Documentos y vacunas',
       requisitosIntro: 'Abre cada soporte (enlace de 60 s, queda en la auditoría) y apruébalo o recházalo con un motivo.',
+      soloLectura:
+        'Tu rol es de consulta: ves el estado de cada requisito y del certificado. Abrir los soportes, revisarlos, generar o enviar el certificado es del responsable SST.',
       nombres: {
         cedula: 'Cédula',
         seguridad_social: 'Seguridad social / ARL',

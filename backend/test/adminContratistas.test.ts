@@ -395,7 +395,7 @@ describe('API /api/admin/contratistas', () => {
     expect(JSON.stringify(m.memoria.auditoria)).not.toContain('sst@empresa.co');
   });
 
-  it('rol consulta: 403 en enlace, descarga, aprobar, rechazar, novedad y certificado; cada negación auditada', async () => {
+  it('rol consulta: 403 en enlace, aprobar, rechazar, novedad, generar y enviar el certificado; cada negación auditada', async () => {
     const m = montar();
     await m.contratistaConDocumentos();
     m.memoria.admins.push(CONSULTA);
@@ -412,6 +412,7 @@ describe('API /api/admin/contratistas', () => {
       [accion('cedula', 'rechazar'), json({ motivo: 'Borrosa' }, consulta)],
       [accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, consulta)],
       [`/api/admin/contratistas/${ID}/certificado`, json({}, consulta)],
+      [`/api/admin/contratistas/${ID}/certificado/enviar`, json({ correos: ['sst@empresa.co'] }, consulta)],
     ];
     for (const [ruta, init] of intentos) {
       const res = await m.request(ruta, init);
@@ -425,6 +426,7 @@ describe('API /api/admin/contratistas', () => {
       'rechazar',
       'aceptar_novedad',
       'generar_certificado',
+      'enviar_certificado',
     ]);
     expect(negaciones.every((a) => (a.detalle as { rol: string }).rol === 'consulta')).toBe(true);
     // Nada cambió y no se consultó ningún archivo.

@@ -575,6 +575,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     },
 
     async enviarCertificado(admin, trabajadorId, correos) {
+      await exigirSst(admin, 'enviar_certificado', 'trabajadores', trabajadorId);
       const t = await contratistaDe(admin, trabajadorId);
       if (!correo.habilitado) throw errores.correoNoConfigurado();
       const ctx = await contexto(admin.empresaId, t.id);

@@ -76,7 +76,7 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
           )
         }
 
-        <ContratistaRevision client:load detalle={d} texts={texts} />
+        <ContratistaRevision client:load detalle={d} rol={admin.rol} texts={texts} />
       </Container>
     ) : (
       <AdminNotice

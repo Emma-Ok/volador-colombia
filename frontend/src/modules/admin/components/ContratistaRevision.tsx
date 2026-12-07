@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { ContratistaDetalle, RequisitoAdmin } from '@volador/shared';
-import { API_ADMIN, REGLAS_CONTRATISTAS, type AccionRequisito, type EstadoRequisito } from '@volador/shared/reglas';
+import { API_ADMIN, REGLAS_CONTRATISTAS, type AccionRequisito, type EstadoRequisito, type RolAdmin } from '@volador/shared/reglas';
 import { toast } from 'sonner';
 import { cn } from '@core/lib/cn';
 import { formatFileSize } from '@core/lib/format';
@@ -20,6 +20,8 @@ import {
 
 export interface ContratistaRevisionProps {
   readonly detalle: ContratistaDetalle;
+  /** Solo `sst` ve los soportes y las acciones (el servidor responde 403 al rol consulta). */
+  readonly rol: RolAdmin;
   readonly texts: AdminContratistaDetalleTexts;
 }
 
@@ -36,10 +38,11 @@ const VIGENCIAS = [3, 6, 12, 18, 24] as const;
 /**
  * Revisión del responsable SST: cada requisito con sus soportes (enlace firmado de 60 s) y Aprobar / Rechazar con
  * motivo / Aceptar novedad; y el certificado de ingreso (vigencia, descarga y envío por correo). Cada acción
- * devuelve el detalle recalculado por el servidor.
+ * devuelve el detalle recalculado por el servidor. El rol consulta solo ve el estado (sin soportes ni acciones).
  */
-export function ContratistaRevision({ detalle: inicial, texts }: ContratistaRevisionProps) {
+export function ContratistaRevision({ detalle: inicial, rol, texts }: ContratistaRevisionProps) {
   const [detalle, setDetalle] = useState(inicial);
+  const revisa = rol === 'sst';
 
   /** `null` si salió bien; si no, el mensaje para mostrar. */
   function resultado<T>(result: AdminResult<T>, alExito: (data: T) => void): string | null {
@@ -66,14 +69,16 @@ export function ContratistaRevision({ detalle: inicial, texts }: ContratistaRevi
         <h2 id="requisitos-titulo" className="text-sm font-semibold text-ink">
           {texts.requisitosTitle}
         </h2>
-        <p className="mt-1 text-sm text-ink-secondary">{texts.requisitosIntro}</p>
+        <p className="mt-1 text-sm text-ink-secondary" data-solo-lectura={revisa ? undefined : true}>
+          {revisa ? texts.requisitosIntro : texts.soloLectura}
+        </p>
         <ul className="mt-3 flex flex-col">
           {detalle.requisitos.map((r) => (
-            <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} />
+            <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} revisa={revisa} />
           ))}
         </ul>
       </section>
-      <CertificadoIngresoCard detalle={detalle} texts={texts} resultado={resultado} onDetalle={setDetalle} />
+      <CertificadoIngresoCard detalle={detalle} texts={texts} resultado={resultado} onDetalle={setDetalle} revisa={revisa} />
     </div>
   );
 }
@@ -81,7 +86,15 @@ export function ContratistaRevision({ detalle: inicial, texts }: ContratistaRevi
 type Revisar = (requisito: string, accion: AccionRequisito, motivo?: string) => Promise<string | null>;
 type Resultado = <T>(result: AdminResult<T>, alExito: (data: T) => void) => string | null;
 
-function RequisitoFila({ requisito: r, texts, revisar }: { readonly requisito: RequisitoAdmin; readonly texts: AdminContratistaDetalleTexts; readonly revisar: Revisar }) {
+interface RequisitoFilaProps {
+  readonly requisito: RequisitoAdmin;
+  readonly texts: AdminContratistaDetalleTexts;
+  readonly revisar: Revisar;
+  /** Rol SST: abre soportes y revisa. */
+  readonly revisa: boolean;
+}
+
+function RequisitoFila({ requisito: r, texts, revisar, revisa }: RequisitoFilaProps) {
   const id = useId();
   const [ocupado, setOcupado] = useState(false);
   const [rechazando, setRechazando] = useState(false);
@@ -114,9 +127,9 @@ function RequisitoFila({ requisito: r, texts, revisar }: { readonly requisito: R
     setError(result.status === 0 || !result.message ? texts.networkError : result.message);
   };
 
-  const puedeAprobar = r.estado === 'enviado' || (r.estado === 'rechazado' && r.archivos.length > 0);
-  const puedeRechazar = r.estado !== 'pendiente';
-  const puedeAceptar = r.estado === 'no_posee' && !r.novedadAceptada;
+  const puedeAprobar = revisa && (r.estado === 'enviado' || (r.estado === 'rechazado' && r.archivos.length > 0));
+  const puedeRechazar = revisa && r.estado !== 'pendiente';
+  const puedeAceptar = revisa && r.estado === 'no_posee' && !r.novedadAceptada;
 
   return (
     <li className="flex flex-col gap-2 border-t border-line-soft py-3" data-requisito={r.requisito} data-estado={r.estado}>
@@ -149,15 +162,17 @@ function RequisitoFila({ requisito: r, texts, revisar }: { readonly requisito: R
                 {formatFileSize(a.bytes)} · {formatFechaHora(a.subidoAt)}
                 {a.fecha ? ` · ${formatTemplate(texts.aplicada, { fecha: formatFecha(a.fecha) })}` : ''}
               </span>
-              <Button variant="ghost" size="sm" icon="eye" disabled={abriendo !== null} onClick={() => void abrir(a.id)}>
-                {abriendo === a.id ? texts.abriendo : texts.ver}
-              </Button>
+              {revisa && (
+                <Button variant="ghost" size="sm" icon="eye" disabled={abriendo !== null} onClick={() => void abrir(a.id)}>
+                  {abriendo === a.id ? texts.abriendo : texts.ver}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
       )}
 
-      {rechazando ? (
+      {rechazando && revisa ? (
         <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
           <label htmlFor={`${id}-motivo`} className={fieldLabel}>
             {texts.motivoLabel}
@@ -218,9 +233,11 @@ interface CertificadoIngresoCardProps {
   readonly texts: AdminContratistaDetalleTexts;
   readonly resultado: Resultado;
   readonly onDetalle: (detalle: ContratistaDetalle) => void;
+  /** Rol SST: genera, renueva y envía (consulta solo ve el certificado y lo que falta). */
+  readonly revisa: boolean;
 }
 
-function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: CertificadoIngresoCardProps) {
+function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle, revisa }: CertificadoIngresoCardProps) {
   const id = useId();
   const [meses, setMeses] = useState<number>(REGLAS_CONTRATISTAS.vigenciaMesesDefecto);
   const [ocupado, setOcupado] = useState(false);
@@ -273,33 +290,35 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
           </ul>
         </div>
       )}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-vigencia`} className={fieldLabel}>
-            {texts.vigenciaLabel}
-          </label>
-          <select
-            id={`${id}-vigencia`}
-            value={meses}
-            onChange={(e) => setMeses(Number(e.target.value))}
-            disabled={!habilitado}
-            className={cn(fieldControl, 'h-11 desk:h-9')}
-          >
-            {VIGENCIAS.map((n) => (
-              <option key={n} value={n}>
-                {formatTemplate(texts.vigenciaOpcion, { n })}
-              </option>
-            ))}
-          </select>
+      {revisa && (
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-vigencia`} className={fieldLabel}>
+              {texts.vigenciaLabel}
+            </label>
+            <select
+              id={`${id}-vigencia`}
+              value={meses}
+              onChange={(e) => setMeses(Number(e.target.value))}
+              disabled={!habilitado}
+              className={cn(fieldControl, 'h-11 desk:h-9')}
+            >
+              {VIGENCIAS.map((n) => (
+                <option key={n} value={n}>
+                  {formatTemplate(texts.vigenciaOpcion, { n })}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} onClick={() => void generar()}>
+            {ocupado
+              ? texts.generando
+              : habilitado
+                ? etiquetaGenerar
+                : formatTemplate(texts.generarBloqueado, { n: detalle.faltantes.length })}
+          </Button>
         </div>
-        <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} onClick={() => void generar()}>
-          {ocupado
-            ? texts.generando
-            : habilitado
-              ? etiquetaGenerar
-              : formatTemplate(texts.generarBloqueado, { n: detalle.faltantes.length })}
-        </Button>
-      </div>
+      )}
     </div>
   );
 
@@ -324,7 +343,7 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
           )}
         </dl>
         {!cert.vigente && <Badge variant="danger">{cert.revocado ? texts.revocado : texts.noVigente}</Badge>}
-        {!cert.vigente && (
+        {!cert.vigente && revisa && (
           <div className="flex flex-col gap-3 border-t border-line-soft pt-4" data-renovar-certificado>
             <p className="text-sm text-ink-secondary">{texts.renovarTitle}</p>
             {formularioGenerar}
@@ -338,48 +357,51 @@ function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle }: Certif
             {texts.verPdf}
           </Button>
         </div>
-        <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
-          <p className="text-sm font-medium text-ink">{texts.correoTitle}</p>
-          {detalle.correoHabilitado ? (
-            <>
-              <label htmlFor={`${id}-correos`} className={fieldLabel}>
-                {texts.correoLabel}
-              </label>
-              <input
-                id={`${id}-correos`}
-                type="text"
-                inputMode="email"
-                autoComplete="off"
-                value={correos}
-                onChange={(e) => setCorreos(e.target.value)}
-                aria-describedby={`${id}-correos-hint`}
-                className={cn(fieldControl, 'h-11 desk:h-9')}
-              />
-              <p id={`${id}-correos-hint`} className="text-xs text-ink-subtle">
-                {texts.correoHint}
-              </p>
-              <div>
-                <Button icon="mail" disabled={ocupado || !cert.vigente} onClick={() => void enviar()}>
-                  {ocupado ? texts.enviando : texts.enviar}
+        {revisa && (
+          <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
+            <p className="text-sm font-medium text-ink">{texts.correoTitle}</p>
+            {detalle.correoHabilitado ? (
+              <>
+                <label htmlFor={`${id}-correos`} className={fieldLabel}>
+                  {texts.correoLabel}
+                </label>
+                <input
+                  id={`${id}-correos`}
+                  type="text"
+                  inputMode="email"
+                  autoComplete="off"
+                  value={correos}
+                  onChange={(e) => setCorreos(e.target.value)}
+                  aria-describedby={`${id}-correos-hint`}
+                  className={cn(fieldControl, 'h-11 desk:h-9')}
+                />
+                <p id={`${id}-correos-hint`} className="text-xs text-ink-subtle">
+                  {texts.correoHint}
+                </p>
+                <div>
+                  <Button icon="mail" disabled={ocupado || !cert.vigente} onClick={() => void enviar()}>
+                    {ocupado ? texts.enviando : texts.enviar}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button icon="mail" disabled>
+                  {texts.enviar}
                 </Button>
+                <span className="text-xs text-ink-subtle" data-correo-pendiente>
+                  {texts.correoPendiente}
+                </span>
               </div>
-            </>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button icon="mail" disabled>
-                {texts.enviar}
-              </Button>
-              <span className="text-xs text-ink-subtle" data-correo-pendiente>
-                {texts.correoPendiente}
-              </span>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     );
   } else {
     cuerpo = formularioGenerar;
   }
+
   return (
     <section aria-labelledby="certificado-ingreso-titulo" className={cn(cardSurface, 'p-4 sm:p-5')} data-certificado-ingreso>
       <h2 id="certificado-ingreso-titulo" className="text-sm font-semibold text-ink">
