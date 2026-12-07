@@ -14,7 +14,7 @@ import {
   type PasoModulo,
   type TipoActividad,
 } from '@volador/shared';
-import type { RequisitoRegistro } from '../puertos/index.ts';
+import type { RequisitoRegistro } from '../puertos/contratistas.ts';
 import type { RegistroActividad } from '../puertos/programa.ts';
 import type { Certificado } from '../puertos/certificados.ts';
 import type { Intento } from '../puertos/evaluacion.ts';

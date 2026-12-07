@@ -9,15 +9,13 @@ import {
   type RolAdmin,
 } from '@volador/shared';
 import type {
-  ArchivoContratista,
-  RequisitoRegistro,
   AdminCuenta,
-  EmpresaContratista,
   EntradaAuditoria,
   FilaCumplimiento,
   Repositories,
   TipoEventoOtp,
 } from '../src/puertos/index.ts';
+import type { ArchivoContratista, RequisitoRegistro, EmpresaContratista } from '../src/puertos/contratistas.ts';
 import type { FormatoDefinicion, RespuestaFormato, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { VideoRegistro } from '../src/puertos/contenido.ts';
 import type { ProgramaEmpresa, RegistroActividad } from '../src/puertos/programa.ts';

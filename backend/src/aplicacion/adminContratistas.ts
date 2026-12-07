@@ -8,7 +8,6 @@ import {
   tieneDatosSensibles,
   type Actividad,
   type AlertaVencimiento,
-  type CertificadoIngreso,
   type ColumnaContratista,
   type ContratistaDetalle,
   type ContratistaFila,
@@ -25,40 +24,32 @@ import {
 import { hmacSha256Hex } from '../lib/crypto.ts';
 import { escribirCsv } from '../lib/csv.ts';
 import { errores } from '../lib/errors.ts';
+import type { AdminSesionActiva, EntradaAuditoria, AuditoriaRepository } from '../puertos/index.ts';
 import type {
-  AdminSesionActiva,
   ContratistaBase,
   ContratistasRepository,
   EmpresasContratistasRepository,
-  EntradaAuditoria,
-  RequisitoRegistro,
-  AuditoriaRepository,
-} from '../puertos/index.ts';
+} from '../puertos/contratistas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
-import type { Certificado, CertificadosRepository } from '../puertos/certificados.ts';
+import type { CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
-import { igualesHex } from './adminService.ts';
-import type { CertificadoService, PdfCertificado } from '../aplicacion/certificados.ts';
+import { igualesHex } from '../services/adminService.ts';
+import type { CertificadoService, PdfCertificado } from './certificados.ts';
 import { diasEntre, fechaBogota } from '../dominio/certificados.ts';
-import { aRequisitoEstado, reglaPorDefecto } from './contratistasService.ts';
-import { escaparHtml, type CorreoService } from './correoService.ts';
-import type { Persona, ProgramaService } from '../aplicacion/programa.ts';
+import {
+  aRequisitoEstado,
+  reglaPorDefecto,
+  semaforoRequisito,
+  combinarSemaforos,
+  aCertificadoIngreso,
+  estadoContratista,
+  faltantesCertificado,
+} from '../dominio/contratistas.ts';
+import { escaparHtml, type CorreoService } from '../services/correoService.ts';
+import type { Persona, ProgramaService } from './programa.ts';
 import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
-
-// ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
-
-/** Nombres para el CSV y para "qué falta" (el panel usa los mismos). */
-export const NOMBRES_REQUISITO: Readonly<Record<RequisitoContratista, string>> = {
-  cedula: 'Cédula',
-  seguridad_social: 'Seguridad social / ARL',
-  entrega_epp: 'Entrega de EPP',
-  induccion_empresa: 'Inducción de la empresa contratista',
-  vacuna_tetano: 'Vacuna tétano',
-  vacuna_hepatitis_b: 'Vacuna hepatitis B',
-  vacuna_fiebre_amarilla: 'Vacuna fiebre amarilla',
-};
 
 const COLUMNA_DE: Readonly<Record<RequisitoContratista, ColumnaContratista>> = {
   cedula: 'cedula',
@@ -69,81 +60,6 @@ const COLUMNA_DE: Readonly<Record<RequisitoContratista, ColumnaContratista>> = {
   vacuna_hepatitis_b: 'vacunas',
   vacuna_fiebre_amarilla: 'vacunas',
 };
-
-/** Un requisito cuenta para el certificado si está aprobado (y vigente) o su novedad fue aceptada. */
-export function requisitoCumple(r: RequisitoRegistro | undefined, hoy: string): boolean {
-  if (!r) return false;
-  if (r.estado === 'no_posee') return r.novedadAceptadaAt !== null;
-  return r.estado === 'aprobado' && !(r.fechaVigencia !== null && r.fechaVigencia < hoy);
-}
-
-export function semaforoRequisito(r: RequisitoRegistro | undefined, hoy: string): Semaforo {
-  if (!r) return 'pendiente';
-  if (r.fechaVigencia !== null && r.fechaVigencia < hoy && r.estado !== 'no_posee') return 'alerta';
-  switch (r.estado) {
-    case 'aprobado':
-      return 'ok';
-    case 'enviado':
-      return 'revision';
-    case 'no_posee':
-      return r.novedadAceptadaAt ? 'ok' : 'alerta';
-    case 'rechazado':
-      return 'alerta';
-    case 'pendiente':
-      return 'pendiente';
-  }
-}
-
-/** Varias celdas en una (vacunas): lo que exige acción primero. */
-export function combinarSemaforos(valores: readonly Semaforo[]): Semaforo {
-  for (const s of ['alerta', 'pendiente', 'revision'] as const) if (valores.includes(s)) return s;
-  return valores.length > 0 ? 'ok' : 'pendiente';
-}
-
-/** Espera al responsable SST: documento enviado o novedad sin aceptar. */
-const esperaRevision = (r: RequisitoRegistro) => r.estado === 'enviado' || (r.estado === 'no_posee' && r.novedadAceptadaAt === null);
-
-export function aCertificadoIngreso(c: Certificado | null, hoy: string): CertificadoIngreso | null {
-  if (!c) return null;
-  return {
-    codigo: c.codigo,
-    fecha: c.datos.fecha,
-    venceEl: c.venceEl,
-    revocado: c.revocado,
-    vigente: !c.revocado && !(c.venceEl !== null && c.venceEl < hoy),
-  };
-}
-
-export function estadoContratista(input: {
-  readonly certificado: CertificadoIngreso | null;
-  readonly induccion: boolean;
-  /** Los formatos digitales del programa (TH-FOR-011, SST-FOR-057, SST-FOR-065, SST-FOR-106) enviados. */
-  readonly formatosCompletos: boolean;
-  readonly requisitos: readonly RequisitoContratista[];
-  readonly registros: ReadonlyMap<RequisitoContratista, RequisitoRegistro>;
-  readonly hoy: string;
-}): EstadoContratista {
-  const { certificado, induccion, formatosCompletos, requisitos, registros, hoy } = input;
-  if (certificado) return certificado.vigente ? 'certificado' : 'vencido';
-  if (induccion && formatosCompletos && requisitos.every((r) => requisitoCumple(registros.get(r), hoy))) return 'listo';
-  return [...registros.values()].some(esperaRevision) ? 'en_revision' : 'pendiente';
-}
-
-/** Qué falta para el certificado de ingreso (vacío: se puede generar). */
-export function faltantesCertificado(
-  induccion: boolean,
-  /** Códigos de los formatos digitales del programa que aún no ha enviado. */
-  formatosPendientes: readonly string[],
-  requisitos: readonly RequisitoContratista[],
-  registros: ReadonlyMap<RequisitoContratista, RequisitoRegistro>,
-  hoy: string,
-): string[] {
-  return [
-    ...(induccion ? [] : ['Inducción de seguridad: evaluación sin aprobar']),
-    ...formatosPendientes.map((codigo) => `Formato ${codigo} sin enviar`),
-    ...requisitos.filter((r) => !requisitoCumple(registros.get(r), hoy)).map((r) => NOMBRES_REQUISITO[r]),
-  ];
-}
 
 const ETIQUETA_SEMAFORO: Readonly<Record<Semaforo, string>> = {
   ok: 'Aprobado',

@@ -8,7 +8,7 @@ import type {
 } from '@volador/shared';
 import { hmacSha256Hex } from '../lib/crypto.ts';
 import { errores } from '../lib/errors.ts';
-import type { EmpresasContratistasRepository } from '../puertos/index.ts';
+import type { EmpresasContratistasRepository } from '../puertos/contratistas.ts';
 import type { FormatoDefinicion, FormatosRepository, RespuestaFormato } from '../puertos/formatos.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { fechaBogota } from '../dominio/certificados.ts';

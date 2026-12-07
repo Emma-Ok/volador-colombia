@@ -36,11 +36,11 @@ import type {
   AuditoriaRepository,
   ConsultasAdminRepository,
   DatosTrabajador,
-  EmpresasContratistasRepository,
   EntradaAuditoria,
   FilaCumplimiento,
   FilaImportacion,
 } from '../puertos/index.ts';
+import type { EmpresasContratistasRepository } from '../puertos/contratistas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository, RegistroActividad } from '../puertos/programa.ts';
 import type { IdentificacionConTrabajador, PeligrosRepository } from '../puertos/peligros.ts';

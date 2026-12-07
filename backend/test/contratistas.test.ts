@@ -4,7 +4,7 @@ import type { DocumentosContratista, EsquemaFormato, ProgramaTrabajador, Requisi
 import { createApp } from '../src/app.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import type { PreguntaConOpciones } from '../src/puertos/evaluacion.ts';
-import { estadoVacuna, tipoPorFirma } from '../src/services/contratistasService.ts';
+import { estadoVacuna, tipoPorFirma } from '../src/dominio/contratistas.ts';
 import { puntuar } from '../src/dominio/evaluacion.ts';
 import { calcularPrellenado } from '../src/dominio/formatos.ts';
 import { createServices } from '../src/aplicacion/index.ts';

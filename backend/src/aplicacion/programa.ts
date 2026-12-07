@@ -1,6 +1,6 @@
 import type { Actividad, EstadoActividad, ProgramaTrabajador, SesionTrabajador, Audiencia } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
-import type { ContratistasRepository } from '../puertos/index.ts';
+import type { ContratistasRepository } from '../puertos/contratistas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { PeligrosRepository } from '../puertos/peligros.ts';

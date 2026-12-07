@@ -1,11 +1,4 @@
-import type {
-  EstadoRequisito,
-  EstadoTrabajador,
-  RequisitoContratista,
-  RolAdmin,
-  TipoArchivoDocumento,
-  TipoTrabajador,
-} from '@volador/shared';
+import type { EstadoTrabajador, RolAdmin, TipoTrabajador } from '@volador/shared';
 import type {
   EmpresasRepository,
   TrabajadoresRepository,
@@ -14,11 +7,12 @@ import type {
 } from './acceso.ts';
 import type { CursosRepository, ProgresoRepository } from './cursos.ts';
 import type { EvaluacionRepository } from './evaluacion.ts';
-import type { Certificado, CertificadosRepository, ArchivosRepository } from './certificados.ts';
+import type { CertificadosRepository, ArchivosRepository } from './certificados.ts';
 import type { PeligrosRepository } from './peligros.ts';
 import type { ProgramasRepository } from './programa.ts';
 import type { VideosRepository, ContenidoRepository } from './contenido.ts';
 import type { PerfilLaboral, FormatosRepository } from './formatos.ts';
+import type { EmpresasContratistasRepository, ContratistasRepository } from './contratistas.ts';
 
 /**
  * Contratos de acceso a datos. Los servicios dependen SOLO de estas interfaces: la implementación con Supabase
@@ -117,104 +111,6 @@ export type FilaImportacion = Omit<DatosTrabajador, 'fechaExpedicion'> & {
   /** Perfil laboral (0011), opcional: una columna vacía no cambia el dato registrado. */
   readonly perfil?: Partial<Omit<PerfilLaboral, 'modalidad'>> | undefined;
 };
-
-/** Empresa contratista (0012). */
-export interface EmpresaContratista {
-  readonly id: string;
-  readonly nombre: string;
-  readonly nit: string;
-}
-
-export interface EmpresasContratistasRepository {
-  /** Crea las que no existen (por NIT) y devuelve el id de cada NIT. El nombre de una existente no cambia. */
-  asegurar(empresaId: string, empresas: readonly Omit<EmpresaContratista, 'id'>[]): Promise<ReadonlyMap<string, string>>;
-  listar(empresaId: string): Promise<readonly EmpresaContratista[]>;
-  /** Empresa contratista de la persona (`null` si no tiene). */
-  findDeTrabajador(trabajadorId: string): Promise<EmpresaContratista | null>;
-}
-
-// ── Requisitos documentales del contratista (0013) ──────────────────────────────────────────────────────────
-
-export interface RequisitoRegistro {
-  readonly trabajadorId: string;
-  readonly requisito: RequisitoContratista;
-  readonly estado: EstadoRequisito;
-  /** `aaaa-mm-dd`: solo seguridad social. */
-  readonly fechaVigencia: string | null;
-  readonly noPoseeMotivo: string | null;
-  /** ISO 8601: cuándo declaró "No poseo este documento". */
-  readonly novedadAt: string | null;
-  readonly novedadAceptadaAt: string | null;
-  readonly rechazoMotivo: string | null;
-  readonly revisadoAt: string | null;
-  readonly enviadoAt: string | null;
-  readonly updatedAt: string;
-}
-
-/** Columnas que cambian en un requisito (las omitidas no se tocan). */
-export interface CambioRequisito {
-  readonly estado?: EstadoRequisito;
-  readonly fechaVigencia?: string | null;
-  readonly noPoseeMotivo?: string | null;
-  readonly novedadAt?: string | null;
-  readonly novedadAceptadaAt?: string | null;
-  readonly novedadAceptadaPor?: string | null;
-  readonly rechazoMotivo?: string | null;
-  readonly revisadoAt?: string | null;
-  readonly revisadoPor?: string | null;
-  readonly enviadoAt?: string | null;
-}
-
-export interface ArchivoContratista {
-  readonly id: string;
-  readonly trabajadorId: string;
-  readonly requisito: RequisitoContratista;
-  readonly dosis: number | null;
-  /** `aaaa-mm-dd`: fecha de aplicación de la dosis. */
-  readonly fechaDosis: string | null;
-  readonly path: string;
-  readonly mime: TipoArchivoDocumento;
-  readonly bytes: number;
-  readonly sha256: string;
-  readonly nombreOriginal: string;
-  /** `Idempotency-Key` de la subida (0022): un reintento con la misma clave no crea otro archivo. */
-  readonly claveIdempotencia: string | null;
-  readonly createdAt: string;
-}
-
-export interface ContratistasRepository {
-  listRequisitos(trabajadorId: string): Promise<readonly RequisitoRegistro[]>;
-  /** Del más reciente al más antiguo. */
-  listArchivos(trabajadorId: string): Promise<readonly ArchivoContratista[]>;
-  findArchivo(id: string): Promise<ArchivoContratista | null>;
-  /** Crea el requisito si no existía y aplica los cambios (`updated_at` = `ahora`). */
-  guardarRequisito(trabajadorId: string, requisito: RequisitoContratista, cambios: CambioRequisito, ahora: string): Promise<RequisitoRegistro>;
-  /** `'clave_duplicada'`: otra petición con la misma clave de idempotencia ya creó su archivo (carrera). */
-  crearArchivo(archivo: Omit<ArchivoContratista, 'id' | 'createdAt'>): Promise<ArchivoContratista | 'clave_duplicada'>;
-  /** Bucket privado `contratistas` (sin sobrescribir: cada subida usa un path nuevo). */
-  subirArchivo(path: string, contenido: Uint8Array, mime: TipoArchivoDocumento): Promise<void>;
-  /** Quita del bucket un objeto que no llegó a registrarse (carrera de idempotencia). Sin error si falla. */
-  descartarArchivo(path: string): Promise<void>;
-  descargarArchivo(path: string): Promise<Uint8Array | null>;
-  // ── Panel admin (0014) ──
-  /** Contratistas de la empresa (tipo `Contratista`) con su empresa contratista, por nombre. */
-  listContratistasEmpresa(empresaId: string): Promise<readonly ContratistaBase[]>;
-  /** Requisitos de todos los contratistas de la empresa. */
-  listRequisitosEmpresa(empresaId: string): Promise<readonly RequisitoRegistro[]>;
-  /** Certificados emitidos de un programa. */
-  /** Certificados de cualquier versión del programa de contratistas de la empresa (0016). */
-  listCertificadosContratistas(empresaId: string): Promise<readonly Certificado[]>;
-  /** Respuestas de contratistas a esos formatos (de la empresa: los formatos son por empresa). Paginadas. */
-  listFormatosEnviados(formatoIds: readonly string[]): Promise<readonly { readonly trabajadorId: string; readonly formatoId: string }[]>;
-}
-
-export interface ContratistaBase {
-  readonly id: string;
-  readonly cedula: string;
-  readonly nombre: string;
-  readonly cargo: string | null;
-  readonly empresaContratista: { readonly id: string; readonly nombre: string; readonly nit: string } | null;
-}
 
 export interface AdminsRepository {
   /** Admin activo con ese correo (en minúsculas), o `null`. */
