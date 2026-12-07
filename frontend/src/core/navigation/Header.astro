@@ -5,6 +5,7 @@ import { isActivePath } from '@core/navigation/types';
 import BrandMark from '@core/ui/brand/BrandMark.astro';
 import type { BrandIdentity } from '@core/ui/brand/types';
 import Container from '@core/ui/layout/Container.astro';
+import { Icon } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
 
 interface Props {
@@ -16,10 +17,17 @@ interface Props {
   readonly section?: SectionNav | undefined;
   /** Saludo y salida de la sesión (isla). Sin configurar, no se muestra. */
   readonly account?: AccountMenuConfig | undefined;
+  /** Nombre accesible del botón que cierra el menú del celular. */
+  readonly closeLabel?: string;
 }
 
-const { siteName, identity, homeHref = '/', items, navLabel, section, account } = Astro.props;
+const { siteName, identity, homeHref = '/', items, navLabel, section, account, closeLabel = 'Cerrar' } = Astro.props;
 const pathname = Astro.url.pathname;
+const linkClass = (active: boolean) => [
+  'relative flex items-center text-sm font-medium transition-colors',
+  focusRing,
+  active ? 'text-ink' : 'text-ink-subtle hover:text-ink',
+];
 ---
 
 <header class="relative z-40 border-b border-line bg-surface">
@@ -29,7 +37,8 @@ const pathname = Astro.url.pathname;
     </a>
     <div class="flex min-w-0 items-center gap-1">
     {account && <AccountMenu client:load config={account} />}
-    <nav aria-label={navLabel}>
+    {/* Desde 640px el menú va en línea; en el celular, en un drawer (a 360px no cabía y desbordaba la página). */}
+    <nav aria-label={navLabel} class="hidden sm:block">
       <ul class="-mr-3 flex h-14 items-stretch">
         {
           items.map((item) => {
@@ -40,11 +49,9 @@ const pathname = Astro.url.pathname;
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   class:list={[
-                    'relative flex h-full items-center px-3 text-sm font-medium transition-colors',
-                    focusRing,
-                    active
-                      ? 'text-ink after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-brand'
-                      : 'text-ink-subtle hover:text-ink',
+                    ...linkClass(active),
+                    'h-full px-3',
+                    active && 'after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-brand',
                   ]}
                 >
                   {item.label}
@@ -55,8 +62,55 @@ const pathname = Astro.url.pathname;
         }
       </ul>
     </nav>
+    <button
+      type="button"
+      aria-label={navLabel}
+      aria-haspopup="dialog"
+      aria-controls="nav-movil"
+      data-nav-abrir
+      class:list={['-mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink hover:bg-surface-muted sm:hidden', focusRing]}
+    >
+      <Icon name="menu" className="size-5" />
+    </button>
     </div>
   </Container>
+  <dialog
+    id="nav-movil"
+    aria-label={navLabel}
+    data-nav-movil
+    class="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-72 max-w-[85vw] border-0 border-l border-line bg-surface p-0 shadow-card backdrop:bg-black/40 sm:hidden"
+  >
+    <div class="flex h-14 items-center justify-end border-b border-line px-3">
+      <button
+        type="button"
+        aria-label={closeLabel}
+        data-nav-cerrar
+        class:list={['flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink', focusRing]}
+      >
+        <Icon name="x" className="size-5" />
+      </button>
+    </div>
+    <nav aria-label={navLabel}>
+      <ul class="flex flex-col p-2">
+        {
+          items.map((item) => {
+            const active = isActivePath(pathname, item.href, item.exact);
+            return (
+              <li>
+                <a
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  class:list={[...linkClass(active), 'min-h-11 rounded-lg px-3', active ? 'bg-surface-subtle' : 'hover:bg-surface-subtle']}
+                >
+                  {item.label}
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </nav>
+  </dialog>
   {
     section && (
       <Container as="nav" aria-label={section.label}>
@@ -86,3 +140,17 @@ const pathname = Astro.url.pathname;
     )
   }
 </header>
+
+<script>
+  // Menú del celular: <dialog> nativo (foco atrapado, Escape y fondo inerte sin dependencias). Clic en el fondo cierra.
+  const dialogo = document.querySelector<HTMLDialogElement>('[data-nav-movil]');
+  document.querySelector('[data-nav-abrir]')?.addEventListener('click', () => dialogo?.showModal());
+  dialogo?.querySelector('[data-nav-cerrar]')?.addEventListener('click', () => dialogo.close());
+  dialogo?.addEventListener('click', (event) => {
+    if (event.target === dialogo) dialogo.close();
+  });
+  // Al pasar a escritorio con el menú abierto, se cierra (el dialog se oculta con `sm:hidden`).
+  window.matchMedia('(min-width: 40rem)').addEventListener('change', (media) => {
+    if (media.matches) dialogo?.close();
+  });
+</script>
