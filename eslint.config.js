@@ -1,5 +1,6 @@
-// Políticas de código (ver CLAUDE.md, "Políticas de código"). Solo reglas del núcleo de ESLint sobre el código de
-// producción (`src/` de los tres workspaces); typescript-eslint solo aporta el parser (sin reglas con tipos).
+// Políticas de código (ver CLAUDE.md, "Políticas de código"). Reglas del núcleo de ESLint y de typescript-eslint
+// sobre el código de producción (`src/` de los tres workspaces). `no-floating-promises` necesita la información de
+// tipos: el parser usa el project service (el tsconfig.json más cercano a cada archivo).
 // Sin excepciones por archivo: la lista temporal de la fase 3 (57 archivos) se vació en la fase 6.
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import tseslint from 'typescript-eslint';
@@ -25,6 +26,16 @@ const reglas = {
   'no-nested-ternary': 'error',
 };
 
+/** typescript-eslint: sin `any`, sin promesas sueltas (await, return, .catch o `void` explícito) y sin variables sin uso. */
+const reglasTs = {
+  '@typescript-eslint/no-explicit-any': 'error',
+  '@typescript-eslint/no-floating-promises': 'error',
+  '@typescript-eslint/no-unused-vars': [
+    'error',
+    { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_', ignoreRestSiblings: true },
+  ],
+};
+
 export default [
   {
     ignores: [
@@ -38,11 +49,17 @@ export default [
   },
   {
     files: ['{backend,frontend,shared}/src/**/*.{ts,tsx}'],
-    languageOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module' },
+    languageOptions: {
+      parser: tseslint.parser,
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
-    plugins: { politicas },
+    plugins: { politicas, '@typescript-eslint': tseslint.plugin },
     rules: {
       ...reglas,
+      ...reglasTs,
       'max-lines': ['warn', { max: POLITICAS.maxLineasAviso, ...sinVaciosNiComentarios }],
       'politicas/max-lines-error': ['error', { max: POLITICAS.maxLineasError, ...sinVaciosNiComentarios }],
     },
