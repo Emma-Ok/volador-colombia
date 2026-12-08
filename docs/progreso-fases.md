@@ -91,5 +91,13 @@ Pruebas al empezar: 295. Sin push.
   - `core/ui/LimiteDeError.tsx`: límite de error de React y `conLimiteDeError`; las 15 islas exportan la versión
     envuelta con el mismo nombre (las páginas `.astro` no cambian).
   - Pruebas: vitest en el frontend (`frontend/test/cliente.test.ts`, 11); `pnpm test` corre los dos workspaces.
-- [ ] 6. Husky + lint-staged + commitlint.
+- [x] 6. Husky + lint-staged + commitlint.
+  - `"prepare": "husky"` (sin `.git`, como en Docker, solo avisa). `.husky/pre-commit` → `lint-staged.config.js`:
+    prettier y ESLint en los archivos staged de `src/`, prettier en `test/` y en los `.js`/`.mjs` de la raíz y
+    `scripts/`, `tsc --noEmit` de cada workspace tocado (shared → también backend y frontend) y `astro check` si hay
+    `.astro`. Si algo falla, lint-staged devuelve el estado original y el commit no se hace.
+  - `.husky/commit-msg` → `commitlint.config.js` (config-conventional; encabezado y cuerpo ≤ 100). Sin `subject-case`:
+    los asuntos empiezan a veces con un nombre de componente. Los 60 commits anteriores ya tenían la forma
+    `tipo(alcance): asunto`; varios tienen cuerpo a 120 (no se reescriben).
+  - El ESLint del proyecto solo aplica los límites de la política; `any` lo cuida tsc estricto y la revisión.
 - [ ] 7. Skill `manejo-errores` (local) y mención en CLAUDE.md.
