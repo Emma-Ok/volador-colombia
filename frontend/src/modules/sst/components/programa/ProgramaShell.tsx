@@ -23,6 +23,7 @@ import { BarraProgresoMovil, DockMovil } from './shell/BarrasMovil';
 import { DetalleVista, type DetalleProps } from './shell/DetalleVista';
 import { EncabezadoActividad, EncabezadoCertificado } from './shell/EncabezadoVista';
 import { CabeceraPrograma, ListaPrograma, PanelEscritorio, type PanelLateralProps } from './shell/PanelLateral';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export type { ProgramaVista } from '@modules/sst/lib/programaVista';
 
@@ -49,7 +50,7 @@ const DOCK_TOAST_OFFSET = 88;
  * progreso y el botón que abre el panel lateral en un drawer; el detalle ocupa la pantalla y "Continuar" queda
  * en la barra inferior. El estado lo calcula el servidor: tras cada logro se vuelve a pedir el programa.
  */
-export function ProgramaShell({ audiencia = 'trabajador', ...props }: ProgramaShellProps & { readonly audiencia?: Audiencia }) {
+function ProgramaShellIsla({ audiencia = 'trabajador', ...props }: ProgramaShellProps & { readonly audiencia?: Audiencia }) {
   return (
     <RecorridoContext.Provider value={RECORRIDOS[audiencia]}>
       <ProgramaShellContenido {...props} />
@@ -206,3 +207,5 @@ function Navegacion({ programa, vista, content }: VistaProps & { readonly conten
     </div>
   );
 }
+
+export const ProgramaShell = conLimiteDeError(ProgramaShellIsla, 'ProgramaShell');

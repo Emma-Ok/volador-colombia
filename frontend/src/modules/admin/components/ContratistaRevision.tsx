@@ -12,6 +12,7 @@ import type { AdminContratistaDetalleTexts } from '@modules/admin/domain/types';
 import { formatFecha, formatFechaHora, formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { type AdminResult, enlaceArchivoContratista, revisarRequisito } from '@modules/admin/services/adminApi';
 import { CertificadoIngresoCard } from '@modules/admin/components/CertificadoIngreso';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ContratistaRevisionProps {
   readonly detalle: ContratistaDetalle;
@@ -33,7 +34,7 @@ const VARIANTE: Readonly<Record<EstadoRequisito, BadgeVariant>> = {
  * motivo / Aceptar novedad; y el certificado de ingreso (vigencia, descarga y envío por correo). Cada acción
  * devuelve el detalle recalculado por el servidor. El rol consulta solo ve el estado (sin soportes ni acciones).
  */
-export function ContratistaRevision({ detalle: inicial, rol, texts }: ContratistaRevisionProps) {
+function ContratistaRevisionIsla({ detalle: inicial, rol, texts }: ContratistaRevisionProps) {
   const [detalle, setDetalle] = useState(inicial);
   const revisa = rol === 'sst';
 
@@ -288,3 +289,5 @@ function FormRechazo({ texts, ocupado, motivo, onMotivo, onRechazar, onCancelar 
     </div>
   );
 }
+
+export const ContratistaRevision = conLimiteDeError(ContratistaRevisionIsla, 'ContratistaRevision');

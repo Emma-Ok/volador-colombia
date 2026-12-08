@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { DocumentosTexts } from '@modules/sst/domain/types';
 import type { Aplicar } from '@modules/sst/services/useSubidaDocumento';
 import { RequisitoCard } from './documento/RequisitoCard';
+import { mensajeDeError } from '@core/api/mensajes';
 
 export interface DocumentoPanelProps {
   readonly actividad: ActividadDocumento;
@@ -34,7 +35,7 @@ export function DocumentoPanel({ actividad, documentos, texts, loginHref, onCamb
       return null;
     }
     if (result.status === 401) window.location.assign(loginHref);
-    return result.status === 0 || !result.message ? texts.errorRed : result.message;
+    return mensajeDeError(result, { respaldo: texts.errorRed });
   };
 
   if (!docs) {

@@ -10,6 +10,7 @@ import type {
 import type { EstadoVersion } from '@volador/shared/reglas';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import { programasApi, type AdminResult } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
 
 export type TextsProgramaEditor = AdminProgramasTexts & {
   readonly estados: Readonly<Record<EstadoVersion, string>>;
@@ -51,7 +52,7 @@ export function useProgramaEditor(inicial: ProgramaContenido, t: TextsProgramaEd
       return true;
     }
     if (r.status === 401) window.location.reload();
-    setError(r.status === 0 || !r.message ? networkError : r.message);
+    setError(mensajeDeError(r, { respaldo: networkError }));
     return false;
   }
 

@@ -89,8 +89,8 @@ function extraDe(dosis: number | null, pideVigencia: boolean, fecha: string) {
 
 /** Qué hacer con la respuesta del servidor; `null` = enviado (el panel ya se actualizó con `aplicar`). */
 function accionTrasSubir(result: ApiResult<DocumentosContratista>, texts: DocumentosTexts, aplicar: Aplicar): AccionSubida | null {
-  if (!result.ok && result.code === 'cancelado') return { tipo: 'cancelada', aviso: texts.subidaCancelada };
-  if (!result.ok && result.code === 'tiempo_agotado') return { tipo: 'fallo', error: texts.errorTiempo, reintentable: true };
+  if (!result.ok && result.codigo === 'cancelado') return { tipo: 'cancelada', aviso: texts.subidaCancelada };
+  if (!result.ok && result.codigo === 'tiempo_agotado') return { tipo: 'fallo', error: texts.errorTiempo, reintentable: true };
   const fallo = aplicar(result, texts.toastSubido);
   if (fallo === null) return null;
   return { tipo: 'fallo', error: fallo, reintentable: !result.ok && result.status === 0 };

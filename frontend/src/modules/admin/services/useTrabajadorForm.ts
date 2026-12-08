@@ -5,6 +5,7 @@ import { isRealDate } from '@core/ui/molecules/DateSelects';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { normalizarCedula, trabajadorHref } from '@modules/admin/lib/admin';
 import { crearTrabajador, editarTrabajador } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
 
 export type CampoTrabajador = 'cedula' | 'nombre' | 'tipo' | 'fecha';
 type Campo = CampoTrabajador;
@@ -79,7 +80,7 @@ export function useTrabajadorForm(
     if (result.ok) return guardado(result.data);
     setGuardando(false);
     if (result.status === 401) return window.location.reload();
-    setError(result.status === 0 || !result.message ? networkError : result.message);
+    setError(mensajeDeError(result, { respaldo: networkError }));
   };
 
   return {

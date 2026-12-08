@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { solicitarCodigo, verificarCodigo } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODIGO = /^\d{6,10}$/;
@@ -24,8 +25,6 @@ export function useAdminLogin(next: string, texts: AdminContent['login'], networ
     (paso === 'codigo' ? codigoRef : emailRef).current?.focus();
   }, [paso]);
 
-  const mensaje = (status: number, message: string) => (status === 0 || !message ? networkError : message);
-
   const pedir = async (event?: SubmitEvent<HTMLFormElement>) => {
     event?.preventDefault();
     const limpio = email.trim().toLowerCase();
@@ -34,7 +33,7 @@ export function useAdminLogin(next: string, texts: AdminContent['login'], networ
     setError(null);
     const result = await solicitarCodigo(limpio);
     setEnviando(false);
-    if (!result.ok) return setError(mensaje(result.status, result.message));
+    if (!result.ok) return setError(mensajeDeError(result, { respaldo: networkError }));
     setEmail(limpio);
     setCodigo('');
     setPaso('codigo');
@@ -49,7 +48,7 @@ export function useAdminLogin(next: string, texts: AdminContent['login'], networ
     const result = await verificarCodigo(email, limpio);
     if (result.ok) return window.location.assign(next);
     setEnviando(false);
-    setError(mensaje(result.status, result.message));
+    setError(mensajeDeError(result, { respaldo: networkError }));
   };
 
   const cambiarCorreo = () => {

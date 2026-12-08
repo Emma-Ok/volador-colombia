@@ -10,6 +10,7 @@ import type { AdminVideosTexts } from '@modules/admin/domain/types';
 import { formatDuracion, formatTemplate } from '@modules/admin/lib/admin';
 import { videosApi } from '@modules/admin/services/adminApi';
 import { MAX_MB, useVideosPanel } from '@modules/admin/services/useVideosPanel';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface VideosPanelProps {
   readonly inicial: VideosContenido;
@@ -23,7 +24,7 @@ const TONO: Readonly<Record<EstadoVideo, BadgeVariant>> = { subiendo: 'default',
  * Videos del gestor (isla): subida directa a Cloudflare Stream con progreso (el archivo va del navegador a Stream,
  * nunca por el Worker), Video ID a mano, estado, % mínimo y el video de cada módulo. Rol `consulta`: solo ve.
  */
-export function VideosPanel({ inicial, texts: t, networkError }: VideosPanelProps) {
+function VideosPanelIsla({ inicial, texts: t, networkError }: VideosPanelProps) {
   const { datos, ocupado, error, aviso, progreso, ejecutar, subir, registrar } = useVideosPanel(inicial, t, networkError);
   const { editable, streamConfigurado } = datos;
 
@@ -392,3 +393,5 @@ function VideoFila({
     </li>
   );
 }
+
+export const VideosPanel = conLimiteDeError(VideosPanelIsla, 'VideosPanel');

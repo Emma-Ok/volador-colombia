@@ -5,6 +5,7 @@ import { fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { useAdminLogin } from '@modules/admin/services/useAdminLogin';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface AdminLoginProps {
   /** Ruta del panel a la que volver (ya saneada en el servidor). */
@@ -19,7 +20,7 @@ const inputClass = cn(fieldControl, 'h-11');
  * Ingreso del admin (isla): correo → Supabase Auth envía un enlace (y un código si la plantilla lo trae). El enlace
  * se canjea en `/admin/auth/confirmar`; el código, aquí. Los dos crean la misma cookie `sst_admin`.
  */
-export function AdminLogin({ next, texts, networkError }: AdminLoginProps) {
+function AdminLoginIsla({ next, texts, networkError }: AdminLoginProps) {
   const id = useId();
   const login = useAdminLogin(next, texts, networkError);
   const { paso, error } = login;
@@ -133,3 +134,5 @@ function PasoCodigo({ id, login, texts, errorEl }: PasoProps) {
     </form>
   );
 }
+
+export const AdminLogin = conLimiteDeError(AdminLoginIsla, 'AdminLogin');

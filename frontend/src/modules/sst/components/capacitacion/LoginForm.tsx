@@ -7,6 +7,7 @@ import { focusRing, fieldControl } from '@core/ui/tokens';
 import type { CapacitacionLoginTexts } from '@modules/sst/domain/types';
 import { useLoginTrabajador } from '@modules/sst/services/useLoginTrabajador';
 import { formatTemplate } from '@modules/sst/services/progress';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface LoginFormProps {
   readonly texts: CapacitacionLoginTexts;
@@ -25,7 +26,7 @@ const inputClass = cn(fieldControl, 'h-11');
  * Ingreso del trabajador: cédula + fecha de expedición + código de empresa. Sin contraseña; la sesión es una
  * cookie httpOnly. La fecha se compara en el servidor; aquí solo se guía (completa y existente).
  */
-export function LoginForm({ texts, initialCodigo, destination, maxYear }: LoginFormProps) {
+function LoginFormIsla({ texts, initialCodigo, destination, maxYear }: LoginFormProps) {
   const id = useId();
   const login = useLoginTrabajador(texts, initialCodigo, destination);
   const { cedula, setCedula, fecha, setFecha, fechaError, setFechaError, codigo, setCodigo, error, setError, submitting, fromQr } = login;
@@ -156,3 +157,5 @@ function AvisoPrivacidad() {
     </p>
   );
 }
+
+export const LoginForm = conLimiteDeError(LoginFormIsla, 'LoginForm');

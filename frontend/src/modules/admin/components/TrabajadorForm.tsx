@@ -7,6 +7,7 @@ import { DateSelects } from '@core/ui/molecules/DateSelects';
 import { choiceIdle, fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { useTrabajadorForm, type CampoTrabajador } from '@modules/admin/services/useTrabajadorForm';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface TrabajadorFormProps {
   /** Sin `inicial`: crea y lleva al detalle. Con `inicial`: edita (PATCH) y llama a `onSaved`. */
@@ -24,7 +25,7 @@ const inputClass = cn(fieldControl, 'h-11');
 type Campo = CampoTrabajador;
 
 /** Formulario de trabajador (isla): validación en el cliente para guiar; la definitiva la hace el backend. */
-export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref, onCancel, onSaved }: TrabajadorFormProps) {
+function TrabajadorFormIsla({ inicial, texts, tipos, networkError, cancelHref, onCancel, onSaved }: TrabajadorFormProps) {
   const id = useId();
   const form = useTrabajadorForm(inicial, texts, networkError, onSaved);
   const { invalidos, error, guardando } = form;
@@ -268,3 +269,5 @@ function ariaDe(id: string, campo: Campo, invalido: boolean, hint: boolean) {
     'aria-describedby': [hint ? `${id}-${campo}-hint` : '', invalido ? `${id}-${campo}-error` : ''].filter(Boolean).join(' ') || undefined,
   };
 }
+
+export const TrabajadorForm = conLimiteDeError(TrabajadorFormIsla, 'TrabajadorForm');

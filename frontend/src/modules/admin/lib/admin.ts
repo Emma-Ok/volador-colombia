@@ -1,6 +1,5 @@
 import type {
   AdminSesion,
-  ApiError,
   ImportacionResultado,
   TrabajadorBasico,
   EnlaceFormato,
@@ -174,10 +173,6 @@ export function normalizarCedula(raw: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function isApiError(value: unknown): value is ApiError {
-  return isRecord(value) && typeof value['codigo'] === 'string' && typeof value['mensaje'] === 'string';
 }
 
 export function isAdminSesion(value: unknown): value is AdminSesion {

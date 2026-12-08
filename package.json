@@ -11,7 +11,7 @@
     "check": "pnpm -r check",
     "format": "prettier --write \"{backend,frontend,shared}/{src,test,tests}/**/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"*.js\"",
     "format:check": "prettier --check \"{backend,frontend,shared}/{src,test,tests}/**/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"*.js\"",
-    "test": "pnpm --filter backend test",
+    "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e:docker": "node scripts/e2e-docker.mjs",
     "admin:crear": "node scripts/crear-admin.mjs",
     "docs:capturas": "node scripts/capturas-docs.mjs",

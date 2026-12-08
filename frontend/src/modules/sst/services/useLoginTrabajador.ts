@@ -3,6 +3,7 @@ import { isRealDate } from '@core/ui/molecules/DateSelects';
 import type { CapacitacionLoginTexts } from '@modules/sst/domain/types';
 import { destinoTrasLogin } from '@modules/sst/lib/capacitacion';
 import { login } from '@modules/sst/services/capacitacionApi';
+import { mensajeDeError } from '@core/api/mensajes';
 
 /** Fecha de expedición sin elegir o inexistente (31 de febrero): el mensaje; válida: `null`. */
 function problemaDeFecha(fecha: string, texts: CapacitacionLoginTexts): string | null {
@@ -35,7 +36,7 @@ export function useLoginTrabajador(texts: CapacitacionLoginTexts, initialCodigo:
       return;
     }
     setSubmitting(false);
-    setError(result.status === 0 || result.message === '' ? texts.networkError : result.message);
+    setError(mensajeDeError(result, { respaldo: texts.networkError }));
   };
 
   return {

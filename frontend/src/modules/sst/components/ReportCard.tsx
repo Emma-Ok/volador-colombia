@@ -8,6 +8,7 @@ import { Container } from '@core/ui/layout/Container';
 import { MOTION } from '@core/ui/motion/MotionList';
 import { DetailSheet } from '@core/ui/molecules/DetailSheet';
 import type { UnsafeReportChannel } from '@modules/sst/domain/types';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ReportCardProps {
   readonly channel: UnsafeReportChannel;
@@ -34,7 +35,7 @@ const WIDE_QUERY = '(min-width: 68.75rem)';
  * El orden del DOM es el del móvil (acciones, luego QR). En escritorio solo cambia el orden visual con `order`;
  * los enfocables (Reportar → Mostrar QR → Descargar) conservan su orden en ambos casos.
  */
-export function ReportCard({ channel, organization }: ReportCardProps) {
+function ReportCardIsla({ channel, organization }: ReportCardProps) {
   const titleId = useId();
   const [qrOpen, setQrOpen] = useState(false);
   const wide = useMediaQuery(WIDE_QUERY);
@@ -239,3 +240,5 @@ function StickyReportBar({ show, children }: { readonly show: boolean; readonly 
     </AnimatePresence>
   );
 }
+
+export const ReportCard = conLimiteDeError(ReportCardIsla, 'ReportCard');

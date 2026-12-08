@@ -8,6 +8,7 @@ import { destinoDeTecla, type Atajos } from '@modules/sst/lib/programaVista';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { completarActividad, fetchPrograma } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
+import { mensajeDeError } from '@core/api/mensajes';
 
 /**
  * El programa del trabajador tal como lo calcula el servidor: se vuelve a pedir tras cada logro automático
@@ -51,7 +52,7 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
         return;
       }
       if (result.status === 401) return irAIngresar();
-      toast.error(result.message || texts.saveError);
+      toast.error(mensajeDeError(result, { respaldo: texts.saveError }));
     },
     [api, saving, irAIngresar, texts.saveError],
   );

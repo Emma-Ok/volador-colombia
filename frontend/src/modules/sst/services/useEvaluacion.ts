@@ -5,6 +5,7 @@ import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { clearDraft, loadDraft, saveDraft } from '@modules/sst/services/evaluacionDraft';
 import { aPayload } from '@modules/sst/lib/evaluacion';
 import { reducirEvaluacion } from '@modules/sst/lib/evaluacionReducer';
+import { mensajeDeError } from '@core/api/mensajes';
 
 export type { EvaluacionView } from '@modules/sst/lib/evaluacionReducer';
 
@@ -40,11 +41,11 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     if (result.ok) return dispatch({ tipo: 'cargado', intento: result.data, borrador: loadDraft(result.data.intentoId) });
     if (result.status === 401) return redirigir(hrefs.login);
     // Ya aprobada (p. ej. en otra pestaña): la página la muestra completa.
-    if (result.code === 'evaluacion_aprobada') return window.location.reload();
-    if (result.code === 'video_pendiente') return redirigir(hrefs.video);
-    if (result.code === 'intentos_agotados') return dispatch({ tipo: 'agotada' });
+    if (result.codigo === 'evaluacion_aprobada') return window.location.reload();
+    if (result.codigo === 'video_pendiente') return redirigir(hrefs.video);
+    if (result.codigo === 'intentos_agotados') return dispatch({ tipo: 'agotada' });
     // Bloqueada por su dependencia u otro motivo: el mensaje del servidor dice qué falta.
-    dispatch({ tipo: 'errorCarga', message: result.message || texts.loadError });
+    dispatch({ tipo: 'errorCarga', message: mensajeDeError(result, { respaldo: texts.loadError }) });
   }, [api, cursoId, redirigir, hrefs.login, hrefs.video, texts.loadError]);
 
   useEffect(() => {
@@ -81,13 +82,13 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
       return;
     }
     if (result.status === 401) return redirigir(hrefs.login);
-    if (result.code === 'intento_cerrado') {
+    if (result.codigo === 'intento_cerrado') {
       // Ya se calificó (p. ej. doble envío): se recarga el estado real desde el servidor.
       clearDraft(intento.intentoId);
       void cargar();
       return;
     }
-    dispatch({ tipo: 'errorEnvio', message: result.status === 0 || !result.message ? texts.submitError : result.message });
+    dispatch({ tipo: 'errorEnvio', message: mensajeDeError(result, { respaldo: texts.submitError }) });
   }, [api, view, cargar, redirigir, hrefs.login, texts.submitError]);
 
   return { view, cargar, elegir, escribir, irA, enviar };

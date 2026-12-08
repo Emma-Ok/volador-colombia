@@ -147,7 +147,7 @@ type ResultadoLatido = Awaited<ReturnType<typeof sendHeartbeat>>;
  */
 function reintentable(result: ResultadoLatido): boolean {
   if (result.ok) return false;
-  return result.status === 0 || result.status === 409 || result.code === 'delta_excede_tiempo_transcurrido';
+  return result.status === 0 || result.status === 409 || result.codigo === 'delta_excede_tiempo_transcurrido';
 }
 
 interface HeartbeatOptions {

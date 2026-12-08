@@ -80,6 +80,16 @@ Pruebas al empezar: 295. Sin push.
 - [x] 4. Logger JSON (`lib/log.ts`): una línea por evento con `nivel`, `evento`, `requestId` (contextStorage
   de Hono) y campos simples; `sinDatosPersonales` enmascara correos, cédulas/teléfonos, tokens y queries
   (conserva UUID). Los 54 `console.*` del backend pasan al logger. El SSR del frontend no se tocó. Pruebas: 317.
-- [ ] 5. Frontend: cliente API único, ErrorBoundary por isla, catálogo de mensajes.
+- [x] 5. Frontend: cliente API único, ErrorBoundary por isla, catálogo de mensajes.
+  - `frontend/src/core/api/cliente.ts`: `pedir` / `obtener` nunca lanzan; `ApiResult<T>` = datos validados o
+    `{status, codigo, mensaje}` (`status 0` sin respuesta; códigos propios `sin_red`, `tiempo_agotado`, `cancelado`,
+    `respuesta_invalida`). Corte a los 20 s (vista previa del PDF: 30 s). Reintento solo de GET/HEAD (2, a 400 ms y
+    1,2 s) ante sin red, tiempo agotado o 502/503/504; un POST no se repite solo. `capacitacionApi`, `adminApi`,
+    `AccountMenu` y el QR de `AdminActions` lo usan; las subidas con XHR (avance) usan su `interpretar`.
+  - `core/api/mensajes.ts`: `mensajeDeError(error, {respaldo, porCodigo})` reemplaza el
+    `status === 0 || !message ? respaldo : message` repetido en 16 archivos (mismos textos).
+  - `core/ui/LimiteDeError.tsx`: límite de error de React y `conLimiteDeError`; las 15 islas exportan la versión
+    envuelta con el mismo nombre (las páginas `.astro` no cambian).
+  - Pruebas: vitest en el frontend (`frontend/test/cliente.test.ts`, 11); `pnpm test` corre los dos workspaces.
 - [ ] 6. Husky + lint-staged + commitlint.
 - [ ] 7. Skill `manejo-errores` (local) y mención en CLAUDE.md.

@@ -9,6 +9,8 @@ import { cardSurface } from '@core/ui/tokens';
 import type { AdminDetalleTexts } from '@modules/admin/domain/types';
 import { formatFechaHora, formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { enlaceFormato } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface TrabajadorFormatosProps {
   readonly trabajadorId: string;
@@ -22,7 +24,7 @@ export interface TrabajadorFormatosProps {
  * Formatos digitales del trabajador (enviados o pendientes). "Descargar PDF" pide al backend un enlace firmado de
  * 60 s (la consulta queda en la auditoría) y lo abre; los formatos con datos de salud solo los abre el rol SST.
  */
-export function TrabajadorFormatos({ trabajadorId, formatos, rol, texts, networkError }: TrabajadorFormatosProps) {
+function TrabajadorFormatosIsla({ trabajadorId, formatos, rol, texts, networkError }: TrabajadorFormatosProps) {
   const [cargando, setCargando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +36,7 @@ export function TrabajadorFormatos({ trabajadorId, formatos, rol, texts, network
     setCargando(null);
     if (result.ok) return window.location.assign(result.data.url);
     if (result.status === 401) return window.location.assign(ingresarAdminHref(window.location.pathname));
-    setError(result.status === 0 || !result.message ? networkError : result.message);
+    setError(mensajeDeError(result, { respaldo: networkError }));
   };
 
   return (
@@ -100,3 +102,5 @@ export function TrabajadorFormatos({ trabajadorId, formatos, rol, texts, network
     </section>
   );
 }
+
+export const TrabajadorFormatos = conLimiteDeError(TrabajadorFormatosIsla, 'TrabajadorFormatos');

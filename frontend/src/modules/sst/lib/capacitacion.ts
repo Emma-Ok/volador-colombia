@@ -1,6 +1,5 @@
 import type {
   DocumentosContratista,
-  ApiError,
   IntentoActivo,
   PeligroCatalogo,
   PreguntaPublica,
@@ -258,10 +257,6 @@ export function isResultadoEnvioFormato(value: unknown): value is ResultadoEnvio
     typeof value['hash'] === 'string' &&
     (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string')
   );
-}
-
-export function isApiError(value: unknown): value is ApiError {
-  return isRecord(value) && typeof value['codigo'] === 'string' && typeof value['mensaje'] === 'string';
 }
 
 /** Porcentaje para mostrar: entero si lo es, si no un decimal (es-CO). */

@@ -10,6 +10,8 @@ import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
 import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
 import type { FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
+import type { ErrorApi } from '@core/api/cliente';
+import { mensajeDeError } from '@core/api/mensajes';
 
 interface UseDiligenciarOptions {
   readonly actividadId: string;
@@ -76,11 +78,11 @@ function useEnvioFormato({ actividadId, formato, texts, loginHref, onEnviado, es
   const conFirma = esquema.firma !== undefined;
   const { valores, enviando, previsualizando } = estado;
 
-  const manejarFallo = (status: number, message: string, porDefecto: string) => {
-    if (status === 401) return window.location.assign(loginHref);
+  const manejarFallo = (error: ErrorApi, porDefecto: string) => {
+    if (error.status === 401) return window.location.assign(loginHref);
     // Ya enviado (otra pestaña): se recarga para mostrarlo de solo lectura.
-    if (status === 409) return window.location.reload();
-    toast.error(status === 0 ? texts.networkError : message || porDefecto);
+    if (error.status === 409) return window.location.reload();
+    toast.error(error.status === 0 ? texts.networkError : mensajeDeError(error, { respaldo: porDefecto }));
   };
 
   const firmaActual = () => (conFirma ? (firmaRef.current?.png() ?? null) : null);
@@ -94,7 +96,7 @@ function useEnvioFormato({ actividadId, formato, texts, loginHref, onEnviado, es
     dispatch({ tipo: 'previsualizando', activo: false });
     if (result.ok) return mostrarPdf(ventana, result.data, formato.formato.codigo);
     ventana?.close();
-    manejarFallo(result.status, result.message, texts.previewError);
+    manejarFallo(result, texts.previewError);
   };
 
   const enviar = async () => {
@@ -104,7 +106,7 @@ function useEnvioFormato({ actividadId, formato, texts, loginHref, onEnviado, es
     dispatch({ tipo: 'enviando', activo: true });
     const result = await enviarFormato(api, actividadId, { datos: valores, firma });
     dispatch({ tipo: 'enviando', activo: false });
-    if (!result.ok) return manejarFallo(result.status, result.message, texts.sendError);
+    if (!result.ok) return manejarFallo(result, texts.sendError);
     borrarBorradorFormato(actividadId);
     const validados = validarDatosFormato(esquema, valores);
     toast.success(texts.sentToast, { id: `formato-enviado-${actividadId}` });

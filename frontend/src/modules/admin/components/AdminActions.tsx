@@ -4,6 +4,8 @@ import { Button } from '@core/ui/atoms/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { logoutAdmin } from '@modules/admin/services/adminApi';
+import { esTexto, pedir } from '@core/api/cliente';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface AdminActionsProps {
   readonly urlAcceso: string;
@@ -13,7 +15,9 @@ export interface AdminActionsProps {
 
 /** PNG del QR (1024 px) dibujando el SVG del backend en un canvas: sin dependencias nuevas. */
 async function descargarPng(svgUrl: string, nombre: string): Promise<void> {
-  const svg = await (await fetch(svgUrl, { credentials: 'same-origin' })).text();
+  const respuesta = await pedir(svgUrl, { method: 'GET' }, esTexto, { leer: 'texto' });
+  if (!respuesta.ok) throw new Error('qr');
+  const svg = respuesta.data;
   const blobUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     const img = new Image();
@@ -41,7 +45,7 @@ async function descargarPng(svgUrl: string, nombre: string): Promise<void> {
 }
 
 /** Acciones globales del panel (isla): QR de acceso de los trabajadores y salir. */
-export function AdminActions({ urlAcceso, codigoEmpresa, texts }: AdminActionsProps) {
+function AdminActionsIsla({ urlAcceso, codigoEmpresa, texts }: AdminActionsProps) {
   const [open, setOpen] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
@@ -114,3 +118,5 @@ export function AdminActions({ urlAcceso, codigoEmpresa, texts }: AdminActionsPr
     </div>
   );
 }
+
+export const AdminActions = conLimiteDeError(AdminActionsIsla, 'AdminActions');

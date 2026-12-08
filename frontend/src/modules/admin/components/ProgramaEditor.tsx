@@ -3,6 +3,7 @@ import { TooltipProvider } from '@core/ui/primitives/tooltip';
 import { useProgramaEditor, type TextsProgramaEditor } from '@modules/admin/services/useProgramaEditor';
 import { DialogosPrograma } from '@modules/admin/components/programa/ProgramaDialogos';
 import { EncabezadoPrograma, SeccionPrograma } from '@modules/admin/components/programa/ProgramaPiezas';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ProgramaEditorProps {
   readonly inicial: ProgramaContenido;
@@ -19,7 +20,7 @@ export interface ProgramaEditorProps {
  * borrador y ahí ordena (subir/bajar), edita, agrega o quita actividades y publica tras ver el resumen. Cada acción
  * devuelve el detalle actualizado del servidor (fuente de verdad). Rol `consulta`: solo ve.
  */
-export function ProgramaEditor({ inicial, volverHref, videosHref, evaluacionHrefs, texts: t, networkError }: ProgramaEditorProps) {
+function ProgramaEditorIsla({ inicial, volverHref, videosHref, evaluacionHrefs, texts: t, networkError }: ProgramaEditorProps) {
   const editor = useProgramaEditor(inicial, t, networkError);
   return (
     <TooltipProvider>
@@ -33,3 +34,5 @@ export function ProgramaEditor({ inicial, volverHref, videosHref, evaluacionHref
     </TooltipProvider>
   );
 }
+
+export const ProgramaEditor = conLimiteDeError(ProgramaEditorIsla, 'ProgramaEditor');

@@ -11,6 +11,7 @@ import {
   type PeligroDraftItem,
   type PeligrosDraft,
 } from '@modules/sst/services/peligrosDraft';
+import { mensajeDeError } from '@core/api/mensajes';
 
 export const PARTES = ['lugar', 'peligros', 'detalle', 'resumen'] as const;
 export type ParteId = (typeof PARTES)[number];
@@ -132,13 +133,13 @@ export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado 
     }
     setSubmitting(false);
     if (result.status === 401) return window.location.assign(loginHref);
-    if (result.code === 'peligros_registrados') {
+    if (result.codigo === 'peligros_registrados') {
       // Ya estaba registrada (otra pestaña): la página la muestra completa.
       clearPeligrosDraft(cursoId);
       return window.location.reload();
     }
     // Evaluación pendiente, actividad bloqueada…: el mensaje del servidor dice qué falta.
-    setSubmitError(result.status === 0 || !result.message ? texts.submitError : result.message);
+    setSubmitError(mensajeDeError(result, { respaldo: texts.submitError }));
   }, [api, cursoId, draft, loginHref, texts.submitError]);
 
   return { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar };

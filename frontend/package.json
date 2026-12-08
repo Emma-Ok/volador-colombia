@@ -11,6 +11,7 @@
     "deploy": "astro build && wrangler deploy",
     "build:qa": "CLOUDFLARE_ENV=qa astro build",
     "deploy:qa": "CLOUDFLARE_ENV=qa astro build && wrangler deploy --env qa",
+    "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "qr:display": "node scripts/qr-display.mjs",
@@ -55,6 +56,7 @@
     "@types/node": "^22.20.7",
     "sharp": "0.35.6",
     "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
     "wrangler": "^4.171.0"
   },
   "private": true

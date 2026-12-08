@@ -9,6 +9,7 @@ import { focusRing } from '@core/ui/tokens';
 import type { MediaItem, TrainingLibrary as TrainingLibraryData, TrainingResource } from '@modules/sst/domain/types';
 import { MediaFrame } from '@modules/sst/components/MediaFrame';
 import { TrainingCard } from '@modules/sst/components/TrainingCard';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface TrainingLibraryProps {
   readonly library: TrainingLibraryData;
@@ -22,7 +23,7 @@ function toMedia(resource: TrainingResource): MediaItem | null {
 }
 
 /** Isla de la biblioteca: filtro por categoría + visor (drawer en móvil, diálogo en escritorio). Solo consulta. */
-export function TrainingLibrary({ library }: TrainingLibraryProps) {
+function TrainingLibraryIsla({ library }: TrainingLibraryProps) {
   const { labels, categories } = library;
   const [filter, setFilter] = useState<string>(ALL);
   const [activeResource, setActiveResource] = useState<TrainingResource | null>(null);
@@ -139,3 +140,5 @@ function FiltroCategorias({
     </div>
   );
 }
+
+export const TrainingLibrary = conLimiteDeError(TrainingLibraryIsla, 'TrainingLibrary');

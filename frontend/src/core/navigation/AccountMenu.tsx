@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { cn } from '@core/lib/cn';
 import { Icon } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
+import { obtener, pedir } from '@core/api/cliente';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 /**
  * Estado de la cuenta que responde `endpoint` (siempre 200): la persona con sesión en el portal y, si además
@@ -48,18 +50,15 @@ const linkClass = cn(
  * Saludo del header: "Hola, {nombre} · Salir" con sesión de trabajador y "Panel SST" con sesión de admin. Se pide
  * en el navegador (las páginas de contenido son estáticas); sin sesión no muestra nada.
  */
-export function AccountMenu({ config }: { readonly config: AccountMenuConfig }) {
+function AccountMenuIsla({ config }: { readonly config: AccountMenuConfig }) {
   const [status, setStatus] = useState<AccountStatus | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     let vigente = true;
-    fetch(config.endpoint, { credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: unknown) => {
-        if (vigente && isAccountStatus(body)) setStatus(body);
-      })
-      .catch(() => undefined);
+    void obtener(config.endpoint, isAccountStatus).then((r) => {
+      if (vigente && r.ok) setStatus(r.data);
+    });
     return () => {
       vigente = false;
     };
@@ -69,7 +68,7 @@ export function AccountMenu({ config }: { readonly config: AccountMenuConfig }) 
 
   const logout = async () => {
     setLeaving(true);
-    await fetch(config.logoutEndpoint, { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+    await pedir<void>(config.logoutEndpoint, { method: 'POST' }, null);
     window.location.assign(config.afterLogoutHref);
   };
 
@@ -105,3 +104,5 @@ export function AccountMenu({ config }: { readonly config: AccountMenuConfig }) 
     </div>
   );
 }
+
+export const AccountMenu = conLimiteDeError(AccountMenuIsla, 'AccountMenu');

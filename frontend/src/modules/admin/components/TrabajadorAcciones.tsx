@@ -8,6 +8,9 @@ import { cardSurface, fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
 import { reiniciarTrabajador, revocarCertificado } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
+import type { FalloApi } from '@core/api/cliente';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface TrabajadorAccionesProps {
   readonly trabajador: TrabajadorBasico;
@@ -24,7 +27,7 @@ type Modal = 'editar' | 'reiniciar' | 'revocar' | null;
  * Acciones del detalle (isla): editar datos, reiniciar (reinducción), ver/descargar el PDF y revocar con motivo.
  * Cada acción confirma en un diálogo; al terminar se recarga la página para mostrar el estado del servidor.
  */
-export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, texts, networkError }: TrabajadorAccionesProps) {
+function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, texts, networkError }: TrabajadorAccionesProps) {
   const t = texts.detalle;
   const id = useId();
   const [modal, setModal] = useState<Modal>(null);
@@ -38,11 +41,11 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
     setMotivo('');
   };
 
-  const terminar = (result: { ok: true } | { ok: false; status: number; message: string }) => {
+  const terminar = (result: { readonly ok: true } | FalloApi) => {
     if (result.ok) return window.location.reload();
     setEnviando(false);
     if (result.status === 401) return window.location.reload();
-    setError(result.status === 0 || !result.message ? networkError : result.message);
+    setError(mensajeDeError(result, { respaldo: networkError }));
   };
 
   const reiniciar = async () => {
@@ -239,3 +242,5 @@ function DialogoEditar({ abierto, trabajador, texts, networkError, onCerrar }: D
     </Dialog>
   );
 }
+
+export const TrabajadorAcciones = conLimiteDeError(TrabajadorAccionesIsla, 'TrabajadorAcciones');

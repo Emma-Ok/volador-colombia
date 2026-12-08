@@ -4,6 +4,7 @@ import { REGLAS_VIDEO } from '@volador/shared/reglas';
 import type { AdminVideosTexts } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { subirAStream, videosApi, type AdminResult } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
 
 export const MAX_MB = Math.round(REGLAS_VIDEO.maxBytes / (1024 * 1024));
 
@@ -26,7 +27,7 @@ export function useVideosPanel(inicial: VideosContenido, t: AdminVideosTexts, ne
       return true;
     }
     if (r.status === 401) window.location.reload();
-    setError(r.status === 0 || !r.message ? networkError : r.message);
+    setError(mensajeDeError(r, { respaldo: networkError }));
     return false;
   }
 
@@ -44,7 +45,7 @@ export function useVideosPanel(inicial: VideosContenido, t: AdminVideosTexts, ne
     if (!pedido.ok) {
       setOcupado(false);
       if (pedido.status === 401) window.location.reload();
-      return setError(pedido.status === 0 || !pedido.message ? networkError : pedido.message);
+      return setError(mensajeDeError(pedido, { respaldo: networkError }));
     }
     setProgreso(0);
     const subido = await subirAStream(pedido.data.uploadUrl, archivo, setProgreso);

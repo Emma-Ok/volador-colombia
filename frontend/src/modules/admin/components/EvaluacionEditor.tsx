@@ -4,6 +4,7 @@ import { TooltipProvider } from '@core/ui/primitives/tooltip';
 import { useEvaluacionEditor, type TextsEvaluacionEditor } from '@modules/admin/services/useEvaluacionEditor';
 import { DialogosEvaluacion } from '@modules/admin/components/evaluacion/EvaluacionDialogos';
 import { ConfigForm, EncabezadoEvaluacion, ListaPreguntas } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface EvaluacionEditorProps {
   readonly inicial: EvaluacionContenido;
@@ -17,7 +18,7 @@ export interface EvaluacionEditorProps {
  * revisa la vista previa sin claves y publica tras ver el resumen de cambios; el rol `consulta` solo ve.
  * Cada acción devuelve el detalle actualizado del servidor (fuente de verdad).
  */
-export function EvaluacionEditor({ inicial, volverHref, texts: t, networkError }: EvaluacionEditorProps) {
+function EvaluacionEditorIsla({ inicial, volverHref, texts: t, networkError }: EvaluacionEditorProps) {
   const id = useId();
   const editor = useEvaluacionEditor(inicial, t, networkError);
   const { config, version } = editor;
@@ -33,3 +34,5 @@ export function EvaluacionEditor({ inicial, volverHref, texts: t, networkError }
     </TooltipProvider>
   );
 }
+
+export const EvaluacionEditor = conLimiteDeError(EvaluacionEditorIsla, 'EvaluacionEditor');

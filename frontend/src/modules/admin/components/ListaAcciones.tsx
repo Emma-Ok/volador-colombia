@@ -7,6 +7,8 @@ import { focusRing } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { importarCsv } from '@modules/admin/services/adminApi';
+import { mensajeDeError } from '@core/api/mensajes';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ListaAccionesProps {
   readonly nuevoHref: string;
@@ -17,7 +19,7 @@ export interface ListaAccionesProps {
 const MAX_BYTES = 1_000_000;
 
 /** Acciones de la lista (isla): "Nuevo trabajador" y el modal "Importar CSV" con plantilla y reporte por fila. */
-export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
+function ListaAccionesIsla({ nuevoHref, texts }: ListaAccionesProps) {
   const t = texts.importar;
   const [open, setOpen] = useState(false);
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -49,7 +51,7 @@ export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
     setEnviando(false);
     if (result.ok) return setResultado(result.data);
     if (result.status === 401) return window.location.reload();
-    setError(result.message || t.archivoGrande);
+    setError(mensajeDeError(result, { respaldo: t.archivoGrande }));
   };
 
   return (
@@ -205,3 +207,5 @@ function FormularioImportacion({ t, plantillaHref, enviando, error, onArchivo, o
     </form>
   );
 }
+
+export const ListaAcciones = conLimiteDeError(ListaAccionesIsla, 'ListaAcciones');
