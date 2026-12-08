@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { writeFile } from 'node:fs/promises';
 import { unstable_readConfig } from 'wrangler';
 import { archivoHeaders, esProduccion } from './src/core/security/cabeceras.ts';
+import { serviceWorker } from './integraciones/service-worker.mjs';
 
 // Variables públicas del ambiente que se compila (`CLOUDFLARE_ENV=qa` → `env.qa` de wrangler.jsonc; sin ella,
 // producción). Una variable ya definida en el proceso tiene prioridad (p. ej. PUBLIC_SITE_URL de un túnel).
@@ -52,7 +53,7 @@ export default defineConfig({
   session: false,
   trailingSlash: 'ignore',
   build: { format: 'directory' },
-  integrations: [react(), cabecerasEstaticas],
+  integrations: [react(), cabecerasEstaticas, serviceWorker()],
   vite: {
     plugins: [tailwindcss()],
     server: {

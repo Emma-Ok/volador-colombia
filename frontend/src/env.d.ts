@@ -10,4 +10,6 @@ interface ImportMetaEnv {
   readonly PUBLIC_DEPLOY_ENV?: string;
   /** URL pública del portal en ese ambiente. */
   readonly PUBLIC_SITE_URL?: string;
+  /** `true`: registra el service worker también en `astro dev` (por defecto solo en el build). */
+  readonly PUBLIC_PWA_DEV?: string;
 }

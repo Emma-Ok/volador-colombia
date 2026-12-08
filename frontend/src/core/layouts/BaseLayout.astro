@@ -69,6 +69,9 @@ const section = module && !isApp ? sectionNavOf(module) : undefined;
     <meta property="og:locale" content={site.locale} />
     <meta property="og:site_name" content={site.name} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- PWA: instalable en el celular y con modo sin conexión (service worker en src/sw/). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <!-- Fuente crítica precargada: evita saltos de layout al cambiar desde la fuente de respaldo. -->
     <link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin />
     <title>{fullTitle}</title>
@@ -94,5 +97,9 @@ const section = module && !isApp ? sectionNavOf(module) : undefined;
       identity={site.brand}
       class={isApp ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] desk:pb-4' : undefined}
     />
+    <script>
+      import { registrarServiceWorker } from '@core/pwa/registrar';
+      registrarServiceWorker();
+    </script>
   </body>
 </html>

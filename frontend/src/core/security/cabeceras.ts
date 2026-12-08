@@ -78,6 +78,10 @@ export function archivoHeaders(opciones: { readonly noindex: boolean }): string 
     '/_astro/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
+    // El service worker se revisa en cada visita (una versión nueva se instala al siguiente ingreso).
+    '/sw.js',
+    '  Cache-Control: no-cache',
+    '',
     '/*',
     ...lineas,
     '',

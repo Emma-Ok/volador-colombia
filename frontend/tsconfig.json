@@ -12,7 +12,8 @@
     "playwright-report",
     "test-results",
     "blob-report",
-    ".wrangler"
+    ".wrangler",
+    "src/sw"
   ],
   "compilerOptions": {
     "jsx": "react-jsx",

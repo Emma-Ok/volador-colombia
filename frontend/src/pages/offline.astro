@@ -1,0 +1,22 @@
+---
+export const prerender = true;
+
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { SectionHeader } from '@core/ui/molecules/SectionHeader';
+import { SinConexion } from '@core/pwa/SinConexion';
+import { textosOffline } from '@core/pwa/textos';
+import { accountMenu, navItems } from '@app/modules.config';
+
+/**
+ * Página de respaldo sin señal. El service worker la guarda al instalarse (con sus estilos y fuentes) y la sirve
+ * cuando una página no está guardada y no hay red. No se indexa.
+ */
+---
+
+<BaseLayout title={textosOffline.titulo} navItems={navItems} account={accountMenu} noindex>
+  <Container class="flex flex-col items-start gap-6 py-16">
+    <SectionHeader as="h1" size="page" title={textosOffline.titulo} description={textosOffline.mensaje} />
+    <SinConexion client:load textos={textosOffline} />
+  </Container>
+</BaseLayout>

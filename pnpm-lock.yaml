@@ -346,6 +346,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@22.20.7)
