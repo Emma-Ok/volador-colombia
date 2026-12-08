@@ -147,10 +147,13 @@ function PreguntaVista({ p, i, t }: { readonly p: PreguntaPrevia; readonly i: nu
   );
 }
 
-function introPublicar(resumen: ResumenCambios | null, t: TextsEvaluacionEditor): string {
-  if (!resumen) return t.publicarDialog.cargando;
-  if (resumen.reemplaza === null) return formatTemplate(t.publicarDialog.introPrimera, { v: resumen.version });
-  return formatTemplate(t.publicarDialog.intro, { v: resumen.version, anterior: resumen.reemplaza });
+type TextosIntro = Pick<AdminEvaluacionesTexts['publicarDialog'], 'cargando' | 'introPrimera' | 'intro'>;
+
+/** Introducción del diálogo de publicar (primera versión o reemplazo de la anterior). */
+export function introPublicar(resumen: ResumenCambios | null, t: TextosIntro): string {
+  if (!resumen) return t.cargando;
+  if (resumen.reemplaza === null) return formatTemplate(t.introPrimera, { v: resumen.version });
+  return formatTemplate(t.intro, { v: resumen.version, anterior: resumen.reemplaza });
 }
 
 /** Resumen de cambios frente a la versión publicada; con errores no se puede publicar. */
@@ -162,7 +165,7 @@ function DialogoPublicar({ editor, t }: DialogoProps) {
       <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-lg">
         <DialogHeader className="text-left">
           <DialogTitle className="text-ink">{t.publicarDialog.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{introPublicar(resumen, t)}</DialogDescription>
+          <DialogDescription className="text-ink-secondary">{introPublicar(resumen, t.publicarDialog)}</DialogDescription>
         </DialogHeader>
         {resumen && <ResumenPublicacion resumen={resumen} texts={t.publicarDialog} />}
         <ErrorEditor error={error} />

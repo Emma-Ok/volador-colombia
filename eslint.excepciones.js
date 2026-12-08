@@ -1,6 +1,0 @@
-// Lista TEMPORAL de excepciones a las políticas de código (eslint.config.js). Cada archivo tiene como tope su
-// valor al crear la lista (líneas sin vacías ni comentarios, complejidad, profundidad): puede bajar, no subir.
-// Al partir un archivo, baja su tope o quítalo de la lista. Objetivo: vaciarla (fase 6).
-export const EXCEPCIONES = {
-  'frontend/src/modules/admin/components/ProgramaEditor.tsx': { 'max-lines': 721, 'max-lines-per-function': 302, 'complexity': 44, 'no-nested-ternary': 'off' },
-};

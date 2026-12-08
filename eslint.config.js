@@ -1,9 +1,8 @@
 // Políticas de código (ver CLAUDE.md, "Políticas de código"). Solo reglas del núcleo de ESLint sobre el código de
 // producción (`src/` de los tres workspaces); typescript-eslint solo aporta el parser (sin reglas con tipos).
-// Lo que hoy las viola está en `eslint.excepciones.js` con su valor actual como tope: puede bajar, no subir.
+// Sin excepciones por archivo: la lista temporal de la fase 3 (57 archivos) se vació en la fase 6.
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import tseslint from 'typescript-eslint';
-import { EXCEPCIONES } from './eslint.excepciones.js';
 
 /** Límites de la política. `max-lines` avisa desde 400 y falla desde 600. */
 export const POLITICAS = {
@@ -26,21 +25,6 @@ const reglas = {
   'no-nested-ternary': 'error',
 };
 
-/** Una excepción `{ regla: tope }` reemplaza el límite de esa regla en ese archivo (`'off'` si no tiene número). */
-function bloqueDeExcepcion([archivo, topes]) {
-  const rules = {};
-  for (const [regla, tope] of Object.entries(topes)) {
-    if (tope === 'off') rules[regla] = 'off';
-    else if (regla === 'max-lines') {
-      rules['max-lines'] = 'off';
-      rules['politicas/max-lines-error'] = ['error', { max: tope, ...sinVaciosNiComentarios }];
-    }
-    else if (regla === 'max-lines-per-function') rules[regla] = ['error', { max: tope, ...sinVaciosNiComentarios, IIFEs: true }];
-    else rules[regla] = ['error', { max: tope }];
-  }
-  return { files: [archivo], rules };
-}
-
 export default [
   { ignores: ['**/dist/**', '**/.astro/**', '**/.wrangler/**', '**/node_modules/**', 'backend/src/adaptadores/supabase/database.types.ts', 'backend/src/assets/**'] },
   {
@@ -54,6 +38,4 @@ export default [
       'politicas/max-lines-error': ['error', { max: POLITICAS.maxLineasError, ...sinVaciosNiComentarios }],
     },
   },
-  // `ESLINT_SIN_EXCEPCIONES=1 pnpm exec eslint -f json .` mide los valores reales (para bajar los topes de la lista).
-  ...(process.env.ESLINT_SIN_EXCEPCIONES ? [] : Object.entries(EXCEPCIONES).map(bloqueDeExcepcion)),
 ];

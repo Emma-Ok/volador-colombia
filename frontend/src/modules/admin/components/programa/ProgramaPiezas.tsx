@@ -1,0 +1,166 @@
+import type { Actividad, FormatoAyudas } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { IconButton } from '@core/ui/atoms/IconButton';
+import { Icon } from '@core/ui/icons/Icon';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import { formatTemplate } from '@modules/admin/lib/admin';
+import type { EditorPrograma, TextsProgramaEditor } from '@modules/admin/services/useProgramaEditor';
+import { ErrorEditor } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
+
+interface PiezaProps {
+  readonly editor: EditorPrograma;
+  readonly t: TextsProgramaEditor;
+}
+
+/** Volver, nombre con la audiencia y las versiones, acciones del borrador, aviso y error (sin diálogo abierto). */
+export function EncabezadoPrograma({ editor, t, volverHref }: PiezaProps & { readonly volverHref: string }) {
+  const { datos, version, enEdicion, ocupado, aviso, error, modal, acciones } = editor;
+  const { audiencia, borrador, publicada, editable } = datos;
+  const etiquetaVersion = (n: number) => formatTemplate(t.version, { n });
+  return (
+    <div className="flex flex-col gap-3">
+      <a href={volverHref} className={cn('flex w-fit items-center gap-1 text-sm text-ink-secondary hover:text-ink', focusRing)}>
+        <Icon name="arrow-left" className="size-4" />
+        {t.volver}
+      </a>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-semibold text-ink">{version?.nombre ?? t.audiencias[audiencia]}</h2>
+        <Badge>{t.audiencias[audiencia]}</Badge>
+        {publicada && (
+          <Badge variant="success">
+            {t.estados.publicado} · {etiquetaVersion(publicada.version)}
+          </Badge>
+        )}
+        {borrador && (
+          <Badge variant="warning">
+            {t.estados.borrador} · {etiquetaVersion(borrador.version)}
+          </Badge>
+        )}
+      </div>
+      {editable && <p className="text-sm text-ink-secondary">{enEdicion ? t.enBorradorAviso : t.sinBorradorAviso}</p>}
+      {editable && (
+        <div className="flex flex-wrap gap-2">
+          {enEdicion ? (
+            <>
+              <Button icon="send" disabled={ocupado} onClick={acciones.abrirPublicar}>
+                {t.acciones.publicar}
+              </Button>
+              <Button variant="outline" icon="plus" disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'agregar' })}>
+                {t.acciones.agregar}
+              </Button>
+              <Button variant="outline" icon="undo" disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'descartar' })}>
+                {t.acciones.descartar}
+              </Button>
+            </>
+          ) : (
+            <Button icon="pencil" disabled={ocupado} onClick={acciones.crearBorrador}>
+              {t.acciones.crearBorrador}
+            </Button>
+          )}
+        </div>
+      )}
+      <p aria-live="polite" className={cn('text-sm text-success', !aviso && 'sr-only')}>
+        {aviso}
+      </p>
+      {modal === null && <ErrorEditor error={error} />}
+    </div>
+  );
+}
+
+type Seccion = NonNullable<EditorPrograma['version']>['secciones'][number];
+
+/** Una sección del programa con sus actividades en orden. */
+export function SeccionPrograma({ editor, t, s }: PiezaProps & { readonly s: Seccion }) {
+  return (
+    <section className={cn(cardSurface, 'flex flex-col')} aria-labelledby={`sec-${s.id}`}>
+      <h3 id={`sec-${s.id}`} className="border-b border-line p-4 text-sm font-semibold text-ink sm:px-5">
+        {s.nombre}
+      </h3>
+      {s.actividades.length === 0 ? (
+        <p className="p-5 text-sm text-ink-subtle">{t.seccionVacia}</p>
+      ) : (
+        <ol className="divide-y divide-line-soft">
+          {s.actividades.map((a, i) => (
+            <ActividadFila key={a.id} editor={editor} t={t} a={a} i={i} total={s.actividades.length} />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/** Formato digital de la actividad (tiene textos de ayuda editables), si lo es. */
+function formatoDe(a: Actividad, formatos: readonly FormatoAyudas[]): FormatoAyudas | undefined {
+  if (a.tipo !== 'formato' || !a.formatoId) return undefined;
+  return formatos.find((f) => f.formatoId === a.formatoId);
+}
+
+interface ActividadFilaProps extends PiezaProps {
+  readonly a: Actividad;
+  readonly i: number;
+  readonly total: number;
+}
+
+function ActividadFila({ editor, t, a, i, total }: ActividadFilaProps) {
+  const { datos, enEdicion, ocupado, acciones } = editor;
+  const formato = formatoDe(a, datos.formatos);
+  return (
+    <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <ActividadInfo t={t} a={a} i={i} digital={formato !== undefined} />
+      <div className="flex shrink-0 flex-wrap gap-1.5">
+        {datos.editable && formato && (
+          <IconButton icon="file-text" label={t.acciones.ayudas} disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'ayudas', formato })} />
+        )}
+        {enEdicion && (
+          <>
+            <IconButton icon="arrow-up" label={t.acciones.subir} disabled={ocupado || i === 0} onClick={() => acciones.mover(a.id, 'subir')} />
+            <IconButton
+              icon="arrow-down"
+              label={t.acciones.bajar}
+              disabled={ocupado || i === total - 1}
+              onClick={() => acciones.mover(a.id, 'bajar')}
+            />
+            <IconButton icon="pencil" label={t.acciones.editar} disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'editar', actividad: a })} />
+            <IconButton
+              icon="x"
+              tone="danger"
+              label={t.acciones.quitar}
+              disabled={ocupado}
+              onClick={() => acciones.setModal({ tipo: 'quitar', actividad: a })}
+            />
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+interface ActividadInfoProps {
+  readonly t: TextsProgramaEditor;
+  readonly a: Actividad;
+  readonly i: number;
+  readonly digital: boolean;
+}
+
+/** Número, título, tipo, código, digital, obligatoria y vigencia (documentos). */
+function ActividadInfo({ t, a, i, digital }: ActividadInfoProps) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-xs text-ink-subtle">{i + 1}.</span>
+        <span className="text-sm font-medium text-ink">{a.titulo}</span>
+      </p>
+      <p className="flex flex-wrap items-center gap-1.5">
+        <Badge>{t.tipos[a.tipo]}</Badge>
+        {a.codigo && <Badge className="font-mono">{a.codigo}</Badge>}
+        {digital && <Badge>{t.digital}</Badge>}
+        <Badge variant={a.obligatoria ? 'default' : 'warning'}>{a.obligatoria ? t.obligatoria : t.opcional}</Badge>
+        {a.tipo === 'documento' && a.config.vigenciaDias !== null && (
+          <span className="font-mono text-xs text-ink-subtle">{a.config.vigenciaDias} d</span>
+        )}
+      </p>
+    </div>
+  );
+}

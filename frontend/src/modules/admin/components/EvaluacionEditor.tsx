@@ -5,8 +5,6 @@ import { useEvaluacionEditor, type TextsEvaluacionEditor } from '@modules/admin/
 import { DialogosEvaluacion } from '@modules/admin/components/evaluacion/EvaluacionDialogos';
 import { ConfigForm, EncabezadoEvaluacion, ListaPreguntas } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
 
-export { ResumenPublicacion } from '@modules/admin/components/evaluacion/EvaluacionDialogos';
-
 export interface EvaluacionEditorProps {
   readonly inicial: EvaluacionContenido;
   readonly volverHref: string;
