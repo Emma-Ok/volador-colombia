@@ -9,13 +9,15 @@ import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { completarActividad, fetchPrograma } from '@modules/sst/services/capacitacionApi';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { mensajeDeError } from '@core/api/mensajes';
+import { olvidarPaginaGuardada } from '@core/pwa/cacheUsuario';
+import { estadoDe } from '@modules/sst/lib/programa';
 
 /**
  * El programa del trabajador tal como lo calcula el servidor: se vuelve a pedir tras cada logro automático
  * (video, evaluación, peligros) y lo devuelve "Marcar como firmado / leído". Avisa cada actividad nueva con un
  * toast y celebra (una vez) al completar el programa.
  */
-export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string, texts: ProgramaTexts) {
+export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string, texts: ProgramaTexts, actividadId?: string) {
   const { api } = useRecorrido();
   const [programa, setPrograma] = useState(inicial);
   const [saving, setSaving] = useState(false);
@@ -41,6 +43,8 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
     else if (result.status === 401) irAIngresar();
   }, [api, irAIngresar]);
 
+  useCopiaGuardadaAlDia(inicial, actividadId, setPrograma, previo, irAIngresar);
+
   const confirmar = useCallback(
     async (actividadId: string) => {
       if (saving) return;
@@ -58,6 +62,47 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
   );
 
   return { programa, saving, refrescar, confirmar };
+}
+
+/** `true` si el estado de la actividad abierta cambió (su panel trae datos del servidor de cuando se guardó). */
+function cambioLaActividad(antes: ProgramaTrabajador, ahora: ProgramaTrabajador, actividadId: string | undefined): boolean {
+  if (!actividadId) return false;
+  return JSON.stringify(estadoDe(antes, actividadId)) !== JSON.stringify(estadoDe(ahora, actividadId));
+}
+
+/**
+ * La página pudo venir de la copia sin conexión (stale-while-revalidate del service worker): con red, el programa
+ * se vuelve a pedir al montar y reemplaza al de la copia sin toasts (no son logros nuevos). Si cambió el estado de
+ * la actividad abierta, su panel también está viejo: se olvida la copia y se recarga (ya desde la red).
+ */
+function useCopiaGuardadaAlDia(
+  inicial: ProgramaTrabajador,
+  actividadId: string | undefined,
+  setPrograma: (programa: ProgramaTrabajador) => void,
+  previo: { current: ProgramaTrabajador['progreso'] },
+  irAIngresar: () => void,
+) {
+  const { api } = useRecorrido();
+  const montaje = useRef({ inicial, actividadId, setPrograma, previo, irAIngresar, api });
+  useEffect(() => {
+    const { inicial, actividadId, setPrograma, previo, irAIngresar, api } = montaje.current;
+    if (!navigator.onLine) return;
+    let vigente = true;
+    void fetchPrograma(api).then(async (result) => {
+      if (!vigente) return;
+      if (!result.ok) return result.status === 401 ? irAIngresar() : undefined;
+      if (cambioLaActividad(inicial, result.data, actividadId)) {
+        await olvidarPaginaGuardada(window.location.href);
+        return window.location.reload();
+      }
+      previo.current = result.data.progreso;
+      setPrograma(result.data);
+    });
+    return () => {
+      vigente = false;
+    };
+    // Solo al montar (valores de ese momento en `montaje`): después lo mantienen al día los logros.
+  }, []);
 }
 
 /**

@@ -58,10 +58,13 @@ function ProgramaShellIsla({ audiencia = 'trabajador', ...props }: ProgramaShell
   );
 }
 
+/** Actividad que muestra la página (`undefined` en el certificado). */
+const actividadAbierta = (vista: ProgramaVista) => (vista.kind === 'actividad' ? vista.actividadId : undefined);
+
 function ProgramaShellContenido(props: ProgramaShellProps) {
   const { programa: inicial, vista, content, quickLinks, loginHref } = props;
   const { rutas } = useRecorrido();
-  const { programa, saving, refrescar, confirmar } = useProgramaEnVivo(inicial, loginHref, content.programa);
+  const { programa, saving, refrescar, confirmar } = useProgramaEnVivo(inicial, loginHref, content.programa, actividadAbierta(vista));
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const { hayEnCurso, marcarEnCurso } = useEnCurso();

@@ -4,6 +4,7 @@ import type { CapacitacionLoginTexts } from '@modules/sst/domain/types';
 import { destinoTrasLogin } from '@modules/sst/lib/capacitacion';
 import { login } from '@modules/sst/services/capacitacionApi';
 import { mensajeDeError } from '@core/api/mensajes';
+import { limpiarCacheUsuario } from '@core/pwa/cacheUsuario';
 
 /** Fecha de expedición sin elegir o inexistente (31 de febrero): el mensaje; válida: `null`. */
 function problemaDeFecha(fecha: string, texts: CapacitacionLoginTexts): string | null {
@@ -31,6 +32,8 @@ export function useLoginTrabajador(texts: CapacitacionLoginTexts, initialCodigo:
     setError(null);
     const result = await login({ cedula, fechaExpedicion: fecha, codigoEmpresa: codigo });
     if (result.ok) {
+      // Copias sin conexión de quien usó antes el celular (sesión vencida sin "Salir"): fuera.
+      await limpiarCacheUsuario();
       // Cada audiencia a su recorrido: un contratista que llegó con `?next=/sst` va a `/contratistas` (y al revés).
       window.location.assign(destinoTrasLogin(destination, result.data.audiencia));
       return;

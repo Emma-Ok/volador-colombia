@@ -6,7 +6,7 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 | Fase | Estado |
 | --- | --- |
 | 1 · Instalable (manifest, íconos, service worker, `/offline`) | ✅ hecha |
-| 2 · Caché de lectura | pendiente |
+| 2 · Caché de lectura | ✅ hecha |
 | 3 · Cola de escritura | pendiente |
 | 4 · Video sin conexión | pendiente |
 | 5 · Pruebas | pendiente |
@@ -50,3 +50,47 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 | Páginas públicas prerenderizadas (`/`, `/sst/capacitaciones`, `/sst/reportes`, `/privacidad`, `/offline`) | stale-while-revalidate |
 | Otras páginas del portal (login, recorrido…) | solo red; sin red → `/offline` |
 | `/admin/**`, `/api/**`, otro origen, métodos distintos de GET | no se interceptan |
+
+## Fase 2 · Caché de lectura
+
+### Qué se guarda y cómo
+| Petición | Estrategia | Caché |
+| --- | --- | --- |
+| Páginas del recorrido: `/sst/actividad/:id`, `/sst/certificado` y las de `/contratistas` (formatos y documentos son paneles de la página de la actividad) | **stale-while-revalidate**; si la red redirige (sesión vencida u otra audiencia) se borra la copia; sin red ni copia → `/offline` | usuario |
+| Entrada `/sst`, `/contratistas` | red (el servidor redirige a la siguiente actividad); sin red → la última actividad guardada de esa audiencia, o `/offline` | — |
+| Datos: `GET …/programa`, `…/cursos/:id`, `…/formatos/:actividadId`, `…/peligros/catalogo`, `/api/contratistas/documentos` | **red primero**, sin red la última copia | usuario |
+| PDFs de formatos enviados (`…/formatos/:id/pdf`) y soportes subidos (`/api/contratistas/archivos/:id`) | **caché primero** (son inmutables) | usuario |
+| PDF del certificado | stale-while-revalidate (puede revocarse) | usuario |
+| Formatos de descarga (`/docs/**`) | caché primero | del despliegue |
+
+**Por qué los datos van con red primero y no con stale-while-revalidate:** las islas piden el programa justo
+después de un logro (video completo, evaluación aprobada) para ver el estado que calculó el servidor. Con
+stale-while-revalidate recibirían el de antes del logro. Las páginas sí van con stale-while-revalidate (carga
+instantánea con poca señal) y se corrigen solas: `useProgramaEnVivo` pide el programa al montar (con red) y lo
+reemplaza sin toasts; si cambió el estado de la actividad abierta (su panel también está viejo, p. ej. un formato
+que ya se envió), olvida la copia y recarga desde la red.
+
+### Nunca se guarda
+- El panel: `/admin/**` y `/api/admin/**` no se interceptan (prueba en `test/pwa-rutas.test.ts`).
+- Login, `/api/sst/me`, `/api/sst/cuenta` (trae el nombre del admin), la verificación pública, los POST y
+  cualquier ruta que no esté en la lista de permitidos.
+- Respuestas que no sean 200 del mismo origen o que vengan de una redirección (un 401, el login de una sesión
+  vencida, la página 503 de "servicio no disponible").
+
+### Datos de otra persona
+- **Al salir** ("Salir" del header) y **al entrar** (login correcto, por si quien usó antes el celular no
+  salió): `limpiarCacheUsuario()` borra la caché `volador-usuario-v1` y avisa al service worker, que sube su
+  *generación*: una respuesta que iba en camino de guardarse cuando se limpió se descarta (no reaparece la
+  página de quien salió).
+- Las páginas se guardan sin la query (`?empresa=` no cambia lo que se ve con sesión).
+
+### Sin conexión
+- `/offline` lista las páginas del recorrido guardadas en el celular ("Puedes abrir sin señal").
+
+### Limitaciones conocidas
+- Los formatos Word/Excel se abren en visores externos (Google, Office): sin red no cargan aunque el archivo
+  esté guardado; la descarga directa sí funciona.
+- Las copias se refrescan al visitarlas con red; una actividad que nunca se abrió con red no está disponible sin
+  conexión.
+- No se pudo probar el service worker en un navegador real en esta sesión (Chromium no arranca en el WSL y
+  Docker no estaba disponible); queda cubierto por las e2e de la fase 5 (escritas, sin correr).

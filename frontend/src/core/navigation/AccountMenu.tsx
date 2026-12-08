@@ -4,6 +4,7 @@ import { Icon } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
 import { obtener, pedir } from '@core/api/cliente';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
+import { limpiarCacheUsuario } from '@core/pwa/cacheUsuario';
 
 /**
  * Estado de la cuenta que responde `endpoint` (siempre 200): la persona con sesión en el portal y, si además
@@ -69,6 +70,8 @@ function AccountMenuIsla({ config }: { readonly config: AccountMenuConfig }) {
   const logout = async () => {
     setLeaving(true);
     await pedir<void>(config.logoutEndpoint, { method: 'POST' }, null);
+    // Lo guardado para usar sin conexión es de esta persona: no queda en el celular.
+    await limpiarCacheUsuario();
     window.location.assign(config.afterLogoutHref);
   };
 
