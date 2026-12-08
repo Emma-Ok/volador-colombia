@@ -1,105 +1,121 @@
-  35568 total
+  37430 total
    1913 backend/src/adaptadores/supabase/database.types.ts
-    795 frontend/src/modules/sst/domain/types.ts
-    757 frontend/src/modules/admin/components/ProgramaEditor.tsx
-    703 frontend/src/modules/admin/domain/types.ts
-    692 frontend/src/modules/admin/data/admin.data.ts
-    610 backend/src/aplicacion/admin.ts
-    576 backend/src/aplicacion/adminContratistas.ts
     569 shared/src/reglas.ts
-    563 frontend/src/modules/admin/components/EvaluacionEditor.tsx
-    514 backend/src/aplicacion/contenido.ts
-    502 frontend/src/modules/sst/components/capacitacion/PeligrosWizard.tsx
-    419 frontend/src/modules/admin/components/ContratistaRevision.tsx
-    408 backend/src/aplicacion/contenidoProgramas.ts
-    381 frontend/src/modules/admin/components/PreguntaForm.tsx
-    373 frontend/src/modules/admin/components/VideosPanel.tsx
+    446 backend/src/aplicacion/contenidoProgramas.ts
+    421 backend/src/aplicacion/adminContratistas.ts
+    389 backend/src/aplicacion/contenido.ts
+    385 backend/src/aplicacion/admin.ts
+    382 backend/src/dominio/admin.ts
+    375 frontend/src/modules/admin/components/VideosPanel.tsx
+    371 shared/src/formatosReglas.ts
     368 backend/src/aplicacion/formatoPdf.ts
-    365 backend/src/dominio/admin.ts
-    357 shared/src/formatosReglas.ts
     355 shared/src/admin.ts
+    345 frontend/src/modules/sst/domain/types.ts
+    343 frontend/src/modules/sst/components/capacitacion/PeligrosWizard.tsx
     335 frontend/src/modules/sst/components/programa/formato/Campo.tsx
+    330 backend/src/adaptadores/supabase/evaluacion.ts
     327 backend/src/adaptadores/supabase/admin.ts
     322 shared/src/contenido.ts
-    313 backend/src/adaptadores/supabase/evaluacion.ts
+    322 frontend/src/modules/admin/domain/types.ts
+    319 frontend/src/modules/sst/services/useVideoProgress.ts
+    315 frontend/src/modules/admin/components/PreguntaForm.tsx
+    306 backend/src/adaptadores/supabase/contratistas.ts
+    301 frontend/src/modules/sst/domain/types/capacitacion.ts
     297 frontend/src/modules/admin/lib/admin.ts
-    295 backend/src/adaptadores/supabase/contratistas.ts
+    295 frontend/src/modules/sst/components/programa/ModuloPanel.tsx
     292 backend/src/aplicacion/certificadoPdf.ts
-    280 backend/src/adaptadores/supabase/acceso.ts
+    291 frontend/src/modules/sst/components/capacitacion/peligros/PeligrosPiezas.tsx
+    291 backend/src/adaptadores/supabase/acceso.ts
+    290 frontend/src/modules/admin/components/CertificadoIngreso.tsx
+    289 frontend/src/modules/admin/data/admin.contenido.data.ts
+    288 frontend/src/modules/admin/components/evaluacion/EvaluacionPiezas.tsx
+    288 backend/src/dominio/formatos.ts
+    287 frontend/src/modules/admin/components/ContratistaRevision.tsx
+    287 backend/src/aplicacion/certificados.ts
+    286 backend/src/aplicacion/programa.ts
+    284 backend/src/aplicacion/formatos.ts
+    283 backend/src/adaptadores/supabase/programa.ts
     278 frontend/src/modules/sst/lib/capacitacion.ts
-    276 frontend/src/modules/sst/services/useVideoProgress.ts
-    273 backend/src/dominio/formatos.ts
+    278 frontend/src/modules/admin/data/admin.data.ts
+    277 backend/src/adaptadores/supabase/formatos.ts
+    275 backend/src/adaptadores/supabase/contenido.ts
     272 frontend/src/modules/sst/components/programa/shell/DetalleVista.tsx
-    271 backend/src/adaptadores/supabase/programa.ts
     270 backend/src/dominio/programa.ts
     270 backend/src/dominio/evaluacion.ts
-    267 backend/src/aplicacion/formatos.ts
-    267 backend/src/adaptadores/supabase/formatos.ts
-    261 backend/src/aplicacion/programa.ts
-    257 backend/src/adaptadores/supabase/contenido.ts
+    265 frontend/src/modules/admin/domain/types/contenido.ts
+    255 frontend/src/modules/admin/components/evaluacion/EvaluacionDialogos.tsx
     252 frontend/src/modules/sst/data/capacitacion.data.ts
     252 backend/src/http/rutas/admin.ts
-    252 backend/src/aplicacion/certificados.ts
     251 backend/src/dominio/contratistas.ts
+    246 frontend/src/modules/sst/components/ReportCard.tsx
+    238 frontend/src/modules/admin/components/programa/ActividadForm.tsx
+    238 backend/src/aplicacion/contratistas.ts
+    235 frontend/src/modules/admin/components/TrabajadorAcciones.tsx
     235 backend/src/http/rutas/contenido.ts
     233 frontend/src/modules/sst/components/capacitacion/CursoVideo.tsx
     233 frontend/src/modules/sst/components/MediaFrame.tsx
     232 frontend/src/modules/sst/services/capacitacionApi.ts
-    230 frontend/src/modules/sst/components/programa/ModuloPanel.tsx
-    223 frontend/src/modules/sst/components/ReportCard.tsx
+    225 backend/src/aplicacion/index.ts
+    225 backend/src/aplicacion/evaluacion.ts
     219 frontend/src/modules/admin/services/adminApi.ts
-    217 frontend/src/modules/sst/components/programa/FirmaCanvas.tsx
-    212 backend/src/aplicacion/evaluacion.ts
+    215 frontend/src/modules/admin/components/TrabajadorForm.tsx
     211 frontend/src/modules/sst/components/programa/ProgramaSidebar.tsx
     211 frontend/src/modules/sst/components/TaskDetail.tsx
-    210 frontend/src/modules/admin/components/TrabajadorForm.tsx
-    205 backend/src/aplicacion/contratistas.ts
-    204 backend/src/aplicacion/index.ts
     198 shared/src/contratistas.ts
     196 backend/src/dominio/contenido.ts
     195 frontend/src/modules/sst/services/useDiligenciarFormato.ts
     193 frontend/src/modules/sst/components/programa/ProgramaShell.tsx
+    193 frontend/src/modules/admin/components/ListaAcciones.tsx
     192 shared/src/programa.ts
     190 frontend/src/modules/sst/components/DocumentPreview.tsx
     186 frontend/src/modules/sst/components/capacitacion/EvaluacionWizard.tsx
+    185 frontend/src/modules/admin/components/programa/ProgramaDialogos.tsx
     185 backend/src/aplicacion/matrizSociodemografica.ts
     177 frontend/src/modules/sst/components/programa/documento/RequisitoCard.tsx
     175 shared/src/formatos.ts
     174 backend/src/adaptadores/supabase/certificados.ts
-    173 frontend/src/modules/admin/components/TrabajadorAcciones.tsx
-    173 frontend/src/modules/admin/components/AdminLogin.tsx
     173 backend/src/adaptadores/supabase/peligros.ts
+    172 frontend/src/modules/sst/services/useTrazoFirma.ts
+    172 frontend/src/modules/admin/components/programa/FormulariosPrograma.tsx
     168 frontend/src/modules/sst/services/useSubidaDocumento.ts
-    159 frontend/src/modules/admin/components/ListaAcciones.tsx
+    166 frontend/src/modules/admin/components/programa/ProgramaPiezas.tsx
+    162 frontend/src/modules/sst/components/TrainingCard.tsx
+    158 frontend/src/modules/sst/components/capacitacion/LoginForm.tsx
     156 frontend/src/modules/sst/data/induccion.data.ts
     156 frontend/src/core/ui/primitives/dialog.tsx
     156 backend/src/adaptadores/supabase/cursos.ts
     154 frontend/src/modules/sst/components/programa/formato/Diligenciar.tsx
     153 frontend/src/core/ui/molecules/TaskRow.tsx
     153 backend/src/aplicacion/adminAuth.ts
-    152 frontend/src/modules/sst/components/capacitacion/LoginForm.tsx
     152 frontend/src/core/ui/icons/Icon.tsx
+    150 frontend/src/modules/sst/domain/types/portal.ts
     150 backend/src/puertos/admin.ts
     148 frontend/src/core/ui/hooks/useFullscreenStage.ts
     145 frontend/src/modules/sst/services/usePeligros.ts
     145 frontend/src/core/ui/molecules/DateSelects.tsx
     145 backend/src/assets/logoFormatos.ts
+    144 backend/src/aplicacion/adminDetalle.ts
     143 frontend/src/modules/sst/components/capacitacion/evaluacion/RespuestaCampo.tsx
     143 frontend/src/modules/sst/components/capacitacion/evaluacion/Pantallas.tsx
     143 frontend/src/modules/sst/components/TrainingLibrary.tsx
     143 backend/src/puertos/evaluacion.ts
+    141 frontend/src/modules/admin/components/AdminLogin.tsx
     138 frontend/src/modules/sst/lib/programa.ts
     138 frontend/src/modules/sst/components/programa/documento/SubirForm.tsx
-    138 frontend/src/modules/sst/components/TrainingCard.tsx
     138 backend/src/lib/errors.ts
     137 frontend/src/modules/sst/components/capacitacion/evaluacion/PreguntaPantalla.tsx
+    137 backend/src/aplicacion/contenidoVideos.ts
     136 frontend/src/modules/sst/components/programa/ActividadPaneles.tsx
+    135 frontend/src/modules/admin/data/admin.contratistas.data.ts
     134 frontend/src/core/ui/primitives/drawer.tsx
     127 frontend/src/modules/sst/lib/evaluacion.ts
+    127 frontend/src/modules/admin/services/usePreguntaForm.ts
     126 shared/src/evaluacion.ts
     126 frontend/src/core/ui/molecules/DetailSheet.tsx
+    123 frontend/src/modules/admin/services/useEvaluacionEditor.ts
     123 backend/src/puertos/contenido.ts
     121 shared/src/capacitacion.ts
+    121 frontend/src/modules/admin/domain/types/contratistas.ts
     120 frontend/src/modules/sst/components/capacitacion/StreamVideo.tsx
     120 frontend/src/modules/sst/components/WizardHeader.tsx
     119 frontend/src/modules/admin/services/adminServer.ts
@@ -107,7 +123,10 @@
     116 frontend/src/modules/admin/components/AdminActions.tsx
     115 backend/src/lib/csv.ts
     112 backend/src/puertos/certificados.ts
+    112 backend/src/aplicacion/adminContratistasFilas.ts
+    110 backend/src/aplicacion/adminContratistasDetalle.ts
     107 backend/src/http/rutas/recorrido.ts
+    106 shared/src/contenidoReglas.ts
     106 frontend/src/modules/sst/lib/evaluacionReducer.ts
     106 backend/src/adaptadores/supabase/videos.ts
     105 frontend/src/modules/sst/services/peligrosDraft.ts
@@ -121,15 +140,18 @@
      94 frontend/src/modules/sst/data/trainings.data.ts
      93 frontend/src/core/ui/atoms/StatusDot.tsx
      92 frontend/src/modules/admin/components/TrabajadorFormatos.tsx
+     91 frontend/src/modules/admin/services/useProgramaEditor.ts
      91 frontend/src/core/ui/primitives/card.tsx
      90 frontend/src/modules/sst/data/contratistas.data.ts
      89 backend/src/dominio/peligros.ts
-     88 shared/src/contenidoReglas.ts
+     89 backend/src/aplicacion/adminExportes.ts
      88 frontend/src/modules/sst/lib/activity-meta.ts
      87 backend/src/adaptadores/stream/cloudflareStream.ts
+     86 frontend/src/modules/admin/services/useTrabajadorForm.ts
      85 frontend/src/core/security/cabeceras.ts
      84 shared/src/peligros.ts
      84 frontend/src/modules/sst/services/capacitacionServer.ts
+     84 frontend/src/modules/sst/components/programa/FirmaCanvas.tsx
      83 frontend/src/core/ui/atoms/IconButton.tsx
      83 backend/src/puertos/acceso.ts
      81 frontend/src/modules/sst/components/ActivityNav.tsx
@@ -137,7 +159,9 @@
      80 backend/src/aplicacion/peligros.ts
      78 frontend/src/modules/sst/services/evaluacionDraft.ts
      78 frontend/src/modules/sst/components/programa/shell/PanelLateral.tsx
+     78 frontend/src/modules/admin/services/useVideosPanel.ts
      77 frontend/src/modules/sst/components/programa/documento/NoPoseeForm.tsx
+     77 frontend/src/modules/admin/services/useActividadForm.ts
      76 frontend/src/modules/sst/services/useHlsSource.ts
      74 frontend/src/modules/sst/lib/programaVista.ts
      74 backend/src/http/rutas/contratistas.ts
@@ -156,11 +180,13 @@
      63 frontend/src/core/ui/primitives/button.tsx
      63 backend/src/adaptadores/supabase/cliente.ts
      62 backend/src/http/middleware/auth.ts
+     61 frontend/src/modules/admin/services/useAdminLogin.ts
      60 frontend/src/core/ui/molecules/SegmentedRail.tsx
      59 frontend/src/modules.config.ts
      59 backend/src/puertos/cursos.ts
      59 backend/src/http/rutas/sst.ts
      58 frontend/src/modules/sst/data/concepts.data.ts
+     58 backend/src/aplicacion/adminContratistasComun.ts
      57 frontend/src/core/ui/primitives/scroll-area.tsx
      57 backend/src/puertos/peligros.ts
      54 frontend/src/modules/sst/components/programa/DocumentoPanel.tsx
@@ -173,6 +199,7 @@
      52 backend/src/http/respuestas.ts
      52 backend/src/app.ts
      51 frontend/src/modules/sst/data/navigation.data.ts
+     50 backend/src/aplicacion/contenidoComun.ts
      50 backend/src/adaptadores/supabase/index.ts
      49 frontend/src/modules/sst/components/programa/formato/TextoLegal.tsx
      49 frontend/src/core/ui/molecules/StepStrip.tsx
@@ -180,6 +207,7 @@
      49 frontend/src/core/ui/atoms/ProgressRing.tsx
      49 frontend/src/core/config/site.ts
      49 backend/src/dominio/certificados.ts
+     49 backend/src/aplicacion/adminMapeos.ts
      48 backend/src/adaptadores/supabase/comun.ts
      47 frontend/src/core/ui/primitives/badge.tsx
      46 frontend/src/modules/sst/services/useCursoVideo.ts
@@ -187,6 +215,8 @@
      45 frontend/src/modules/sst/components/programa/shell/EncabezadoVista.tsx
      43 backend/src/http/middleware/admin.ts
      43 backend/src/env.ts
+     43 backend/src/aplicacion/adminFormatos.ts
+     42 frontend/src/modules/sst/services/useLoginTrabajador.ts
      41 frontend/src/core/ui/molecules/EmptyPreview.tsx
      41 frontend/src/core/api/apiBinding.ts
      41 backend/src/puertos/programa.ts
@@ -201,6 +231,8 @@
      36 frontend/src/core/ui/primitives/sonner.tsx
      36 frontend/src/core/ui/hooks/useWakeLock.ts
      36 backend/src/http/validacion.ts
+     35 frontend/src/modules/admin/components/ProgramaEditor.tsx
+     35 frontend/src/modules/admin/components/EvaluacionEditor.tsx
      33 backend/src/lib/qr.ts
      32 frontend/src/core/ui/primitives/collapsible.tsx
      32 backend/src/puertos/correo.ts

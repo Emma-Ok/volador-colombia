@@ -5,7 +5,7 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 
 ## Estado
 
-- **Fase actual:** 6 · Cierre
+- **Fase actual:** terminadas las 6 (sin push ni deploy)
 
 | Fase | Estado | Commits |
 |---|---|---|
@@ -14,7 +14,7 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 | 3 · Políticas de código | hecha | `4efe79f` (ESLint + 57 excepciones con tope); skills y CLAUDE.md: locales (ver notas) |
 | 4 · Backend hexagonal | hecha | `064dc8b` estructura, `ef9e509` acceso, `e48d7be` cursos/progreso, `11b744b` evaluación, `68496d3` certificados, `61e4033` peligros, `50a5b71` programa, `2f83d16` contenido, `a97751e` formatos, `3c7f10c` contratistas, `6d1a91c` admin + correo, `ad87d7a` pruebas |
 | 5 · Frontend | hecha | `547443c` CursoVideo, `568141f` regla de respuesta a shared, `395a3b7` EvaluacionWizard, `8b89815` DocumentoPanel, `3d13761` FormatoDigital, `0c79558` hoyBogota único, `c45e5a4` ProgramaShell, `5ebaeac` pasoActual a shared |
-| 6 · Cierre | en curso | `9b85e16` 61 → 51, `ca09a69` 51 → 39, `847bdf3` 39 → 35, `ec76b71` 35 → 29 (adaptadores), `54b4e00` 29 → 23, `afcae7e` 23 → 21, `1c63434` 21 → 19 (backend sin excepciones); ADR y reporte. Falta: componentes del frontend y reporte final |
+| 6 · Cierre | hecha | Backend: `9b85e16` 61 → 51, `ca09a69` 51 → 39, `847bdf3` 39 → 35, `ec76b71` 35 → 29 (adaptadores), `54b4e00` 29 → 23, `afcae7e` 23 → 21, `1c63434` 21 → 19. Frontend: `637e6b9` 19 → 10, `5d5cb04` 10 → 9, `ad6d6d8` 9 → 7, `d7c30be` 7 → 6, `fe7c0ab` 6 → 5, `3950d12` 5 → 4, `9657d81` 4 → 3, `858c52e` 3 → 2, `d49da50` 2 → 1, `61a98c2` 1 → 0 (lista eliminada), `153c79e` hints. ADR `96ef015`; reporte final al cerrar |
 
 ## Pendientes y notas
 
@@ -55,5 +55,9 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
 - Fase 6: ADR en `docs/decisiones/ADR-arquitectura-hexagonal.md` (es el único archivo de esa carpeta que se
   commitea; los demás son del usuario). Reporte en `docs/metricas/reporte-final.md` con las líneas de antes y
   después (`lineas-antes.txt` / `lineas-despues.txt`). E2E en dev: la biblioteca falla de forma intermitente por la
-  hidratación lenta; contra preview pasa 16/16. Al retomar: seguir con `eslint.excepciones.js` (regenerar con el
-  script de excepciones o `ESLINT_SIN_EXCEPCIONES=1 pnpm exec eslint <archivo>`) y volver a generar el reporte.
+  hidratación lenta; contra preview pasa 16/16. Lista de excepciones de ESLint: 57 → 0; `eslint.excepciones.js` y
+  `ESLINT_SIN_EXCEPCIONES` se eliminaron. Pruebas 291 → 295 (`validarCampo` y `calcularCampos`).
+  Verificación: los componentes del trabajador con Playwright contra dev (reproductor, módulo, firma) y contra
+  preview (tarjetas, reportes, a11y); los del panel admin solo con tipos, lint y build porque el modo automático no
+  permitió crear una sesión de admin en la BD de dev (`execute_sql`). Si se permite, conviene un humo del panel:
+  editor de programa y de evaluación, formulario de pregunta, revisión de contratista, videos y trabajadores.

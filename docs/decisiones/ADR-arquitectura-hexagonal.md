@@ -55,8 +55,9 @@ repositorios en memoria.
   - sin ternarios anidados.
 
   Las líneas se cuentan sin las vacías ni los comentarios.
-- Lo que ya violaba esas reglas quedó en `eslint.excepciones.js`, cada archivo con su valor real como tope. El tope
-  puede bajar y no subir, y no se agregan archivos nuevos. `ESLINT_SIN_EXCEPCIONES=1` mide los valores reales.
+- Lo que ya violaba esas reglas (57 archivos) quedó al principio en una lista temporal de excepciones, cada archivo
+  con su valor real como tope (podía bajar, no subir). La lista se vació en la fase 6 y se eliminó: hoy no hay
+  excepciones por archivo.
 
 ### 3. Frontend: lógica en hooks, wizards con reducer
 
@@ -83,13 +84,14 @@ repositorios en memoria.
   - Cambiar Supabase, Stream o Resend toca solo su adaptador.
   - Las reglas comunes del navegador y del servidor ya no se pueden separar.
 - **En contra:**
-  - Hay más archivos (de 183 a 241 en `src/`).
+  - Hay más archivos (de 183 a 273 en `src/`).
   - Algunos tipos se repiten entre el puerto y la fila de la base.
-  - Las fábricas grandes (`admin`, `adminContratistas`, `contenido`, `contenidoProgramas`) siguen siendo una sola
-    función larga y quedan en la lista de excepciones hasta partirlas por grupo de operaciones.
+  - Los casos de uso grandes (`admin`, `adminContratistas`, `contenido`, `contenidoProgramas`…) se partieron en
+    funciones de módulo que reciben un contexto compartido (`contexto<X>(deps)`); la fábrica solo las cablea. Es
+    un paso más de indirección al leer el código.
 - **Sin cambios visibles:**
   - las rutas HTTP, los contratos de la API, el esquema y los textos de la interfaz son los mismos;
-  - las pruebas pasaron de 267 a 291 y nunca bajaron.
+  - las pruebas pasaron de 267 a 295 y nunca bajaron.
 
 ## Cómo aplicarla
 
