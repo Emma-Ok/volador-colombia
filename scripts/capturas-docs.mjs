@@ -41,8 +41,24 @@ if (!DENTRO && !SOLO_LIMPIAR) {
   const cmd = `${inner}; s=$?; chown -R ${uid} docs/img tmp/docs 2>/dev/null; exit $s`;
   const r = spawnSync(
     'docker',
-    ['run', '--rm', '--init', '--ipc=host', '--network', 'host', '-e', 'HOME=/tmp', '-v', `${raiz}:/work`, '-w', '/work',
-      `mcr.microsoft.com/playwright:v${version}-noble`, 'sh', '-c', cmd],
+    [
+      'run',
+      '--rm',
+      '--init',
+      '--ipc=host',
+      '--network',
+      'host',
+      '-e',
+      'HOME=/tmp',
+      '-v',
+      `${raiz}:/work`,
+      '-w',
+      '/work',
+      `mcr.microsoft.com/playwright:v${version}-noble`,
+      'sh',
+      '-c',
+      cmd,
+    ],
     { stdio: 'inherit' },
   );
   process.exit(r.status ?? 1);
@@ -56,10 +72,10 @@ const EMPRESA = 'VOLADOR';
 const CEDULAS_PRUEBA = ['123456789', '1020300777'];
 // Fecha de expedición (segundo factor del ingreso) de cada cédula que entra por la API o el formulario.
 const FECHAS = {
-  '123456789': '2010-03-15',
-  '1020300777': '2015-07-22',
-  '1100200301': '2009-02-14',
-  '1100200302': '2001-08-23',
+  123456789: '2010-03-15',
+  1020300777: '2015-07-22',
+  1100200301: '2009-02-14',
+  1100200302: '2001-08-23',
 };
 const PREFIJO_DEMO = '11002003'; // trabajadores demo creados por este script (se borran al final)
 const RESTOS_F3 = ['9001001', '9001002']; // trabajadores de las pruebas manuales de la F3 (se borran)
@@ -156,10 +172,7 @@ async function borrarAdminDemo() {
 
 async function limpiar() {
   const prueba = await trabajadoresDonde(`cedula=${enLista(CEDULAS_PRUEBA)}`);
-  const demo = [
-    ...(await trabajadoresDonde(`cedula=like.${PREFIJO_DEMO}*`)),
-    ...(await trabajadoresDonde(`cedula=${enLista(RESTOS_F3)}`)),
-  ];
+  const demo = [...(await trabajadoresDonde(`cedula=like.${PREFIJO_DEMO}*`)), ...(await trabajadoresDonde(`cedula=${enLista(RESTOS_F3)}`))];
   await reiniciar([...prueba, ...demo].map((t) => t.id));
   if (demo.length) await rest(`trabajadores?id=${enLista(demo.map((t) => t.id))}`, { method: 'DELETE' });
   await borrarAdminDemo();
@@ -312,7 +325,9 @@ async function responderEvaluacion(page, { correctas, shot }) {
 async function enviarEvaluacion(page) {
   await page.getByRole('button', { name: 'Enviar respuestas' }).click();
   await page.getByRole('button', { name: 'Sí, enviar' }).click();
-  await page.getByRole('heading', { name: /Aprobaste la evaluación|No alcanzaste la nota mínima|Debes volver a ver el video/ }).waitFor({ timeout: 20_000 });
+  await page
+    .getByRole('heading', { name: /Aprobaste la evaluación|No alcanzaste la nota mínima|Debes volver a ver el video/ })
+    .waitFor({ timeout: 20_000 });
   await page.waitForTimeout(500);
 }
 
@@ -401,7 +416,10 @@ try {
 
     // Los otros dos videos (socializaciones) se marcan por SQL; su asistencia se marca sola.
     const [laura] = await trabajadoresDonde('cedula=eq.1020300777');
-    await marcarVideos(laura.id, cursosVideo.filter((c) => c.id !== curso.id));
+    await marcarVideos(
+      laura.id,
+      cursosVideo.filter((c) => c.id !== curso.id),
+    );
     await go(actividadHref(ACT.asistencia));
     await hidratada(page);
     await shot('trabajador-asistencia', { full: false });
@@ -434,7 +452,11 @@ try {
     await page.waitForTimeout(300);
     const items = page.locator('section[aria-live] ol > li');
     const niveles = ['Alto', 'Medio', 'Bajo', 'Medio'];
-    for (let i = 0; i < (await items.count()); i++) await items.nth(i).getByText(niveles[i % 4], { exact: true }).click();
+    for (let i = 0; i < (await items.count()); i++)
+      await items
+        .nth(i)
+        .getByText(niveles[i % 4], { exact: true })
+        .click();
     await items.first().getByLabel('¿Dónde o cómo se presenta?').fill('Descargue junto a la mezcladora');
     await items.first().getByLabel('¿Qué propones para controlarlo?').fill('Protectores auditivos y turnos rotativos');
     await shot('trabajador-peligros-3-detalle');
@@ -472,7 +494,9 @@ try {
   console.log('Recorrido en escritorio (1440 px)…');
   {
     const { ctx, page, go, shot } = await nuevoContexto('escritorio');
-    await page.request.post('/api/sst/login', { data: { cedula: '1020300777', fechaExpedicion: FECHAS['1020300777'], codigoEmpresa: EMPRESA } });
+    await page.request.post('/api/sst/login', {
+      data: { cedula: '1020300777', fechaExpedicion: FECHAS['1020300777'], codigoEmpresa: EMPRESA },
+    });
     await go(actividadHref(ACT.formatos[1]));
     await hidratada(page);
     await shot('escritorio-recorrido', { full: false });
@@ -484,7 +508,9 @@ try {
     const [andres] = await trabajadoresDonde('cedula=eq.123456789');
     await marcarVideoCompleto(andres.id);
     const { ctx, page, go, shot } = await nuevoContexto('movil');
-    await page.request.post('/api/sst/login', { data: { cedula: '123456789', fechaExpedicion: FECHAS['123456789'], codigoEmpresa: EMPRESA } });
+    await page.request.post('/api/sst/login', {
+      data: { cedula: '123456789', fechaExpedicion: FECHAS['123456789'], codigoEmpresa: EMPRESA },
+    });
     await go(actividadHref(ACT.evaluacion));
     await hidratada(page);
     for (let intento = 1; intento <= 3; intento++) {
@@ -528,7 +554,9 @@ try {
       `${PREFIJO_DEMO}06;Marta Lucía Ortiz;Topógrafa;Practicante;05/05/2015`,
       `${PREFIJO_DEMO}01;Ana María Gómez;Auxiliar de obra;Trabajador;14/02/2009`,
     ].join('\r\n');
-    await page.getByLabel('Archivo CSV').setInputFiles({ name: 'trabajadores.csv', mimeType: 'text/csv', buffer: Buffer.from(`﻿${csv}\r\n`) });
+    await page
+      .getByLabel('Archivo CSV')
+      .setInputFiles({ name: 'trabajadores.csv', mimeType: 'text/csv', buffer: Buffer.from(`﻿${csv}\r\n`) });
     await shot('admin-importar', { full: false });
     await page.getByRole('button', { name: 'Importar', exact: true }).click();
     await page.getByText('Filas con error (no se importaron)', { exact: true }).waitFor({ timeout: 20_000 });
@@ -541,12 +569,20 @@ try {
       errores: 1,
       area: 'Frente 1, estructura',
       actividad: 'Armado de formaleta',
-      peligros: [['Trabajo en alturas', 'alto', 'Línea de vida y arnés'], ['Ruido (maquinaria', 'medio'], ['Mecánico', 'medio']],
+      peligros: [
+        ['Trabajo en alturas', 'alto', 'Línea de vida y arnés'],
+        ['Ruido (maquinaria', 'medio'],
+        ['Mecánico', 'medio'],
+      ],
     });
     await completarPorApi(`${PREFIJO_DEMO}02`, {
       area: 'Frente 3, redes eléctricas',
       actividad: 'Instalación de acometidas',
-      peligros: [['Riesgo eléctrico', 'alto', 'Bloqueo y etiquetado'], ['Trabajo en alturas', 'medio'], ['Radiación solar', 'bajo']],
+      peligros: [
+        ['Riesgo eléctrico', 'alto', 'Bloqueo y etiquetado'],
+        ['Trabajo en alturas', 'medio'],
+        ['Radiación solar', 'bajo'],
+      ],
     });
     const [diana] = await trabajadoresDonde(`cedula=eq.${PREFIJO_DEMO}03`);
     await marcarVideoCompleto(diana.id, 60);

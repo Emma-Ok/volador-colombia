@@ -111,18 +111,33 @@ function ActividadFila({ editor, t, a, i, total }: ActividadFilaProps) {
       <ActividadInfo t={t} a={a} i={i} digital={formato !== undefined} />
       <div className="flex shrink-0 flex-wrap gap-1.5">
         {datos.editable && formato && (
-          <IconButton icon="file-text" label={t.acciones.ayudas} disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'ayudas', formato })} />
+          <IconButton
+            icon="file-text"
+            label={t.acciones.ayudas}
+            disabled={ocupado}
+            onClick={() => acciones.setModal({ tipo: 'ayudas', formato })}
+          />
         )}
         {enEdicion && (
           <>
-            <IconButton icon="arrow-up" label={t.acciones.subir} disabled={ocupado || i === 0} onClick={() => acciones.mover(a.id, 'subir')} />
+            <IconButton
+              icon="arrow-up"
+              label={t.acciones.subir}
+              disabled={ocupado || i === 0}
+              onClick={() => acciones.mover(a.id, 'subir')}
+            />
             <IconButton
               icon="arrow-down"
               label={t.acciones.bajar}
               disabled={ocupado || i === total - 1}
               onClick={() => acciones.mover(a.id, 'bajar')}
             />
-            <IconButton icon="pencil" label={t.acciones.editar} disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'editar', actividad: a })} />
+            <IconButton
+              icon="pencil"
+              label={t.acciones.editar}
+              disabled={ocupado}
+              onClick={() => acciones.setModal({ tipo: 'editar', actividad: a })}
+            />
             <IconButton
               icon="x"
               tone="danger"

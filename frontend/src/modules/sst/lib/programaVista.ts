@@ -30,12 +30,21 @@ export interface Continuar {
   readonly icon: 'badge-check' | 'arrow-right';
 }
 
-export function continuarDe(programa: ProgramaTrabajador, vista: ProgramaVista, texts: ProgramaTexts, rutas: RutasRecorrido): Continuar | null {
+export function continuarDe(
+  programa: ProgramaTrabajador,
+  vista: ProgramaVista,
+  texts: ProgramaTexts,
+  rutas: RutasRecorrido,
+): Continuar | null {
   const sugerido = siguienteDestino(programa, vista.kind === 'actividad' ? vista.actividadId : null);
   if (!sugerido) return null;
   if (sugerido.kind === 'actividad') {
     const { actividad } = sugerido;
-    return { label: formatTemplate(texts.continue, { title: actividad.titulo }), href: actividadHref(actividad.id, rutas), icon: 'arrow-right' };
+    return {
+      label: formatTemplate(texts.continue, { title: actividad.titulo }),
+      href: actividadHref(actividad.id, rutas),
+      icon: 'arrow-right',
+    };
   }
   // En la entrada del certificado no se ofrece "Ver mi certificado" (ya está en pantalla).
   if (vista.kind === 'certificado') return null;

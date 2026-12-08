@@ -1,0 +1,154 @@
+/** Reglas de apoyo de los casos de uso del programa (sin I/O): actividades nuevas, catálogos y cambios. */
+import {
+  type Actividad,
+  type ActividadCambios,
+  ACTIVIDADES_DOCUMENTO,
+  type AgregarActividadPayload,
+  type Audiencia,
+  type CursoOpcion,
+  type FormatoCatalogo,
+} from '@volador/shared';
+import { errores } from '../lib/errors.ts';
+import type { ActividadCatalogo } from '../puertos/contenido.ts';
+import type { ProgramaEmpresa } from '../puertos/programa.ts';
+import { erroresContenido } from './contenidoComun.ts';
+import { actividadesEnOrden } from '../dominio/programa.ts';
+import { llavesFormato, TITULOS_REQUISITO } from '../dominio/contenido.ts';
+
+export function actividadDe(programa: ProgramaEmpresa, actividadId: string): Actividad {
+  const actividad = actividadesEnOrden(programa).find((a) => a.id === actividadId);
+  if (!actividad) throw erroresContenido.actividadNoEncontrada();
+  return actividad;
+}
+
+/** Lo que impide publicar: sin actividades obligatorias, módulos sin video o con evaluación sin publicar. */
+export function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpcion[]): string[] {
+  const actividades = actividadesEnOrden(borrador);
+  const lista: string[] = [];
+  if (!actividades.some((a) => a.obligatoria)) lista.push('el programa necesita al menos una actividad obligatoria.');
+  for (const a of actividades) {
+    if (a.tipo !== 'modulo') continue;
+    const curso = opciones.find((c) => c.id === a.cursoId);
+    if (!curso?.videoListo) lista.push(`el módulo «${a.titulo}» no tiene un video listo.`);
+    if (a.config.evaluacion && curso?.evaluacionVersion === null) lista.push(`el módulo «${a.titulo}» no tiene evaluación publicada.`);
+  }
+  return lista;
+}
+
+export type PayloadFormato = Extract<AgregarActividadPayload, { tipo: 'formato' }>;
+export type PayloadRequisito = Exclude<AgregarActividadPayload, PayloadFormato>;
+
+/** Actividad nueva copiada de un formato del catálogo de la empresa (sin repetir uno que ya está). */
+export function nuevaDeFormato(
+  payload: PayloadFormato,
+  catalogo: readonly ActividadCatalogo[],
+  actuales: readonly Actividad[],
+  audiencia: Audiencia,
+) {
+  const origen = catalogo.find((c) => c.id === payload.origenId && c.tipo === 'formato');
+  if (!origen) throw erroresContenido.origenNoEncontrado();
+  const llaves = llavesFormato(origen.formatoId, origen.config['archivo_url']);
+  if (actuales.some((a) => a.tipo === 'formato' && llavesFormato(a.formatoId, a.config.archivoUrl).some((l) => llaves.includes(l)))) {
+    throw erroresContenido.actividadDuplicada();
+  }
+  return {
+    seccionId: payload.seccionId,
+    tipo: 'formato' as const,
+    titulo: origen.titulo,
+    codigo: origen.codigo,
+    descripcion: origen.descripcion,
+    config: origen.config,
+    formatoId: origen.formatoId,
+    // De esta audiencia: misma identidad (quien ya lo envió lo tiene hecho); de la otra, una nueva.
+    clave: origen.audiencia === audiencia ? origen.clave : null,
+  };
+}
+
+/** Actividad nueva de un requisito de documentos (solo contratistas; conserva la clave de una versión anterior). */
+export function nuevaDeRequisito(
+  payload: PayloadRequisito,
+  catalogo: readonly ActividadCatalogo[],
+  actuales: readonly Actividad[],
+  audiencia: Audiencia,
+) {
+  if (audiencia !== 'contratista') throw erroresContenido.requisitoNoAplica();
+  if (actuales.some((a) => a.tipo === 'documento' && a.config.requisito === payload.requisito)) throw erroresContenido.actividadDuplicada();
+  const previa = catalogo.find(
+    (c) => c.tipo === 'documento' && c.audiencia === 'contratista' && c.config['requisito'] === payload.requisito,
+  );
+  return {
+    seccionId: payload.seccionId,
+    tipo: 'documento' as const,
+    titulo: previa?.titulo ?? TITULOS_REQUISITO[payload.requisito],
+    codigo: null,
+    descripcion: previa?.descripcion ?? null,
+    config: { requisito: payload.requisito, vigencia_dias: null, permite_no_posee: true, dosis: null },
+    formatoId: null,
+    clave: previa?.clave ?? null,
+  };
+}
+
+/** Formatos del catálogo que se pueden agregar (sin los presentes), uno por formato: el de esta audiencia, el digital y el más reciente. */
+export function formatosDisponibles(
+  catalogo: readonly ActividadCatalogo[],
+  actuales: readonly Actividad[],
+  audiencia: Audiencia,
+): FormatoCatalogo[] {
+  const presentes = new Set(actuales.flatMap((a) => (a.tipo === 'formato' ? llavesFormato(a.formatoId, a.config.archivoUrl) : [])));
+  const puntaje = (x: ActividadCatalogo) => [Number(x.audiencia === audiencia), Number(x.formatoId !== null), x.programaVersion];
+  const disponibles = new Map<string, ActividadCatalogo>();
+  for (const c of catalogo) {
+    if (c.tipo !== 'formato') continue;
+    const llaves = llavesFormato(c.formatoId, c.config['archivo_url']);
+    const llave = llaves[0];
+    if (!llave || llaves.some((l) => presentes.has(l))) continue;
+    const actual = disponibles.get(llave);
+    if (!actual || mejorPuntaje(puntaje(c), puntaje(actual))) disponibles.set(llave, c);
+  }
+  return [...disponibles.values()]
+    .map((c): FormatoCatalogo => ({ origenId: c.id, titulo: c.titulo, codigo: c.codigo, digital: c.formatoId !== null }))
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+}
+
+/** Comparación lexicográfica: `true` si `a` supera a `b` en el primer criterio distinto. */
+export function mejorPuntaje(a: readonly number[], b: readonly number[]): boolean {
+  const i = a.findIndex((x, k) => x !== b[k]);
+  return i !== -1 && (a[i] ?? 0) > (b[i] ?? 0);
+}
+
+/** Requisitos de documentos que faltan en el programa (solo el de contratistas los tiene). */
+export function requisitosDisponibles(actuales: readonly Actividad[], audiencia: Audiencia) {
+  if (audiencia !== 'contratista') return [];
+  const presentes = new Set(actuales.flatMap((a) => (a.tipo === 'documento' ? [a.config.requisito] : [])));
+  return ACTIVIDADES_DOCUMENTO.filter((r) => !presentes.has(r)).map((r) => ({ requisito: r, titulo: TITULOS_REQUISITO[r] }));
+}
+
+/** Cambios de un módulo: su curso (de la empresa) y los pasos. */
+export function cambiosDeModulo(modulo: NonNullable<ActividadCambios['modulo']>, cursoIds: ReadonlySet<string>) {
+  if (!cursoIds.has(modulo.cursoId)) throw errores.cursoNoEncontrado();
+  return { cursoId: modulo.cursoId, config: { evaluacion: modulo.evaluacion, peligros: modulo.peligros } };
+}
+
+/** Cambios de un requisito: vigencia y "No poseo"; las dosis, solo el esquema de vacunación (que no vence). */
+export function cambiosDeDocumento(requisito: string, documento: NonNullable<ActividadCambios['documento']>) {
+  const vacunas = requisito === 'vacunas';
+  if (!vacunas && documento.dosis !== null) throw erroresContenido.cambiosNoAplican('Solo el esquema de vacunación lleva dosis.');
+  if (vacunas && documento.vigenciaDias !== null) {
+    throw erroresContenido.cambiosNoAplican('El esquema de vacunación no vence: cada dosis lleva su fecha.');
+  }
+  return {
+    config: { requisito, vigencia_dias: documento.vigenciaDias, permite_no_posee: documento.permiteNoPosee, dosis: documento.dosis },
+  };
+}
+
+export function aplicarCambios(actividad: Actividad, cambios: ActividadCambios, cursoIds: ReadonlySet<string>) {
+  if (cambios.modulo && actividad.tipo !== 'modulo') throw erroresContenido.cambiosNoAplican('Solo un módulo tiene curso y pasos.');
+  if (cambios.documento && actividad.tipo !== 'documento') {
+    throw erroresContenido.cambiosNoAplican('Solo un requisito de documentos tiene vigencia y "No poseo".');
+  }
+  const comunes = { titulo: cambios.titulo, descripcion: cambios.descripcion, obligatoria: cambios.obligatoria };
+  if (actividad.tipo === 'modulo' && cambios.modulo) return { ...comunes, ...cambiosDeModulo(cambios.modulo, cursoIds) };
+  if (actividad.tipo === 'documento' && cambios.documento)
+    return { ...comunes, ...cambiosDeDocumento(actividad.config.requisito, cambios.documento) };
+  return comunes;
+}

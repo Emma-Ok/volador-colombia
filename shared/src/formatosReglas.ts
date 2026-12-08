@@ -45,15 +45,7 @@ export const PRELLENAR_DESDE = [
 export type PrellenarDesde = (typeof PRELLENAR_DESDE)[number];
 
 /** Modalidad de vinculación del trabajador (se guarda en su perfil la primera vez que la diligencia). */
-export const MODALIDADES_VINCULACION = [
-  'directo',
-  'en_mision',
-  'contratista',
-  'subcontratista',
-  'visitante',
-  'proveedor',
-  'otro',
-] as const;
+export const MODALIDADES_VINCULACION = ['directo', 'en_mision', 'contratista', 'subcontratista', 'visitante', 'proveedor', 'otro'] as const;
 export type ModalidadVinculacion = (typeof MODALIDADES_VINCULACION)[number];
 
 /** Respuesta válida en cualquier campo sensible: "Prefiero no responder". */
@@ -156,8 +148,7 @@ export type DatosFormato = Readonly<Record<string, ValorCampo>>;
 export type ErrorCampo = 'obligatorio' | 'invalido' | 'cual_obligatorio' | 'muy_largo' | 'fuera_de_rango';
 
 export type ResultadoValidacion =
-  | { readonly ok: true; readonly datos: DatosFormato }
-  | { readonly ok: false; readonly errores: Readonly<Record<string, ErrorCampo>> };
+  { readonly ok: true; readonly datos: DatosFormato } | { readonly ok: false; readonly errores: Readonly<Record<string, ErrorCampo>> };
 
 /** Campos que llevan respuesta (todos menos `texto_legal`). */
 export function camposConValor(esquema: EsquemaFormato): CampoFormato[] {
@@ -253,7 +244,9 @@ function validarConCual(campo: CampoFormato, valor: unknown): CampoValidado {
 }
 
 /** Validador por tipo (los que llevan valor; `texto_legal` y `calculado` no se validan). */
-const VALIDADORES: Readonly<Record<Exclude<TipoCampo, 'texto_legal' | 'calculado'>, (campo: CampoFormato, valor: unknown) => CampoValidado>> = {
+const VALIDADORES: Readonly<
+  Record<Exclude<TipoCampo, 'texto_legal' | 'calculado'>, (campo: CampoFormato, valor: unknown) => CampoValidado>
+> = {
   texto: validarTexto,
   textarea: validarTexto,
   numero: validarNumero,
@@ -289,7 +282,11 @@ export function validarDatosFormato(esquema: EsquemaFormato, datos: Readonly<Rec
 }
 
 /** Texto legible de una respuesta (PDF, resumen y panel). */
-export function textoValor(campo: CampoFormato, valor: ValorCampo | undefined, textos: { readonly si: string; readonly no: string; readonly noResponde: string; readonly vacio: string }): string {
+export function textoValor(
+  campo: CampoFormato,
+  valor: ValorCampo | undefined,
+  textos: { readonly si: string; readonly no: string; readonly noResponde: string; readonly vacio: string },
+): string {
   if (valor === undefined) return textos.vacio;
   if (valor === NO_RESPONDE) return textos.noResponde;
   const etiqueta = (v: string) => campo.opciones?.find((o) => o.valor === v)?.etiqueta ?? v;
@@ -339,7 +336,11 @@ export function clasificacionOms(imc: number): 'Bajo peso' | 'Normal' | 'Sobrepe
  * Valores de los campos `calculado` a partir de las respuestas y la fecha de hoy (`aaaa-mm-dd`, Colombia). Un
  * cálculo sin datos (o con "Prefiero no responder") queda sin valor.
  */
-export function calcularCampos(esquema: EsquemaFormato, datos: Readonly<Record<string, unknown>>, hoy: string): Record<string, number | string> {
+export function calcularCampos(
+  esquema: EsquemaFormato,
+  datos: Readonly<Record<string, unknown>>,
+  hoy: string,
+): Record<string, number | string> {
   const salida: Record<string, number | string> = {};
   for (const campo of camposConValor(esquema)) {
     const calculo = campo.calculo;

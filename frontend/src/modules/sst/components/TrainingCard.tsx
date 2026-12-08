@@ -41,17 +41,19 @@ export function TrainingCard({ resource, library, onView }: TrainingCardProps) {
       <div className="flex shrink-0 items-start justify-between gap-2">
         <IconBadge icon={kindIcon[resource.kind]} />
         <div className="hidden flex-wrap justify-end gap-1.5 md:flex">
-          {resource.isPlaceholder ? (
-            <Badge variant="warning">{labels.comingSoon}</Badge>
-          ) : (
-            <Badge>{provider}</Badge>
-          )}
+          {resource.isPlaceholder ? <Badge variant="warning">{labels.comingSoon}</Badge> : <Badge>{provider}</Badge>}
           {resource.durationLabel && <Badge variant="mono">{resource.durationLabel}</Badge>}
         </div>
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3 id={titleId} className={cn('line-clamp-2 text-sm font-medium text-ink md:text-base md:line-clamp-none', resource.isPlaceholder && 'text-ink-subtle')}>
+        <h3
+          id={titleId}
+          className={cn(
+            'line-clamp-2 text-sm font-medium text-ink md:text-base md:line-clamp-none',
+            resource.isPlaceholder && 'text-ink-subtle',
+          )}
+        >
           {resource.title}
         </h3>
         {/* Meta (móvil) y resumen accesible del tipo. */}
@@ -153,7 +155,10 @@ function AccionesMovil({ resource, labels, canEmbed, viewLabel, titleId, onView 
         target="_blank"
         rel="noopener noreferrer"
         title={labels.openExternal}
-        className={cn('relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink md:hidden', focusRing)}
+        className={cn(
+          'relative z-10 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink md:hidden',
+          focusRing,
+        )}
       >
         <Icon name="external" label={labels.openExternal} />
       </a>

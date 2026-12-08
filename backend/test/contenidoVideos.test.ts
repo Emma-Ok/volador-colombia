@@ -5,16 +5,7 @@ import { crearStreamCloudflare, estadoDeStream } from '../src/adaptadores/stream
 import type { DetalleStream, StreamCliente } from '../src/puertos/stream.ts';
 import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
-import {
-  ADMIN,
-  CODIGO,
-  CONFIG_PRUEBAS,
-  CURSO,
-  EMPRESA,
-  TRABAJADOR,
-  crearRepositoriosEnMemoria,
-  relojEn,
-} from './fakes.ts';
+import { ADMIN, CODIGO, CONFIG_PRUEBAS, CURSO, EMPRESA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
 
 const admin = (rol: 'sst' | 'consulta'): AdminSesionActiva => ({
   adminId: ADMIN.id,
@@ -26,7 +17,12 @@ const admin = (rol: 'sst' | 'consulta'): AdminSesionActiva => ({
   rol,
 });
 const SST = admin('sst');
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const UID = 'a'.repeat(32);
 
 /** Doble de Stream: los detalles por uid se pueden cambiar entre llamadas. */
@@ -79,7 +75,12 @@ describe('cliente de Cloudflare Stream', () => {
       }
       return Response.json({
         success: true,
-        result: { readyToStream: true, duration: 51.4, thumbnail: `https://customer-x.cloudflarestream.com/${UID}/thumbnails/thumbnail.jpg`, status: { state: 'ready' } },
+        result: {
+          readyToStream: true,
+          duration: 51.4,
+          thumbnail: `https://customer-x.cloudflarestream.com/${UID}/thumbnails/thumbnail.jpg`,
+          status: { state: 'ready' },
+        },
       });
     };
     const cliente = crearStreamCloudflare('cuenta-1', 'token-secreto', fetcher);
@@ -114,14 +115,14 @@ describe('gestor de videos', () => {
     const lista = await contenido.listarVideos(SST);
     expect(lista.streamConfigurado).toBe(false);
     expect(await codigoDeError(contenido.crearSubida(SST, 'Inducción'))).toBe('409 stream_no_configurado');
-    expect(await codigoDeError(contenido.registrarManual(SST, { titulo: 'Inducción', streamUid: UID, duracionSeg: null, porcentajeMinimo: 90 }))).toBe(
-      '400 duracion_requerida',
-    );
+    expect(
+      await codigoDeError(contenido.registrarManual(SST, { titulo: 'Inducción', streamUid: UID, duracionSeg: null, porcentajeMinimo: 90 })),
+    ).toBe('400 duracion_requerida');
     const con = await contenido.registrarManual(SST, { titulo: 'Inducción', streamUid: UID, duracionSeg: 120, porcentajeMinimo: 90 });
     expect(con.videos[0]).toMatchObject({ estado: 'listo', duracionSeg: 120, porcentajeMinimo: 90, origen: 'manual' });
-    expect(await codigoDeError(contenido.registrarManual(SST, { titulo: 'Otra', streamUid: UID, duracionSeg: 10, porcentajeMinimo: 95 }))).toBe(
-      '409 video_duplicado',
-    );
+    expect(
+      await codigoDeError(contenido.registrarManual(SST, { titulo: 'Otra', streamUid: UID, duracionSeg: 10, porcentajeMinimo: 95 })),
+    ).toBe('409 video_duplicado');
   });
 
   it('subida directa: el backend entrega la URL de Stream; la lista pasa de procesando a listo', async () => {
@@ -136,7 +137,11 @@ describe('gestor de videos', () => {
     stream.detalles.set(subida.video.streamUid, { estado: 'procesando', duracionSeg: null, miniaturaUrl: null });
     expect((await contenido.listarVideos(SST)).videos[0]?.estado).toBe('procesando');
     stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: 'https://x.test/t.jpg' });
-    expect((await contenido.listarVideos(SST)).videos[0]).toMatchObject({ estado: 'listo', duracionSeg: 75, miniaturaUrl: 'https://x.test/t.jpg' });
+    expect((await contenido.listarVideos(SST)).videos[0]).toMatchObject({
+      estado: 'listo',
+      duracionSeg: 75,
+      miniaturaUrl: 'https://x.test/t.jpg',
+    });
   });
 
   it('asignar el video al módulo: solo si está listo; el trabajador recibe el streamId, la duración y el % mínimo', async () => {

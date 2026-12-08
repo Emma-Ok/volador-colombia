@@ -1,12 +1,6 @@
 import type { IdentificacionResumen } from '@volador/shared';
 import type { IdentificacionGuardada, IdentificacionConTrabajador } from '../puertos/peligros.ts';
-import {
-  CATEGORIAS_PELIGRO,
-  NIVELES_PELIGRO,
-  type CategoriaPeligro,
-  type ConsolidadoPeligros,
-  type NivelPeligro,
-} from '@volador/shared';
+import { CATEGORIAS_PELIGRO, NIVELES_PELIGRO, type CategoriaPeligro, type ConsolidadoPeligros, type NivelPeligro } from '@volador/shared';
 
 /** Vista de una identificación guardada (trabajador y admin). */
 export function aIdentificacionResumen(identificacion: IdentificacionGuardada): IdentificacionResumen {
@@ -34,9 +28,7 @@ export function nivelPredominante(niveles: Readonly<Record<NivelPeligro, number>
 }
 
 /** Consolidado por categoría (orden GTC 45) y peligro (más reportado primero), y la lista de reportes. */
-export function consolidarPeligros(
-  identificaciones: readonly IdentificacionConTrabajador[],
-): Omit<ConsolidadoPeligros, 'curso'> {
+export function consolidarPeligros(identificaciones: readonly IdentificacionConTrabajador[]): Omit<ConsolidadoPeligros, 'curso'> {
   const porPeligro = new Map<
     string,
     { categoria: CategoriaPeligro; nombre: string; conteo: number; niveles: Record<NivelPeligro, number> }

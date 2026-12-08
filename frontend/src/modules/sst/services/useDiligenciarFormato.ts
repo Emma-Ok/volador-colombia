@@ -33,7 +33,14 @@ function mostrarPdf(ventana: Window | null, pdf: Blob, codigo: string) {
 }
 
 /** Borrador en sessionStorage (después de hidratar: el primer render es idéntico al del servidor). Lo bloqueado manda. */
-function useBorradorFormato(actividadId: string, formato: FormatoTrabajador, totalPasos: number, estado: EstadoFormato, dispatch: Dispatch<AccionFormato>, aviso: string) {
+function useBorradorFormato(
+  actividadId: string,
+  formato: FormatoTrabajador,
+  totalPasos: number,
+  estado: EstadoFormato,
+  dispatch: Dispatch<AccionFormato>,
+  aviso: string,
+) {
   const { valores, paso } = estado;
   const cargado = useRef(false);
   useEffect(() => {
@@ -42,7 +49,11 @@ function useBorradorFormato(actividadId: string, formato: FormatoTrabajador, tot
     if (!draft) return;
     /** Lo del registro (bloqueado) manda sobre el borrador; lo propuesto desde otro formato, no. */
     const fijos = Object.fromEntries(formato.bloqueados.flatMap((id) => (id in formato.prellenado ? [[id, formato.prellenado[id]]] : [])));
-    dispatch({ tipo: 'restaurar', valores: { ...formato.prellenado, ...draft.datos, ...fijos }, paso: Math.min(draft.paso, totalPasos - 1) });
+    dispatch({
+      tipo: 'restaurar',
+      valores: { ...formato.prellenado, ...draft.datos, ...fijos },
+      paso: Math.min(draft.paso, totalPasos - 1),
+    });
     toast(aviso, { id: `formato-borrador-${actividadId}` });
   }, [actividadId, formato.prellenado, totalPasos, aviso]);
 

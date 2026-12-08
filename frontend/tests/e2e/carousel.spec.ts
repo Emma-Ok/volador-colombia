@@ -33,10 +33,7 @@ test.describe('Ejemplos de riesgo en carrusel', () => {
     // Al centro de la pantalla: lejos de la barra fija inferior de "Reportar ahora".
     await track(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const scrollY = await page.evaluate(() => window.scrollY);
-    const [trackBox, secondBox] = await Promise.all([
-      track(page).boundingBox(),
-      track(page).getByRole('listitem').nth(1).boundingBox(),
-    ]);
+    const [trackBox, secondBox] = await Promise.all([track(page).boundingBox(), track(page).getByRole('listitem').nth(1).boundingBox()]);
     if (!trackBox || !secondBox) throw new Error('Sin cajas');
     expect(secondBox.x).toBeLessThan(trackBox.x + trackBox.width);
 
@@ -69,9 +66,9 @@ test.describe('Ejemplos de riesgo en carrusel', () => {
     await page.keyboard.press('End');
     await expect(status(page)).toHaveText(`${total} / ${total}`);
     await page.keyboard.press('ArrowLeft');
-    await expect.poll(async () => (await metrics(track(page))).scrollLeft).toBeLessThan(
-      (await metrics(track(page))).scrollWidth - (await metrics(track(page))).clientWidth,
-    );
+    await expect
+      .poll(async () => (await metrics(track(page))).scrollLeft)
+      .toBeLessThan((await metrics(track(page))).scrollWidth - (await metrics(track(page))).clientWidth);
     await page.keyboard.press('Home');
     await expect(status(page)).toHaveText(`1 / ${total}`);
     expect((await metrics(track(page))).scrollLeft).toBe(0);
@@ -95,10 +92,7 @@ test.describe('Ejemplos de riesgo en carrusel', () => {
   test('móvil: sin flechas y cada tarjeta ocupa ~78% del riel', async ({ page }, testInfo) => {
     test.skip(isDesktop(testInfo), 'Solo móvil');
     await expect(region(page).getByRole('button', { name: 'Ver siguiente' })).toBeHidden();
-    const [trackBox, firstBox] = await Promise.all([
-      track(page).boundingBox(),
-      track(page).getByRole('listitem').first().boundingBox(),
-    ]);
+    const [trackBox, firstBox] = await Promise.all([track(page).boundingBox(), track(page).getByRole('listitem').first().boundingBox()]);
     if (!trackBox || !firstBox) throw new Error('Sin cajas');
     // El riel sangra hasta el borde de la pantalla; la tarjeta mide 78% del área de contenido (sin el padding).
     expect(trackBox.width).toBeCloseTo(360, 0);
@@ -108,9 +102,7 @@ test.describe('Ejemplos de riesgo en carrusel', () => {
   test('los ejemplos de condiciones y actos inseguros también van en carrusel', async ({ page }) => {
     const conceptsRegion = page.getByRole('region', { name: concepts.title });
     for (const concept of concepts.items.filter((c) => c.examples)) {
-      const card = conceptsRegion
-        .getByRole('listitem')
-        .filter({ has: page.getByRole('heading', { level: 3, name: concept.term }) });
+      const card = conceptsRegion.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: concept.term }) });
       await card.locator('summary').click();
       const carousel = card.getByRole('region', { name: `${concepts.examplesLabel}: ${concept.term}` });
       await expect(carousel.getByRole('listitem')).toHaveCount(concept.examples?.length ?? 0);
@@ -118,6 +110,11 @@ test.describe('Ejemplos de riesgo en carrusel', () => {
       expect(m.scrollWidth).toBeGreaterThan(m.clientWidth);
       expect(m.scrollHeight).toBeLessThanOrEqual(m.clientHeight);
     }
-    expect(first(concepts.items.filter((c) => c.examples), 'conceptos con ejemplos')).toBeDefined();
+    expect(
+      first(
+        concepts.items.filter((c) => c.examples),
+        'conceptos con ejemplos',
+      ),
+    ).toBeDefined();
   });
 });

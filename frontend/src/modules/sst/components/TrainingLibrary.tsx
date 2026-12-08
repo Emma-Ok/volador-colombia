@@ -35,10 +35,7 @@ export function TrainingLibrary({ library }: TrainingLibraryProps) {
   };
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
 
-  const visible = useMemo(
-    () => (filter === ALL ? categories : categories.filter((c) => c.id === filter)),
-    [categories, filter],
-  );
+  const visible = useMemo(() => (filter === ALL ? categories : categories.filter((c) => c.id === filter)), [categories, filter]);
   const chips = [
     { id: ALL, title: labels.filterAll, count: categories.reduce((n, c) => n + c.resources.length, 0) },
     ...categories.map((c) => ({ id: c.id, title: c.title, count: c.resources.length })),
@@ -103,7 +100,12 @@ interface Chip {
 }
 
 /** Filtro por categoría: chips con su conteo (desplazables en móvil). */
-function FiltroCategorias({ labels, chips, filter, onFilter }: {
+function FiltroCategorias({
+  labels,
+  chips,
+  filter,
+  onFilter,
+}: {
   readonly labels: TrainingLibraryProps['library']['labels'];
   readonly chips: readonly Chip[];
   readonly filter: string;
@@ -125,16 +127,12 @@ function FiltroCategorias({ labels, chips, filter, onFilter }: {
             onClick={() => onFilter(chip.id)}
             className={cn(
               'inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors md:h-9',
-              pressed
-                ? 'border-ink bg-ink text-white'
-                : 'border-line bg-surface text-zinc-700 hover:bg-surface-muted hover:text-ink',
+              pressed ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-zinc-700 hover:bg-surface-muted hover:text-ink',
               focusRing,
             )}
           >
             {chip.title}
-            <span className={cn('font-mono text-xs tabular-nums', pressed ? 'text-zinc-200' : 'text-ink-subtle')}>
-              {chip.count}
-            </span>
+            <span className={cn('font-mono text-xs tabular-nums', pressed ? 'text-zinc-200' : 'text-ink-subtle')}>{chip.count}</span>
           </button>
         );
       })}

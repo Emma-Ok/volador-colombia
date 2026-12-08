@@ -53,7 +53,9 @@ export function RequisitoCard({ estado, titulo, texts, aplicar }: RequisitoCardP
       </header>
       <AvisosRequisito {...parte} />
       {estado.dosisRequeridas !== null ? <DosisLista {...parte} total={estado.dosisRequeridas} /> : <ArchivosRequisito {...parte} />}
-      {editable && estado.permiteNoPosee && estado.estado !== 'no_posee' && <NoPoseeForm requisito={estado.requisito} texts={texts} aplicar={aplicar} />}
+      {editable && estado.permiteNoPosee && estado.estado !== 'no_posee' && (
+        <NoPoseeForm requisito={estado.requisito} texts={texts} aplicar={aplicar} />
+      )}
     </section>
   );
 }
@@ -96,14 +98,28 @@ function DosisLista({ estado, texts, aplicar, editable, total }: ParteProps & { 
       {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
         <li key={n} className="flex flex-col gap-2 rounded-lg border border-line p-3">
           <p className="text-sm font-medium text-ink">{formatTemplate(texts.dosisTitulo, { n, total })}</p>
-          <Dosis archivo={estado.archivos.find((a) => a.dosis === n)} n={n} estado={estado} texts={texts} aplicar={aplicar} editable={editable} />
+          <Dosis
+            archivo={estado.archivos.find((a) => a.dosis === n)}
+            n={n}
+            estado={estado}
+            texts={texts}
+            aplicar={aplicar}
+            editable={editable}
+          />
         </li>
       ))}
     </ol>
   );
 }
 
-function Dosis({ archivo, n, estado, texts, aplicar, editable }: ParteProps & { readonly archivo: ArchivoRequisito | undefined; readonly n: number }) {
+function Dosis({
+  archivo,
+  n,
+  estado,
+  texts,
+  aplicar,
+  editable,
+}: ParteProps & { readonly archivo: ArchivoRequisito | undefined; readonly n: number }) {
   if (!archivo) return editable ? <SubirForm requisito={estado.requisito} dosis={n} texts={texts} aplicar={aplicar} /> : null;
   const detalle = archivo.fecha ? formatTemplate(texts.dosisConSoporte, { fecha: fechaLocal(archivo.fecha) }) : null;
   return (
@@ -136,7 +152,15 @@ function ArchivosRequisito({ estado, texts, aplicar, editable }: ParteProps) {
   );
 }
 
-function ArchivoFila({ archivo, texts, detalle }: { readonly archivo: ArchivoRequisito; readonly texts: DocumentosTexts; readonly detalle: string | null }) {
+function ArchivoFila({
+  archivo,
+  texts,
+  detalle,
+}: {
+  readonly archivo: ArchivoRequisito;
+  readonly texts: DocumentosTexts;
+  readonly detalle: string | null;
+}) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <Icon name={archivo.tipo === 'application/pdf' ? 'file-pdf' : 'file-text'} className="size-4 shrink-0 text-ink-subtle" />
@@ -153,7 +177,17 @@ function ArchivoFila({ archivo, texts, detalle }: { readonly archivo: ArchivoReq
 }
 
 /** Dosis que ya tiene soporte: "Reemplazar" abre el formulario de subida (el archivo nuevo es el que cuenta). */
-function ReemplazarDosis({ requisito, dosis, texts, aplicar }: { readonly requisito: RequisitoEstado['requisito']; readonly dosis: number; readonly texts: DocumentosTexts; readonly aplicar: Aplicar }) {
+function ReemplazarDosis({
+  requisito,
+  dosis,
+  texts,
+  aplicar,
+}: {
+  readonly requisito: RequisitoEstado['requisito'];
+  readonly dosis: number;
+  readonly texts: DocumentosTexts;
+  readonly aplicar: Aplicar;
+}) {
   const [abierto, setAbierto] = useState(false);
   if (!abierto) {
     return (

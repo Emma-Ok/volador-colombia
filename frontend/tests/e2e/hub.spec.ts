@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 import { site } from '@core/config/site';
 import { modules } from '@app/modules.config';
 
-const region = (page: import('@playwright/test').Page) =>
-  page.getByRole('region', { name: site.home.modulesTitle });
+const region = (page: import('@playwright/test').Page) => page.getByRole('region', { name: site.home.modulesTitle });
 
 test.describe('Hub de módulos', () => {
   test.beforeEach(async ({ page }) => {

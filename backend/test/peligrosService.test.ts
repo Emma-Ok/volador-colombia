@@ -15,7 +15,12 @@ import {
   respuestasPara,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const [RUIDO, POSTURAS, ALTURAS, INACTIVO] = CATALOGO;
 
 /** Programa sin la actividad de peligros (ni su asistencia). */
@@ -146,7 +151,9 @@ describe('identificación de peligros (paso 3)', () => {
     const noAplica = await rechazo(sinPeligros.services.peligros.registrar(SESION, CURSO.id, payload()));
     expect([noAplica.status, noAplica.code]).toEqual([409, 'peligros_no_aplica']);
 
-    const ajena = await rechazo(services.peligros.registrar({ ...SESION, empresaId: '99999999-9999-4999-8999-999999999999' }, CURSO.id, payload()));
+    const ajena = await rechazo(
+      services.peligros.registrar({ ...SESION, empresaId: '99999999-9999-4999-8999-999999999999' }, CURSO.id, payload()),
+    );
     expect(ajena.status).toBe(404);
   });
 

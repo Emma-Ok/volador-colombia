@@ -27,7 +27,13 @@ export interface AdminProgramasTexts {
   readonly title: string;
   readonly intro: string;
   readonly audiencias: Readonly<Record<Audiencia, string>>;
-  readonly columnas: { readonly programa: string; readonly audiencia: string; readonly publicada: string; readonly actividades: string; readonly borrador: string };
+  readonly columnas: {
+    readonly programa: string;
+    readonly audiencia: string;
+    readonly publicada: string;
+    readonly actividades: string;
+    readonly borrador: string;
+  };
   readonly sinPublicar: string;
   readonly sinBorrador: string;
   readonly vacio: string;

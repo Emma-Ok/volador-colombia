@@ -31,13 +31,15 @@ export const EmailAdminSchema = z
 export const SolicitarCodigoPayloadSchema = z.object({ email: EmailAdminSchema }).strict();
 export type SolicitarCodigoPayload = z.input<typeof SolicitarCodigoPayloadSchema>;
 
-export const VerificarCodigoPayloadSchema = z.object({
-  email: EmailAdminSchema,
-  codigo: z
-    .string()
-    .transform((value) => value.replace(/\s/g, ''))
-    .pipe(z.string().regex(/^\d{6,10}$/, 'Escribe el código de 6 dígitos que te llegó al correo.')),
-}).strict();
+export const VerificarCodigoPayloadSchema = z
+  .object({
+    email: EmailAdminSchema,
+    codigo: z
+      .string()
+      .transform((value) => value.replace(/\s/g, ''))
+      .pipe(z.string().regex(/^\d{6,10}$/, 'Escribe el código de 6 dígitos que te llegó al correo.')),
+  })
+  .strict();
 export type VerificarCodigoPayload = z.input<typeof VerificarCodigoPayloadSchema>;
 
 /**

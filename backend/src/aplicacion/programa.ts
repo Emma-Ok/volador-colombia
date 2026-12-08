@@ -184,7 +184,23 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
     return { programa: publico, estados, progreso: calcularProgreso(actividades, estados, vigente) };
   }
 
-  return { deps, programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora, leerFuentes, calcular, versionDe, programaDe, sincronizarPrograma };
+  return {
+    deps,
+    programas,
+    progreso,
+    evaluacion,
+    peligros,
+    formatos,
+    contratistas,
+    certificados,
+    certificado,
+    ahora,
+    leerFuentes,
+    calcular,
+    versionDe,
+    programaDe,
+    sincronizarPrograma,
+  };
 }
 
 type ContextoPrograma = ReturnType<typeof contextoPrograma>;
@@ -194,7 +210,10 @@ async function obtener(ctx: ContextoPrograma, ...[sesion]: Parameters<ProgramaSe
   return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
 }
 
-async function completar(ctx: ContextoPrograma, ...[sesion, actividadId]: Parameters<ProgramaService['completar']>): ReturnType<ProgramaService['completar']> {
+async function completar(
+  ctx: ContextoPrograma,
+  ...[sesion, actividadId]: Parameters<ProgramaService['completar']>
+): ReturnType<ProgramaService['completar']> {
   const { programas, ahora, calcular, programaDe, sincronizarPrograma } = ctx;
   const programa = await programaDe(sesion);
   const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
@@ -213,20 +232,23 @@ async function completar(ctx: ContextoPrograma, ...[sesion, actividadId]: Parame
   return sincronizarPrograma(sesion.trabajadorId, programa);
 }
 
-async function sincronizar(ctx: ContextoPrograma, ...[persona]: Parameters<ProgramaService['sincronizar']>): ReturnType<ProgramaService['sincronizar']> {
+async function sincronizar(
+  ctx: ContextoPrograma,
+  ...[persona]: Parameters<ProgramaService['sincronizar']>
+): ReturnType<ProgramaService['sincronizar']> {
   const { versionDe, sincronizarPrograma } = ctx;
   const programa = await versionDe(persona, false);
   if (!programa) return null;
   return (await sincronizarPrograma(persona.trabajadorId, programa)).progreso.certificado.codigo;
 }
 
-async function asegurarCurso(ctx: ContextoPrograma, ...[persona, cursoId]: Parameters<ProgramaService['asegurarCurso']>): ReturnType<ProgramaService['asegurarCurso']> {
+async function asegurarCurso(
+  ctx: ContextoPrograma,
+  ...[persona, cursoId]: Parameters<ProgramaService['asegurarCurso']>
+): ReturnType<ProgramaService['asegurarCurso']> {
   const { programas, versionDe } = ctx;
   const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
-  const [propio, ajeno] = await Promise.all([
-    versionDe(persona, true),
-    programas.findActivoDeEmpresa(persona.empresaId, otra),
-  ]);
+  const [propio, ajeno] = await Promise.all([versionDe(persona, true), programas.findActivoDeEmpresa(persona.empresaId, otra)]);
   if (propio && cursosDelPrograma(propio).has(cursoId)) return;
   // El contratista solo ve los cursos de su programa; el trabajador, cualquiera que no sea de los contratistas.
   if (persona.audiencia === 'contratista' || (ajeno && cursosDelPrograma(ajeno).has(cursoId))) {
@@ -234,7 +256,10 @@ async function asegurarCurso(ctx: ContextoPrograma, ...[persona, cursoId]: Param
   }
 }
 
-async function verificarDisponible(ctx: ContextoPrograma, ...[sesion, tipo, cursoId]: Parameters<ProgramaService['verificarDisponible']>): ReturnType<ProgramaService['verificarDisponible']> {
+async function verificarDisponible(
+  ctx: ContextoPrograma,
+  ...[sesion, tipo, cursoId]: Parameters<ProgramaService['verificarDisponible']>
+): ReturnType<ProgramaService['verificarDisponible']> {
   const { calcular, versionDe } = ctx;
   const programa = await versionDe(sesion, true);
   if (!programa) return null;
@@ -248,7 +273,10 @@ async function verificarDisponible(ctx: ContextoPrograma, ...[sesion, tipo, curs
   return actividad;
 }
 
-async function formatoDisponible(ctx: ContextoPrograma, ...[sesion, actividadId]: Parameters<ProgramaService['formatoDisponible']>): ReturnType<ProgramaService['formatoDisponible']> {
+async function formatoDisponible(
+  ctx: ContextoPrograma,
+  ...[sesion, actividadId]: Parameters<ProgramaService['formatoDisponible']>
+): ReturnType<ProgramaService['formatoDisponible']> {
   const { calcular, programaDe } = ctx;
   const programa = await programaDe(sesion);
   const { actividades, estados } = await calcular(sesion.trabajadorId, programa);
@@ -258,7 +286,10 @@ async function formatoDisponible(ctx: ContextoPrograma, ...[sesion, actividadId]
   return { actividadId: actividad.id, formatoId: actividad.formatoId, programaId: programa.id };
 }
 
-async function consultar(ctx: ContextoPrograma, ...[persona]: Parameters<ProgramaService['consultar']>): ReturnType<ProgramaService['consultar']> {
+async function consultar(
+  ctx: ContextoPrograma,
+  ...[persona]: Parameters<ProgramaService['consultar']>
+): ReturnType<ProgramaService['consultar']> {
   const { calcular, versionDe } = ctx;
   const programa = await versionDe(persona, false);
   if (!programa) return null;

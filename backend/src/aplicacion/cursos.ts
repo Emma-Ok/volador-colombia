@@ -28,7 +28,13 @@ export interface CursosService {
   obtenerDetalle(sesion: SesionTrabajador, cursoId: string): Promise<CursoDetalle>;
 }
 
-export function createCursosService({ cursos, progreso, programa, videoContratistas, streamCustomerCode }: CursosServiceDeps): CursosService {
+export function createCursosService({
+  cursos,
+  progreso,
+  programa,
+  videoContratistas,
+  streamCustomerCode,
+}: CursosServiceDeps): CursosService {
   return {
     async listar(sesion) {
       const activos = await cursos.listActivosDeEmpresa(sesion.empresaId);

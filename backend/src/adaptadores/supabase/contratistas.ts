@@ -18,11 +18,7 @@ import { CERTIFICADO_COLUMNAS, toCertificado } from './certificados.ts';
 
 export function empresasContratistasRepository(db: Db): EmpresasContratistasRepository {
   async function listar(empresaId: string): Promise<EmpresaContratista[]> {
-    const { data, error } = await db
-      .from('empresas_contratistas')
-      .select('id, nombre, nit')
-      .eq('empresa_id', empresaId)
-      .order('nombre');
+    const { data, error } = await db.from('empresas_contratistas').select('id, nombre, nit').eq('empresa_id', empresaId).order('nombre');
     if (error) fallo('empresasContratistas.listar', error);
     return data;
   }
@@ -31,12 +27,10 @@ export function empresasContratistasRepository(db: Db): EmpresasContratistasRepo
     async asegurar(empresaId, empresas) {
       if (empresas.length > 0) {
         // `ignoreDuplicates`: una empresa ya registrada conserva su nombre.
-        const { error } = await db
-          .from('empresas_contratistas')
-          .upsert(
-            empresas.map((e) => ({ empresa_id: empresaId, nombre: e.nombre, nit: e.nit })),
-            { onConflict: 'empresa_id,nit', ignoreDuplicates: true },
-          );
+        const { error } = await db.from('empresas_contratistas').upsert(
+          empresas.map((e) => ({ empresa_id: empresaId, nombre: e.nombre, nit: e.nit })),
+          { onConflict: 'empresa_id,nit', ignoreDuplicates: true },
+        );
         if (error) fallo('empresasContratistas.asegurar', error);
       }
       return new Map((await listar(empresaId)).map((e) => [e.nit, e.id]));
@@ -147,8 +141,10 @@ function columnasRequisito(c: CambioRequisito): TablesUpdate<'contratista_requis
   return fila;
 }
 
-/** ContratistasRepository: listRequisitos, listArchivos, findArchivo, guardarRequisito, crearArchivo, subirArchivo, descartarArchivo, descargarArchivo. */
-function contratistasRepositoryGrupo1(db: Db): Pick<ContratistasRepository, 'listRequisitos' | 'listArchivos' | 'findArchivo' | 'guardarRequisito' | 'crearArchivo' | 'subirArchivo' | 'descartarArchivo' | 'descargarArchivo'> {
+/** ContratistasRepository: listRequisitos, listArchivos, findArchivo, guardarRequisito. */
+function contratistasRepositoryGrupo1(
+  db: Db,
+): Pick<ContratistasRepository, 'listRequisitos' | 'listArchivos' | 'findArchivo' | 'guardarRequisito'> {
   return {
     async listRequisitos(trabajadorId) {
       const { data, error } = await db.from('contratista_requisitos').select(REQUISITO_COLUMNAS).eq('trabajador_id', trabajadorId);
@@ -183,6 +179,14 @@ function contratistasRepositoryGrupo1(db: Db): Pick<ContratistasRepository, 'lis
       if (!fila) throw errores.baseDeDatos();
       return fila;
     },
+  };
+}
+
+/** ContratistasRepository: crearArchivo, subirArchivo, descartarArchivo, descargarArchivo. */
+function contratistasRepositoryGrupo2(
+  db: Db,
+): Pick<ContratistasRepository, 'crearArchivo' | 'subirArchivo' | 'descartarArchivo' | 'descargarArchivo'> {
+  return {
     async crearArchivo(a) {
       const { data, error } = await db
         .from('contratista_archivos')
@@ -230,8 +234,10 @@ function contratistasRepositoryGrupo1(db: Db): Pick<ContratistasRepository, 'lis
   };
 }
 
-/** ContratistasRepository: listContratistasEmpresa, listRequisitosEmpresa, listFormatosEnviados, listCertificadosContratistas. */
-function contratistasRepositoryGrupo2(db: Db): Pick<ContratistasRepository, 'listContratistasEmpresa' | 'listRequisitosEmpresa' | 'listFormatosEnviados' | 'listCertificadosContratistas'> {
+/** ContratistasRepository: listContratistasEmpresa, listRequisitosEmpresa, listFormatosEnviados. */
+function contratistasRepositoryGrupo3(
+  db: Db,
+): Pick<ContratistasRepository, 'listContratistasEmpresa' | 'listRequisitosEmpresa' | 'listFormatosEnviados'> {
   return {
     async listContratistasEmpresa(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
@@ -283,6 +289,12 @@ function contratistasRepositoryGrupo2(db: Db): Pick<ContratistasRepository, 'lis
       });
       return leidas.map((r) => ({ trabajadorId: r.trabajador_id, formatoId: r.formato_id }));
     },
+  };
+}
+
+/** ContratistasRepository: listCertificadosContratistas. */
+function contratistasRepositoryGrupo4(db: Db): Pick<ContratistasRepository, 'listCertificadosContratistas'> {
+  return {
     async listCertificadosContratistas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
         const { data, error } = await db
@@ -302,5 +314,10 @@ function contratistasRepositoryGrupo2(db: Db): Pick<ContratistasRepository, 'lis
 }
 
 export function contratistasRepository(db: Db): ContratistasRepository {
-  return { ...contratistasRepositoryGrupo1(db), ...contratistasRepositoryGrupo2(db) };
+  return {
+    ...contratistasRepositoryGrupo1(db),
+    ...contratistasRepositoryGrupo2(db),
+    ...contratistasRepositoryGrupo3(db),
+    ...contratistasRepositoryGrupo4(db),
+  };
 }

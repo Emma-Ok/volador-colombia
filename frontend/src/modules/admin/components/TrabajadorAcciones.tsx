@@ -70,7 +70,13 @@ export function TrabajadorAcciones({ trabajador, certificado, puedeReiniciar, te
       </h2>
       <BotonesAcciones t={t} certificado={certificado} puedeReiniciar={puedeReiniciar} onAbrir={abrir} />
 
-      <DialogoEditar abierto={modal === 'editar'} trabajador={trabajador} texts={texts} networkError={networkError} onCerrar={() => setModal(null)} />
+      <DialogoEditar
+        abierto={modal === 'editar'}
+        trabajador={trabajador}
+        texts={texts}
+        networkError={networkError}
+        onCerrar={() => setModal(null)}
+      />
 
       <Dialog open={modal === 'reiniciar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
         <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">

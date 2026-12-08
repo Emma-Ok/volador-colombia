@@ -31,7 +31,18 @@ function textoFalta(pregunta: PreguntaPublica, texts: EvaluacionTexts): string {
 }
 
 /** Una pregunta por pantalla: contador, barra de avance, enunciado, campo y Anterior / Siguiente. */
-export function QuestionScreen({ headingRef, intento, indice, respuesta, restored, texts, onChoose, onWrite, onPrevious, onNext }: QuestionScreenProps) {
+export function QuestionScreen({
+  headingRef,
+  intento,
+  indice,
+  respuesta,
+  restored,
+  texts,
+  onChoose,
+  onWrite,
+  onPrevious,
+  onNext,
+}: QuestionScreenProps) {
   const id = useId();
   const pregunta = intento.preguntas[indice];
   if (!pregunta) return null;
@@ -82,7 +93,15 @@ export function QuestionScreen({ headingRef, intento, indice, respuesta, restore
   );
 }
 
-function AyudaPregunta({ id, pregunta, texts }: { readonly id: string; readonly pregunta: PreguntaPublica; readonly texts: EvaluacionTexts }) {
+function AyudaPregunta({
+  id,
+  pregunta,
+  texts,
+}: {
+  readonly id: string;
+  readonly pregunta: PreguntaPublica;
+  readonly texts: EvaluacionTexts;
+}) {
   return (
     <div id={id} className="-mt-2 flex flex-col gap-1 text-sm text-pretty text-ink-secondary">
       {pregunta.ayuda && <p>{pregunta.ayuda}</p>}

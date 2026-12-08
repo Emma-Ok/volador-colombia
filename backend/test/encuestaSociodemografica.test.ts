@@ -55,7 +55,12 @@ const SALUD = esquemaDeMigracion('sst057');
 const PLANTILLA = new Uint8Array(Buffer.from(PLANTILLA_SST011_XLSX_BASE64, 'base64'));
 
 const desescapar = (v: string) =>
-  v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  v
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
 
 /** Libro .xlsx → hojas y textos compartidos, con lectores de celdas por fila. */
 function libro(bytes: Uint8Array) {
@@ -165,7 +170,12 @@ const PROGRAMA_ENCUESTA: ProgramaEmpresa = {
   })),
 };
 
-const sesionDe = (t: { id: string; empresaId: string; nombre: string }): SesionTrabajador => ({ trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre, audiencia: 'trabajador' });
+const sesionDe = (t: { id: string; empresaId: string; nombre: string }): SesionTrabajador => ({
+  trabajadorId: t.id,
+  empresaId: t.empresaId,
+  nombre: t.nombre,
+  audiencia: 'trabajador',
+});
 
 const adminDe = (rol: 'sst' | 'consulta'): AdminSesionActiva => ({
   adminId: ADMIN.id,
@@ -280,7 +290,13 @@ describe('encuesta sociodemográfica: cálculos', () => {
   });
 
   it('calcula los campos del esquema y no calcula con "Prefiero no responder"', () => {
-    const datos = { fecha_nacimiento: '1990-12-07', peso: 70.5, talla: 1.75, fecha_ingreso: '2024-06-10', fecha_inicio_cargo: '2020-01-15' };
+    const datos = {
+      fecha_nacimiento: '1990-12-07',
+      peso: 70.5,
+      talla: 1.75,
+      fecha_ingreso: '2024-06-10',
+      fecha_inicio_cargo: '2020-01-15',
+    };
     expect(calcularCampos(ENCUESTA, datos, HOY)).toEqual({
       edad: 35,
       imc: 23.02,
@@ -296,7 +312,14 @@ describe('encuesta sociodemográfica: cálculos', () => {
   });
 
   it('el servidor reescribe los calculados (lo que mande el navegador no cuenta) y acepta coma decimal', () => {
-    const perfil = { ...PERFIL_LABORAL_VACIO, nombre: TRABAJADOR.nombre, cedula: TRABAJADOR.cedula, empresa: 'V', cargo: TRABAJADOR.cargo, hoy: HOY };
+    const perfil = {
+      ...PERFIL_LABORAL_VACIO,
+      nombre: TRABAJADOR.nombre,
+      cedula: TRABAJADOR.cedula,
+      empresa: 'V',
+      cargo: TRABAJADOR.cargo,
+      hoy: HOY,
+    };
     const datos = prepararDatos(ENCUESTA, RESPUESTAS, calcularPrellenado(ENCUESTA, perfil), HOY);
     expect(datos['edad']).toBe(35);
     expect(datos['peso']).toBe(70.5);
@@ -348,7 +371,10 @@ describe('encuesta sociodemográfica: esquema fiel a la plantilla SST-FOR-011', 
       const c = campos.find((x) => x.columna === col);
       expect(c?.tipo, `columna ${col}`).toBe('seleccion');
       const esperadas = 'lista' in validacion ? columnaLista(validacion.lista) : validacion.inline;
-      expect(c?.opciones?.map((o) => o.valor), `columna ${col}`).toEqual(esperadas);
+      expect(
+        c?.opciones?.map((o) => o.valor),
+        `columna ${col}`,
+      ).toEqual(esperadas);
       revisadas++;
     }
     expect(revisadas).toBe(30);
@@ -357,7 +383,16 @@ describe('encuesta sociodemográfica: esquema fiel a la plantilla SST-FOR-011', 
   it('datos sensibles: opcionales, con "Prefiero no responder"; los hijos son una lista de hasta 5', () => {
     const sensibles = campos.filter((c) => c.sensible).map((c) => c.id);
     expect(sensibles).toEqual(
-      expect.arrayContaining(['orientacion_sexual', 'pertenencia_etnica', 'poblaciones_especiales', 'ingresos', 'personas_discapacidad', 'rh', 'peso', 'talla']),
+      expect.arrayContaining([
+        'orientacion_sexual',
+        'pertenencia_etnica',
+        'poblaciones_especiales',
+        'ingresos',
+        'personas_discapacidad',
+        'rh',
+        'peso',
+        'talla',
+      ]),
     );
     for (const id of sensibles) {
       expect(campo(id).obligatorio).toBe(false);
@@ -385,14 +420,40 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
       relacionLaboral: 'Contratista Volador ',
       formaVinculacion: 'Indefinido',
     };
-    const p = calcularPrellenado(ENCUESTA, { ...laboral, nombre: 'Ana María Pérez Gómez', cedula: '123', empresa: 'V', cargo: 'Soldador', hoy: HOY });
+    const p = calcularPrellenado(ENCUESTA, {
+      ...laboral,
+      nombre: 'Ana María Pérez Gómez',
+      cedula: '123',
+      empresa: 'V',
+      cargo: 'Soldador',
+      hoy: HOY,
+    });
     expect([...p.bloqueados].sort()).toEqual(
-      ['apellidos', 'area', 'cargo', 'documento', 'fecha_ingreso', 'forma_vinculacion', 'nombres', 'relacion_laboral', 'sede', 'tipo_documento'].sort(),
+      [
+        'apellidos',
+        'area',
+        'cargo',
+        'documento',
+        'fecha_ingreso',
+        'forma_vinculacion',
+        'nombres',
+        'relacion_laboral',
+        'sede',
+        'tipo_documento',
+      ].sort(),
     );
     expect(p.valores['tipo_documento']).toEqual({ valor: 'Cedula ciudadanía' });
     expect(p.valores['relacion_laboral']).toEqual({ valor: 'Contratista Volador ' });
     // Un dato del perfil que no es opción de la lista no se prellena (el trabajador elige).
-    const raro = calcularPrellenado(ENCUESTA, { ...laboral, formaVinculacion: 'Temporal', nombre: 'X Y', cedula: '1', empresa: 'V', cargo: null, hoy: HOY });
+    const raro = calcularPrellenado(ENCUESTA, {
+      ...laboral,
+      formaVinculacion: 'Temporal',
+      nombre: 'X Y',
+      cedula: '1',
+      empresa: 'V',
+      cargo: null,
+      hoy: HOY,
+    });
     expect(raro.valores).not.toHaveProperty('forma_vinculacion');
   });
 
@@ -417,7 +478,9 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
     await services.admin.importar(adminDe('sst'), csv);
     expect(memoria.perfiles.get(OTRO_TRABAJADOR.id)?.sede).toBe('Quibdó');
     const formato = await services.formatos.obtener(sesionDe(OTRO_TRABAJADOR), ACT.formato2);
-    expect(formato.bloqueados).toEqual(expect.arrayContaining(['tipo_documento', 'area', 'sede', 'fecha_ingreso', 'relacion_laboral', 'forma_vinculacion']));
+    expect(formato.bloqueados).toEqual(
+      expect.arrayContaining(['tipo_documento', 'area', 'sede', 'fecha_ingreso', 'relacion_laboral', 'forma_vinculacion']),
+    );
     // "Contratista Volador" (sin el espacio final de la lista) se reconoce como la opción de la plantilla.
     expect(formato.prellenado['relacion_laboral']).toEqual({ valor: 'Contratista Volador ' });
   });
@@ -429,7 +492,15 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
       id: 'r-057',
       trabajadorId: OTRO_TRABAJADOR.id,
       formatoId: F_SALUD,
-      datos: { rh: 'o+', eps: 'Sura', emergencia: 'Pedro 300', fuma: 'si', alcohol: 'si', actividad_fisica: 'no', modalidad: { valor: 'en_mision' } },
+      datos: {
+        rh: 'o+',
+        eps: 'Sura',
+        emergencia: 'Pedro 300',
+        fuma: 'si',
+        alcohol: 'si',
+        actividad_fisica: 'no',
+        modalidad: { valor: 'en_mision' },
+      },
       firmaPath: 'x.png',
       pdfPath: 'x.pdf',
       enviadoAt: T,
@@ -446,13 +517,26 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
     });
     // "Sí" (más de una vez por semana) no dice la frecuencia: no se inventa.
     expect(otro.prellenado).not.toHaveProperty('alcohol');
-    for (const id of ['rh', 'eps', 'contacto_emergencia', 'fumador', 'deporte', 'relacion_laboral']) expect(otro.bloqueados).not.toContain(id);
+    for (const id of ['rh', 'eps', 'contacto_emergencia', 'fumador', 'deporte', 'relacion_laboral'])
+      expect(otro.bloqueados).not.toContain(id);
 
     // Al revés: envía la encuesta (sin firma) y el 057 la toma.
-    const enviado = await services.formatos.enviar(sesion, ACT.formato2, { datos: RESPUESTAS, firma: null }, { ip: '190.1.2.3', userAgent: null });
+    const enviado = await services.formatos.enviar(
+      sesion,
+      ACT.formato2,
+      { datos: RESPUESTAS, firma: null },
+      { ip: '190.1.2.3', userAgent: null },
+    );
     expect(enviado.hash).toMatch(/^[0-9a-f]{64}$/);
     const salud = await services.formatos.obtener(sesion, ACT.formato1);
-    expect(salud.prellenado).toMatchObject({ rh: 'O+', eps: 'Nueva EPS', emergencia: 'Marta Ruiz 3109876543', fuma: 'no', alcohol: 'si', actividad_fisica: 'si' });
+    expect(salud.prellenado).toMatchObject({
+      rh: 'O+',
+      eps: 'Nueva EPS',
+      emergencia: 'Marta Ruiz 3109876543',
+      fuma: 'no',
+      alcohol: 'si',
+      actividad_fisica: 'si',
+    });
     for (const id of ['rh', 'eps', 'emergencia', 'fuma', 'alcohol', 'actividad_fisica']) expect(salud.bloqueados).not.toContain(id);
   });
 
@@ -477,16 +561,21 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
     const programa = await services.programa.obtener(sesion);
     expect(programa.estados.find((e) => e.actividadId === ACT.formato2)?.estado).toBe('completada');
     // El 057 sigue exigiendo su firma.
-    expect(await codigoDeError(services.formatos.enviar(sesion, ACT.formato1, { datos: {}, firma: null }, { ip: '1.1.1.1', userAgent: null }))).toMatch(
-      /^400 (formato_invalido|firma_invalida)$/,
-    );
+    expect(
+      await codigoDeError(services.formatos.enviar(sesion, ACT.formato1, { datos: {}, firma: null }, { ip: '1.1.1.1', userAgent: null })),
+    ).toMatch(/^400 (formato_invalido|firma_invalida)$/);
   });
 });
 
 describe('matriz sociodemográfica (.xlsx)', () => {
   it('misma plantilla: encabezado, columnas en el orden exacto, hoja Lista y validaciones intactas; una fila por trabajador', async () => {
     const { memoria, services } = montar();
-    await services.formatos.enviar(sesionDe(TRABAJADOR), ACT.formato2, { datos: RESPUESTAS, firma: null }, { ip: '190.1.2.3', userAgent: null });
+    await services.formatos.enviar(
+      sesionDe(TRABAJADOR),
+      ACT.formato2,
+      { datos: RESPUESTAS, firma: null },
+      { ip: '190.1.2.3', userAgent: null },
+    );
     const { contenido, nombreArchivo } = await services.admin.matrizSociodemografica(adminDe('sst'));
     expect(nombreArchivo).toMatch(/^SST-FOR-011-matriz-sociodemografica-[a-z0-9]+-2026-12-06\.xlsx$/);
 

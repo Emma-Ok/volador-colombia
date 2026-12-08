@@ -57,7 +57,6 @@ export interface AdminContent {
   };
 }
 
-
 export interface AdminLoginTexts {
   readonly title: string;
   readonly intro: string;
@@ -168,7 +167,12 @@ export interface AdminDetalleTexts {
   readonly actividadesTitle: string;
   /** "{completadas} de {total} completadas". */
   readonly actividadesResumen: string;
-  readonly actividadEstados: { readonly completada: string; readonly en_progreso: string; readonly pendiente: string; readonly bloqueada: string };
+  readonly actividadEstados: {
+    readonly completada: string;
+    readonly en_progreso: string;
+    readonly pendiente: string;
+    readonly bloqueada: string;
+  };
   /** Respuestas que no se califican solas (SST-FOR-093: 1 y 7): las revisa el responsable SST. */
   readonly revisionTitle: string;
   readonly revisionIntro: string;

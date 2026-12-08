@@ -191,7 +191,9 @@ describe('API /api/admin', () => {
       intentosUsados: 1,
     });
 
-    const filtrada = (await (await request('/api/admin/trabajadores?estado=en_progreso&buscar=laura', conCookie)).json()) as ListaTrabajadores;
+    const filtrada = (await (
+      await request('/api/admin/trabajadores?estado=en_progreso&buscar=laura', conCookie)
+    ).json()) as ListaTrabajadores;
     expect(filtrada.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
     const tipo = (await (await request('/api/admin/trabajadores?tipo=Trabajador&estado=invalido', conCookie)).json()) as ListaTrabajadores;
     expect(tipo.filas.map((f) => f.id)).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id]);
@@ -230,7 +232,10 @@ describe('API /api/admin', () => {
     const { request, loginAdmin, auditoria } = montar();
     const { cookie } = await loginAdmin();
     // La fecha de expedición es obligatoria al crear.
-    const sinFecha = await request('/api/admin/trabajadores', json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista' }, cookie));
+    const sinFecha = await request(
+      '/api/admin/trabajadores',
+      json({ cedula: '1.111.222', nombre: 'Ana Ruiz', tipo: 'Contratista' }, cookie),
+    );
     expect(sinFecha.status).toBe(400);
     const futura = await request(
       '/api/admin/trabajadores',
@@ -309,13 +314,19 @@ describe('API /api/admin', () => {
     const publico = await request(`/api/publico/certificados/${codigo}`);
     expect(await publico.json()).toMatchObject({ codigo, valido: false, revocadoFecha: '2026-12-05' });
     // La bitácora guarda el id del certificado, no su código.
-    expect(auditoria.at(-1)).toMatchObject({ accion: 'revocar_certificado', entidadId: certificadoId, detalle: { motivo: 'Suplantación detectada' } });
+    expect(auditoria.at(-1)).toMatchObject({
+      accion: 'revocar_certificado',
+      entidadId: certificadoId,
+      detalle: { motivo: 'Suplantación detectada' },
+    });
     expect(JSON.stringify(auditoria)).not.toContain(codigo);
 
     // El admin conserva el PDF (historial); el trabajador ya no lo descarga.
     const pdf = await request(`/api/admin/certificados/${codigo}/pdf`, { headers: { cookie } });
     expect([pdf.status, pdf.headers.get('content-type')]).toEqual([200, 'application/pdf']);
-    const detalle = (await (await request(`/api/admin/trabajadores/${TRABAJADOR.id}`, { headers: { cookie } })).json()) as TrabajadorDetalle;
+    const detalle = (await (
+      await request(`/api/admin/trabajadores/${TRABAJADOR.id}`, { headers: { cookie } })
+    ).json()) as TrabajadorDetalle;
     expect(detalle.estado).toBe('en_progreso');
     expect(detalle.certificado).toMatchObject({ revocado: true, revocadoMotivo: 'Suplantación detectada' });
   });
@@ -445,7 +456,9 @@ describe('CSV', () => {
   });
 
   it('importación: cédula repetida en el mismo archivo, tipo inválido y encabezado sin la columna tipo', () => {
-    const { validas, errores } = prepararImportacion('cedula,nombre,cargo,tipo\n1234567,Ana,,Trabajador\n1234567,Ana B,,Trabajador\n7654321,Luis,,Visitante');
+    const { validas, errores } = prepararImportacion(
+      'cedula,nombre,cargo,tipo\n1234567,Ana,,Trabajador\n1234567,Ana B,,Trabajador\n7654321,Luis,,Visitante',
+    );
     expect(validas).toHaveLength(1);
     expect(errores).toEqual([
       { fila: 3, cedula: '1234567', mensaje: 'Cédula repetida (ya está en la fila 2).' },
@@ -467,9 +480,24 @@ describe('gestor de contenido por HTTP (/api/admin/contenido)', () => {
     expect(lista.headers.get('cache-control')).toBe('no-store');
 
     expect((await m.request(`${base}/borrador`, json({}, cookie))).status).toBe(200);
-    const sinClave = { tipo: 'unica', enunciado: 'Sin clave', califica: true, puntos: 1, opciones: [{ texto: 'a', esCorrecta: false }, { texto: 'b', esCorrecta: false }] };
+    const sinClave = {
+      tipo: 'unica',
+      enunciado: 'Sin clave',
+      califica: true,
+      puntos: 1,
+      opciones: [
+        { texto: 'a', esCorrecta: false },
+        { texto: 'b', esCorrecta: false },
+      ],
+    };
     expect((await m.request(`${base}/borrador/preguntas`, json(sinClave, cookie))).status).toBe(400);
-    const conClave = { ...sinClave, opciones: [{ texto: 'a', esCorrecta: true }, { texto: 'b', esCorrecta: false }] };
+    const conClave = {
+      ...sinClave,
+      opciones: [
+        { texto: 'a', esCorrecta: true },
+        { texto: 'b', esCorrecta: false },
+      ],
+    };
     const creada = await m.request(`${base}/borrador/preguntas`, json(conClave, cookie));
     expect(creada.status).toBe(200);
 

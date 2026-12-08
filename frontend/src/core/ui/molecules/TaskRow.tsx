@@ -58,9 +58,22 @@ function claseFila(selected: boolean, sharedIndicator: boolean, disabled: boolea
   );
 }
 
-type ContenidoProps = Pick<TaskRowProps, 'title' | 'meta' | 'state' | 'stateText' | 'busy' | 'disabled' | 'hint' | 'selected' | 'indicatorLayoutId'>;
+type ContenidoProps = Pick<
+  TaskRowProps,
+  'title' | 'meta' | 'state' | 'stateText' | 'busy' | 'disabled' | 'hint' | 'selected' | 'indicatorLayoutId'
+>;
 
-function ContenidoFila({ title, meta, state, stateText, busy = false, disabled = false, hint, selected = false, indicatorLayoutId }: ContenidoProps) {
+function ContenidoFila({
+  title,
+  meta,
+  state,
+  stateText,
+  busy = false,
+  disabled = false,
+  hint,
+  selected = false,
+  indicatorLayoutId,
+}: ContenidoProps) {
   return (
     <>
       {selected && indicatorLayoutId !== undefined && (
@@ -73,16 +86,12 @@ function ContenidoFila({ title, meta, state, stateText, busy = false, disabled =
       )}
       <StatusDot state={state} busy={busy} />
       <span className="min-w-0 flex-1">
-        <span className={cn('line-clamp-2 desk:block desk:truncate', selected || state === 'next' ? 'font-medium' : '')}>
-          {title}
-        </span>
+        <span className={cn('line-clamp-2 desk:block desk:truncate', selected || state === 'next' ? 'font-medium' : '')}>{title}</span>
         {meta && <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-subtle desk:hidden">{meta}</span>}
         {hint && <span className="mt-0.5 block text-xs text-ink-subtle desk:truncate">{hint}</span>}
         <span className="sr-only">{`, ${stateText}`}</span>
       </span>
-      {!disabled && (
-        <Icon name="chevron-right" className="text-ink-subtle transition-transform group-hover:translate-x-0.5 desk:hidden" />
-      )}
+      {!disabled && <Icon name="chevron-right" className="text-ink-subtle transition-transform group-hover:translate-x-0.5 desk:hidden" />}
     </>
   );
 }
@@ -130,7 +139,15 @@ export function TaskRow(props: TaskRowProps) {
 }
 
 /** Fila enlace (el detalle es otra página); deshabilitada, sin `href` y con `aria-disabled`. */
-function FilaEnlace({ id, state, href, disabled, selected, className, children }: Pick<TaskRowProps, 'id' | 'state'> & {
+function FilaEnlace({
+  id,
+  state,
+  href,
+  disabled,
+  selected,
+  className,
+  children,
+}: Pick<TaskRowProps, 'id' | 'state'> & {
   readonly href: string;
   readonly disabled: boolean;
   readonly selected: boolean;

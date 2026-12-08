@@ -31,7 +31,16 @@ const OPCION_VACIA: OpcionForm = { texto: '', esCorrecta: false, grupo: null, fi
 
 function inicialDe(p: PreguntaEditable | null): Estado {
   if (!p) {
-    return { tipo: 'unica', enunciado: '', ayuda: '', califica: true, puntos: 1, seleccionar: 2, grupos: [], opciones: [OPCION_VACIA, OPCION_VACIA] };
+    return {
+      tipo: 'unica',
+      enunciado: '',
+      ayuda: '',
+      califica: true,
+      puntos: 1,
+      seleccionar: 2,
+      grupos: [],
+      opciones: [OPCION_VACIA, OPCION_VACIA],
+    };
   }
   return {
     tipo: p.tipo,
@@ -57,7 +66,9 @@ function aPayload(e: Estado): PreguntaPayload {
     puntos: e.puntos,
     seleccionar: e.tipo === 'multiple_n' ? e.seleccionar : null,
     grupos: grupos ? e.grupos.map((g) => ({ ...g, titulo: g.titulo.trim() })) : null,
-    opciones: abierta ? [] : e.opciones.map((o) => ({ texto: o.texto.trim(), esCorrecta: o.esCorrecta, grupo: grupos ? o.grupo : null, fija: o.fija })),
+    opciones: abierta
+      ? []
+      : e.opciones.map((o) => ({ texto: o.texto.trim(), esCorrecta: o.esCorrecta, grupo: grupos ? o.grupo : null, fija: o.fija })),
   };
 }
 
@@ -76,7 +87,11 @@ export function enteroPositivo(valor: string): number {
  * Estado del formulario de una pregunta: cambios de tipo, opciones (selección única desmarca las demás) y grupos,
  * con la validación común (`erroresPregunta`) antes de enviar.
  */
-export function usePreguntaForm(inicial: PreguntaEditable | null, enunciadoRequerido: string, onSubmit: (pregunta: PreguntaPayload) => void) {
+export function usePreguntaForm(
+  inicial: PreguntaEditable | null,
+  enunciadoRequerido: string,
+  onSubmit: (pregunta: PreguntaPayload) => void,
+) {
   const [e, setE] = useState<Estado>(() => inicialDe(inicial));
   const [intentado, setIntentado] = useState(false);
   const payload = aPayload(e);

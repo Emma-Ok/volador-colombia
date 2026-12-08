@@ -1,12 +1,6 @@
 /** Detalle de un trabajador en el panel (caso de uso `detalle` de `AdminService`). */
 import { aIdentificacionResumen } from '../dominio/peligros.ts';
-import {
-  type Actividad,
-  type ActividadAdmin,
-  type FormatoAdmin,
-  tieneDatosSensibles,
-  type TrabajadorDetalle,
-} from '@volador/shared';
+import { type Actividad, type ActividadAdmin, type FormatoAdmin, tieneDatosSensibles, type TrabajadorDetalle } from '@volador/shared';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import { estadoTrabajador } from '../dominio/admin.ts';
 import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
@@ -120,7 +114,12 @@ function certificadoAdmin(emitido: Emitido) {
 }
 
 /** Formatos digitales del programa con la fecha de envío (nunca las respuestas: esas van solo en el PDF). */
-async function formatosDe(ctx: ContextoAdmin, trabajadorId: string, empresaId: string, actividades: readonly Actividad[]): Promise<FormatoAdmin[]> {
+async function formatosDe(
+  ctx: ContextoAdmin,
+  trabajadorId: string,
+  empresaId: string,
+  actividades: readonly Actividad[],
+): Promise<FormatoAdmin[]> {
   const { formatos } = ctx;
   const ids = [...new Set(actividades.flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])))];
   const enviados = new Map((ids.length > 0 ? await formatos.listEnviados(trabajadorId) : []).map((e) => [e.formatoId, e]));
@@ -130,14 +129,16 @@ async function formatosDe(ctx: ContextoAdmin, trabajadorId: string, empresaId: s
         formatos.findFormato(id, empresaId),
         enviados.has(id) ? formatos.findRespuesta(trabajadorId, id) : Promise.resolve(null),
       ]);
-      return definicion && {
-        formatoId: definicion.id,
-        codigo: definicion.codigo,
-        titulo: definicion.titulo,
-        sensible: tieneDatosSensibles(definicion.esquema),
-        enviadoAt: respuesta?.enviadoAt ?? null,
-        hash: respuesta?.hashSha256 ?? null,
-      };
+      return (
+        definicion && {
+          formatoId: definicion.id,
+          codigo: definicion.codigo,
+          titulo: definicion.titulo,
+          sensible: tieneDatosSensibles(definicion.esquema),
+          enviadoAt: respuesta?.enviadoAt ?? null,
+          hash: respuesta?.hashSha256 ?? null,
+        }
+      );
     }),
   );
   return filas.filter((f): f is FormatoAdmin => f !== null);

@@ -75,3 +75,4 @@ export function useActividadForm(a: Actividad, onGuardar: (cambios: ActividadCam
 }
 
 export type Modulo = NonNullable<ReturnType<typeof useActividadForm>['modulo']>;
+export type CamposActividad = ReturnType<typeof useActividadForm>['campos'];

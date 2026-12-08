@@ -7,11 +7,7 @@ export function aBase64(bytes: Uint8Array): string {
   return btoa(binario);
 }
 
-export function crearCorreoResend(
-  apiKey: string | undefined,
-  remitente: string | undefined,
-  fetcher: typeof fetch = fetch,
-): CorreoService {
+export function crearCorreoResend(apiKey: string | undefined, remitente: string | undefined, fetcher: typeof fetch = fetch): CorreoService {
   const clave = apiKey?.trim();
   const from = remitente?.trim();
   if (!clave || !from) return correoDeshabilitado;

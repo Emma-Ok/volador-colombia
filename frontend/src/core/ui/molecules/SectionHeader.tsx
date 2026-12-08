@@ -41,9 +41,7 @@ export function SectionHeader({
         </Heading>
         {aside}
       </div>
-      {description && (
-        <p className={cn('mt-2 max-w-prose text-ink-secondary', size === 'section' && 'text-sm')}>{description}</p>
-      )}
+      {description && <p className={cn('mt-2 max-w-prose text-ink-secondary', size === 'section' && 'text-sm')}>{description}</p>}
     </header>
   );
 }

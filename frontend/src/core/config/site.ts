@@ -9,8 +9,7 @@ import type { BrandIdentity } from '@core/ui/brand/types';
 export const site = {
   name: 'Volador Colombia',
   legalName: 'Volador Colombia SAS',
-  description:
-    'Portal corporativo de Volador Colombia: inducción, formación y herramientas para colaboradores y contratistas.',
+  description: 'Portal corporativo de Volador Colombia: inducción, formación y herramientas para colaboradores y contratistas.',
   lang: 'es-CO',
   locale: 'es_CO',
   themeColor: '#ffffff',

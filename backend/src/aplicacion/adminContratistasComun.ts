@@ -1,14 +1,17 @@
 /** Constantes y tipos compartidos por los casos de uso de contratistas del panel. */
-import type {
-  Actividad,
-  ColumnaContratista,
-  EstadoContratista,
-  ReglaRequisito,
-  RequisitoContratista,
-  Semaforo,
+import {
+  type Actividad,
+  type ColumnaContratista,
+  type EstadoContratista,
+  type ReglaRequisito,
+  reglasDeActividad,
+  type RequisitoContratista,
+  requisitosDeActividad,
+  type Semaforo,
 } from '@volador/shared';
-import type { ProgramaEmpresa } from '../puertos/programa.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
+import type { ProgramaEmpresa } from '../puertos/programa.ts';
 
 export const COLUMNA_DE: Readonly<Record<RequisitoContratista, ColumnaContratista>> = {
   cedula: 'cedula',
@@ -55,4 +58,24 @@ export interface Contexto {
   readonly formatoActividades: readonly Extract<Actividad, { tipo: 'formato' }>[];
   /** Formatos digitales que exige el certificado de ingreso (todos los del programa). */
   readonly formatosRequeridos: readonly { readonly formatoId: string; readonly codigo: string }[];
+}
+
+/** Lo que se mide del programa de un contratista: actividades, evaluación, requisitos con sus reglas y formatos. */
+export function contextoDePrograma(programa: ProgramaEmpresa): Contexto {
+  const actividades = actividadesEnOrden(programa);
+  const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
+  return {
+    programa,
+    actividades,
+    cursoId: evaluacionDelPrograma?.cursoId ?? null,
+    evaluacionActividadId: evaluacionDelPrograma?.id ?? null,
+    requisitos: actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config) : [])),
+    reglas: new Map(
+      actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : [])).map((r) => [r.requisito, r] as const),
+    ),
+    formatoActividades: actividades.filter((a): a is Extract<Actividad, { tipo: 'formato' }> => a.tipo === 'formato'),
+    formatosRequeridos: actividades.flatMap((a) =>
+      a.tipo === 'formato' && a.formatoId ? [{ formatoId: a.formatoId, codigo: a.codigo ?? a.titulo }] : [],
+    ),
+  };
 }

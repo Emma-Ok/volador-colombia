@@ -80,8 +80,7 @@ export const loadEvaluacion = (request: Request, cursoId: string) =>
 
 export const loadProgramas = (request: Request) => load(API_ADMIN.programas, request, ProgramasContenidoSchema);
 
-export const loadPrograma = (request: Request, audiencia: string) =>
-  load(API_ADMIN.programa(audiencia), request, ProgramaContenidoSchema);
+export const loadPrograma = (request: Request, audiencia: string) => load(API_ADMIN.programa(audiencia), request, ProgramaContenidoSchema);
 
 export const loadVideos = (request: Request) => load(API_ADMIN.videos, request, VideosContenidoSchema);
 

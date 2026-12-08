@@ -32,7 +32,10 @@ export interface ProgramasRepository {
   /** Inscribe al trabajador en esa versión si no lo estaba (idempotente) y devuelve la que quedó. */
   inscribir(trabajadorId: string, audiencia: Audiencia, programaId: string): Promise<string>;
   /** Inscripciones de la empresa en esa audiencia (panel: cada quien con su versión). */
-  listInscripciones(empresaId: string, audiencia: Audiencia): Promise<readonly { readonly trabajadorId: string; readonly programaId: string }[]>;
+  listInscripciones(
+    empresaId: string,
+    audiencia: Audiencia,
+  ): Promise<readonly { readonly trabajadorId: string; readonly programaId: string }[]>;
   /** Registros de todos los trabajadores en las actividades con esas claves, en cualquier versión. */
   listProgresoDeClaves(claves: readonly string[]): Promise<readonly (RegistroActividad & { readonly clave: string })[]>;
   listProgreso(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;

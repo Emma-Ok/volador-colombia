@@ -1,10 +1,4 @@
-import {
-  EsquemaFormatoSchema,
-  MODALIDADES_VINCULACION,
-  ValorCampoSchema,
-  type DatosFormato,
-  type ValorCampo,
-} from '@volador/shared';
+import { EsquemaFormatoSchema, MODALIDADES_VINCULACION, ValorCampoSchema, type DatosFormato, type ValorCampo } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { Json } from './database.types.ts';
@@ -17,8 +11,7 @@ import { fallo, UNIQUE_VIOLATION, todasLasPaginas, statusDe } from './comun.ts';
 
 const BUCKET_FORMATOS = 'formatos';
 const FORMATO_COLUMNAS = 'id, empresa_id, codigo, titulo, proceso, version, fecha_version, esquema' as const;
-const RESPUESTA_FORMATO_COLUMNAS =
-  'id, trabajador_id, formato_id, datos, firma_path, pdf_path, enviado_at, hash_sha256' as const;
+const RESPUESTA_FORMATO_COLUMNAS = 'id, trabajador_id, formato_id, datos, firma_path, pdf_path, enviado_at, hash_sha256' as const;
 const DatosFormatoRowSchema = z.record(z.string(), ValorCampoSchema);
 
 function datosDeFila(origen: string, datos: Json): DatosFormato {
@@ -27,8 +20,7 @@ function datosDeFila(origen: string, datos: Json): DatosFormato {
   return r.success ? (r.data as DatosFormato) : {};
 }
 
-const PERFIL_COLUMNAS =
-  'modalidad_vinculacion, tipo_documento, area, sede, fecha_ingreso, relacion_laboral, forma_vinculacion' as const;
+const PERFIL_COLUMNAS = 'modalidad_vinculacion, tipo_documento, area, sede, fecha_ingreso, relacion_laboral, forma_vinculacion' as const;
 
 function toPerfilLaboral(row: {
   modalidad_vinculacion: string | null;
@@ -128,7 +120,12 @@ function datosJson(datos: DatosFormato): { [clave: string]: Json } {
 }
 
 /** FormatosRepository: findFormato, findFormatoPorCodigo, findRespuesta, listEnviados, crearRespuesta, findPerfilLaboral. */
-function formatosRepositoryGrupo1(db: Db): Pick<FormatosRepository, 'findFormato' | 'findFormatoPorCodigo' | 'findRespuesta' | 'listEnviados' | 'crearRespuesta' | 'findPerfilLaboral'> {
+function formatosRepositoryGrupo1(
+  db: Db,
+): Pick<
+  FormatosRepository,
+  'findFormato' | 'findFormatoPorCodigo' | 'findRespuesta' | 'listEnviados' | 'crearRespuesta' | 'findPerfilLaboral'
+> {
   return {
     async findFormato(id, empresaId) {
       const { data, error } = await db
@@ -163,10 +160,7 @@ function formatosRepositoryGrupo1(db: Db): Pick<FormatosRepository, 'findFormato
       return data ? toRespuestaFormato(data) : null;
     },
     async listEnviados(trabajadorId) {
-      const { data, error } = await db
-        .from('formatos_respuestas')
-        .select('formato_id, enviado_at')
-        .eq('trabajador_id', trabajadorId);
+      const { data, error } = await db.from('formatos_respuestas').select('formato_id, enviado_at').eq('trabajador_id', trabajadorId);
       if (error) fallo('formatos.listEnviados', error);
       return data.map((r) => ({ formatoId: r.formato_id, enviadoAt: r.enviado_at }));
     },
@@ -202,7 +196,17 @@ function formatosRepositoryGrupo1(db: Db): Pick<FormatosRepository, 'findFormato
 }
 
 /** FormatosRepository: completarPerfilLaboral, respuestasPorCodigo, listRespuestasDeFormato, listTrabajadoresConPerfil, subirArchivo, descargarArchivo. */
-function formatosRepositoryGrupo2(db: Db): Pick<FormatosRepository, 'completarPerfilLaboral' | 'respuestasPorCodigo' | 'listRespuestasDeFormato' | 'listTrabajadoresConPerfil' | 'subirArchivo' | 'descargarArchivo'> {
+function formatosRepositoryGrupo2(
+  db: Db,
+): Pick<
+  FormatosRepository,
+  | 'completarPerfilLaboral'
+  | 'respuestasPorCodigo'
+  | 'listRespuestasDeFormato'
+  | 'listTrabajadoresConPerfil'
+  | 'subirArchivo'
+  | 'descargarArchivo'
+> {
   return {
     async completarPerfilLaboral(trabajadorId, datos) {
       // Una actualización por dato, cada una solo si la columna sigue vacía (nunca sobrescribe el perfil).

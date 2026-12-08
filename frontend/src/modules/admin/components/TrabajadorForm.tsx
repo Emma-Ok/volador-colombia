@@ -27,10 +27,18 @@ type Campo = CampoTrabajador;
 export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref, onCancel, onSaved }: TrabajadorFormProps) {
   const id = useId();
   const form = useTrabajadorForm(inicial, texts, networkError, onSaved);
-  const { cedula, setCedula, nombre, setNombre, cargo, setCargo, tipo, setTipo, fecha, setFecha, fechaMensaje, invalidos, error, guardando } = form;
+  const { invalidos, error, guardando } = form;
 
   const field = (campo: Campo | 'cargo', label: string, control: ReactNode, hint?: string, mensaje?: string) => (
-    <CampoForm id={id} campo={campo} label={label} hint={hint} mensaje={mensaje} invalido={campo !== 'cargo' && invalidos.has(campo)} texts={texts}>
+    <CampoForm
+      id={id}
+      campo={campo}
+      label={label}
+      hint={hint}
+      mensaje={mensaje}
+      invalido={campo !== 'cargo' && invalidos.has(campo)}
+      texts={texts}
+    >
       {control}
     </CampoForm>
   );
@@ -46,8 +54,8 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
           inputMode="numeric"
           autoComplete="off"
           maxLength={20}
-          value={cedula}
-          onChange={(e) => setCedula(e.target.value)}
+          value={form.cedula}
+          onChange={(e) => form.setCedula(e.target.value)}
           className={cn(inputClass, 'font-mono tracking-wide')}
           {...aria('cedula', true)}
         />,
@@ -61,8 +69,8 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
           id={`${id}-nombre`}
           autoComplete="off"
           maxLength={160}
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
+          value={form.nombre}
+          onChange={(e) => form.setNombre(e.target.value)}
           className={inputClass}
           {...aria('nombre')}
         />,
@@ -70,28 +78,44 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
       {field(
         'cargo',
         texts.cargoLabel,
-        <input id={`${id}-cargo`} autoComplete="off" maxLength={120} value={cargo} onChange={(e) => setCargo(e.target.value)} className={inputClass} />,
+        <input
+          id={`${id}-cargo`}
+          autoComplete="off"
+          maxLength={120}
+          value={form.cargo}
+          onChange={(e) => form.setCargo(e.target.value)}
+          className={inputClass}
+        />,
       )}
-      <div className="flex flex-col gap-1.5">
-        <DateSelects
-          legend={texts.fechaLabel}
-          hint={texts.fechaHint}
-          value={fecha}
-          maxYear={new Date().getFullYear()}
-          onChange={(valor) => {
-            setFecha(valor);
-            form.quitarInvalido('fecha');
-          }}
-          invalid={invalidos.has('fecha')}
-          errorId={`${id}-fecha-error`}
-        />
-        {invalidos.has('fecha') && (
-          <p id={`${id}-fecha-error`} className="text-xs font-medium text-danger">
-            {fechaMensaje}
-          </p>
-        )}
-      </div>
-      <CampoTipo id={id} texts={texts} tipos={tipos} tipo={tipo} invalido={invalidos.has('tipo')} onTipo={setTipo} />
+      <CampoFecha
+        id={id}
+        texts={texts}
+        fecha={form.fecha}
+        mensaje={form.fechaMensaje}
+        invalido={invalidos.has('fecha')}
+        onFecha={(valor) => {
+          form.setFecha(valor);
+          form.quitarInvalido('fecha');
+        }}
+      />
+      <CampoTipo id={id} texts={texts} tipos={tipos} tipo={form.tipo} invalido={invalidos.has('tipo')} onTipo={form.setTipo} />
+      <PieFormulario texts={texts} error={error} guardando={guardando} cancelHref={cancelHref} onCancel={onCancel} />
+    </form>
+  );
+}
+
+interface PieFormularioProps {
+  readonly texts: TrabajadorFormProps['texts'];
+  readonly error: string | null;
+  readonly guardando: boolean;
+  readonly cancelHref: TrabajadorFormProps['cancelHref'];
+  readonly onCancel: TrabajadorFormProps['onCancel'];
+}
+
+/** Error del servidor (anunciado), Guardar y Cancelar. */
+function PieFormulario({ texts, error, guardando, cancelHref, onCancel }: PieFormularioProps) {
+  return (
+    <>
       <p role="alert" className={cn('text-sm text-danger', !error && 'sr-only')}>
         {error}
       </p>
@@ -101,7 +125,38 @@ export function TrabajadorForm({ inicial, texts, tipos, networkError, cancelHref
         </Button>
         <Cancelar texts={texts} cancelHref={cancelHref} onCancel={onCancel} guardando={guardando} />
       </div>
-    </form>
+    </>
+  );
+}
+
+interface CampoFechaProps {
+  readonly id: string;
+  readonly texts: TrabajadorFormProps['texts'];
+  readonly fecha: string;
+  readonly mensaje: string;
+  readonly invalido: boolean;
+  readonly onFecha: (valor: string) => void;
+}
+
+/** Fecha de expedición (día, mes y año) con su error. */
+function CampoFecha({ id, texts, fecha, mensaje, invalido, onFecha }: CampoFechaProps) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <DateSelects
+        legend={texts.fechaLabel}
+        hint={texts.fechaHint}
+        value={fecha}
+        maxYear={new Date().getFullYear()}
+        onChange={onFecha}
+        invalid={invalido}
+        errorId={`${id}-fecha-error`}
+      />
+      {invalido && (
+        <p id={`${id}-fecha-error`} className="text-xs font-medium text-danger">
+          {mensaje}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -134,7 +134,17 @@ export interface TaskActionsProps {
  * Acciones de la tarea: primaria (zinc-900) + confirmación outline; completada → badge success (la confirmación
  * queda en el servidor y no se deshace desde aquí).
  */
-export function TaskActions({ activity, labels, completed, busy, onConfirm, onOpenForm, layout, secondary, completedNote }: TaskActionsProps) {
+export function TaskActions({
+  activity,
+  labels,
+  completed,
+  busy,
+  onConfirm,
+  onOpenForm,
+  layout,
+  secondary,
+  completedNote,
+}: TaskActionsProps) {
   const stacked = layout === 'stacked';
   const fileMetaId = useId();
   const primary = (() => {
@@ -186,13 +196,7 @@ export function TaskActions({ activity, labels, completed, busy, onConfirm, onOp
       {primary}
       {secondary}
       {completed ? (
-        <div className={cn('flex flex-wrap items-center gap-2', stacked && 'justify-center')}>
-          <Badge variant="success" className="h-7 px-2.5 text-sm" data-completed-badge>
-            <Icon name="check" className="size-3.5" />
-            {labels.completedBadge}
-          </Badge>
-          {completedNote && <span className="text-xs text-ink-subtle">{completedNote}</span>}
-        </div>
+        <CompletedBadge label={labels.completedBadge} note={completedNote} centered={stacked} />
       ) : (
         <Button
           variant={primary === null ? 'primary' : 'outline'}
@@ -206,6 +210,19 @@ export function TaskActions({ activity, labels, completed, busy, onConfirm, onOp
           {labels.confirm[activity.kind]}
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Insignia "Completado" con la nota opcional (centrada en la disposición apilada). */
+function CompletedBadge({ label, note, centered }: { readonly label: string; readonly note: ReactNode; readonly centered: boolean }) {
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2', centered && 'justify-center')}>
+      <Badge variant="success" className="h-7 px-2.5 text-sm" data-completed-badge>
+        <Icon name="check" className="size-3.5" />
+        {label}
+      </Badge>
+      {note && <span className="text-xs text-ink-subtle">{note}</span>}
     </div>
   );
 }

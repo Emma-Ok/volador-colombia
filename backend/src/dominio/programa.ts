@@ -22,9 +22,7 @@ import type { Intento } from '../puertos/evaluacion.ts';
 
 /** Actividades en el orden del programa (sección y luego actividad). */
 export function actividadesEnOrden(programa: Programa): Actividad[] {
-  return [...programa.secciones]
-    .sort((a, b) => a.orden - b.orden)
-    .flatMap((s) => [...s.actividades].sort((a, b) => a.orden - b.orden));
+  return [...programa.secciones].sort((a, b) => a.orden - b.orden).flatMap((s) => [...s.actividades].sort((a, b) => a.orden - b.orden));
 }
 
 /** Evidencia de los logros que el trabajador no marca a mano (se lee de las tablas de cada servicio). */
@@ -129,9 +127,7 @@ function estadoDeModulo(pasos: readonly EstadoPaso[]): Estado {
 
 /** Curso de la evaluación del programa (la primera evaluación, suelta o dentro de un módulo): da el puntaje. */
 export function actividadDeEvaluacion(actividades: readonly Actividad[]): ConCurso | undefined {
-  return actividades.find(
-    (a): a is ConCurso => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config.evaluacion),
-  );
+  return actividades.find((a): a is ConCurso => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config.evaluacion));
 }
 
 /** ¿Algún paso del programa exige la identificación de peligros? (texto del certificado). */
@@ -192,8 +188,7 @@ export function calcularEstados(actividades: readonly Actividad[], fuentes: Fuen
   }
   return actividades.map((a) => {
     const propio = propios.get(a.id) ?? PENDIENTE;
-    const bloqueada =
-      propio.estado !== 'completada' && a.dependeDe !== null && propios.get(a.dependeDe)?.estado !== 'completada';
+    const bloqueada = propio.estado !== 'completada' && a.dependeDe !== null && propios.get(a.dependeDe)?.estado !== 'completada';
     const pasos = a.tipo === 'modulo' ? pasosModulo(a, fuentes) : null;
     return { actividadId: a.id, estado: propio.estado, completadaAt: propio.completadaAt, bloqueada, pasos };
   });

@@ -35,16 +35,8 @@ export type IdentificacionItemPayload = z.infer<typeof IdentificacionItemPayload
 
 export const IdentificacionPayloadSchema = z.object({
   cursoId: z.uuid(),
-  area: z
-    .string()
-    .trim()
-    .min(1, 'Escribe el área o frente de trabajo.')
-    .max(LIMITES_PELIGROS.area, 'El área es muy larga.'),
-  actividad: z
-    .string()
-    .trim()
-    .min(1, 'Escribe la actividad que realizas.')
-    .max(LIMITES_PELIGROS.actividad, 'La actividad es muy larga.'),
+  area: z.string().trim().min(1, 'Escribe el área o frente de trabajo.').max(LIMITES_PELIGROS.area, 'El área es muy larga.'),
+  actividad: z.string().trim().min(1, 'Escribe la actividad que realizas.').max(LIMITES_PELIGROS.actividad, 'La actividad es muy larga.'),
   observaciones: textoOpcional(LIMITES_PELIGROS.observaciones, 'Las observaciones son muy largas.'),
   items: z
     .array(IdentificacionItemPayloadSchema)

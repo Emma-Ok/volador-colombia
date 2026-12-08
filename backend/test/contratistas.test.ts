@@ -92,7 +92,12 @@ describe('evaluación con puntaje por pregunta', () => {
 
   it('sin puntos configurados cuenta respuestas correctas (como antes de 0013)', () => {
     const simples = preguntas.map(({ puntos: _p, ...p }) => p);
-    expect(puntuar(simples, simples.map((p, i) => ({ preguntaId: p.id, correcta: i < 5 })))).toEqual({ puntaje: 5, total: 7 });
+    expect(
+      puntuar(
+        simples,
+        simples.map((p, i) => ({ preguntaId: p.id, correcta: i < 5 })),
+      ),
+    ).toEqual({ puntaje: 5, total: 7 });
   });
 });
 
@@ -227,7 +232,11 @@ describe('API /api/contratistas/documentos', () => {
     });
     expect(noPosee.status).toBe(200);
     docs = (await noPosee.json()) as DocumentosContratista;
-    expect(requisito(docs, 'vacuna_hepatitis_b')).toMatchObject({ estado: 'no_posee', noPoseeMotivo: 'Perdí el carné', novedadAceptada: false });
+    expect(requisito(docs, 'vacuna_hepatitis_b')).toMatchObject({
+      estado: 'no_posee',
+      noPoseeMotivo: 'Perdí el carné',
+      novedadAceptada: false,
+    });
     expect(m.memoria.requisitos.find((r) => r.requisito === 'vacuna_hepatitis_b')?.novedadAt).not.toBeNull();
     // Todas las vacunas con soporte o novedad: la actividad queda completa.
     expect(await estadoActividad(m, cookie, CTR.vacunas)).toBe('completada');
@@ -294,7 +303,10 @@ describe('API /api/contratistas/documentos', () => {
     const login = await m.login(CEDULA_CONTRATISTA);
     const res = await subir(m, login, 'seguridad_social', PDF, 'application/pdf', '?vigencia=2027-06-30');
     expect(res.status).toBe(200);
-    expect(requisito((await res.json()) as DocumentosContratista, 'seguridad_social')).toMatchObject({ estado: 'enviado', fechaVigencia: '2027-06-30' });
+    expect(requisito((await res.json()) as DocumentosContratista, 'seguridad_social')).toMatchObject({
+      estado: 'enviado',
+      fechaVigencia: '2027-06-30',
+    });
   });
 
   it('Idempotency-Key: el reintento de una subida ya guardada no duplica el archivo (0022)', async () => {
@@ -340,7 +352,8 @@ describe('API /api/contratistas/documentos', () => {
     expect(requisitoEditable('aprobado', null, hoy)).toBe(false);
     expect(requisitoEditable('aprobado', '2027-01-05', hoy)).toBe(false); // vence hoy: aún vigente
     expect(requisitoEditable('aprobado', '2027-01-04', hoy)).toBe(true);
-    for (const estado of ['pendiente', 'enviado', 'no_posee', 'rechazado'] as const) expect(requisitoEditable(estado, null, hoy)).toBe(true);
+    for (const estado of ['pendiente', 'enviado', 'no_posee', 'rechazado'] as const)
+      expect(requisitoEditable(estado, null, hoy)).toBe(true);
   });
 
   it('IDOR: un trabajador no llama la API de documentos (403); sin sesión, 401', async () => {
@@ -366,10 +379,20 @@ describe('formatos: prellenado de la empresa contratista', () => {
       },
     ],
   };
-  const perfil = { ...PERFIL_LABORAL_VACIO, nombre: 'Julián Ríos Mena', cedula: CEDULA_CONTRATISTA, empresa: EMPRESA.nombre, cargo: null, hoy: '2026-12-06' };
+  const perfil = {
+    ...PERFIL_LABORAL_VACIO,
+    nombre: 'Julián Ríos Mena',
+    cedula: CEDULA_CONTRATISTA,
+    empresa: EMPRESA.nombre,
+    cargo: null,
+    hoy: '2026-12-06',
+  };
 
   it('con empresa contratista: la prellena y la bloquea', () => {
-    const p = calcularPrellenado(esquema, { ...perfil, empresaContratista: { nombre: 'Perforaciones del Pacífico SAS', nit: '901.555.222-3' } });
+    const p = calcularPrellenado(esquema, {
+      ...perfil,
+      empresaContratista: { nombre: 'Perforaciones del Pacífico SAS', nit: '901.555.222-3' },
+    });
     expect(p.valores).toMatchObject({ empresa: 'Perforaciones del Pacífico SAS', nit: '901.555.222-3' });
     expect(p.bloqueados).toEqual(expect.arrayContaining(['empresa', 'nit']));
   });

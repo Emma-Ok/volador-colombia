@@ -181,7 +181,15 @@ function hintDe(programa: ProgramaTrabajador, actividad: Actividad, texts: Progr
   return actividad.obligatoria ? undefined : texts.optional;
 }
 
-function FilaActividad({ actividad, programa, content, abierta, tooltips, indicatorLayoutId, domIds }: Omit<SeccionGrupoProps, 'seccion'> & { readonly actividad: Actividad }) {
+function FilaActividad({
+  actividad,
+  programa,
+  content,
+  abierta,
+  tooltips,
+  indicatorLayoutId,
+  domIds,
+}: Omit<SeccionGrupoProps, 'seccion'> & { readonly actividad: Actividad }) {
   const { rutas } = useRecorrido();
   const texts = content.programa;
   const e = estadoDe(programa, actividad.id);

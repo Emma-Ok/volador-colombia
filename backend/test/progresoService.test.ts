@@ -3,23 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import { calcularHeartbeat, porcentajeDe } from '../src/dominio/progreso.ts';
-import {
-  ACT,
-  CONFIG_PRUEBAS,
-  CURSO,
-  OTRA_EMPRESA_ID,
-  PROGRAMA,
-  TRABAJADOR,
-  crearRepositoriosEnMemoria,
-  relojEn,
-} from './fakes.ts';
+import { ACT, CONFIG_PRUEBAS, CURSO, OTRA_EMPRESA_ID, PROGRAMA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
 
 const T0 = '2026-12-05T10:00:00.000Z';
 const CURSO_REGLAS = { duracionSeg: 100, porcentajeMinimo: 95 };
 const ESTADO_INICIAL = { segundosVistos: 0, maxPosicion: 0, completadoAt: null, updatedAt: T0 };
 const segDespues = (s: number) => new Date(Date.parse(T0) + s * 1000);
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 
 describe('calcularHeartbeat — casos válidos', () => {
   it('suma el delta y calcula el porcentaje', () => {
@@ -180,7 +176,9 @@ describe('ProgresoService.registrarHeartbeat', () => {
     await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 10, delta: 10 });
     for (let i = 0; i < 5; i++) {
       reloj.avanzar(1);
-      const error = await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 20 + i * 10, delta: 10 }).catch((e: unknown) => e);
+      const error = await servicio
+        .registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 20 + i * 10, delta: 10 })
+        .catch((e: unknown) => e);
       expect(error).toMatchObject({ status: 400, code: 'delta_excede_tiempo_transcurrido' });
     }
     expect([...progresos.values()][0]).toMatchObject({ segundosVistos: 10, maxPosicion: 10 });
@@ -230,8 +228,9 @@ describe('ProgresoService.registrarHeartbeat', () => {
     const { reloj, servicio } = await montar();
     reloj.avanzar(10);
     const otraSesion = { ...SESION, empresaId: OTRA_EMPRESA_ID };
-    await expect(
-      servicio.registrarHeartbeat(otraSesion, { cursoId: CURSO.id, posicion: 10, delta: 10 }),
-    ).rejects.toMatchObject({ status: 404, code: 'curso_no_encontrado' });
+    await expect(servicio.registrarHeartbeat(otraSesion, { cursoId: CURSO.id, posicion: 10, delta: 10 })).rejects.toMatchObject({
+      status: 404,
+      code: 'curso_no_encontrado',
+    });
   });
 });

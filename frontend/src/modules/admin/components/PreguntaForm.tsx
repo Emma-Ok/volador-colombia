@@ -303,9 +303,20 @@ function OpcionFila({ id, i, o, e, texts, acciones }: PiezaProps & { readonly i:
   );
 }
 
-function ErroresPregunta({ errores, vacias, texts }: { readonly errores: readonly string[]; readonly vacias: boolean; readonly texts: Texts }) {
+function ErroresPregunta({
+  errores,
+  vacias,
+  texts,
+}: {
+  readonly errores: readonly string[];
+  readonly vacias: boolean;
+  readonly texts: Texts;
+}) {
   return (
-    <ul role="alert" className="flex list-disc flex-col gap-1 rounded-lg border border-danger-line bg-danger-soft py-2 pr-3 pl-7 text-sm text-danger">
+    <ul
+      role="alert"
+      className="flex list-disc flex-col gap-1 rounded-lg border border-danger-line bg-danger-soft py-2 pr-3 pl-7 text-sm text-danger"
+    >
       {vacias && <li>{formatTemplate(texts.form.opcionTexto, { n: '' }).trim()}</li>}
       {errores.map((m) => (
         <li key={m}>{m}</li>

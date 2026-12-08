@@ -126,7 +126,12 @@ function DialogoQuitar({ editor, t }: DialogoProps) {
           <Button variant="outline" onClick={acciones.cerrar} disabled={ocupado}>
             {t.quitarDialog.cancelar}
           </Button>
-          <Button variant="danger" icon="x" disabled={ocupado} onClick={() => modal?.tipo === 'quitar' && acciones.quitar(modal.actividad.id)}>
+          <Button
+            variant="danger"
+            icon="x"
+            disabled={ocupado}
+            onClick={() => modal?.tipo === 'quitar' && acciones.quitar(modal.actividad.id)}
+          >
             {t.quitarDialog.confirmar}
           </Button>
         </DialogFooter>

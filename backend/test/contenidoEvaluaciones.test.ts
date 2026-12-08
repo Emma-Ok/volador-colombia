@@ -30,7 +30,12 @@ const adminDe = (rol: 'sst' | 'consulta', cuenta = ADMIN): AdminSesionActiva => 
 const SST = adminDe('sst');
 const CONSULTA = adminDe('consulta');
 
-const sesionDe = (t: typeof TRABAJADOR): SesionTrabajador => ({ trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre, audiencia: 'trabajador' });
+const sesionDe = (t: typeof TRABAJADOR): SesionTrabajador => ({
+  trabajadorId: t.id,
+  empresaId: t.empresaId,
+  nombre: t.nombre,
+  audiencia: 'trabajador',
+});
 
 function montar() {
   const reloj = relojEn('2026-12-05T15:00:00.000Z');
@@ -69,17 +74,37 @@ describe('validaciones de preguntas (shared)', () => {
   const base = { tipo: 'unica', enunciado: 'Pregunta', califica: true, puntos: 1 };
 
   it('una pregunta calificable exige al menos una clave', () => {
-    expect(errores({ ...base, opciones: [{ texto: 'a', esCorrecta: false }, { texto: 'b', esCorrecta: false }] })).toContain(
-      'Marca al menos una opción correcta (la clave).',
-    );
+    expect(
+      errores({
+        ...base,
+        opciones: [
+          { texto: 'a', esCorrecta: false },
+          { texto: 'b', esCorrecta: false },
+        ],
+      }),
+    ).toContain('Marca al menos una opción correcta (la clave).');
   });
 
   it('única con dos correctas, múltiple N sin suficientes y grupos sin grupo', () => {
-    expect(errores({ ...base, opciones: [{ texto: 'a', esCorrecta: true }, { texto: 'b', esCorrecta: true }] })).toContain(
-      'Selección única: marca solo una correcta.',
-    );
     expect(
-      errores({ ...base, tipo: 'multiple_n', seleccionar: 2, opciones: [{ texto: 'a', esCorrecta: true }, { texto: 'b', esCorrecta: false }] }),
+      errores({
+        ...base,
+        opciones: [
+          { texto: 'a', esCorrecta: true },
+          { texto: 'b', esCorrecta: true },
+        ],
+      }),
+    ).toContain('Selección única: marca solo una correcta.');
+    expect(
+      errores({
+        ...base,
+        tipo: 'multiple_n',
+        seleccionar: 2,
+        opciones: [
+          { texto: 'a', esCorrecta: true },
+          { texto: 'b', esCorrecta: false },
+        ],
+      }),
     ).toContain('Marca al menos 2 opciones correctas.');
     expect(
       errores({
@@ -89,7 +114,10 @@ describe('validaciones de preguntas (shared)', () => {
           { id: 'a', titulo: 'A', seleccionar: 1 },
           { id: 'b', titulo: 'B', seleccionar: 1 },
         ],
-        opciones: [{ texto: 'x', esCorrecta: true, grupo: 'a' }, { texto: 'y', esCorrecta: true }],
+        opciones: [
+          { texto: 'x', esCorrecta: true, grupo: 'a' },
+          { texto: 'y', esCorrecta: true },
+        ],
       }),
     ).toContain('Cada opción debe pertenecer a un grupo.');
   });
@@ -99,7 +127,16 @@ describe('validaciones de preguntas (shared)', () => {
     expect(errores({ ...base, tipo: 'abierta', califica: true, opciones: [] })).toContain(
       'Una pregunta abierta no se califica: la revisa el responsable SST.',
     );
-    expect(errores({ ...base, califica: false, opciones: [{ texto: 'a', esCorrecta: false }, { texto: 'b', esCorrecta: false }] })).toEqual([]);
+    expect(
+      errores({
+        ...base,
+        califica: false,
+        opciones: [
+          { texto: 'a', esCorrecta: false },
+          { texto: 'b', esCorrecta: false },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it('la versión exige puntaje total > 0, preguntas suficientes y nota mínima alcanzable', () => {
@@ -144,7 +181,10 @@ describe('gestor de evaluaciones', () => {
     const { borrador } = await contenido.crearBorrador(SST, CURSO.id);
     const primera = memoria.preguntasDe.get(borrador?.id ?? '')?.[0];
     if (!borrador || !primera) throw new Error('sin borrador');
-    memoria.preguntasDe.set(borrador.id, Array.from({ length: REGLAS_CONTENIDO.maxPreguntas }, (_, i) => ({ ...primera, id: crypto.randomUUID(), orden: i + 1 })));
+    memoria.preguntasDe.set(
+      borrador.id,
+      Array.from({ length: REGLAS_CONTENIDO.maxPreguntas }, (_, i) => ({ ...primera, id: crypto.randomUUID(), orden: i + 1 })),
+    );
     expect(await codigoDeError(contenido.agregarPregunta(SST, CURSO.id, pregunta()))).toBe('409 demasiadas_preguntas');
 
     const grupos = (titulo: string, seleccionar: number) =>
@@ -248,13 +288,25 @@ describe('gestor de evaluaciones', () => {
     const primera = borrador.borrador?.preguntas[0];
     if (!primera) throw new Error('sin preguntas');
     await contenido.editarPregunta(SST, CURSO.id, primera.id, { ...pregunta(), enunciado: 'Pregunta 1 corregida' });
-    await contenido.configurar(SST, CURSO.id, { preguntasPorIntento: 12, notaMinima: 20, modoNota: 'puntaje', maxIntentos: 2, ordenFijo: true });
+    await contenido.configurar(SST, CURSO.id, {
+      preguntasPorIntento: 12,
+      notaMinima: 20,
+      modoNota: 'puntaje',
+      maxIntentos: 2,
+      ordenFijo: true,
+    });
 
     const conError = await contenido.resumen(SST, CURSO.id);
     expect(conError.errores).toEqual(['La nota mínima (20) no se alcanza: un intento puede sumar solo 12 puntos.']);
     expect(await codigoDeError(contenido.publicar(SST, CURSO.id))).toBe('409 borrador_invalido');
 
-    await contenido.configurar(SST, CURSO.id, { preguntasPorIntento: 12, notaMinima: 10, modoNota: 'puntaje', maxIntentos: 2, ordenFijo: true });
+    await contenido.configurar(SST, CURSO.id, {
+      preguntasPorIntento: 12,
+      notaMinima: 10,
+      modoNota: 'puntaje',
+      maxIntentos: 2,
+      ordenFijo: true,
+    });
     const resumen = await contenido.resumen(SST, CURSO.id);
     expect(resumen).toMatchObject({
       version: 2,
@@ -263,7 +315,12 @@ describe('gestor de evaluaciones', () => {
       quitadas: ['Pregunta 1'],
       errores: [],
     });
-    expect(resumen.configuracion).toEqual(['Preguntas por intento: 10 → 12', 'Nota mínima: 8 → 10', 'Intentos: 3 → 2', 'Orden: aleatorio → fijo']);
+    expect(resumen.configuracion).toEqual([
+      'Preguntas por intento: 10 → 12',
+      'Nota mínima: 8 → 10',
+      'Intentos: 3 → 2',
+      'Orden: aleatorio → fijo',
+    ]);
 
     const publicado = await contenido.publicar(SST, CURSO.id);
     expect(publicado.publicada?.version).toBe(2);

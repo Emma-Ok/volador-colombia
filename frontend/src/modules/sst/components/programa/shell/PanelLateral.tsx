@@ -23,7 +23,14 @@ export interface PanelLateralProps {
 }
 
 /** Proyecto, progreso N/total y %, accesos rápidos. */
-export function CabeceraPrograma({ programa, content, titulo, summary, quickLinks, enDrawer }: PanelLateralProps & { readonly enDrawer: boolean }) {
+export function CabeceraPrograma({
+  programa,
+  content,
+  titulo,
+  summary,
+  quickLinks,
+  enDrawer,
+}: PanelLateralProps & { readonly enDrawer: boolean }) {
   return (
     <WizardHeader
       title={titulo}
@@ -68,7 +75,14 @@ export function PanelEscritorio({ continuar, ...props }: PanelLateralProps & { r
       </div>
       {continuar && (
         <ActionDock className="desk:border-t desk:border-line desk:py-4 desk:pr-4">
-          <Button href={continuar.href} size="md" icon={continuar.icon} iconPosition="end" className="max-w-full min-w-0 justify-start" data-dock-desktop>
+          <Button
+            href={continuar.href}
+            size="md"
+            icon={continuar.icon}
+            iconPosition="end"
+            className="max-w-full min-w-0 justify-start"
+            data-dock-desktop
+          >
             <span className="truncate">{continuar.label}</span>
           </Button>
         </ActionDock>

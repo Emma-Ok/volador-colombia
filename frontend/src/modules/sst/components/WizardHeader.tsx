@@ -54,16 +54,16 @@ export function WizardHeader({
       <ProgresoPrograma labels={labels} summary={summary} ready={ready} />
 
       {showLinks && (
-      <nav aria-label={labels.headerLinksLabel} className="mt-4">
-        {/* Dos columnas desde 380px; en celulares de 360px se apilan para no recortar el llamado a la acción. */}
-        <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
-          {links.map((link) => (
-            <li key={link.id} className="min-w-0">
-              <ActionCard href={link.href} title={link.title} description={link.description} icon={link.icon} tone={link.tone} />
-            </li>
-          ))}
-        </ul>
-      </nav>
+        <nav aria-label={labels.headerLinksLabel} className="mt-4">
+          {/* Dos columnas desde 380px; en celulares de 360px se apilan para no recortar el llamado a la acción. */}
+          <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+            {links.map((link) => (
+              <li key={link.id} className="min-w-0">
+                <ActionCard href={link.href} title={link.title} description={link.description} icon={link.icon} tone={link.tone} />
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </header>
   );

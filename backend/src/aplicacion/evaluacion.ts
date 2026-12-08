@@ -98,12 +98,29 @@ function contextoEvaluacion(deps: EvaluacionServiceDeps) {
     return final === publicada.id ? publicada : versionPorId(final);
   }
 
-  return { deps, cursos, progreso, evaluacion, programa, ahora, aleatorio, cursoDe, videoCompletado, preguntasDelIntento, aIntentoActivo, versionPorId, versionDelTrabajador };
+  return {
+    deps,
+    cursos,
+    progreso,
+    evaluacion,
+    programa,
+    ahora,
+    aleatorio,
+    cursoDe,
+    videoCompletado,
+    preguntasDelIntento,
+    aIntentoActivo,
+    versionPorId,
+    versionDelTrabajador,
+  };
 }
 
 type ContextoEvaluacion = ReturnType<typeof contextoEvaluacion>;
 
-async function iniciarIntento(ctx: ContextoEvaluacion, ...[sesion, cursoId]: Parameters<EvaluacionService['iniciarIntento']>): ReturnType<EvaluacionService['iniciarIntento']> {
+async function iniciarIntento(
+  ctx: ContextoEvaluacion,
+  ...[sesion, cursoId]: Parameters<EvaluacionService['iniciarIntento']>
+): ReturnType<EvaluacionService['iniciarIntento']> {
   const { evaluacion, programa, aleatorio, cursoDe, videoCompletado, aIntentoActivo, versionPorId, versionDelTrabajador } = ctx;
   const curso = await cursoDe(sesion, cursoId);
   if (!(await videoCompletado(sesion.trabajadorId, curso.id))) throw errores.videoPendiente();
@@ -144,7 +161,10 @@ async function iniciarIntento(ctx: ContextoEvaluacion, ...[sesion, cursoId]: Par
   return aIntentoActivo(abierto, resumen.finalizados + 1, await versionPorId(abierto.versionId));
 }
 
-async function enviarRespuestas(ctx: ContextoEvaluacion, ...[sesion, intentoId, payload]: Parameters<EvaluacionService['enviarRespuestas']>): ReturnType<EvaluacionService['enviarRespuestas']> {
+async function enviarRespuestas(
+  ctx: ContextoEvaluacion,
+  ...[sesion, intentoId, payload]: Parameters<EvaluacionService['enviarRespuestas']>
+): ReturnType<EvaluacionService['enviarRespuestas']> {
   const { progreso, evaluacion, programa, ahora, cursoDe, preguntasDelIntento, versionPorId } = ctx;
   if (payload.intentoId !== intentoId) throw errores.respuestasInvalidas();
   const intento = await evaluacion.findIntento(intentoId);

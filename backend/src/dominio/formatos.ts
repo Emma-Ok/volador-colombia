@@ -64,7 +64,11 @@ export function dividirNombre(nombre: string): { readonly nombres: string; reado
  * Convierte un valor (del perfil o de otro formato) al tipo del campo destino. `null` si no cabe: una opción que no
  * existe, un "Prefiero no responder" en un campo que no lo admite, una fecha inválida…
  */
-export function convertirValor(origen: ValorCampo | null | undefined, destino: CampoFormato, mapa?: Readonly<Record<string, string>>): ValorCampo | null {
+export function convertirValor(
+  origen: ValorCampo | null | undefined,
+  destino: CampoFormato,
+  mapa?: Readonly<Record<string, string>>,
+): ValorCampo | null {
   if (origen === null || origen === undefined) return null;
   if (origen === NO_RESPONDE) return destino.sensible ? NO_RESPONDE : null;
   const texto = textoDeOrigen(origen, mapa);
@@ -103,7 +107,8 @@ function textoLegible(texto: string, siNo: 'si' | 'no' | null): string {
 /** Opción del campo por valor exacto o, si no, por valor o etiqueta normalizados (nunca una que pide "¿cuál?"). */
 function opcionPara(destino: CampoFormato, texto: string, clave: string): ValorConCual | null {
   const opciones = destino.opciones ?? [];
-  const opcion = opciones.find((o) => o.valor === texto) ?? opciones.find((o) => normalizar(o.valor) === clave || normalizar(o.etiqueta) === clave);
+  const opcion =
+    opciones.find((o) => o.valor === texto) ?? opciones.find((o) => normalizar(o.valor) === clave || normalizar(o.etiqueta) === clave);
   return opcion && !opcion.pideCual ? { valor: opcion.valor } : null;
 }
 
@@ -129,7 +134,9 @@ function candidatoPara(destino: CampoFormato, texto: string): unknown {
 type FuenteDirecta = Exclude<PrellenarDesde, 'nombres' | 'apellidos' | 'modalidad_vinculacion'>;
 
 /** Dato del perfil para cada fuente (bloqueado); `convertir` = se ajusta al tipo del campo (opciones, fechas…). */
-const DESDE_PERFIL: Readonly<Record<FuenteDirecta, { readonly leer: (p: PerfilFormato) => ValorCampo | null; readonly convertir: boolean }>> = {
+const DESDE_PERFIL: Readonly<
+  Record<FuenteDirecta, { readonly leer: (p: PerfilFormato) => ValorCampo | null; readonly convertir: boolean }>
+> = {
   nombre: { leer: (p) => p.nombre, convertir: false },
   cedula: { leer: (p) => p.cedula, convertir: false },
   empresa: { leer: (p) => p.empresa, convertir: false },
@@ -194,7 +201,12 @@ export function calcularPrellenado(
  * Respuestas del trabajador con los campos bloqueados reescritos desde el perfil, validadas contra el esquema y con
  * los campos calculados (edad, IMC, antigüedad…) a la fecha `hoy`.
  */
-export function prepararDatos(esquema: EsquemaFormato, datos: Readonly<Record<string, unknown>>, prellenado: Prellenado, hoy: string): DatosFormato {
+export function prepararDatos(
+  esquema: EsquemaFormato,
+  datos: Readonly<Record<string, unknown>>,
+  prellenado: Prellenado,
+  hoy: string,
+): DatosFormato {
   const combinados: Record<string, unknown> = { ...datos };
   for (const id of prellenado.bloqueados) combinados[id] = prellenado.valores[id];
   const resultado = validarDatosFormato(esquema, combinados);

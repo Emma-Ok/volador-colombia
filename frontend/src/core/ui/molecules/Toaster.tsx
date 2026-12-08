@@ -26,8 +26,7 @@ export function Toaster({ mobileBottomOffset = 16 }: ToasterProps) {
       toastOptions={{
         classNames: {
           // Superficie blanca, borde `line`, sombra `raised` (flota sobre el contenido) y texto 14px en `ink`.
-          toast:
-            '!min-h-11 !rounded-lg !border !border-line !bg-surface !font-sans !text-label !text-ink !shadow-raised',
+          toast: '!min-h-11 !rounded-lg !border !border-line !bg-surface !font-sans !text-label !text-ink !shadow-raised',
           title: '!font-medium',
           description: '!text-ink-secondary',
           error: '!border-danger-line',

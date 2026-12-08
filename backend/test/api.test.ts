@@ -155,7 +155,10 @@ describe('API /api/sst', () => {
     const aprobado = await m.request(`/api/sst/intentos/${intento.intentoId}/respuestas`, json(respuestasPara(intento, 9), cookie));
     const peligros = await m.request(
       `/api/sst/cursos/${CURSO.id}/peligros`,
-      json({ cursoId: CURSO.id, area: 'Frente 1', actividad: 'Excavación', items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }] }, cookie),
+      json(
+        { cursoId: CURSO.id, area: 'Frente 1', actividad: 'Excavación', items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }] },
+        cookie,
+      ),
     );
     return { intento, aprobado, peligros };
   }
@@ -180,7 +183,14 @@ describe('API /api/sst', () => {
     const resultado = await aprobado.json();
     expect(JSON.stringify(resultado)).not.toMatch(/correcta/i);
     // Al aprobar faltaba la identificación de peligros: aún sin certificado.
-    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10, notaMinima: 8, debeReverVideo: false, certificadoCodigo: null });
+    expect(resultado).toMatchObject({
+      aprobado: true,
+      puntaje: 9,
+      total: 10,
+      notaMinima: 8,
+      debeReverVideo: false,
+      certificadoCodigo: null,
+    });
     expect(peligros.status).toBe(201);
     const codigo = ((await peligros.json()) as { certificadoCodigo: string }).certificadoCodigo;
     expect(codigo).toMatch(/^VC-2026-[A-HJ-NP-Z2-9]{8}$/);
@@ -245,7 +255,9 @@ describe('API /api/sst', () => {
     let ultimo: unknown;
     for (let i = 0; i < 3; i++) {
       const propio = (await (await request(urlIntentos, json({}, otra.cookie))).json()) as IntentoActivo;
-      ultimo = await (await request(`/api/sst/intentos/${propio.intentoId}/respuestas`, json(respuestasPara(propio, 2), otra.cookie))).json();
+      ultimo = await (
+        await request(`/api/sst/intentos/${propio.intentoId}/respuestas`, json(respuestasPara(propio, 2), otra.cookie))
+      ).json();
     }
     expect(ultimo).toMatchObject({ aprobado: false, intentosRestantes: 0, debeReverVideo: true });
     expect(progresos.get(`${OTRO_TRABAJADOR.id}:${CURSO.id}`)).toMatchObject({ porcentaje: 0, completadoAt: null });

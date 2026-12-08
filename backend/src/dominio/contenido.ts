@@ -32,7 +32,13 @@ export function aEditable(p: PreguntaConOpciones, i: number): PreguntaEditable {
     grupos: p.grupos ? p.grupos.map((g) => ({ ...g })) : null,
     califica: tipo === 'abierta' ? false : (p.califica ?? true),
     puntos: p.puntos ?? 1,
-    opciones: p.opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.esCorrecta, grupo: o.grupo ?? null, fija: o.fija ?? false })),
+    opciones: p.opciones.map((o) => ({
+      id: o.id,
+      texto: o.texto,
+      esCorrecta: o.esCorrecta,
+      grupo: o.grupo ?? null,
+      fija: o.fija ?? false,
+    })),
   };
 }
 

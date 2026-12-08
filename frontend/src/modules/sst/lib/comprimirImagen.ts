@@ -25,7 +25,9 @@ export function nombreJpeg(nombre: string): string {
   return `${base || 'foto'}.jpg`;
 }
 
-async function decodificar(archivo: File): Promise<{ readonly fuente: CanvasImageSource; readonly ancho: number; readonly alto: number; readonly cerrar: () => void } | null> {
+async function decodificar(
+  archivo: File,
+): Promise<{ readonly fuente: CanvasImageSource; readonly ancho: number; readonly alto: number; readonly cerrar: () => void } | null> {
   if (typeof createImageBitmap === 'function') {
     try {
       // `from-image`: respeta la orientación EXIF (fotos tomadas en vertical).

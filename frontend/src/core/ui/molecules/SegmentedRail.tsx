@@ -27,7 +27,10 @@ export interface SegmentedRailProps {
  */
 export function SegmentedRail({ items, activeId, onSelect, ariaLabel, orderLabel, className }: SegmentedRailProps) {
   return (
-    <nav aria-label={ariaLabel} className={cn('sticky top-0 z-20 -mx-5 bg-zinc-50/95 px-5 py-2 backdrop-blur md:-mx-8 md:px-8 desk:hidden', className)}>
+    <nav
+      aria-label={ariaLabel}
+      className={cn('sticky top-0 z-20 -mx-5 bg-zinc-50/95 px-5 py-2 backdrop-blur md:-mx-8 md:px-8 desk:hidden', className)}
+    >
       <ol className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-line bg-surface-muted p-1">
         {items.map((item) => {
           const active = item.id === activeId;

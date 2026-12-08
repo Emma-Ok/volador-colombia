@@ -32,7 +32,9 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
   const id = useId();
   const { canvasRef, firmado, perdida, onPointerDown, onPointerMove, terminar, borrar } = useTrazoFirma(disabled, onChange);
 
-  useImperativeHandle(ref, () => ({ png: () => (firmado && canvasRef.current ? canvasRef.current.toDataURL('image/png') : null) }), [firmado]);
+  useImperativeHandle(ref, () => ({ png: () => (firmado && canvasRef.current ? canvasRef.current.toDataURL('image/png') : null) }), [
+    firmado,
+  ]);
 
   return (
     <div className="flex flex-col gap-2">

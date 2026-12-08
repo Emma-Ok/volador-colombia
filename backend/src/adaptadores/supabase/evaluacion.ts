@@ -138,7 +138,12 @@ export function toVersionEvaluacion(raw: unknown): EvaluacionVersion {
 }
 
 /** EvaluacionRepository: findVersion, findVersionPublicada, findAsignacion, asignar, listPreguntasActivas, findPreguntas, listIntentos. */
-function evaluacionRepositoryGrupo1(db: Db): Pick<EvaluacionRepository, 'findVersion' | 'findVersionPublicada' | 'findAsignacion' | 'asignar' | 'listPreguntasActivas' | 'findPreguntas' | 'listIntentos'> {
+function evaluacionRepositoryGrupo1(
+  db: Db,
+): Pick<
+  EvaluacionRepository,
+  'findVersion' | 'findVersionPublicada' | 'findAsignacion' | 'asignar' | 'listPreguntasActivas' | 'findPreguntas' | 'listIntentos'
+> {
   return {
     async findVersion(versionId) {
       const { data, error } = await db.from('evaluacion_versiones').select(VERSION_EVALUACION_COLUMNAS).eq('id', versionId).maybeSingle();
@@ -167,12 +172,13 @@ function evaluacionRepositoryGrupo1(db: Db): Pick<EvaluacionRepository, 'findVer
     },
     async asignar(trabajadorId, cursoId, versionId) {
       // Idempotente: si otra petición la asignó a la vez, gana la primera (y se devuelve esa).
-      const { error } = await db
-        .from('evaluacion_asignaciones')
-        .upsert({ trabajador_id: trabajadorId, curso_id: cursoId, version_id: versionId }, {
+      const { error } = await db.from('evaluacion_asignaciones').upsert(
+        { trabajador_id: trabajadorId, curso_id: cursoId, version_id: versionId },
+        {
           onConflict: 'trabajador_id,curso_id',
           ignoreDuplicates: true,
-        });
+        },
+      );
       if (error) fallo('evaluacion.asignar', error);
       const asignada = await this.findAsignacion(trabajadorId, cursoId);
       if (!asignada) {
@@ -193,7 +199,10 @@ function evaluacionRepositoryGrupo1(db: Db): Pick<EvaluacionRepository, 'findVer
     },
     async findPreguntas(ids) {
       if (ids.length === 0) return [];
-      const { data, error } = await db.from('preguntas').select(PREGUNTA_COLUMNAS).in('id', [...ids]);
+      const { data, error } = await db
+        .from('preguntas')
+        .select(PREGUNTA_COLUMNAS)
+        .in('id', [...ids]);
       if (error) fallo('evaluacion.findPreguntas', error);
       return data.map(toPregunta);
     },
@@ -211,7 +220,9 @@ function evaluacionRepositoryGrupo1(db: Db): Pick<EvaluacionRepository, 'findVer
 }
 
 /** EvaluacionRepository: listIntentosVigentes, findIntento, crearIntento, cerrarIntento, archivarIntentos. */
-function evaluacionRepositoryGrupo2(db: Db): Pick<EvaluacionRepository, 'listIntentosVigentes' | 'findIntento' | 'crearIntento' | 'cerrarIntento' | 'archivarIntentos'> {
+function evaluacionRepositoryGrupo2(
+  db: Db,
+): Pick<EvaluacionRepository, 'listIntentosVigentes' | 'findIntento' | 'crearIntento' | 'cerrarIntento' | 'archivarIntentos'> {
   return {
     async listIntentosVigentes(trabajadorId, cursoId) {
       const { data, error } = await db
@@ -242,18 +253,16 @@ function evaluacionRepositoryGrupo2(db: Db): Pick<EvaluacionRepository, 'listInt
     },
     async cerrarIntento(intentoId, cierre) {
       // 1) Respuestas: `unique (intento_id, pregunta_id)` hace que un segundo envío simultáneo falle aquí.
-      const insercion = await db
-        .from('respuestas')
-        .insert(
-          cierre.respuestas.map((r) => ({
-            intento_id: intentoId,
-            pregunta_id: r.preguntaId,
-            // Opción única: también en `opcion_id` (compatibilidad con los reportes de F2).
-            opcion_id: r.opcionIds.length === 1 && !r.grupos ? (r.opcionIds[0] ?? null) : null,
-            detalle: detalleRespuesta(r),
-            correcta: r.correcta,
-          })),
-        );
+      const insercion = await db.from('respuestas').insert(
+        cierre.respuestas.map((r) => ({
+          intento_id: intentoId,
+          pregunta_id: r.preguntaId,
+          // Opción única: también en `opcion_id` (compatibilidad con los reportes de F2).
+          opcion_id: r.opcionIds.length === 1 && !r.grupos ? (r.opcionIds[0] ?? null) : null,
+          detalle: detalleRespuesta(r),
+          correcta: r.correcta,
+        })),
+      );
       if (insercion.error?.code === UNIQUE_VIOLATION) return false;
       if (insercion.error) fallo('evaluacion.cerrarIntento.respuestas', insercion.error);
       // 2) Cierre condicionado a que siga abierto.

@@ -31,7 +31,13 @@ export const EMPRESA_DEMO = {
  */
 export const TRABAJADORES_DEMO = [
   { cedula: '1000000001', nombre: 'Ana Demo Pérez', cargo: 'Auxiliar de obra', tipo: 'Trabajador', fecha_expedicion: '2012-01-10' },
-  { cedula: '1000000002', nombre: 'Bruno Demo Gómez', cargo: 'Oficial de construcción', tipo: 'Trabajador', fecha_expedicion: '2014-05-20' },
+  {
+    cedula: '1000000002',
+    nombre: 'Bruno Demo Gómez',
+    cargo: 'Oficial de construcción',
+    tipo: 'Trabajador',
+    fecha_expedicion: '2014-05-20',
+  },
   { cedula: '1000000003', nombre: 'Carla Demo Ruiz', cargo: 'Electricista', tipo: 'Trabajador', fecha_expedicion: '2016-09-30' },
 ];
 
@@ -55,10 +61,14 @@ function generarSql() {
     "values ('Volador Colombia SAS', '900.123.456-7', 'VOLADOR', 'Carolina Muñoz Peña', 'Jorge Iván Rodríguez')",
     `values (${[EMPRESA_DEMO.nombre, EMPRESA_DEMO.nit, EMPRESA_DEMO.codigo, EMPRESA_DEMO.responsable, EMPRESA_DEMO.representante].map(sqlTexto).join(', ')})`,
   );
-  const filas = TRABAJADORES_DEMO.map((t) => `    (${[t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion].map(sqlTexto).join(', ')})`).join(',\n');
+  const filas = TRABAJADORES_DEMO.map(
+    (t) => `    (${[t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion].map(sqlTexto).join(', ')})`,
+  ).join(',\n');
   sql = sql.replace(/  values\n    \('123456789'.*?\n    \('1020300777'.*?\)\n/s, `  values\n${filas}\n`);
   if (sql.includes('1020300777')) throw new Error('seed.sql cambió: no se reemplazaron los trabajadores de dev');
-  const filasContratistas = CONTRATISTAS_DEMO.map((t) => `    (${[t.cedula, t.nombre, t.cargo, t.fecha_expedicion].map(sqlTexto).join(', ')})`).join(',\n');
+  const filasContratistas = CONTRATISTAS_DEMO.map(
+    (t) => `    (${[t.cedula, t.nombre, t.cargo, t.fecha_expedicion].map(sqlTexto).join(', ')})`,
+  ).join(',\n');
   sql = sql.replace(/  values\n    \('7012345678'.*?\n    \('7098765432'.*?\)\n/s, `  values\n${filasContratistas}\n`);
   if (sql.includes('7012345678')) throw new Error('seed.sql cambió: no se reemplazaron los contratistas de dev');
   reemplazar("'Perforaciones del Pacífico SAS'", sqlTexto(EMPRESA_CONTRATISTA_DEMO.nombre));
@@ -155,7 +165,9 @@ async function reiniciar(ambiente) {
     prefer: 'resolution=merge-duplicates',
     body: CONTRATISTAS_DEMO.map((t) => ({ empresa_id: empresa.id, empresa_contratista_id: contratista?.id ?? null, ...t })),
   });
-  console.log(`✓ Demo reiniciada (${ambiente}): ${TRABAJADORES_DEMO.length} trabajadores y ${CONTRATISTAS_DEMO.length} contratistas ficticios en cero.`);
+  console.log(
+    `✓ Demo reiniciada (${ambiente}): ${TRABAJADORES_DEMO.length} trabajadores y ${CONTRATISTAS_DEMO.length} contratistas ficticios en cero.`,
+  );
 }
 
 const { positionals, values } = parseArgs({

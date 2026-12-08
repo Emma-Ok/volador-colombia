@@ -1,4 +1,3 @@
-
 export interface Curso {
   readonly id: string;
   readonly empresaId: string;

@@ -47,7 +47,11 @@ export function TrabajadorFormatos({ trabajadorId, formatos, rol, texts, network
         {formatos.map((f) => {
           const restringido = f.sensible && rol !== 'sst';
           return (
-            <li key={f.formatoId} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft py-3" data-formato={f.codigo}>
+            <li
+              key={f.formatoId}
+              className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft py-3"
+              data-formato={f.codigo}
+            >
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="mono">{f.codigo}</Badge>
@@ -74,7 +78,13 @@ export function TrabajadorFormatos({ trabajadorId, formatos, rol, texts, network
                 {f.enviadoAt && restringido && <p className="text-xs text-ink-subtle">{texts.soloSst}</p>}
               </div>
               {f.enviadoAt && !restringido && (
-                <Button variant="outline" size="sm" icon="download" disabled={cargando !== null} onClick={() => void descargar(f.formatoId)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon="download"
+                  disabled={cargando !== null}
+                  onClick={() => void descargar(f.formatoId)}
+                >
                   {cargando === f.formatoId ? texts.descargando : texts.descargar}
                 </Button>
               )}

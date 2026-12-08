@@ -97,7 +97,12 @@ export function DetailSheet({
   // pantalla apuntando a contenido oculto). Así entra en la hoja, igual que en el Dialog de escritorio.
   return (
     <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
-      <DrawerContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus} className={cn('bg-surface', contentClassName)} {...describedBy}>
+      <DrawerContent
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
+        className={cn('bg-surface', contentClassName)}
+        {...describedBy}
+      >
         {header(DrawerTitle, DrawerDescription)}
         {body}
       </DrawerContent>

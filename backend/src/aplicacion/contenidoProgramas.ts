@@ -1,14 +1,11 @@
 import {
-  ACTIVIDADES_DOCUMENTO,
-  AUDIENCIAS,
-  type Actividad,
   type ActividadCambios,
   type AgregarActividadPayload,
   type Audiencia,
+  AUDIENCIAS,
   type AyudasFormatoPayload,
   type CursoOpcion,
   type FormatoAyudas,
-  type FormatoCatalogo,
   type ProgramaContenido,
   type ProgramaFila,
   type ProgramasContenido,
@@ -17,20 +14,22 @@ import {
 import { errores } from '../lib/errors.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
-import type { ActividadCatalogo, ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';
-import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
+import type { ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';
+import type { ProgramasRepository } from '../puertos/programa.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
 import { erroresContenido, exigirEditor, json } from './contenidoComun.ts';
 import { actividadesEnOrden } from '../dominio/programa.ts';
+import { aVersionAdmin, camposConAyuda, huellaActividad, resumirPrograma } from '../dominio/contenido.ts';
 import {
-  TITULOS_REQUISITO,
-  llavesFormato,
-  aVersionAdmin,
-  huellaActividad,
-  resumirPrograma,
-  camposConAyuda,
-} from '../dominio/contenido.ts';
+  actividadDe,
+  aplicarCambios,
+  erroresDe,
+  formatosDisponibles,
+  nuevaDeFormato,
+  nuevaDeRequisito,
+  requisitosDisponibles,
+} from './contenidoProgramasComun.ts';
 
 /**
  * Editor de programas del gestor de contenido (`/admin/contenido/programas`, 0019). Se edita SIEMPRE el borrador
@@ -43,8 +42,18 @@ export interface ContenidoProgramasService {
   listar(admin: AdminSesionActiva): Promise<ProgramasContenido>;
   detalle(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ProgramaContenido>;
   crearBorrador(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ProgramaContenido>;
-  editarActividad(admin: AdminSesionActiva, audiencia: Audiencia, actividadId: string, cambios: ActividadCambios): Promise<ProgramaContenido>;
-  moverActividad(admin: AdminSesionActiva, audiencia: Audiencia, actividadId: string, direccion: 'subir' | 'bajar'): Promise<ProgramaContenido>;
+  editarActividad(
+    admin: AdminSesionActiva,
+    audiencia: Audiencia,
+    actividadId: string,
+    cambios: ActividadCambios,
+  ): Promise<ProgramaContenido>;
+  moverActividad(
+    admin: AdminSesionActiva,
+    audiencia: Audiencia,
+    actividadId: string,
+    direccion: 'subir' | 'bajar',
+  ): Promise<ProgramaContenido>;
   agregarActividad(admin: AdminSesionActiva, audiencia: Audiencia, payload: AgregarActividadPayload): Promise<ProgramaContenido>;
   quitarActividad(admin: AdminSesionActiva, audiencia: Audiencia, actividadId: string): Promise<ProgramaContenido>;
   resumen(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ResumenCambios>;
@@ -61,126 +70,6 @@ export interface ContenidoProgramasDeps {
   readonly videos: Pick<VideosRepository, 'listar'>;
   readonly formatos: Pick<FormatosRepository, 'findFormato'>;
   readonly auditoria: AuditoriaRepository;
-}
-
-
-function actividadDe(programa: ProgramaEmpresa, actividadId: string): Actividad {
-  const actividad = actividadesEnOrden(programa).find((a) => a.id === actividadId);
-  if (!actividad) throw erroresContenido.actividadNoEncontrada();
-  return actividad;
-}
-
-/** Lo que impide publicar: sin actividades obligatorias, módulos sin video o con evaluación sin publicar. */
-function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpcion[]): string[] {
-  const actividades = actividadesEnOrden(borrador);
-  const lista: string[] = [];
-  if (!actividades.some((a) => a.obligatoria)) lista.push('el programa necesita al menos una actividad obligatoria.');
-  for (const a of actividades) {
-    if (a.tipo !== 'modulo') continue;
-    const curso = opciones.find((c) => c.id === a.cursoId);
-    if (!curso?.videoListo) lista.push(`el módulo «${a.titulo}» no tiene un video listo.`);
-    if (a.config.evaluacion && curso?.evaluacionVersion === null) lista.push(`el módulo «${a.titulo}» no tiene evaluación publicada.`);
-  }
-  return lista;
-}
-
-type PayloadFormato = Extract<AgregarActividadPayload, { tipo: 'formato' }>;
-type PayloadRequisito = Exclude<AgregarActividadPayload, PayloadFormato>;
-
-/** Actividad nueva copiada de un formato del catálogo de la empresa (sin repetir uno que ya está). */
-function nuevaDeFormato(payload: PayloadFormato, catalogo: readonly ActividadCatalogo[], actuales: readonly Actividad[], audiencia: Audiencia) {
-  const origen = catalogo.find((c) => c.id === payload.origenId && c.tipo === 'formato');
-  if (!origen) throw erroresContenido.origenNoEncontrado();
-  const llaves = llavesFormato(origen.formatoId, origen.config['archivo_url']);
-  if (actuales.some((a) => a.tipo === 'formato' && llavesFormato(a.formatoId, a.config.archivoUrl).some((l) => llaves.includes(l)))) {
-    throw erroresContenido.actividadDuplicada();
-  }
-  return {
-    seccionId: payload.seccionId,
-    tipo: 'formato' as const,
-    titulo: origen.titulo,
-    codigo: origen.codigo,
-    descripcion: origen.descripcion,
-    config: origen.config,
-    formatoId: origen.formatoId,
-    // De esta audiencia: misma identidad (quien ya lo envió lo tiene hecho); de la otra, una nueva.
-    clave: origen.audiencia === audiencia ? origen.clave : null,
-  };
-}
-
-/** Actividad nueva de un requisito de documentos (solo contratistas; conserva la clave de una versión anterior). */
-function nuevaDeRequisito(payload: PayloadRequisito, catalogo: readonly ActividadCatalogo[], actuales: readonly Actividad[], audiencia: Audiencia) {
-  if (audiencia !== 'contratista') throw erroresContenido.requisitoNoAplica();
-  if (actuales.some((a) => a.tipo === 'documento' && a.config.requisito === payload.requisito)) throw erroresContenido.actividadDuplicada();
-  const previa = catalogo.find((c) => c.tipo === 'documento' && c.audiencia === 'contratista' && c.config['requisito'] === payload.requisito);
-  return {
-    seccionId: payload.seccionId,
-    tipo: 'documento' as const,
-    titulo: previa?.titulo ?? TITULOS_REQUISITO[payload.requisito],
-    codigo: null,
-    descripcion: previa?.descripcion ?? null,
-    config: { requisito: payload.requisito, vigencia_dias: null, permite_no_posee: true, dosis: null },
-    formatoId: null,
-    clave: previa?.clave ?? null,
-  };
-}
-
-/** Formatos del catálogo que se pueden agregar (sin los presentes), uno por formato: el de esta audiencia, el digital y el más reciente. */
-function formatosDisponibles(catalogo: readonly ActividadCatalogo[], actuales: readonly Actividad[], audiencia: Audiencia): FormatoCatalogo[] {
-  const presentes = new Set(actuales.flatMap((a) => (a.tipo === 'formato' ? llavesFormato(a.formatoId, a.config.archivoUrl) : [])));
-  const puntaje = (x: ActividadCatalogo) => [Number(x.audiencia === audiencia), Number(x.formatoId !== null), x.programaVersion];
-  const disponibles = new Map<string, ActividadCatalogo>();
-  for (const c of catalogo) {
-    if (c.tipo !== 'formato') continue;
-    const llaves = llavesFormato(c.formatoId, c.config['archivo_url']);
-    const llave = llaves[0];
-    if (!llave || llaves.some((l) => presentes.has(l))) continue;
-    const actual = disponibles.get(llave);
-    if (!actual || mejorPuntaje(puntaje(c), puntaje(actual))) disponibles.set(llave, c);
-  }
-  return [...disponibles.values()]
-    .map((c): FormatoCatalogo => ({ origenId: c.id, titulo: c.titulo, codigo: c.codigo, digital: c.formatoId !== null }))
-    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
-}
-
-/** Comparación lexicográfica: `true` si `a` supera a `b` en el primer criterio distinto. */
-function mejorPuntaje(a: readonly number[], b: readonly number[]): boolean {
-  const i = a.findIndex((x, k) => x !== b[k]);
-  return i !== -1 && (a[i] ?? 0) > (b[i] ?? 0);
-}
-
-/** Requisitos de documentos que faltan en el programa (solo el de contratistas los tiene). */
-function requisitosDisponibles(actuales: readonly Actividad[], audiencia: Audiencia) {
-  if (audiencia !== 'contratista') return [];
-  const presentes = new Set(actuales.flatMap((a) => (a.tipo === 'documento' ? [a.config.requisito] : [])));
-  return ACTIVIDADES_DOCUMENTO.filter((r) => !presentes.has(r)).map((r) => ({ requisito: r, titulo: TITULOS_REQUISITO[r] }));
-}
-
-/** Cambios de un módulo: su curso (de la empresa) y los pasos. */
-function cambiosDeModulo(modulo: NonNullable<ActividadCambios['modulo']>, cursoIds: ReadonlySet<string>) {
-  if (!cursoIds.has(modulo.cursoId)) throw errores.cursoNoEncontrado();
-  return { cursoId: modulo.cursoId, config: { evaluacion: modulo.evaluacion, peligros: modulo.peligros } };
-}
-
-/** Cambios de un requisito: vigencia y "No poseo"; las dosis, solo el esquema de vacunación (que no vence). */
-function cambiosDeDocumento(requisito: string, documento: NonNullable<ActividadCambios['documento']>) {
-  const vacunas = requisito === 'vacunas';
-  if (!vacunas && documento.dosis !== null) throw erroresContenido.cambiosNoAplican('Solo el esquema de vacunación lleva dosis.');
-  if (vacunas && documento.vigenciaDias !== null) {
-    throw erroresContenido.cambiosNoAplican('El esquema de vacunación no vence: cada dosis lleva su fecha.');
-  }
-  return { config: { requisito, vigencia_dias: documento.vigenciaDias, permite_no_posee: documento.permiteNoPosee, dosis: documento.dosis } };
-}
-
-function aplicarCambios(actividad: Actividad, cambios: ActividadCambios, cursoIds: ReadonlySet<string>) {
-  if (cambios.modulo && actividad.tipo !== 'modulo') throw erroresContenido.cambiosNoAplican('Solo un módulo tiene curso y pasos.');
-  if (cambios.documento && actividad.tipo !== 'documento') {
-    throw erroresContenido.cambiosNoAplican('Solo un requisito de documentos tiene vigencia y "No poseo".');
-  }
-  const comunes = { titulo: cambios.titulo, descripcion: cambios.descripcion, obligatoria: cambios.obligatoria };
-  if (actividad.tipo === 'modulo' && cambios.modulo) return { ...comunes, ...cambiosDeModulo(cambios.modulo, cursoIds) };
-  if (actividad.tipo === 'documento' && cambios.documento) return { ...comunes, ...cambiosDeDocumento(actividad.config.requisito, cambios.documento) };
-  return comunes;
 }
 
 /** Dependencias y ayudantes compartidos por los casos de uso de ContenidoProgramasService. */
@@ -228,7 +117,10 @@ function contextoContenidoProgramas(deps: ContenidoProgramasDeps) {
     if (lista.length === 0) throw errores.programaNoEncontrado();
     const base = borrador ?? publicada;
     const actuales = base ? actividadesEnOrden(base) : [];
-    const [catalogo, cursosOpciones] = await Promise.all([contenido.catalogoActividades(admin.empresaId), opcionesDeCursos(admin.empresaId)]);
+    const [catalogo, cursosOpciones] = await Promise.all([
+      contenido.catalogoActividades(admin.empresaId),
+      opcionesDeCursos(admin.empresaId),
+    ]);
 
     const digitales = [...new Set(actuales.flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])))];
     const definiciones = await Promise.all(digitales.map((id) => formatos.findFormato(id, admin.empresaId)));
@@ -246,12 +138,33 @@ function contextoContenidoProgramas(deps: ContenidoProgramasDeps) {
     };
   }
 
-  return { deps, programas, contenido, cursos, evaluacion, videos, formatos, auditoria, exigirEditor, auditar, versiones, borradorDe, actividadDe, opcionesDeCursos, erroresDe, detalleDe, aplicarCambios };
+  return {
+    deps,
+    programas,
+    contenido,
+    cursos,
+    evaluacion,
+    videos,
+    formatos,
+    auditoria,
+    exigirEditor,
+    auditar,
+    versiones,
+    borradorDe,
+    actividadDe,
+    opcionesDeCursos,
+    erroresDe,
+    detalleDe,
+    aplicarCambios,
+  };
 }
 
 type ContextoContenidoProgramas = ReturnType<typeof contextoContenidoProgramas>;
 
-async function listar(ctx: ContextoContenidoProgramas, ...[admin]: Parameters<ContenidoProgramasService['listar']>): ReturnType<ContenidoProgramasService['listar']> {
+async function listar(
+  ctx: ContextoContenidoProgramas,
+  ...[admin]: Parameters<ContenidoProgramasService['listar']>
+): ReturnType<ContenidoProgramasService['listar']> {
   const { versiones } = ctx;
   const filas = await Promise.all(
     AUDIENCIAS.map(async (audiencia): Promise<ProgramaFila | null> => {
@@ -270,7 +183,10 @@ async function listar(ctx: ContextoContenidoProgramas, ...[admin]: Parameters<Co
   return { programas: filas.filter((f) => f !== null), editable: admin.rol === 'sst' };
 }
 
-async function crearBorrador(ctx: ContextoContenidoProgramas, ...[admin, audiencia]: Parameters<ContenidoProgramasService['crearBorrador']>): ReturnType<ContenidoProgramasService['crearBorrador']> {
+async function crearBorrador(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia]: Parameters<ContenidoProgramasService['crearBorrador']>
+): ReturnType<ContenidoProgramasService['crearBorrador']> {
   const { contenido, exigirEditor, auditar, versiones, detalleDe } = ctx;
   exigirEditor(admin);
   const { lista } = await versiones(admin.empresaId, audiencia);
@@ -280,7 +196,10 @@ async function crearBorrador(ctx: ContextoContenidoProgramas, ...[admin, audienc
   return detalleDe(admin, audiencia);
 }
 
-async function editarActividad(ctx: ContextoContenidoProgramas, ...[admin, audiencia, actividadId, cambios]: Parameters<ContenidoProgramasService['editarActividad']>): ReturnType<ContenidoProgramasService['editarActividad']> {
+async function editarActividad(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia, actividadId, cambios]: Parameters<ContenidoProgramasService['editarActividad']>
+): ReturnType<ContenidoProgramasService['editarActividad']> {
   const { contenido, cursos, exigirEditor, auditar, borradorDe, actividadDe, detalleDe, aplicarCambios } = ctx;
   exigirEditor(admin);
   const { borrador } = await borradorDe(admin, audiencia);
@@ -297,7 +216,10 @@ async function editarActividad(ctx: ContextoContenidoProgramas, ...[admin, audie
   return detalleDe(admin, audiencia);
 }
 
-async function moverActividad(ctx: ContextoContenidoProgramas, ...[admin, audiencia, actividadId, direccion]: Parameters<ContenidoProgramasService['moverActividad']>): ReturnType<ContenidoProgramasService['moverActividad']> {
+async function moverActividad(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia, actividadId, direccion]: Parameters<ContenidoProgramasService['moverActividad']>
+): ReturnType<ContenidoProgramasService['moverActividad']> {
   const { contenido, exigirEditor, auditar, borradorDe, actividadDe, detalleDe } = ctx;
   exigirEditor(admin);
   const { borrador } = await borradorDe(admin, audiencia);
@@ -315,7 +237,10 @@ async function moverActividad(ctx: ContextoContenidoProgramas, ...[admin, audien
   return detalleDe(admin, audiencia);
 }
 
-async function agregarActividad(ctx: ContextoContenidoProgramas, ...[admin, audiencia, payload]: Parameters<ContenidoProgramasService['agregarActividad']>): ReturnType<ContenidoProgramasService['agregarActividad']> {
+async function agregarActividad(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia, payload]: Parameters<ContenidoProgramasService['agregarActividad']>
+): ReturnType<ContenidoProgramasService['agregarActividad']> {
   const { contenido, exigirEditor, auditar, borradorDe, detalleDe } = ctx;
   exigirEditor(admin);
   const { borrador } = await borradorDe(admin, audiencia);
@@ -338,7 +263,10 @@ async function agregarActividad(ctx: ContextoContenidoProgramas, ...[admin, audi
   return detalleDe(admin, audiencia);
 }
 
-async function quitarActividad(ctx: ContextoContenidoProgramas, ...[admin, audiencia, actividadId]: Parameters<ContenidoProgramasService['quitarActividad']>): ReturnType<ContenidoProgramasService['quitarActividad']> {
+async function quitarActividad(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia, actividadId]: Parameters<ContenidoProgramasService['quitarActividad']>
+): ReturnType<ContenidoProgramasService['quitarActividad']> {
   const { contenido, exigirEditor, auditar, borradorDe, actividadDe, detalleDe } = ctx;
   exigirEditor(admin);
   const { borrador } = await borradorDe(admin, audiencia);
@@ -355,13 +283,19 @@ async function quitarActividad(ctx: ContextoContenidoProgramas, ...[admin, audie
   return detalleDe(admin, audiencia);
 }
 
-async function resumen(ctx: ContextoContenidoProgramas, ...[admin, audiencia]: Parameters<ContenidoProgramasService['resumen']>): ReturnType<ContenidoProgramasService['resumen']> {
+async function resumen(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia]: Parameters<ContenidoProgramasService['resumen']>
+): ReturnType<ContenidoProgramasService['resumen']> {
   const { borradorDe, opcionesDeCursos, erroresDe } = ctx;
   const { publicada, borrador } = await borradorDe(admin, audiencia);
   return resumirPrograma(publicada, borrador, erroresDe(borrador, await opcionesDeCursos(admin.empresaId)));
 }
 
-async function publicar(ctx: ContextoContenidoProgramas, ...[admin, audiencia]: Parameters<ContenidoProgramasService['publicar']>): ReturnType<ContenidoProgramasService['publicar']> {
+async function publicar(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia]: Parameters<ContenidoProgramasService['publicar']>
+): ReturnType<ContenidoProgramasService['publicar']> {
   const { contenido, exigirEditor, auditar, borradorDe, opcionesDeCursos, erroresDe, detalleDe } = ctx;
   exigirEditor(admin);
   const { publicada, borrador } = await borradorDe(admin, audiencia);
@@ -377,7 +311,10 @@ async function publicar(ctx: ContextoContenidoProgramas, ...[admin, audiencia]: 
   return detalleDe(admin, audiencia);
 }
 
-async function descartar(ctx: ContextoContenidoProgramas, ...[admin, audiencia]: Parameters<ContenidoProgramasService['descartar']>): ReturnType<ContenidoProgramasService['descartar']> {
+async function descartar(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia]: Parameters<ContenidoProgramasService['descartar']>
+): ReturnType<ContenidoProgramasService['descartar']> {
   const { contenido, exigirEditor, auditar, borradorDe, detalleDe } = ctx;
   exigirEditor(admin);
   const { borrador } = await borradorDe(admin, audiencia);
@@ -391,7 +328,10 @@ async function descartar(ctx: ContextoContenidoProgramas, ...[admin, audiencia]:
   return detalleDe(admin, audiencia);
 }
 
-async function editarAyudas(ctx: ContextoContenidoProgramas, ...[admin, formatoId, payload]: Parameters<ContenidoProgramasService['editarAyudas']>): ReturnType<ContenidoProgramasService['editarAyudas']> {
+async function editarAyudas(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, formatoId, payload]: Parameters<ContenidoProgramasService['editarAyudas']>
+): ReturnType<ContenidoProgramasService['editarAyudas']> {
   const { contenido, formatos, exigirEditor, auditar } = ctx;
   exigirEditor(admin);
   const def = await formatos.findFormato(formatoId, admin.empresaId);

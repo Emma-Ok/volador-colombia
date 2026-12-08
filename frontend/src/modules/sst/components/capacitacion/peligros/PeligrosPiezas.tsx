@@ -33,7 +33,18 @@ function describedByDe(id: string, conPista: boolean, invalido: boolean): string
   return ids.length > 0 ? ids.join(' ') : undefined;
 }
 
-export function TextField({ label, hint, value, maxLength, onChange, invalid = false, error, multiline = false, optionalLabel, autoComplete }: TextFieldProps) {
+export function TextField({
+  label,
+  hint,
+  value,
+  maxLength,
+  onChange,
+  invalid = false,
+  error,
+  multiline = false,
+  optionalLabel,
+  autoComplete,
+}: TextFieldProps) {
   const id = useId();
   const describedBy = describedByDe(id, hint !== undefined && hint !== '', invalid);
   const common = {
@@ -51,9 +62,20 @@ export function TextField({ label, hint, value, maxLength, onChange, invalid = f
         {optionalLabel && <span className="text-xs font-normal text-ink-subtle">{optionalLabel}</span>}
       </label>
       {multiline ? (
-        <textarea {...common} rows={3} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, 'min-h-20 py-2 leading-snug')} />
+        <textarea
+          {...common}
+          rows={3}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(inputClass, 'min-h-20 py-2 leading-snug')}
+        />
       ) : (
-        <input {...common} type="text" autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, 'h-11')} />
+        <input
+          {...common}
+          type="text"
+          autoComplete={autoComplete}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(inputClass, 'h-11')}
+        />
       )}
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-ink-subtle">

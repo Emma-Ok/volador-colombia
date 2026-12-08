@@ -20,14 +20,7 @@ export interface PreviewToggleProps {
 /** Botón outline que muestra u oculta la vista previa del formato. */
 export function PreviewToggle({ activity, labels, open, onToggle }: PreviewToggleProps) {
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      icon="eye"
-      aria-expanded={open}
-      aria-controls={previewDomId(activity.id)}
-      onClick={onToggle}
-    >
+    <Button variant="outline" size="sm" icon="eye" aria-expanded={open} aria-controls={previewDomId(activity.id)} onClick={onToggle}>
       {open ? labels.preview.hide : labels.preview.show}
     </Button>
   );
@@ -137,11 +130,7 @@ function OfficePreview({
       return;
     }
     const fileUrl = absoluteUrl(activity.downloadUrl, import.meta.env.SITE);
-    setState(
-      fileUrl === undefined
-        ? { kind: 'published-only' }
-        : { kind: 'ready', urls: officeViewerUrls(viewer, fileUrl) },
-    );
+    setState(fileUrl === undefined ? { kind: 'published-only' } : { kind: 'ready', urls: officeViewerUrls(viewer, fileUrl) });
   }, [activity.downloadUrl, activity.isPlaceholder, viewer]);
 
   return (
@@ -157,9 +146,7 @@ function OfficePreview({
             {preview.loading}
           </p>
         )}
-        {state.kind === 'placeholder' && (
-          <EmptyPreview title={preview.placeholderTitle} description={preview.placeholderDescription} />
-        )}
+        {state.kind === 'placeholder' && <EmptyPreview title={preview.placeholderTitle} description={preview.placeholderDescription} />}
         {state.kind === 'published-only' && (
           <EmptyPreview
             title={preview.publishedOnlyTitle}

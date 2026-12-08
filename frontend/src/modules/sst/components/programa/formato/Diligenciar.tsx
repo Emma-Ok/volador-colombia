@@ -126,13 +126,31 @@ function AccionesUltimoPaso({ f, texts }: ParteProps) {
   const { paso, enviando, previsualizando } = f.estado;
   return (
     <div className="grid grid-cols-2 gap-2 border-t border-line-soft pt-4 sm:flex sm:items-center sm:justify-between sm:gap-3">
-      <Button icon="send" onClick={() => void f.enviar()} disabled={enviando} className="order-first col-span-2 w-full sm:order-last sm:w-auto" data-formato-enviar>
+      <Button
+        icon="send"
+        onClick={() => void f.enviar()}
+        disabled={enviando}
+        className="order-first col-span-2 w-full sm:order-last sm:w-auto"
+        data-formato-enviar
+      >
         {enviando ? texts.sending : texts.send}
       </Button>
-      <Button variant="outline" icon="arrow-left" onClick={() => f.irA(paso - 1)} disabled={paso === 0 || enviando} className="w-full sm:w-auto">
+      <Button
+        variant="outline"
+        icon="arrow-left"
+        onClick={() => f.irA(paso - 1)}
+        disabled={paso === 0 || enviando}
+        className="w-full sm:w-auto"
+      >
         {texts.previous}
       </Button>
-      <Button variant="outline" icon="eye" onClick={() => void f.verPdf()} disabled={previsualizando || enviando} className="w-full sm:ml-auto sm:w-auto">
+      <Button
+        variant="outline"
+        icon="eye"
+        onClick={() => void f.verPdf()}
+        disabled={previsualizando || enviando}
+        className="w-full sm:ml-auto sm:w-auto"
+      >
         {previsualizando ? texts.previewing : texts.preview}
       </Button>
     </div>

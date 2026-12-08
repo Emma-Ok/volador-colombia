@@ -48,7 +48,15 @@ function Completado({ animar }: { readonly animar: boolean }) {
       transition={{ duration: MOTION.fast, ease: MOTION.ease }}
       className="flex size-4 items-center justify-center rounded-full bg-success-graphic text-white"
     >
-      <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        viewBox="0 0 24 24"
+        className="size-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <motion.path
           d="M20 6 9 17l-5-5"
           initial={animar ? { pathLength: 0 } : false}

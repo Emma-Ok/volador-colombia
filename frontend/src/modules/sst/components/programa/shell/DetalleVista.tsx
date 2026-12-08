@@ -86,7 +86,11 @@ function DetalleCertificado({ programa, capacitacion, content, accion }: Omit<De
           <Badge variant="mono">{codigo}</Badge>
         </span>
       </p>
-      <CertificadoViewer previewUrl={api.certificadoPdf(codigo, true)} downloadUrl={api.certificadoPdf(codigo)} texts={capacitacion.certificado} />
+      <CertificadoViewer
+        previewUrl={api.certificadoPdf(codigo, true)}
+        downloadUrl={api.certificadoPdf(codigo)}
+        texts={capacitacion.certificado}
+      />
       <div>
         <Button href={verificarHref(codigo)} variant="ghost" icon="shield">
           {capacitacion.certificado.verifyLink}
@@ -158,7 +162,9 @@ function PanelDeTipo(props: ActividadProps) {
         />
       );
     case 'video':
-      return vista.curso ? <CursoVideo curso={vista.curso} texts={capacitacion.player} loginHref={loginHref} onCompletado={onLogro} accion={accion} /> : null;
+      return vista.curso ? (
+        <CursoVideo curso={vista.curso} texts={capacitacion.player} loginHref={loginHref} onCompletado={onLogro} accion={accion} />
+      ) : null;
     case 'evaluacion':
       return <PanelEvaluacion {...props} actividad={actividad} />;
     case 'peligros':
@@ -187,18 +193,64 @@ function PanelDeTipo(props: ActividadProps) {
 /** Documento del contratista (solo con los textos del recorrido de contratistas). */
 function PanelDocumento({ actividad, vista, documentosTexts, loginHref, onLogro, accion }: ActividadProps<ActividadDocumento>) {
   if (!documentosTexts) return null;
-  return <DocumentoPanel actividad={actividad} documentos={vista.documentos} texts={documentosTexts} loginHref={loginHref} onCambio={onLogro} accion={accion} />;
+  return (
+    <DocumentoPanel
+      actividad={actividad}
+      documentos={vista.documentos}
+      texts={documentosTexts}
+      loginHref={loginHref}
+      onCambio={onLogro}
+      accion={accion}
+    />
+  );
 }
 
 /** Formato digital (con su esquema) o de descarga ("Marcar como firmado"). */
-function PanelFormato({ actividad, vista, estado, content, capacitacion, loginHref, saving, onLogro, onConfirmar, accion }: ActividadProps<ActividadFormato>) {
+function PanelFormato({
+  actividad,
+  vista,
+  estado,
+  content,
+  capacitacion,
+  loginHref,
+  saving,
+  onLogro,
+  onConfirmar,
+  accion,
+}: ActividadProps<ActividadFormato>) {
   if (actividad.formatoId !== null && vista.formato) {
-    return <FormatoDigital actividad={actividad} formato={vista.formato} texts={capacitacion.formato} loginHref={loginHref} onEnviado={onLogro} accion={accion} />;
+    return (
+      <FormatoDigital
+        actividad={actividad}
+        formato={vista.formato}
+        texts={capacitacion.formato}
+        loginHref={loginHref}
+        onEnviado={onLogro}
+        accion={accion}
+      />
+    );
   }
-  return <FormatoPanel actividad={actividad} content={content} completadaAt={completadaEl(estado)} busy={saving} onConfirm={() => onConfirmar(actividad.id)} />;
+  return (
+    <FormatoPanel
+      actividad={actividad}
+      content={content}
+      completadaAt={completadaEl(estado)}
+      busy={saving}
+      onConfirm={() => onConfirmar(actividad.id)}
+    />
+  );
 }
 
-function PanelEvaluacion({ actividad, programa, alCargar, content, capacitacion, loginHref, onLogro, accion }: ActividadProps<ActividadEvaluacion>) {
+function PanelEvaluacion({
+  actividad,
+  programa,
+  alCargar,
+  content,
+  capacitacion,
+  loginHref,
+  onLogro,
+  accion,
+}: ActividadProps<ActividadEvaluacion>) {
   const { rutas } = useRecorrido();
   const texts = content.programa;
   const completadaAlCargar = completadaEl(alCargar);
@@ -214,7 +266,9 @@ function PanelEvaluacion({ actividad, programa, alCargar, content, capacitacion,
       </EstadoCard>
     );
   }
-  const video = programa.programa.secciones.flatMap((s) => s.actividades).find((a) => a.tipo === 'video' && a.cursoId === actividad.cursoId);
+  const video = programa.programa.secciones
+    .flatMap((s) => s.actividades)
+    .find((a) => a.tipo === 'video' && a.cursoId === actividad.cursoId);
   return (
     <EvaluacionWizard
       cursoId={actividad.cursoId}
@@ -226,7 +280,16 @@ function PanelEvaluacion({ actividad, programa, alCargar, content, capacitacion,
   );
 }
 
-function PanelPeligros({ actividad, vista, alCargar, content, capacitacion, loginHref, onLogro, accion }: ActividadProps<ActividadPeligros>) {
+function PanelPeligros({
+  actividad,
+  vista,
+  alCargar,
+  content,
+  capacitacion,
+  loginHref,
+  onLogro,
+  accion,
+}: ActividadProps<ActividadPeligros>) {
   const texts = content.programa;
   if (completadaEl(alCargar)) {
     return (

@@ -24,8 +24,7 @@ export const errores = {
    * Cédula inexistente, código de empresa equivocado o fecha de expedición incorrecta: MISMO código HTTP, código y
    * mensaje (no permite averiguar qué cédulas están registradas).
    */
-  datosNoCoinciden: () =>
-    new AppError(401, 'datos_no_coinciden', 'Los datos no coinciden. Revisa tu cédula y la fecha de expedición.'),
+  datosNoCoinciden: () => new AppError(401, 'datos_no_coinciden', 'Los datos no coinciden. Revisa tu cédula y la fecha de expedición.'),
   /** Trabajador sin fecha de expedición cargada: no entra (sin puerta trasera) hasta que el responsable SST la registre. */
   fechaExpedicionPendiente: () =>
     new AppError(
@@ -36,27 +35,21 @@ export const errores = {
   demasiadosIngresos: () =>
     new AppError(429, 'demasiados_intentos', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   /** Un contratista llamando la API del programa SST (o al revés): mismo trato que un recurso ajeno. */
-  audienciaNoPermitida: () =>
-    new AppError(403, 'audiencia_no_permitida', 'Esta sección no corresponde a tu tipo de ingreso.'),
+  audienciaNoPermitida: () => new AppError(403, 'audiencia_no_permitida', 'Esta sección no corresponde a tu tipo de ingreso.'),
   cursoNoEncontrado: () => new AppError(404, 'curso_no_encontrado', 'Esta capacitación no existe o no está activa.'),
   videoNoConfigurado: () => new AppError(409, 'video_no_configurado', 'El video de esta capacitación aún no está publicado.'),
   // Documentos del contratista (0013)
   requisitoNoEncontrado: () => new AppError(404, 'requisito_no_encontrado', 'Este documento no hace parte de tu ingreso.'),
-  noPoseeNoPermitido: () =>
-    new AppError(409, 'no_posee_no_permitido', 'Este documento es obligatorio: no se puede declarar "No poseo".'),
-  requisitoAprobado: () =>
-    new AppError(409, 'requisito_aprobado', 'Este documento ya fue aprobado por el responsable SST.'),
+  noPoseeNoPermitido: () => new AppError(409, 'no_posee_no_permitido', 'Este documento es obligatorio: no se puede declarar "No poseo".'),
+  requisitoAprobado: () => new AppError(409, 'requisito_aprobado', 'Este documento ya fue aprobado por el responsable SST.'),
   archivoVacio: () => new AppError(400, 'archivo_vacio', 'El archivo está vacío.'),
-  claveIdempotenciaReutilizada: () =>
-    new AppError(409, 'clave_idempotencia_reutilizada', 'Vuelve a elegir el archivo e intenta de nuevo.'),
+  claveIdempotenciaReutilizada: () => new AppError(409, 'clave_idempotencia_reutilizada', 'Vuelve a elegir el archivo e intenta de nuevo.'),
   archivoDemasiadoGrande: () => new AppError(413, 'archivo_demasiado_grande', 'El archivo supera los 10 MB.'),
-  tipoArchivoNoPermitido: () =>
-    new AppError(415, 'tipo_no_permitido', 'El archivo debe ser un PDF, JPG o PNG válido.'),
+  tipoArchivoNoPermitido: () => new AppError(415, 'tipo_no_permitido', 'El archivo debe ser un PDF, JPG o PNG válido.'),
   datosDocumentoInvalidos: (message: string) => new AppError(400, 'datos_documento_invalidos', message),
   archivoNoEncontrado: () => new AppError(404, 'archivo_no_encontrado', 'El archivo no existe.'),
   videoPendiente: () => new AppError(409, 'video_pendiente', 'Primero completa el video de la capacitación.'),
-  evaluacionNoDisponible: () =>
-    new AppError(404, 'evaluacion_no_disponible', 'La evaluación de esta capacitación aún no está publicada.'),
+  evaluacionNoDisponible: () => new AppError(404, 'evaluacion_no_disponible', 'La evaluación de esta capacitación aún no está publicada.'),
   evaluacionAprobada: () => new AppError(409, 'evaluacion_aprobada', 'Ya aprobaste esta evaluación.'),
   intentosAgotados: () =>
     new AppError(403, 'intentos_agotados', 'Agotaste los intentos. Debes volver a ver el video para intentarlo de nuevo.'),
@@ -64,8 +57,7 @@ export const errores = {
   intentoAjeno: () => new AppError(403, 'intento_ajeno', 'Este intento de la evaluación no es tuyo.'),
   intentoCerrado: () =>
     new AppError(409, 'intento_cerrado', 'Este intento ya fue calificado. Vuelve a la evaluación para ver tu resultado.'),
-  respuestasInvalidas: () =>
-    new AppError(400, 'respuestas_invalidas', 'Responde cada pregunta del intento con una de sus opciones.'),
+  respuestasInvalidas: () => new AppError(400, 'respuestas_invalidas', 'Responde cada pregunta del intento con una de sus opciones.'),
   certificadoNoEncontrado: () => new AppError(404, 'certificado_no_encontrado', 'No encontramos este certificado.'),
   certificadoAjeno: () => new AppError(403, 'certificado_ajeno', 'Este certificado no es tuyo.'),
   certificadoRevocado: () => new AppError(410, 'certificado_revocado', 'Este certificado fue revocado.'),
@@ -78,18 +70,15 @@ export const errores = {
   // ── Programa unificado (/sst) ──
   programaNoEncontrado: () =>
     new AppError(404, 'programa_no_encontrado', 'Tu empresa aún no tiene una inducción activa. Contacta al responsable SST.'),
-  formatoEnviado: () =>
-    new AppError(409, 'formato_enviado', 'Este formato ya fue enviado al responsable SST y no se puede modificar.'),
+  formatoEnviado: () => new AppError(409, 'formato_enviado', 'Este formato ya fue enviado al responsable SST y no se puede modificar.'),
   enlaceVencido: () => new AppError(410, 'enlace_vencido', 'El enlace venció. Vuelve a pedir la descarga desde el panel.'),
   formatoNoEnviado: () => new AppError(404, 'formato_no_enviado', 'Todavía no has enviado este formato.'),
-  formatoInvalido: (campo: string) =>
-    new AppError(400, 'formato_invalido', `Revisa el campo «${campo}» antes de enviar.`),
+  formatoInvalido: (campo: string) => new AppError(400, 'formato_invalido', `Revisa el campo «${campo}» antes de enviar.`),
   firmaInvalida: () => new AppError(400, 'firma_invalida', 'Firma de nuevo en el recuadro antes de enviar.'),
   /** Respuestas con datos de salud: solo el rol SST (403, y queda en la auditoría el intento). */
   matrizNoDisponible: () =>
     new AppError(404, 'matriz_no_disponible', 'La empresa no tiene la encuesta sociodemográfica (SST-FOR-011) configurada.'),
-  datosSensibles: () =>
-    new AppError(403, 'datos_sensibles', 'Solo el responsable SST puede consultar los datos de salud de este formato.'),
+  datosSensibles: () => new AppError(403, 'datos_sensibles', 'Solo el responsable SST puede consultar los datos de salud de este formato.'),
   /** Reclasificar a Contratista sin programa de contratistas publicado: la persona se quedaría sin recorrido (404). */
   sinProgramaContratistas: () =>
     new AppError(
@@ -99,10 +88,13 @@ export const errores = {
     ),
   /** Soportes y revisión de contratistas (cédula, carné de vacunas): solo el rol SST (403, auditado). */
   soloResponsableSst: () =>
-    new AppError(403, 'solo_responsable_sst', 'Tu rol es de consulta: solo el responsable SST puede ver los soportes y revisar a los contratistas.'),
+    new AppError(
+      403,
+      'solo_responsable_sst',
+      'Tu rol es de consulta: solo el responsable SST puede ver los soportes y revisar a los contratistas.',
+    ),
   actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no existe en tu inducción.'),
-  actividadAutomatica: () =>
-    new AppError(409, 'actividad_automatica', 'Esta actividad se marca sola cuando la terminas en la app.'),
+  actividadAutomatica: () => new AppError(409, 'actividad_automatica', 'Esta actividad se marca sola cuando la terminas en la app.'),
   actividadBloqueada: (dependencia: string | null) =>
     new AppError(
       409,
@@ -112,8 +104,7 @@ export const errores = {
   // ── Panel admin (F3) ──
   adminNoAutenticado: () => new AppError(401, 'admin_no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu correo.'),
   codigoInvalido: () => new AppError(401, 'codigo_invalido', 'El código no es válido o ya venció. Pide uno nuevo.'),
-  enlaceInvalido: () =>
-    new AppError(401, 'enlace_invalido', 'El enlace venció o ya se usó. Pide un nuevo enlace para ingresar.'),
+  enlaceInvalido: () => new AppError(401, 'enlace_invalido', 'El enlace venció o ya se usó. Pide un nuevo enlace para ingresar.'),
   demasiadasSolicitudes: () =>
     new AppError(429, 'demasiadas_solicitudes', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   trabajadorNoEncontrado: () => new AppError(404, 'trabajador_no_encontrado', 'Este trabajador no existe en tu empresa.'),

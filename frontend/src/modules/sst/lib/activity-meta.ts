@@ -1,11 +1,5 @@
 import { assertNever } from '@core/lib/assertNever';
-import type {
-  Activity,
-  ActivityKind,
-  ActivityMetaDefaults,
-  ActivityMetaLabels,
-  ActivityModality,
-} from '@modules/sst/domain/types';
+import type { Activity, ActivityKind, ActivityMetaDefaults, ActivityMetaLabels, ActivityModality } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 
 /** Ficha técnica completa: lo declarado en datos o, si falta, el valor por defecto de su tipo. */

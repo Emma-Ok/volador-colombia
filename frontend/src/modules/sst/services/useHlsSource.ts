@@ -11,12 +11,7 @@ import { useEffect, useRef, type RefObject } from 'react';
  */
 export const MAX_RECUPERACIONES = 3;
 
-export function useHlsSource(
-  videoRef: RefObject<HTMLVideoElement | null>,
-  hlsUrl: string | null,
-  onFatal: () => void,
-  intento = 0,
-): void {
+export function useHlsSource(videoRef: RefObject<HTMLVideoElement | null>, hlsUrl: string | null, onFatal: () => void, intento = 0): void {
   const onFatalRef = useRef(onFatal);
   onFatalRef.current = onFatal;
 

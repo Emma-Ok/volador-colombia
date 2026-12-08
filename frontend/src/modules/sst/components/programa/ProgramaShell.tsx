@@ -86,13 +86,23 @@ function ProgramaShellContenido(props: ProgramaShellProps) {
     isDesktop,
   };
   const dockMovil = hayEnCurso ? null : continuar;
-  const progressText = formatTemplate(labels.progressTemplate, { completed: summary.completed, total: summary.total, percent: summary.percent });
+  const progressText = formatTemplate(labels.progressTemplate, {
+    completed: summary.completed,
+    total: summary.total,
+    percent: summary.percent,
+  });
 
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={400}>
         <div data-programa data-completadas={summary.completed} data-total={summary.total} className="desk:h-full">
-          <BarraProgresoMovil titulo={titulo} summary={summary} progressText={progressText} content={content} onAbrirPanel={() => setDrawerOpen(true)} />
+          <BarraProgresoMovil
+            titulo={titulo}
+            summary={summary}
+            progressText={progressText}
+            content={content}
+            onAbrirPanel={() => setDrawerOpen(true)}
+          />
 
           {/* Móvil: con la barra inferior fija, espacio para que no tape Anterior/Siguiente. */}
           <Container className={cn('flex flex-col desk:h-full desk:flex-row desk:pb-0', dockMovil ? 'pb-28' : 'pb-4')}>
@@ -165,7 +175,12 @@ interface VistaProps {
   readonly vista: ProgramaVista;
 }
 
-function Encabezado({ programa, vista, texts, tituloCertificado }: VistaProps & { readonly texts: InduccionContent['programa']; readonly tituloCertificado: string }) {
+function Encabezado({
+  programa,
+  vista,
+  texts,
+  tituloCertificado,
+}: VistaProps & { readonly texts: InduccionContent['programa']; readonly tituloCertificado: string }) {
   if (vista.kind === 'certificado') return <EncabezadoCertificado texts={texts} titulo={tituloCertificado} />;
   const actividad = buscarActividad(programa, vista.actividadId);
   return actividad ? <EncabezadoActividad actividad={actividad} texts={texts} /> : null;

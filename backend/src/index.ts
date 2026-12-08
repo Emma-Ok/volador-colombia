@@ -26,16 +26,19 @@ function codigoClienteStream(env: Env): string | undefined {
 }
 
 const app = createApp((env) =>
-  createServices(createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)), {
-    publicSiteUrl: env.PUBLIC_SITE_URL,
-    claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
-    cargarImagen: cargarImagenRemota,
-    notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
-    videoContratistas: videoContratistas(env),
-    streamCustomerCode: codigoClienteStream(env),
-    correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
-    stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
-  }),
+  createServices(
+    createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)),
+    {
+      publicSiteUrl: env.PUBLIC_SITE_URL,
+      claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
+      cargarImagen: cargarImagenRemota,
+      notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
+      videoContratistas: videoContratistas(env),
+      streamCustomerCode: codigoClienteStream(env),
+      correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
+      stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
+    },
+  ),
 );
 
 export default app;

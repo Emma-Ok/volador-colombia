@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import type { Actividad, ActividadCambios, AgregarActividadPayload, FormatoAyudas, ProgramaContenido, ResumenCambios } from '@volador/shared';
+import type {
+  Actividad,
+  ActividadCambios,
+  AgregarActividadPayload,
+  FormatoAyudas,
+  ProgramaContenido,
+  ResumenCambios,
+} from '@volador/shared';
 import type { EstadoVersion } from '@volador/shared/reglas';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import { programasApi, type AdminResult } from '@modules/admin/services/adminApi';
@@ -70,7 +77,10 @@ export function useProgramaEditor(inicial: ProgramaContenido, t: TextsProgramaEd
     },
     abrirPublicar: () => {
       setModal({ tipo: 'publicar', resumen: null });
-      void ejecutar(() => programasApi.resumen(audiencia), (r) => setModal({ tipo: 'publicar', resumen: r }));
+      void ejecutar(
+        () => programasApi.resumen(audiencia),
+        (r) => setModal({ tipo: 'publicar', resumen: r }),
+      );
     },
     crearBorrador: () => void ejecutar(() => programasApi.crearBorrador(audiencia), actualizar(null)),
     mover: (actividadId: string, direccion: 'subir' | 'bajar') =>
@@ -78,7 +88,8 @@ export function useProgramaEditor(inicial: ProgramaContenido, t: TextsProgramaEd
     editar: (actividadId: string, cambios: ActividadCambios) =>
       void ejecutar(() => programasApi.editar(audiencia, actividadId, cambios), actualizar(t.guardado)),
     agregar: (payload: AgregarActividadPayload) => void ejecutar(() => programasApi.agregar(audiencia, payload), actualizar(t.guardado)),
-    guardarAyudas: (formatoId: string, ayudas: AyudasCambiadas) => void ejecutar(() => programasApi.ayudas(formatoId, ayudas), ayudasGuardadas),
+    guardarAyudas: (formatoId: string, ayudas: AyudasCambiadas) =>
+      void ejecutar(() => programasApi.ayudas(formatoId, ayudas), ayudasGuardadas),
     quitar: (actividadId: string) => void ejecutar(() => programasApi.quitar(audiencia, actividadId), actualizar(t.guardado)),
     publicar: () => void ejecutar(() => programasApi.publicar(audiencia), actualizar(t.publicado)),
     descartar: () => void ejecutar(() => programasApi.descartar(audiencia), actualizar(null)),

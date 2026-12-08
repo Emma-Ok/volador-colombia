@@ -3,7 +3,8 @@ import type { AdminContenidoTexts } from '@modules/admin/domain/types';
 /** Textos del gestor de contenido (`/admin/contenido`): evaluaciones, videos y programas. */
 export const adminContenidoContent = {
   title: 'Contenido',
-  intro: 'Evaluaciones, videos y programas de la inducción. Cada cambio se hace en un borrador y llega a los trabajadores al publicarlo; quien ya empezó termina con la versión que tenía.',
+  intro:
+    'Evaluaciones, videos y programas de la inducción. Cada cambio se hace en un borrador y llega a los trabajadores al publicarlo; quien ya empezó termina con la versión que tenía.',
   subnavLabel: 'Contenido',
   subnav: [
     { id: 'evaluaciones', label: 'Evaluaciones', href: '/admin/contenido/evaluaciones' },
@@ -23,7 +24,8 @@ export const adminContenidoContent = {
     vacio: 'La empresa aún no tiene cursos.',
     volver: 'Evaluaciones',
     crearBorrador: 'Editar',
-    crearBorradorHint: 'Se crea un borrador con una copia de la versión publicada. Los trabajadores no ven los cambios hasta que lo publiques.',
+    crearBorradorHint:
+      'Se crea un borrador con una copia de la versión publicada. Los trabajadores no ven los cambios hasta que lo publiques.',
     editandoBorrador: 'Estás editando el borrador. Los trabajadores siguen viendo la versión publicada.',
     mostrandoPublicada: 'Versión publicada (solo lectura).',
     vistaPrevia: 'Vista previa',
@@ -175,9 +177,16 @@ export const adminContenidoContent = {
   },
   programas: {
     title: 'Programas',
-    intro: 'Actividades, orden y requisitos del recorrido de cada audiencia. Se edita un borrador; al publicarlo, quien ya empezó termina con su versión.',
+    intro:
+      'Actividades, orden y requisitos del recorrido de cada audiencia. Se edita un borrador; al publicarlo, quien ya empezó termina con su versión.',
     audiencias: { trabajador: 'Trabajadores', contratista: 'Contratistas' },
-    columnas: { programa: 'Programa', audiencia: 'Audiencia', publicada: 'Versión publicada', actividades: 'Actividades', borrador: 'Borrador' },
+    columnas: {
+      programa: 'Programa',
+      audiencia: 'Audiencia',
+      publicada: 'Versión publicada',
+      actividades: 'Actividades',
+      borrador: 'Borrador',
+    },
     sinPublicar: 'Sin publicar',
     sinBorrador: 'Sin borrador',
     vacio: 'La empresa aún no tiene programas.',

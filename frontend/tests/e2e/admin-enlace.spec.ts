@@ -27,7 +27,10 @@ test.describe('Enlace mágico del admin', () => {
   ];
 
   for (const url of casos) {
-    test(`inválido → mensaje claro y "Pedir un nuevo enlace", sin cookie ni redirección: ${url.split('?')[1]?.slice(0, 60)}`, async ({ page, request }) => {
+    test(`inválido → mensaje claro y "Pedir un nuevo enlace", sin cookie ni redirección: ${url.split('?')[1]?.slice(0, 60)}`, async ({
+      page,
+      request,
+    }) => {
       const res = await request.get(url, { maxRedirects: 0 });
       expect(res.status()).toBe(401);
       expect(res.headers()['location']).toBeUndefined();

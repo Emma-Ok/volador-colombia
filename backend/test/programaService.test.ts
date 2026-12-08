@@ -25,10 +25,21 @@ import {
   versionUnoDe,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const ACTIVIDADES = actividadesEnOrden(PROGRAMA);
 const T = '2026-12-05T15:00:00.000Z';
-const SIN_LOGROS: FuentesLogros = { videos: new Map(), intentos: new Map(), peligros: new Map(), registros: new Map(), formatos: new Map() };
+const SIN_LOGROS: FuentesLogros = {
+  videos: new Map(),
+  intentos: new Map(),
+  peligros: new Map(),
+  registros: new Map(),
+  formatos: new Map(),
+};
 
 function montar() {
   const reloj = relojEn(T);
@@ -132,7 +143,12 @@ describe('reglas puras del programa', () => {
     const estados = calcularEstados(ACTIVIDADES, fuentes);
     expect(programaCompleto(ACTIVIDADES, estados)).toBe(true);
     expect(calcularProgreso(ACTIVIDADES, estados, null)).toMatchObject({ completadas: 9, siguienteActividadId: ACT.enlace });
-    expect(programaCompleto(ACTIVIDADES, estados.map((e) => (e.actividadId === ACT.formato2 ? { ...e, estado: 'pendiente' } : e)))).toBe(false);
+    expect(
+      programaCompleto(
+        ACTIVIDADES,
+        estados.map((e) => (e.actividadId === ACT.formato2 ? { ...e, estado: 'pendiente' } : e)),
+      ),
+    ).toBe(false);
   });
 
   it('persistir: solo los automáticos que cambiaron; nunca formatos ni enlaces', () => {

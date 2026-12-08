@@ -99,7 +99,15 @@ function Escenario({ curso, texts, estado, percent }: ParteProps & { readonly pe
   );
 }
 
-function BotonCerrar({ closeRef, onClick, label }: { readonly closeRef: Ref<HTMLButtonElement>; readonly onClick: () => void; readonly label: string }) {
+function BotonCerrar({
+  closeRef,
+  onClick,
+  label,
+}: {
+  readonly closeRef: Ref<HTMLButtonElement>;
+  readonly onClick: () => void;
+  readonly label: string;
+}) {
   return (
     <button
       ref={closeRef}
@@ -120,7 +128,9 @@ function BotonCerrar({ closeRef, onClick, label }: { readonly closeRef: Ref<HTML
 function Reproductor({ curso, estado }: Omit<ParteProps, 'texts'>) {
   const { intento, videoRef, videoHandlers, conectarReproductor } = estado;
   if (curso.streamId && !curso.hlsUrl) {
-    return <StreamVideo key={intento} streamId={curso.streamId} title={curso.titulo} handlers={videoHandlers} conectar={conectarReproductor} />;
+    return (
+      <StreamVideo key={intento} streamId={curso.streamId} title={curso.titulo} handlers={videoHandlers} conectar={conectarReproductor} />
+    );
   }
   return (
     <video
@@ -214,7 +224,11 @@ function TarjetaProgreso({ curso, texts, estado, percent, accion }: ParteProps &
         </h2>
         <span className="font-mono text-sm text-ink tabular-nums">{percent}%</span>
       </div>
-      <Progress value={porcentaje} aria-label={texts.progressLabel} className={cn('mt-3', progressTrack, completado ? progressDone : progressFill)} />
+      <Progress
+        value={porcentaje}
+        aria-label={texts.progressLabel}
+        className={cn('mt-3', progressTrack, completado ? progressDone : progressFill)}
+      />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p aria-live="polite" className={cn('text-xs', completado ? 'text-success' : 'text-ink-subtle')}>
           {completado ? (

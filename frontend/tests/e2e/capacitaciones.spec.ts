@@ -56,9 +56,11 @@ test.describe('Biblioteca de capacitaciones', () => {
       for (const other of library.categories.filter((c) => c.id !== category.id)) {
         await expect(categoryRegion(page, other.title)).toHaveCount(0);
       }
-      await expect(categoryRegion(page, category.title).getByRole('listitem').filter({ has: page.getByRole('heading') })).toHaveCount(
-        category.resources.length,
-      );
+      await expect(
+        categoryRegion(page, category.title)
+          .getByRole('listitem')
+          .filter({ has: page.getByRole('heading') }),
+      ).toHaveCount(category.resources.length);
     }
   });
 

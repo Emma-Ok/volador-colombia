@@ -42,7 +42,9 @@ export function Enviado({ actividadId, formato, respuesta, texts, accion }: Envi
         </span>
         <div className="flex flex-col gap-1.5">
           <h2 className="text-lg font-semibold text-ink">{texts.sentTitle}</h2>
-          <p className="text-sm text-pretty text-ink-secondary">{formatTemplate(texts.sentMessage, { fecha: fechaCorta(respuesta.enviadoAt) })}</p>
+          <p className="text-sm text-pretty text-ink-secondary">
+            {formatTemplate(texts.sentMessage, { fecha: fechaCorta(respuesta.enviadoAt) })}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button href={api.formatoPdf(actividadId, true)} external variant="outline" icon="file-pdf">
@@ -68,9 +70,14 @@ function RespuestasEnviadas({ formato, respuesta, texts }: Omit<EnviadoProps, 'a
   const conValor = new Set(camposConValor(formato.formato.esquema).map((c) => c.id));
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-line">
-      <CollapsibleTrigger className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left', focusRing)}>
+      <CollapsibleTrigger
+        className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left', focusRing)}
+      >
         <span className="text-sm font-medium text-ink">{texts.answersTitle}</span>
-        <Icon name="chevron-down" className={cn('size-4 text-ink-subtle transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+        <Icon
+          name="chevron-down"
+          className={cn('size-4 text-ink-subtle transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')}
+        />
       </CollapsibleTrigger>
       <CollapseContent open={open}>
         <div className="flex flex-col gap-4 border-t border-line-soft px-3 py-3">

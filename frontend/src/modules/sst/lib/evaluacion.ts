@@ -97,11 +97,17 @@ export function resumenRespuesta(pregunta: PreguntaPublica, r: RespuestaUi | und
 const conOpciones = (ids: readonly string[]): RespuestaUi | null => (ids.length > 0 ? { opcionIds: ids } : null);
 
 /** Por grupo, sus opciones válidas sin repetir entre grupos y sin pasarse de lo que admite. */
-function gruposValidos(pregunta: PreguntaPublica, r: RespuestaUi, validos: (ids: readonly string[] | undefined) => string[]): RespuestaUi | null {
+function gruposValidos(
+  pregunta: PreguntaPublica,
+  r: RespuestaUi,
+  validos: (ids: readonly string[] | undefined) => string[],
+): RespuestaUi | null {
   const grupos: Record<string, readonly string[]> = {};
   const usadas = new Set<string>();
   for (const g of pregunta.grupos ?? []) {
-    const ids = validos(r.grupos?.[g.id]).filter((id) => !usadas.has(id)).slice(0, g.seleccionar);
+    const ids = validos(r.grupos?.[g.id])
+      .filter((id) => !usadas.has(id))
+      .slice(0, g.seleccionar);
     ids.forEach((id) => usadas.add(id));
     grupos[g.id] = ids;
   }

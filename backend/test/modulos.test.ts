@@ -2,13 +2,7 @@ import { pasoActual } from '@volador/shared/reglas';
 import { IdentificacionPayloadSchema, type ActividadModulo, type SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { createServices } from '../src/aplicacion/index.ts';
-import {
-  actividadDeEvaluacion,
-  actividadesEnOrden,
-  calcularEstados,
-  pasosModulo,
-  type FuentesLogros,
-} from '../src/dominio/programa.ts';
+import { actividadDeEvaluacion, actividadesEnOrden, calcularEstados, pasosModulo, type FuentesLogros } from '../src/dominio/programa.ts';
 import type { Intento } from '../src/puertos/evaluacion.ts';
 import {
   CATALOGO,
@@ -29,7 +23,12 @@ import {
  * actividad del programa. El paso en el que se retoma lo decide el servidor.
  */
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const T1 = '2026-12-05T15:00:00.000Z';
 const T2 = '2026-12-05T15:20:00.000Z';
 const T3 = '2026-12-05T15:40:00.000Z';
@@ -102,7 +101,10 @@ describe('pasos de un módulo (lógica pura)', () => {
     expect(pasoActual(pasos)).toBe('completado');
 
     // Módulo de solo video: la asistencia sigue al video.
-    const soloVideo = pasosModulo(POLITICAS, fuentes({ videos: new Map([[CURSO_POLITICAS.id, { segundosVistos: 100, completadoAt: T2 }]]) }));
+    const soloVideo = pasosModulo(
+      POLITICAS,
+      fuentes({ videos: new Map([[CURSO_POLITICAS.id, { segundosVistos: 100, completadoAt: T2 }]]) }),
+    );
     expect(soloVideo.map((p) => p.paso)).toEqual(['video', 'asistencia']);
     expect(soloVideo.at(-1)).toEqual({ paso: 'asistencia', estado: 'completada', completadaAt: T2 });
   });

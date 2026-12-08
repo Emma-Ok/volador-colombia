@@ -70,5 +70,9 @@ export const contratistasRoutes = new Hono<AppEnv>()
   .get('/archivos/:archivoId', soloContratista, async (c) => {
     const id = idValido(c.req.param('archivoId'), errores.archivoNoEncontrado);
     const archivo = await c.var.services.contratistas.archivo(c.var.sesion, id);
-    return c.body(new Uint8Array(archivo.contenido), 200, cabecerasArchivoSubido(archivo.tipo, archivo.nombre, archivo.contenido.byteLength));
+    return c.body(
+      new Uint8Array(archivo.contenido),
+      200,
+      cabecerasArchivoSubido(archivo.tipo, archivo.nombre, archivo.contenido.byteLength),
+    );
   });

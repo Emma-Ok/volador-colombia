@@ -113,7 +113,15 @@ function EstadoArchivo({ estado, texts }: { readonly estado: EstadoSubida; reado
 }
 
 /** Avance de la subida, error y aviso. */
-function MensajesSubida({ estado, texts, errorId }: { readonly estado: EstadoSubida; readonly texts: DocumentosTexts; readonly errorId: string }) {
+function MensajesSubida({
+  estado,
+  texts,
+  errorId,
+}: {
+  readonly estado: EstadoSubida;
+  readonly texts: DocumentosTexts;
+  readonly errorId: string;
+}) {
   const porcentaje = Math.round(estado.progreso * 100);
   return (
     <>

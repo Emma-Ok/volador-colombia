@@ -38,7 +38,9 @@ export function CertificadoViewer({ previewUrl, downloadUrl, texts }: Certificad
       {/* A4 horizontal (√2 : 1). */}
       <div className={cn(cardSurface, 'aspect-[1.414/1] w-full overflow-hidden bg-surface-subtle')}>
         {mode === 'embed' && <iframe src={previewUrl} title={texts.previewTitle} className="size-full border-0 bg-surface" />}
-        {mode === 'fallback' && <EmptyPreview icon="file-pdf" title={texts.previewUnavailable} description={texts.previewUnavailableHint} />}
+        {mode === 'fallback' && (
+          <EmptyPreview icon="file-pdf" title={texts.previewUnavailable} description={texts.previewUnavailableHint} />
+        )}
         {mode === 'pending' && <div aria-hidden="true" className="size-full motion-safe:animate-pulse" />}
       </div>
     </div>

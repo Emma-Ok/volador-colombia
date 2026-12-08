@@ -34,7 +34,9 @@ describe('reglas puras del dominio', () => {
   });
 
   it('URL HLS de Stream con el código de cliente', () => {
-    expect(urlHlsStream('customer-x', 'f'.repeat(32))).toBe(`https://customer-x.cloudflarestream.com/${'f'.repeat(32)}/manifest/video.m3u8`);
+    expect(urlHlsStream('customer-x', 'f'.repeat(32))).toBe(
+      `https://customer-x.cloudflarestream.com/${'f'.repeat(32)}/manifest/video.m3u8`,
+    );
   });
 
   it('utilidades: comparación de hex en tiempo constante y HTML escapado', () => {
@@ -69,7 +71,10 @@ describe('reglas de respuesta compartidas (shared/reglas: navegador y servidor)'
 });
 
 describe('pasoActual (shared/reglas: retoma de un módulo en el servidor y en el navegador)', () => {
-  const paso = (p: 'video' | 'evaluacion' | 'peligros' | 'asistencia', estado: 'pendiente' | 'en_progreso' | 'completada') => ({ paso: p, estado });
+  const paso = (p: 'video' | 'evaluacion' | 'peligros' | 'asistencia', estado: 'pendiente' | 'en_progreso' | 'completada') => ({
+    paso: p,
+    estado,
+  });
 
   it('el primer paso sin completar, en orden', () => {
     expect(pasoActual([paso('video', 'en_progreso'), paso('evaluacion', 'pendiente'), paso('asistencia', 'pendiente')])).toBe('video');
@@ -88,8 +93,10 @@ describe('resumirPrograma: cambios de módulos y documentos entre versiones', ()
   const base = { seccionId: 's', codigo: null, descripcion: null, orden: 1, obligatoria: true, dependeDe: null } as const;
   const modulo = (id: string, config: { evaluacion: boolean; peligros: boolean }, cursoId = '00000000-0000-4000-8000-000000000001') =>
     ({ ...base, id, tipo: 'modulo', titulo: 'Inducción', cursoId, config }) as const;
-  const documento = (id: string, config: { vigenciaDias: number | null; permiteNoPosee: boolean; dosis: { vacuna_tetano?: number } | null }) =>
-    ({ ...base, id, tipo: 'documento', titulo: 'Vacunas', config: { requisito: 'vacunas', ...config } }) as const;
+  const documento = (
+    id: string,
+    config: { vigenciaDias: number | null; permiteNoPosee: boolean; dosis: { vacuna_tetano?: number } | null },
+  ) => ({ ...base, id, tipo: 'documento', titulo: 'Vacunas', config: { requisito: 'vacunas', ...config } }) as const;
   const programa = (version: number, actividades: ProgramaEmpresa['secciones'][number]['actividades']): ProgramaEmpresa => ({
     id: `p${version}`,
     nombre: 'Ingreso',
@@ -106,19 +113,30 @@ describe('resumirPrograma: cambios de módulos y documentos entre versiones', ()
   it('módulo: otro curso, con/sin evaluación y peligros', () => {
     const antes = programa(1, [modulo('am', { evaluacion: true, peligros: false })]);
     const despues = programa(2, [modulo('bm', { evaluacion: false, peligros: true }, '00000000-0000-4000-8000-000000000002')]);
-    expect(resumirPrograma(antes, despues, []).modificadas).toEqual(['Inducción: otro curso (video y evaluación), sin evaluación, con peligros']);
+    expect(resumirPrograma(antes, despues, []).modificadas).toEqual([
+      'Inducción: otro curso (video y evaluación), sin evaluación, con peligros',
+    ]);
   });
 
   it('documento: vigencia, "No poseo" y dosis; sin cambios no aparece', () => {
     const antes = programa(1, [documento('ad', { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } })]);
     const despues = programa(2, [documento('bd', { vigenciaDias: 30, permiteNoPosee: false, dosis: { vacuna_tetano: 2 } })]);
     expect(resumirPrograma(antes, despues, []).modificadas).toEqual(['Vacunas: vigencia 30 días, sin "No poseo", vacunas / dosis']);
-    expect(resumirPrograma(antes, programa(2, [documento('bd', { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } })]), []).modificadas).toEqual([]);
+    expect(
+      resumirPrograma(antes, programa(2, [documento('bd', { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } })]), [])
+        .modificadas,
+    ).toEqual([]);
   });
 });
 
 describe('validarCampo y calcularCampos (shared/formatos-reglas: navegador y servidor)', () => {
-  const campo = (tipo: CampoFormato['tipo'], extra: Partial<CampoFormato> = {}): CampoFormato => ({ id: 'c', etiqueta: 'C', tipo, obligatorio: true, ...extra });
+  const campo = (tipo: CampoFormato['tipo'], extra: Partial<CampoFormato> = {}): CampoFormato => ({
+    id: 'c',
+    etiqueta: 'C',
+    tipo,
+    obligatorio: true,
+    ...extra,
+  });
 
   it('número: coma decimal, decimales permitidos y rango', () => {
     const talla = campo('numero', { decimales: 2, min: 1, max: 2.5 });
@@ -129,7 +147,12 @@ describe('validarCampo y calcularCampos (shared/formatos-reglas: navegador y ser
   });
 
   it('selección con "¿cuál?": solo opciones del campo y el detalle cuando la opción lo pide', () => {
-    const sel = campo('seleccion', { opciones: [{ valor: 'a', etiqueta: 'A' }, { valor: 'otra', etiqueta: 'Otra', pideCual: true }] });
+    const sel = campo('seleccion', {
+      opciones: [
+        { valor: 'a', etiqueta: 'A' },
+        { valor: 'otra', etiqueta: 'Otra', pideCual: true },
+      ],
+    });
     expect(validarCampo(sel, { valor: 'a', cual: 'x' })).toEqual({ valor: { valor: 'a' } });
     expect(validarCampo(sel, { valor: 'otra' })).toEqual({ error: 'cual_obligatorio' });
     expect(validarCampo(sel, { valor: 'otra', cual: ' ruta ' })).toEqual({ valor: { valor: 'otra', cual: 'ruta' } });
@@ -140,7 +163,9 @@ describe('validarCampo y calcularCampos (shared/formatos-reglas: navegador y ser
   it('fechas, casillas y opcional vacío', () => {
     expect(validarCampo(campo('fechas', { max: 2 }), ['2020-01-01', '', '2021-02-03'])).toEqual({ valor: ['2020-01-01', '2021-02-03'] });
     expect(validarCampo(campo('fechas', { max: 1 }), ['2020-01-01', '2021-02-03'])).toEqual({ error: 'fuera_de_rango' });
-    expect(validarCampo(campo('casillas', { opciones: [{ valor: 'acepto', etiqueta: 'Acepto' }] }), ['acepto', 'acepto'])).toEqual({ valor: ['acepto'] });
+    expect(validarCampo(campo('casillas', { opciones: [{ valor: 'acepto', etiqueta: 'Acepto' }] }), ['acepto', 'acepto'])).toEqual({
+      valor: ['acepto'],
+    });
     expect(validarCampo(campo('texto', { obligatorio: false }), '')).toEqual({});
   });
 
@@ -158,7 +183,11 @@ describe('validarCampo y calcularCampos (shared/formatos-reglas: navegador y ser
         },
       ],
     } as unknown as EsquemaFormato;
-    expect(calcularCampos(esquema, { nac: '2000-06-15', peso: '70', talla: '1,75' }, '2026-06-14')).toEqual({ edad: 25, imc: 22.86, oms: 'Normal' });
+    expect(calcularCampos(esquema, { nac: '2000-06-15', peso: '70', talla: '1,75' }, '2026-06-14')).toEqual({
+      edad: 25,
+      imc: 22.86,
+      oms: 'Normal',
+    });
     expect(calcularCampos(esquema, { nac: 'x', peso: '' }, '2026-06-14')).toEqual({});
   });
 });

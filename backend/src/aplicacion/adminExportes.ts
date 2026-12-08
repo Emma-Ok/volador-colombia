@@ -12,7 +12,10 @@ import type { AdminService, ContextoAdmin } from './admin.ts';
 
 export const CODIGO_MATRIZ_SOCIODEMOGRAFICA = 'SST-FOR-011';
 
-export async function exportarCumplimiento(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['exportarCumplimiento']>): ReturnType<AdminService['exportarCumplimiento']> {
+export async function exportarCumplimiento(
+  ctx: ContextoAdmin,
+  ...[admin]: Parameters<AdminService['exportarCumplimiento']>
+): ReturnType<AdminService['exportarCumplimiento']> {
   const { consultas, programas, auditar, sufijoArchivo } = ctx;
   const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
   const actividades = activo ? actividadesEnOrden(activo) : [];
@@ -38,7 +41,10 @@ export async function exportarCumplimiento(ctx: ContextoAdmin, ...[admin]: Param
   };
 }
 
-export async function exportarPeligros(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['exportarPeligros']>): ReturnType<AdminService['exportarPeligros']> {
+export async function exportarPeligros(
+  ctx: ContextoAdmin,
+  ...[admin]: Parameters<AdminService['exportarPeligros']>
+): ReturnType<AdminService['exportarPeligros']> {
   const { peligros, cursoPrincipal, auditar, sufijoArchivo } = ctx;
   const curso = await cursoPrincipal(admin.empresaId);
   const identificaciones = curso ? await peligros.listIdentificaciones(admin.empresaId, curso.id) : [];
@@ -51,7 +57,10 @@ export async function exportarPeligros(ctx: ContextoAdmin, ...[admin]: Parameter
   return { contenido: csvPeligros(identificaciones), nombreArchivo: `peligros-${sufijoArchivo(admin)}.csv` };
 }
 
-export async function matrizSociodemografica(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['matrizSociodemografica']>): ReturnType<AdminService['matrizSociodemografica']> {
+export async function matrizSociodemografica(
+  ctx: ContextoAdmin,
+  ...[admin]: Parameters<AdminService['matrizSociodemografica']>
+): ReturnType<AdminService['matrizSociodemografica']> {
   const { formatos, ahora, auditar, sufijoArchivo } = ctx;
   if (admin.rol !== 'sst') {
     await auditar(admin, { accion: 'matriz_denegada', entidad: 'exportacion', entidadId: null, detalle: { rol: admin.rol } });
@@ -80,10 +89,12 @@ export async function matrizSociodemografica(ctx: ContextoAdmin, ...[admin]: Par
   return { contenido, nombreArchivo: `SST-FOR-011-matriz-sociodemografica-${sufijoArchivo(admin)}.xlsx` };
 }
 
-export async function consolidadoPeligros(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['consolidadoPeligros']>): ReturnType<AdminService['consolidadoPeligros']> {
+export async function consolidadoPeligros(
+  ctx: ContextoAdmin,
+  ...[admin]: Parameters<AdminService['consolidadoPeligros']>
+): ReturnType<AdminService['consolidadoPeligros']> {
   const { peligros, contexto } = ctx;
   const { curso, version } = await contexto(admin.empresaId);
   const identificaciones = curso ? await peligros.listIdentificaciones(admin.empresaId, curso.id) : [];
   return { curso: aCursoAdmin(curso, version), ...consolidarPeligros(identificaciones) };
 }
-

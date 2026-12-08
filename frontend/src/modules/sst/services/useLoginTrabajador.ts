@@ -38,5 +38,19 @@ export function useLoginTrabajador(texts: CapacitacionLoginTexts, initialCodigo:
     setError(result.status === 0 || result.message === '' ? texts.networkError : result.message);
   };
 
-  return { cedula, setCedula, fecha, setFecha, fechaError, setFechaError, codigo, setCodigo, error, setError, submitting, fromQr, onSubmit };
+  return {
+    cedula,
+    setCedula,
+    fecha,
+    setFecha,
+    fechaError,
+    setFechaError,
+    codigo,
+    setCodigo,
+    error,
+    setError,
+    submitting,
+    fromQr,
+    onSubmit,
+  };
 }

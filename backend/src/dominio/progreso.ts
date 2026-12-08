@@ -6,8 +6,7 @@ import type { CambiosProgreso, RegistroProgreso } from '../puertos/cursos.ts';
 export type MotivoRechazo = 'delta_no_positivo' | 'delta_excede_maximo' | 'delta_excede_tiempo_transcurrido';
 
 export type ResultadoHeartbeat =
-  | { readonly ok: true; readonly cambios: Omit<CambiosProgreso, 'updatedAt'> }
-  | { readonly ok: false; readonly motivo: MotivoRechazo };
+  { readonly ok: true; readonly cambios: Omit<CambiosProgreso, 'updatedAt'> } | { readonly ok: false; readonly motivo: MotivoRechazo };
 
 interface EstadoAnterior {
   readonly segundosVistos: number;
@@ -54,8 +53,7 @@ export function calcularHeartbeat(
   const posicionReportada = Math.min(Math.floor(heartbeat.posicion), curso.duracionSeg);
   const maxPosicion = Math.max(estado.maxPosicion, Math.min(posicionReportada, segundosVistos + toleranciaSeg));
   const porcentaje = porcentajeDe(segundosVistos, curso.duracionSeg);
-  const completadoAt =
-    estado.completadoAt ?? (porcentaje >= curso.porcentajeMinimo ? ahora.toISOString() : null);
+  const completadoAt = estado.completadoAt ?? (porcentaje >= curso.porcentajeMinimo ? ahora.toISOString() : null);
 
   return { ok: true, cambios: { segundosVistos, maxPosicion, porcentaje, completadoAt } };
 }

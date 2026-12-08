@@ -1,31 +1,16 @@
 import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { errores } from '../../lib/errors.ts';
-import type {
-  CambiosProgreso,
-  Curso,
-  CursosRepository,
-  ProgresoRepository,
-  RegistroProgreso,
-} from '../../puertos/cursos.ts';
+import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../../puertos/cursos.ts';
 import { fallo } from './comun.ts';
 
 const CURSO_COLUMNAS =
   'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, requiere_peligros, video_id, videos(stream_uid, estado, duracion_seg, porcentaje_minimo)' as const;
-const PROGRESO_COLUMNAS =
-  'id, trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at, updated_at' as const;
+const PROGRESO_COLUMNAS = 'id, trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at, updated_at' as const;
 
 type CursoRow = Pick<
   Tables<'cursos'>,
-  | 'id'
-  | 'empresa_id'
-  | 'titulo'
-  | 'subtitulo'
-  | 'video_url'
-  | 'duracion_seg'
-  | 'porcentaje_minimo'
-  | 'requiere_peligros'
-  | 'video_id'
+  'id' | 'empresa_id' | 'titulo' | 'subtitulo' | 'video_url' | 'duracion_seg' | 'porcentaje_minimo' | 'requiere_peligros' | 'video_id'
 > & { videos: Pick<Tables<'videos'>, 'stream_uid' | 'estado' | 'duracion_seg' | 'porcentaje_minimo'> | null };
 type ProgresoRow = Pick<
   Tables<'progreso_video'>,

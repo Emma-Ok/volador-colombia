@@ -17,15 +17,15 @@ import { AUDIENCIAS, REGLAS_CONTENIDO } from '@volador/shared/reglas';
 import type { StreamCliente } from '../puertos/stream.ts';
 import { errores } from '../lib/errors.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
-import type { ContenidoRepository, VideoRegistro, VideosRepository } from '../puertos/contenido.ts';
+import type { ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';
 import type { ProgramasRepository } from '../puertos/programa.ts';
 import type { EvaluacionRepository, EvaluacionVersion } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository } from '../puertos/cursos.ts';
 import { aPreguntaPublica } from '../dominio/evaluacion.ts';
 import { actividadesEnOrden } from '../dominio/programa.ts';
-import { sinClaves, aEditable, configDe, resumirCambios } from '../dominio/contenido.ts';
+import { aEditable, configDe, resumirCambios, sinClaves } from '../dominio/contenido.ts';
 import { erroresContenido, exigirEditor, json } from './contenidoComun.ts';
-import { aVideoAdmin, asignarVideo, crearSubida, editarVideo, listarVideos, refrescarVideo, registrarManual } from './contenidoVideos.ts';
+import { asignarVideo, crearSubida, editarVideo, listarVideos, refrescarVideo, registrarManual } from './contenidoVideos.ts';
 
 export { erroresContenido, json } from './contenidoComun.ts';
 
@@ -91,35 +91,6 @@ function contextoContenido(deps: ContenidoServiceDeps) {
     return publicados.some((p) => p !== null && actividadesEnOrden(p).some((a) => 'cursoId' in a && a.cursoId === cursoId));
   }
 
-  /** Estado del video según Stream (si está configurado); los errores de Stream no bloquean la lista. */
-  async function sincronizarVideo(v: VideoRegistro): Promise<VideoRegistro> {
-    if (!stream || v.estado === 'listo' || v.estado === 'error') return v;
-    const d = await stream.detalle(v.streamUid).catch(() => undefined);
-    if (d === undefined || d === null) return v;
-    if (d.estado === v.estado && d.duracionSeg === v.duracionSeg && d.miniaturaUrl === v.miniaturaUrl) return v;
-    return videos.actualizar(v.id, { estado: d.estado, duracionSeg: d.duracionSeg, miniaturaUrl: d.miniaturaUrl });
-  }
-
-  async function videosDe(admin: AdminSesionActiva): Promise<VideosContenido> {
-    const [lista, modulos] = await Promise.all([videos.listar(admin.empresaId), cursos.listActivosDeEmpresa(admin.empresaId)]);
-    const actuales = await Promise.all(lista.map(sincronizarVideo));
-    return {
-      streamConfigurado: stream !== null,
-      videos: actuales.map((v) => aVideoAdmin(v, modulos)),
-      // Respaldo: sin un video de Stream listo, el curso usa su `video_url` (puede no ser el video real).
-      modulos: modulos.map((c) => ({ cursoId: c.id, titulo: c.titulo, videoId: c.videoId, respaldo: c.streamId === null })),
-      editable: admin.rol === 'sst',
-    };
-  }
-
-  async function videoDe(admin: AdminSesionActiva, videoId: string): Promise<VideoRegistro> {
-    const video = await videos.find(videoId, admin.empresaId);
-    if (!video) throw erroresContenido.videoNoEncontrado();
-    return video;
-  }
-
-
-
   function auditar(admin: AdminSesionActiva, entrada: Omit<EntradaAuditoria, 'adminId' | 'empresaId'>): Promise<void> {
     return auditoria.registrar({ adminId: admin.adminId, empresaId: admin.empresaId, ...entrada });
   }
@@ -174,13 +145,32 @@ function contextoContenido(deps: ContenidoServiceDeps) {
     return aEditable(pregunta, i);
   }
 
-
-  return { deps, cursos, evaluacion, contenido, auditoria, videos, programas, stream, aleatorio, enProgramaPublicado, sincronizarVideo, videosDe, videoDe, auditar, cursoDe, aAdmin, detalle, borradorDe, preguntaDelBorrador };
+  return {
+    deps,
+    cursos,
+    evaluacion,
+    contenido,
+    auditoria,
+    videos,
+    programas,
+    stream,
+    aleatorio,
+    enProgramaPublicado,
+    auditar,
+    cursoDe,
+    aAdmin,
+    detalle,
+    borradorDe,
+    preguntaDelBorrador,
+  };
 }
 
 export type ContextoContenido = ReturnType<typeof contextoContenido>;
 
-async function listarEvaluaciones(ctx: ContextoContenido, ...[admin]: Parameters<ContenidoService['listarEvaluaciones']>): ReturnType<ContenidoService['listarEvaluaciones']> {
+async function listarEvaluaciones(
+  ctx: ContextoContenido,
+  ...[admin]: Parameters<ContenidoService['listarEvaluaciones']>
+): ReturnType<ContenidoService['listarEvaluaciones']> {
   const { cursos, evaluacion, contenido } = ctx;
   const lista = await cursos.listActivosDeEmpresa(admin.empresaId);
   const evaluaciones = await Promise.all(
@@ -205,12 +195,18 @@ async function listarEvaluaciones(ctx: ContextoContenido, ...[admin]: Parameters
   return { evaluaciones, editable: admin.rol === 'sst' };
 }
 
-async function evaluacion(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<ContenidoService['evaluacion']>): ReturnType<ContenidoService['evaluacion']> {
+async function evaluacion(
+  ctx: ContextoContenido,
+  ...[admin, cursoId]: Parameters<ContenidoService['evaluacion']>
+): ReturnType<ContenidoService['evaluacion']> {
   const { cursoDe, detalle } = ctx;
   return detalle(admin, await cursoDe(admin, cursoId));
 }
 
-async function crearBorrador(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<ContenidoService['crearBorrador']>): ReturnType<ContenidoService['crearBorrador']> {
+async function crearBorrador(
+  ctx: ContextoContenido,
+  ...[admin, cursoId]: Parameters<ContenidoService['crearBorrador']>
+): ReturnType<ContenidoService['crearBorrador']> {
   const { contenido, auditar, cursoDe, detalle } = ctx;
   exigirEditor(admin);
   const curso = await cursoDe(admin, cursoId);
@@ -227,7 +223,10 @@ async function crearBorrador(ctx: ContextoContenido, ...[admin, cursoId]: Parame
   return detalle(admin, curso);
 }
 
-async function configurar(ctx: ContextoContenido, ...[admin, cursoId, config]: Parameters<ContenidoService['configurar']>): ReturnType<ContenidoService['configurar']> {
+async function configurar(
+  ctx: ContextoContenido,
+  ...[admin, cursoId, config]: Parameters<ContenidoService['configurar']>
+): ReturnType<ContenidoService['configurar']> {
   const { contenido, auditar, detalle, borradorDe } = ctx;
   const { curso, borrador } = await borradorDe(admin, cursoId);
   if (!(await contenido.actualizarConfigEvaluacion(borrador.id, config))) throw erroresContenido.versionCambio();
@@ -240,7 +239,10 @@ async function configurar(ctx: ContextoContenido, ...[admin, cursoId, config]: P
   return detalle(admin, curso);
 }
 
-async function agregarPregunta(ctx: ContextoContenido, ...[admin, cursoId, pregunta]: Parameters<ContenidoService['agregarPregunta']>): ReturnType<ContenidoService['agregarPregunta']> {
+async function agregarPregunta(
+  ctx: ContextoContenido,
+  ...[admin, cursoId, pregunta]: Parameters<ContenidoService['agregarPregunta']>
+): ReturnType<ContenidoService['agregarPregunta']> {
   const { evaluacion, contenido, auditar, detalle, borradorDe } = ctx;
   const { curso, borrador } = await borradorDe(admin, cursoId);
   const actuales = await evaluacion.listPreguntasActivas(borrador.id);
@@ -256,7 +258,10 @@ async function agregarPregunta(ctx: ContextoContenido, ...[admin, cursoId, pregu
   return detalle(admin, curso);
 }
 
-async function editarPregunta(ctx: ContextoContenido, ...[admin, cursoId, preguntaId, pregunta]: Parameters<ContenidoService['editarPregunta']>): ReturnType<ContenidoService['editarPregunta']> {
+async function editarPregunta(
+  ctx: ContextoContenido,
+  ...[admin, cursoId, preguntaId, pregunta]: Parameters<ContenidoService['editarPregunta']>
+): ReturnType<ContenidoService['editarPregunta']> {
   const { contenido, auditar, detalle, borradorDe, preguntaDelBorrador } = ctx;
   const { curso, borrador } = await borradorDe(admin, cursoId);
   const anterior = await preguntaDelBorrador(borrador, preguntaId);
@@ -270,7 +275,10 @@ async function editarPregunta(ctx: ContextoContenido, ...[admin, cursoId, pregun
   return detalle(admin, curso);
 }
 
-async function quitarPregunta(ctx: ContextoContenido, ...[admin, cursoId, preguntaId]: Parameters<ContenidoService['quitarPregunta']>): ReturnType<ContenidoService['quitarPregunta']> {
+async function quitarPregunta(
+  ctx: ContextoContenido,
+  ...[admin, cursoId, preguntaId]: Parameters<ContenidoService['quitarPregunta']>
+): ReturnType<ContenidoService['quitarPregunta']> {
   const { contenido, auditar, detalle, borradorDe, preguntaDelBorrador } = ctx;
   const { curso, borrador } = await borradorDe(admin, cursoId);
   const anterior = await preguntaDelBorrador(borrador, preguntaId);
@@ -284,7 +292,10 @@ async function quitarPregunta(ctx: ContextoContenido, ...[admin, cursoId, pregun
   return detalle(admin, curso);
 }
 
-async function moverPregunta(ctx: ContextoContenido, ...[admin, cursoId, preguntaId, direccion]: Parameters<ContenidoService['moverPregunta']>): ReturnType<ContenidoService['moverPregunta']> {
+async function moverPregunta(
+  ctx: ContextoContenido,
+  ...[admin, cursoId, preguntaId, direccion]: Parameters<ContenidoService['moverPregunta']>
+): ReturnType<ContenidoService['moverPregunta']> {
   const { evaluacion, contenido, auditar, detalle, borradorDe } = ctx;
   const { curso, borrador } = await borradorDe(admin, cursoId);
   const ids = (await evaluacion.listPreguntasActivas(borrador.id)).map((p) => p.id);
@@ -304,7 +315,10 @@ async function moverPregunta(ctx: ContextoContenido, ...[admin, cursoId, pregunt
   return detalle(admin, curso);
 }
 
-async function vistaPrevia(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<ContenidoService['vistaPrevia']>): ReturnType<ContenidoService['vistaPrevia']> {
+async function vistaPrevia(
+  ctx: ContextoContenido,
+  ...[admin, cursoId]: Parameters<ContenidoService['vistaPrevia']>
+): ReturnType<ContenidoService['vistaPrevia']> {
   const { evaluacion, contenido, aleatorio, cursoDe } = ctx;
   // También la usa el rol consulta: muestra el borrador (o la publicada) como lo vería el trabajador.
   const curso = await cursoDe(admin, cursoId);
@@ -319,7 +333,10 @@ async function vistaPrevia(ctx: ContextoContenido, ...[admin, cursoId]: Paramete
   };
 }
 
-async function resumen(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<ContenidoService['resumen']>): ReturnType<ContenidoService['resumen']> {
+async function resumen(
+  ctx: ContextoContenido,
+  ...[admin, cursoId]: Parameters<ContenidoService['resumen']>
+): ReturnType<ContenidoService['resumen']> {
   const { detalle, borradorDe } = ctx;
   const { curso } = await borradorDe(admin, cursoId);
   const actual = await detalle(admin, curso);
@@ -327,7 +344,10 @@ async function resumen(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<C
   return resumirCambios(actual.publicada, actual.borrador);
 }
 
-async function publicar(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<ContenidoService['publicar']>): ReturnType<ContenidoService['publicar']> {
+async function publicar(
+  ctx: ContextoContenido,
+  ...[admin, cursoId]: Parameters<ContenidoService['publicar']>
+): ReturnType<ContenidoService['publicar']> {
   const { contenido, auditar, detalle, borradorDe } = ctx;
   const { curso } = await borradorDe(admin, cursoId);
   const actual = await detalle(admin, curso);
@@ -345,13 +365,21 @@ async function publicar(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<
       reemplaza: actual.publicada?.version ?? null,
       antes: json({ config: actual.publicada?.config ?? null, preguntas: actual.publicada?.preguntas.length ?? 0 }),
       despues: json({ config: actual.borrador.config, preguntas: actual.borrador.preguntas.length }),
-      cambios: json({ agregadas: cambios.agregadas, quitadas: cambios.quitadas, modificadas: cambios.modificadas, configuracion: cambios.configuracion }),
+      cambios: json({
+        agregadas: cambios.agregadas,
+        quitadas: cambios.quitadas,
+        modificadas: cambios.modificadas,
+        configuracion: cambios.configuracion,
+      }),
     },
   });
   return detalle(admin, curso);
 }
 
-async function descartar(ctx: ContextoContenido, ...[admin, cursoId]: Parameters<ContenidoService['descartar']>): ReturnType<ContenidoService['descartar']> {
+async function descartar(
+  ctx: ContextoContenido,
+  ...[admin, cursoId]: Parameters<ContenidoService['descartar']>
+): ReturnType<ContenidoService['descartar']> {
   const { contenido, auditar, detalle, borradorDe } = ctx;
   const { curso, borrador } = await borradorDe(admin, cursoId);
   if (!(await contenido.descartarEvaluacion(borrador.id))) throw erroresContenido.versionCambio();

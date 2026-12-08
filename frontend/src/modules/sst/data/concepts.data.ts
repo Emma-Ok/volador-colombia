@@ -28,8 +28,7 @@ export const safetyConcepts = {
     {
       id: 'condiciones-inseguras',
       term: 'Condiciones inseguras',
-      definition:
-        'Es cualquier situación física o ambiental en el lugar de trabajo que puede generar un accidente o enfermedad laboral.',
+      definition: 'Es cualquier situación física o ambiental en el lugar de trabajo que puede generar un accidente o enfermedad laboral.',
       detail:
         'No depende directamente de la conducta del trabajador, sino de factores del entorno o del estado de los equipos, instalaciones o herramientas.',
       examples: [

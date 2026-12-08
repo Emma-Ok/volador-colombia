@@ -65,7 +65,18 @@ export function IconButton(props: IconButtonProps) {
       </a>
     );
   } else {
-    const { icon: _i, label: _l, tone: _t, tooltipSide: _s, className: _c, badge: _b, href: _h, buttonRef, type = 'button', ...rest } = props;
+    const {
+      icon: _i,
+      label: _l,
+      tone: _t,
+      tooltipSide: _s,
+      className: _c,
+      badge: _b,
+      href: _h,
+      buttonRef,
+      type = 'button',
+      ...rest
+    } = props;
     trigger = (
       <button ref={buttonRef} type={type} aria-label={label} className={classes} {...rest}>
         {content}

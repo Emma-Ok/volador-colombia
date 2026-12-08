@@ -138,7 +138,9 @@ describe('IDOR entre audiencias', () => {
 
     const trabajador = await m.login(CEDULA);
     expect((await m.request(`/api/sst/cursos/${CURSO_VISITANTES.id}`, get(trabajador.cookie))).status).toBe(404);
-    expect((await m.request(`/api/sst/progreso`, json({ cursoId: CURSO_VISITANTES.id, posicion: 1, delta: 1 }, trabajador.cookie))).status).toBe(404);
+    expect(
+      (await m.request(`/api/sst/progreso`, json({ cursoId: CURSO_VISITANTES.id, posicion: 1, delta: 1 }, trabajador.cookie))).status,
+    ).toBe(404);
     const cursos = (await (await m.request('/api/sst/cursos', get(trabajador.cookie))).json()) as { id: string }[];
     expect(cursos.map((c) => c.id)).not.toContain(CURSO_VISITANTES.id);
   });
@@ -211,7 +213,9 @@ describe('reclasificar Contratista → Trabajador (CHECK de 0012)', () => {
   it('importación: la fila Trabajador lleva empresa_contratista_id NULL; la del contratista conserva la suya', () => {
     const base = { cedula: '7000000031', nombre: 'Ana', cargo: 'Soldadora' } as const;
     expect(filaUpsertTrabajador('e', { ...base, tipo: 'Trabajador' })).toMatchObject({ tipo: 'Trabajador', empresa_contratista_id: null });
-    expect(filaUpsertTrabajador('e', { ...base, tipo: 'Contratista', empresaContratistaId: 'ec-1' })).toMatchObject({ empresa_contratista_id: 'ec-1' });
+    expect(filaUpsertTrabajador('e', { ...base, tipo: 'Contratista', empresaContratistaId: 'ec-1' })).toMatchObject({
+      empresa_contratista_id: 'ec-1',
+    });
     expect(filaUpsertTrabajador('e', { ...base, tipo: 'Contratista' })).not.toHaveProperty('empresa_contratista_id');
   });
 
@@ -219,17 +223,24 @@ describe('reclasificar Contratista → Trabajador (CHECK de 0012)', () => {
     const m = montar();
     await m.request('/api/admin/login/solicitar', json({ email: ADMIN.email }));
     const cookie = m.cookieDe(await m.request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: CODIGO_OTP_VALIDO })));
-    const csv = (tipo: string) => `cedula,nombre,cargo,tipo,empresa_contratista,nit\n7000000041,Ana Ruiz,Soldadora,${tipo},Perforaciones del Sur SAS,900.555.111-2\n`;
+    const csv = (tipo: string) =>
+      `cedula,nombre,cargo,tipo,empresa_contratista,nit\n7000000041,Ana Ruiz,Soldadora,${tipo},Perforaciones del Sur SAS,900.555.111-2\n`;
     expect((await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Contratista') }, cookie))).status).toBe(200);
     const id = m.memoria.trabajadores.find((t) => t.cedula === '7000000041')?.id ?? '';
     expect(m.memoria.empresaContratistaDe.get(id)).toBeTruthy();
-    expect(await (await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Trabajador') }, cookie))).json()).toMatchObject({ errores: [] });
+    expect(await (await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Trabajador') }, cookie))).json()).toMatchObject({
+      errores: [],
+    });
     expect(m.memoria.trabajadores.find((t) => t.id === id)?.tipo).toBe('Trabajador');
     expect(m.memoria.empresaContratistaDe.has(id)).toBe(false);
     // Y por PATCH: se vuelve a asociar con el CSV y se reclasifica desde el panel.
     await m.request('/api/admin/trabajadores/importar', json({ csv: csv('Contratista') }, cookie));
     expect(m.memoria.empresaContratistaDe.has(id)).toBe(true);
-    const patch = await m.request(`/api/admin/trabajadores/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ tipo: 'Trabajador' }) });
+    const patch = await m.request(`/api/admin/trabajadores/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ tipo: 'Trabajador' }),
+    });
     expect(patch.status).toBe(200);
     expect(m.memoria.empresaContratistaDe.has(id)).toBe(false);
   });
@@ -238,7 +249,8 @@ describe('reclasificar Contratista → Trabajador (CHECK de 0012)', () => {
     const m = montar();
     await m.request('/api/admin/login/solicitar', json({ email: ADMIN.email }));
     const cookie = m.cookieDe(await m.request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: CODIGO_OTP_VALIDO })));
-    const csv = 'cedula,nombre,cargo,tipo,empresa_contratista,nit\n7000000011,Ana Ruiz,Soldadora,Contratista,Perforaciones del Sur SAS,900.555.111-2\n7000000012,Beto Gil,Ayudante,Contratista,Perforaciones Sur,900.555.111-2\n';
+    const csv =
+      'cedula,nombre,cargo,tipo,empresa_contratista,nit\n7000000011,Ana Ruiz,Soldadora,Contratista,Perforaciones del Sur SAS,900.555.111-2\n7000000012,Beto Gil,Ayudante,Contratista,Perforaciones Sur,900.555.111-2\n';
     const res = await m.request('/api/admin/trabajadores/importar', json({ csv }, cookie));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ creados: 2, errores: [] });
@@ -277,7 +289,9 @@ describe('reclasificar a Contratista exige el programa de contratistas', () => {
     expect(alta.status).toBe(409);
     expect(m.memoria.trabajadores.some((t) => t.cedula === '7100000001')).toBe(false);
     // Otros cambios (y seguir como Trabajador) sí se permiten.
-    expect((await m.request(`/api/admin/trabajadores/${TRABAJADOR_OTRA_EMPRESA.id}`, patch(cookie, { cargo: 'Supervisor' }))).status).toBe(200);
+    expect((await m.request(`/api/admin/trabajadores/${TRABAJADOR_OTRA_EMPRESA.id}`, patch(cookie, { cargo: 'Supervisor' }))).status).toBe(
+      200,
+    );
   });
 
   it('sin programa publicado: la importación deja fuera las filas Contratista (error por fila) e importa el resto', async () => {
@@ -288,7 +302,9 @@ describe('reclasificar a Contratista exige el programa de contratistas', () => {
     expect(res.status).toBe(200);
     const resultado = (await res.json()) as { creados: number; errores: { fila: number; cedula: string; mensaje: string }[] };
     expect(resultado.creados).toBe(1);
-    expect(resultado.errores).toEqual([{ fila: 3, cedula: '7100000012', mensaje: expect.stringContaining('programa de ingreso de contratistas') }]);
+    expect(resultado.errores).toEqual([
+      { fila: 3, cedula: '7100000012', mensaje: expect.stringContaining('programa de ingreso de contratistas') },
+    ]);
     expect(m.memoria.trabajadores.some((t) => t.cedula === '7100000012')).toBe(false);
   });
 

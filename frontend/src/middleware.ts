@@ -13,7 +13,8 @@ function esPanel(pathname: string): boolean {
 
 const enRuta = (pathname: string, ruta: string) => pathname === ruta || pathname === `${ruta}/`;
 
-type SesionPanel = Awaited<ReturnType<typeof import('@modules/admin/services/adminServer').loadAdminSesion>> | { readonly kind: 'unauthenticated' };
+type SesionPanel =
+  Awaited<ReturnType<typeof import('@modules/admin/services/adminServer').loadAdminSesion>> | { readonly kind: 'unauthenticated' };
 
 /** Ingreso con sesión → al panel; otra página sin sesión → a ingresar; si no, la página (con `locals.admin`). */
 async function respuestaPanel(context: APIContext, next: MiddlewareNext, sesion: SesionPanel, ingreso: boolean): Promise<Response> {

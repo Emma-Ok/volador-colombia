@@ -61,7 +61,15 @@ export function ActivityNav({ labels, index, total, prev, next, finishHref, comp
 function BotonSiguiente({ labels, next, finishHref }: Pick<ActivityNavProps, 'labels' | 'next' | 'finishHref'>) {
   if (next) {
     return (
-      <Button href={next.href} variant="outline" size="sm" icon="arrow-right" iconPosition="end" aria-keyshortcuts="ArrowRight J" data-nav-next>
+      <Button
+        href={next.href}
+        variant="outline"
+        size="sm"
+        icon="arrow-right"
+        iconPosition="end"
+        aria-keyshortcuts="ArrowRight J"
+        data-nav-next
+      >
         {labels.next}
       </Button>
     );

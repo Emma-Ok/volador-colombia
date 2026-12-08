@@ -31,8 +31,7 @@ export const induccionContent = {
       presentation: 'Ver presentación',
       form: 'Abrir formulario',
     },
-    formExplanation:
-      'El formulario se abre en una pestaña nueva. Cuando lo envíes, vuelve aquí y confírmalo para sumar a tu progreso.',
+    formExplanation: 'El formulario se abre en una pestaña nueva. Cuando lo envíes, vuelve aquí y confírmalo para sumar a tu progreso.',
     formReturnPrompt: '¿Ya lo enviaste? Márcalo como enviado para sumar a tu progreso.',
     confirm: {
       document: 'Marcar como firmado',

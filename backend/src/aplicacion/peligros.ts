@@ -1,9 +1,4 @@
-import type {
-  IdentificacionPayloadValidado,
-  PeligroCatalogo,
-  RegistroPeligrosResultado,
-  SesionTrabajador,
-} from '@volador/shared';
+import type { IdentificacionPayloadValidado, PeligroCatalogo, RegistroPeligrosResultado, SesionTrabajador } from '@volador/shared';
 import { AppError, errores } from '../lib/errors.ts';
 import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';

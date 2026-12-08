@@ -101,7 +101,10 @@ function accionesDe(r: RequisitoAdmin, revisa: boolean) {
 }
 
 /** Error para mostrar de una respuesta fallida (la sesión vencida lleva a ingresar). */
-function problemaDe(result: { readonly status: number; readonly message?: string | undefined }, texts: AdminContratistaDetalleTexts): string {
+function problemaDe(
+  result: { readonly status: number; readonly message?: string | undefined },
+  texts: AdminContratistaDetalleTexts,
+): string {
   if (result.status === 401) window.location.assign(ingresarAdminHref(window.location.pathname));
   return result.status === 0 || !result.message ? texts.networkError : result.message;
 }

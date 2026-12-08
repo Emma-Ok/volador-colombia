@@ -36,11 +36,7 @@ export interface TrabajadoresRepository {
   findDeEmpresa(id: string, empresaId: string): Promise<TrabajadorCertificado | null>;
   /** `cedula_duplicada` si ya existe esa cédula en la empresa (`unique (empresa_id, cedula)`). */
   crear(empresaId: string, datos: DatosTrabajador): Promise<TrabajadorCertificado | 'cedula_duplicada'>;
-  actualizar(
-    id: string,
-    empresaId: string,
-    cambios: Partial<DatosTrabajador>,
-  ): Promise<TrabajadorCertificado | 'cedula_duplicada' | null>;
+  actualizar(id: string, empresaId: string, cambios: Partial<DatosTrabajador>): Promise<TrabajadorCertificado | 'cedula_duplicada' | null>;
   /** Cédulas existentes de la empresa (para clasificar una importación en creados/actualizados). */
   listCedulas(empresaId: string): Promise<ReadonlySet<string>>;
   /** Inserta o actualiza por cédula (importación CSV). Una fila sin fecha no borra la fecha guardada. */

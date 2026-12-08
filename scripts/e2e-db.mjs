@@ -48,7 +48,9 @@ const [empresa] = await rest(`empresas?select=id&codigo_acceso=eq.${EMPRESA}`);
 if (!empresa) throw new Error(`No existe la empresa ${EMPRESA}`);
 const [programa] = await rest(`programas?select=id&empresa_id=eq.${empresa.id}&activo=eq.true&order=created_at&limit=1`);
 if (!programa) throw new Error('La empresa no tiene un programa activo (migración 0005)');
-const actividades = await rest(`actividades?select=id,tipo,curso_id,config,secciones!inner(programa_id)&secciones.programa_id=eq.${programa.id}`);
+const actividades = await rest(
+  `actividades?select=id,tipo,curso_id,config,secciones!inner(programa_id)&secciones.programa_id=eq.${programa.id}`,
+);
 
 async function trabajador() {
   if (!/^\d{5,12}$/.test(cedula ?? '')) throw new Error('Falta la cédula');
@@ -89,7 +91,15 @@ if (comando === 'reiniciar') {
     await rest('progreso_video?on_conflict=trabajador_id,curso_id', {
       method: 'POST',
       prefer: 'resolution=merge-duplicates',
-      body: { trabajador_id: id, curso_id: c.id, segundos_vistos: c.duracion_seg, max_posicion: c.duracion_seg, porcentaje: 100, completado_at: ahora, updated_at: ahora },
+      body: {
+        trabajador_id: id,
+        curso_id: c.id,
+        segundos_vistos: c.duracion_seg,
+        max_posicion: c.duracion_seg,
+        porcentaje: 100,
+        completado_at: ahora,
+        updated_at: ahora,
+      },
     });
   }
   console.log(JSON.stringify({ ok: true, videos: cursos.length }));
@@ -97,9 +107,7 @@ if (comando === 'reiniciar') {
   // Cursos evaluados del programa: evaluaciones sueltas y módulos con evaluación (0008).
   const cursos = [
     ...new Set(
-      actividades
-        .filter((a) => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config?.evaluacion === true))
-        .map((a) => a.curso_id),
+      actividades.filter((a) => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config?.evaluacion === true)).map((a) => a.curso_id),
     ),
   ];
   if (!cursos.length) throw new Error('El programa no tiene evaluación');

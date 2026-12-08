@@ -82,7 +82,12 @@ type ColumnaImportacion = (typeof COLUMNAS_IMPORTACION)[number];
 
 /** `Fecha de expedición` / `fecha_expedicion` / `FECHA EXPEDICION` → `fecha_expedicion`. */
 function normalizarEncabezado(valor: string): string {
-  const base = valor.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s-]+/g, '_');
+  const base = valor
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\s-]+/g, '_');
   const alias: Record<string, string> = {
     fecha_de_expedicion: 'fecha_expedicion',
     tipo_de_documento: 'tipo_documento',
@@ -141,11 +146,7 @@ function indicesDeEncabezado(campos: readonly string[]): Map<ColumnaImportacion,
     if ((COLUMNAS_IMPORTACION as readonly string[]).includes(nombre)) indices.set(nombre as ColumnaImportacion, i);
   });
   if (!indices.has('cedula') || !indices.has('nombre') || !indices.has('tipo')) {
-    throw new AppError(
-      400,
-      'csv_encabezado',
-      'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).',
-    );
+    throw new AppError(400, 'csv_encabezado', 'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).');
   }
   return indices;
 }
@@ -163,7 +164,10 @@ function fechaExpedicionDe(leer: Leer): Parte<string | null> {
   if (!texto) return { ok: true, dato: null };
   const fecha = FechaExpedicionSchema.safeParse(normalizarFechaCsv(texto));
   if (fecha.success) return { ok: true, dato: fecha.data };
-  return { ok: false, mensaje: `Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa). ${fecha.error.issues[0]?.message ?? ''}`.trim() };
+  return {
+    ok: false,
+    mensaje: `Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa). ${fecha.error.issues[0]?.message ?? ''}`.trim(),
+  };
 }
 
 /** Perfil laboral (opcional): texto de hasta 120 caracteres; la fecha de ingreso, una fecha válida. */

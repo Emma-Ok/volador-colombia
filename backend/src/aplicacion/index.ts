@@ -11,12 +11,7 @@ import { createCertificadoService, type CertificadoService } from './certificado
 import { createContratistasService, type ContratistasService } from './contratistas.ts';
 import { createCursosService, type CursosService, type VideoProveedor } from './cursos.ts';
 import { aleatorioSeguro, createEvaluacionService, type EvaluacionService } from './evaluacion.ts';
-import {
-  createFormatosService,
-  crearNotificadorCorreo,
-  type FormatosService,
-  type NotificadorFormatos,
-} from './formatos.ts';
+import { createFormatosService, crearNotificadorCorreo, type FormatosService, type NotificadorFormatos } from './formatos.ts';
 import { createPeligrosService, type PeligrosService } from './peligros.ts';
 import { createProgramaService, type ProgramaService } from './programa.ts';
 import { createProgresoService, type ProgresoService } from './progreso.ts';
@@ -100,7 +95,11 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
 }
 
 /** Recorrido del trabajador y del contratista. */
-function serviciosDelTrabajador(repos: Repositories, config: ServicesConfig, comunes: Comunes): Pick<Services, 'auth' | 'cursos' | 'progreso' | 'evaluacion' | 'certificado' | 'peligros' | 'programa' | 'contratistas' | 'formatos'> {
+function serviciosDelTrabajador(
+  repos: Repositories,
+  config: ServicesConfig,
+  comunes: Comunes,
+): Pick<Services, 'auth' | 'cursos' | 'progreso' | 'evaluacion' | 'certificado' | 'peligros' | 'programa' | 'contratistas' | 'formatos'> {
   const { ahora, aleatorio, certificado, programa, progreso } = comunes;
   return {
     auth: createAuthService({
@@ -111,7 +110,13 @@ function serviciosDelTrabajador(repos: Repositories, config: ServicesConfig, com
       claveHmacLogin: config.claveHmacLogin,
       ahora,
     }),
-    cursos: createCursosService({ cursos: repos.cursos, progreso, programa, videoContratistas: config.videoContratistas, streamCustomerCode: config.streamCustomerCode }),
+    cursos: createCursosService({
+      cursos: repos.cursos,
+      progreso,
+      programa,
+      videoContratistas: config.videoContratistas,
+      streamCustomerCode: config.streamCustomerCode,
+    }),
     progreso,
     evaluacion: createEvaluacionService({
       cursos: repos.cursos,
@@ -150,7 +155,11 @@ function serviciosDelTrabajador(repos: Repositories, config: ServicesConfig, com
 }
 
 /** Panel del responsable SST y gestor de contenido. */
-function serviciosDelPanel(repos: Repositories, config: ServicesConfig, comunes: Comunes): Pick<Services, 'adminAuth' | 'admin' | 'contenidoProgramas' | 'contenido' | 'adminContratistas' | 'correo'> {
+function serviciosDelPanel(
+  repos: Repositories,
+  config: ServicesConfig,
+  comunes: Comunes,
+): Pick<Services, 'adminAuth' | 'admin' | 'contenidoProgramas' | 'contenido' | 'adminContratistas' | 'correo'> {
   const { ahora, aleatorio, correo, certificado, programa } = comunes;
   return {
     adminAuth: createAdminAuthService({

@@ -82,5 +82,22 @@ export function useTrabajadorForm(
     setError(result.status === 0 || !result.message ? networkError : result.message);
   };
 
-  return { cedula, setCedula, nombre, setNombre, cargo, setCargo, tipo, setTipo, fecha, setFecha, fechaMensaje, invalidos, quitarInvalido, error, guardando, enviar };
+  return {
+    cedula,
+    setCedula,
+    nombre,
+    setNombre,
+    cargo,
+    setCargo,
+    tipo,
+    setTipo,
+    fecha,
+    setFecha,
+    fechaMensaje,
+    invalidos,
+    quitarInvalido,
+    error,
+    guardando,
+    enviar,
+  };
 }

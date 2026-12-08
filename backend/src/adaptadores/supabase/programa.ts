@@ -158,7 +158,9 @@ export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
 const AUDIENCIA_ROW = z.object({ trabajador_id: z.string(), programa_id: z.string() });
 
 /** ProgramasRepository: findActivoDeEmpresa, findPorId, findInscripcion, inscribir, listInscripciones. */
-function programasRepositoryGrupo1(db: Db): Pick<ProgramasRepository, 'findActivoDeEmpresa' | 'findPorId' | 'findInscripcion' | 'inscribir' | 'listInscripciones'> {
+function programasRepositoryGrupo1(
+  db: Db,
+): Pick<ProgramasRepository, 'findActivoDeEmpresa' | 'findPorId' | 'findInscripcion' | 'inscribir' | 'listInscripciones'> {
   return {
     async findActivoDeEmpresa(empresaId, audiencia) {
       const { data, error } = await db
@@ -188,12 +190,13 @@ function programasRepositoryGrupo1(db: Db): Pick<ProgramasRepository, 'findActiv
     },
     async inscribir(trabajadorId, audiencia, programaId) {
       // Idempotente: si ya estaba inscrito (o lo inscribió otra petición a la vez), conserva su versión.
-      const { error } = await db
-        .from('programa_inscripciones')
-        .upsert({ trabajador_id: trabajadorId, audiencia, programa_id: programaId }, {
+      const { error } = await db.from('programa_inscripciones').upsert(
+        { trabajador_id: trabajadorId, audiencia, programa_id: programaId },
+        {
           onConflict: 'trabajador_id,audiencia',
           ignoreDuplicates: true,
-        });
+        },
+      );
       if (error) fallo('programas.inscribir', error);
       const inscrito = await this.findInscripcion(trabajadorId, audiencia);
       if (!inscrito) {
@@ -225,7 +228,10 @@ function programasRepositoryGrupo1(db: Db): Pick<ProgramasRepository, 'findActiv
 }
 
 /** ProgramasRepository: listProgresoDeClaves, listProgreso, guardarProgreso. */
-function programasRepositoryGrupo2(db: Db, ahora: () => Date): Pick<ProgramasRepository, 'listProgresoDeClaves' | 'listProgreso' | 'guardarProgreso'> {
+function programasRepositoryGrupo2(
+  db: Db,
+  ahora: () => Date,
+): Pick<ProgramasRepository, 'listProgresoDeClaves' | 'listProgreso' | 'guardarProgreso'> {
   return {
     async listProgresoDeClaves(claves) {
       const registros: (RegistroActividad & { clave: string })[] = [];

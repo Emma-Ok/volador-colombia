@@ -16,7 +16,12 @@ import {
   uuid,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const SESION_OTRO: SesionTrabajador = {
   trabajadorId: OTRO_TRABAJADOR.id,
   empresaId: OTRO_TRABAJADOR.empresaId,
@@ -75,7 +80,12 @@ describe('reglas puras', () => {
     const todas = preguntas.map((p, i) => r(p.id, uuid(i + 1, 1)));
     expect(calificar(preguntas, todas)).toBe(3);
     expect(calificar(preguntas, [...todas.slice(0, 2), r(uuid(3), uuid(3, 4))])).toBe(2);
-    expect(calificar(preguntas, preguntas.map((p, i) => r(p.id, uuid(i + 1, 2))))).toBe(0);
+    expect(
+      calificar(
+        preguntas,
+        preguntas.map((p, i) => r(p.id, uuid(i + 1, 2))),
+      ),
+    ).toBe(0);
   });
 
   it('respuestas: exactamente una por pregunta del intento y con opciones de esa pregunta', () => {

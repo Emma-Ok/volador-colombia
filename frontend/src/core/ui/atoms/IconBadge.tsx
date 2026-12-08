@@ -18,10 +18,7 @@ const tones: Record<IconBadgeTone, string> = {
 /** Contenedor de icono 36px (decorativo): acompaña títulos de tarjetas y secciones. */
 export function IconBadge({ icon, tone = 'neutral', className }: IconBadgeProps) {
   return (
-    <span
-      aria-hidden="true"
-      className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg border', tones[tone], className)}
-    >
+    <span aria-hidden="true" className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg border', tones[tone], className)}>
       <Icon name={icon} className="size-5" />
     </span>
   );

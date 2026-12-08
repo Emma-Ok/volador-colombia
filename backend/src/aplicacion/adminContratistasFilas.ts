@@ -10,17 +10,16 @@ import {
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import type { ContratistaBase } from '../puertos/contratistas.ts';
 import { diasEntre } from '../dominio/certificados.ts';
-import {
-  aCertificadoIngreso,
-  combinarSemaforos,
-  estadoContratista,
-  semaforoRequisito,
-} from '../dominio/contratistas.ts';
+import { aCertificadoIngreso, combinarSemaforos, estadoContratista, semaforoRequisito } from '../dominio/contratistas.ts';
 import type { ContextoAdminContratistas } from './adminContratistas.ts';
 import { ahoraHoy, clavesDe, COLUMNA_DE, type Contexto } from './adminContratistasComun.ts';
 
 /** Filas del tablero de contratistas (semáforo por requisito) y alertas de vencimiento. */
-export async function filasContratistas(ctx: ContextoAdminContratistas, admin: AdminSesionActiva, info: Contexto | null): Promise<{ filas: ContratistaFila[]; alertas: AlertaVencimiento[] }> {
+export async function filasContratistas(
+  ctx: ContextoAdminContratistas,
+  admin: AdminSesionActiva,
+  info: Contexto | null,
+): Promise<{ filas: ContratistaFila[]; alertas: AlertaVencimiento[] }> {
   const { contratistas, programas, ahora } = ctx;
   const hoy = ahoraHoy(ahora);
   const formatoIds = [...new Set(info?.formatosRequeridos.map((f) => f.formatoId))];

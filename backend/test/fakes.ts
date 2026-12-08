@@ -16,13 +16,7 @@ import type { VideoRegistro } from '../src/puertos/contenido.ts';
 import type { ProgramaEmpresa, RegistroActividad } from '../src/puertos/programa.ts';
 import type { IdentificacionGuardada, PeligroCatalogo } from '../src/puertos/peligros.ts';
 import type { Certificado, EmpresaCertificado, TrabajadorCertificado } from '../src/puertos/certificados.ts';
-import type {
-  ConfigEvaluacion,
-  EvaluacionVersion,
-  Intento,
-  PreguntaConOpciones,
-  RespuestaCalificada,
-} from '../src/puertos/evaluacion.ts';
+import type { ConfigEvaluacion, EvaluacionVersion, Intento, PreguntaConOpciones, RespuestaCalificada } from '../src/puertos/evaluacion.ts';
 import type { Curso, RegistroProgreso } from '../src/puertos/cursos.ts';
 import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
@@ -216,7 +210,15 @@ export const PROGRAMA: ProgramaEmpresa = {
       descripcion: null,
       orden: 2,
       actividades: [
-        { ...base, id: ACT.video, seccionId: 'cccccccc-0000-4000-8000-000000000002', titulo: 'Inducción', orden: 1, tipo: 'video', cursoId: CURSO.id },
+        {
+          ...base,
+          id: ACT.video,
+          seccionId: 'cccccccc-0000-4000-8000-000000000002',
+          titulo: 'Inducción',
+          orden: 1,
+          tipo: 'video',
+          cursoId: CURSO.id,
+        },
         {
           ...base,
           id: ACT.videoPoliticas,
@@ -577,9 +579,7 @@ export function crearRepositoriosEnMemoria(
   };
   /** Versiones de los programas (las publicadas de prueba) e inscripciones (`trabajador:audiencia` → programa). */
   const conClaves = (p: ProgramaEmpresa): ProgramaEmpresa =>
-    Object.keys(p.claves).length > 0
-      ? p
-      : { ...p, claves: Object.fromEntries(actividadesEnOrden(p).map((a) => [a.id, a.id])) };
+    Object.keys(p.claves).length > 0 ? p : { ...p, claves: Object.fromEntries(actividadesEnOrden(p).map((a) => [a.id, a.id])) };
   const programas: ProgramaEmpresa[] = [programa, programaContratistas].flatMap((p) => (p ? [conClaves(p)] : []));
   const inscripciones = new Map<string, string>();
   const claveDe = (actividadId: string) => programas.map((p) => p.claves[actividadId]).find((c) => c !== undefined);
@@ -678,7 +678,9 @@ export function crearRepositoriosEnMemoria(
     trabajadores: {
       async findByEmpresaYCedula(empresaId, cedula) {
         const t = trabajadores.find((x) => x.empresaId === empresaId && x.cedula === cedula);
-        return t ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre, fechaExpedicion: t.fechaExpedicion, tipo: t.tipo ?? 'Trabajador' } : null;
+        return t
+          ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre, fechaExpedicion: t.fechaExpedicion, tipo: t.tipo ?? 'Trabajador' }
+          : null;
       },
       async findParaCertificado(trabajadorId) {
         return trabajadores.find((t) => t.id === trabajadorId) ?? null;
@@ -925,7 +927,9 @@ export function crearRepositoriosEnMemoria(
       async crear(nuevo) {
         if (certificados.some((c) => c.codigo === nuevo.codigo)) return { kind: 'codigo_repetido' };
         // Índice único parcial (0021): solo cuentan los no archivados.
-        if (certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId && c.archivadoAt === null)) {
+        if (
+          certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId && c.archivadoAt === null)
+        ) {
           return { kind: 'ya_existe' };
         }
         const certificado: Certificado = {
@@ -1128,7 +1132,9 @@ export function crearRepositoriosEnMemoria(
         return formatosRespuestas.find((r) => r.trabajadorId === trabajadorId && r.formatoId === formatoId) ?? null;
       },
       async listEnviados(trabajadorId) {
-        return formatosRespuestas.filter((r) => r.trabajadorId === trabajadorId).map((r) => ({ formatoId: r.formatoId, enviadoAt: r.enviadoAt }));
+        return formatosRespuestas
+          .filter((r) => r.trabajadorId === trabajadorId)
+          .map((r) => ({ formatoId: r.formatoId, enviadoAt: r.enviadoAt }));
       },
       async crearRespuesta(nueva) {
         if (formatosRespuestas.some((r) => r.trabajadorId === nueva.trabajadorId && r.formatoId === nueva.formatoId)) return 'duplicada';
@@ -1172,7 +1178,13 @@ export function crearRepositoriosEnMemoria(
         return trabajadores
           .filter((t) => t.empresaId === empresaId && t.tipo === 'Trabajador')
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-          .map((t) => ({ id: t.id, cedula: t.cedula, nombre: t.nombre, cargo: t.cargo, perfil: perfiles.get(t.id) ?? PERFIL_LABORAL_VACIO }));
+          .map((t) => ({
+            id: t.id,
+            cedula: t.cedula,
+            nombre: t.nombre,
+            cargo: t.cargo,
+            perfil: perfiles.get(t.id) ?? PERFIL_LABORAL_VACIO,
+          }));
       },
       async subirArchivo(path, contenido, tipo) {
         // Igual que el bucket con `upsert: false`: no sobrescribe.
@@ -1232,7 +1244,9 @@ export function crearRepositoriosEnMemoria(
         return nuevo;
       },
       async crearArchivo(a) {
-        const repetida = a.claveIdempotencia !== null && archivosContratistas.some((x) => x.trabajadorId === a.trabajadorId && x.claveIdempotencia === a.claveIdempotencia);
+        const repetida =
+          a.claveIdempotencia !== null &&
+          archivosContratistas.some((x) => x.trabajadorId === a.trabajadorId && x.claveIdempotencia === a.claveIdempotencia);
         if (repetida) return 'clave_duplicada';
         const nuevo: ArchivoContratista = { ...a, id: uuid(9000 + archivosContratistas.length), createdAt: ahora().toISOString() };
         archivosContratistas.push(nuevo);
@@ -1416,12 +1430,18 @@ export function crearRepositoriosEnMemoria(
       async reemplazarPregunta(versionId, _cursoId, preguntaId, pregunta) {
         if (!esBorrador(versionId)) return false;
         const lista = preguntasDe.get(versionId) ?? [];
-        preguntasDe.set(versionId, lista.map((p) => (p.id === preguntaId ? preguntaDePayload(preguntaId, pregunta) : p)));
+        preguntasDe.set(
+          versionId,
+          lista.map((p) => (p.id === preguntaId ? preguntaDePayload(preguntaId, pregunta) : p)),
+        );
         return true;
       },
       async eliminarPregunta(versionId, preguntaId) {
         if (!esBorrador(versionId)) return false;
-        preguntasDe.set(versionId, (preguntasDe.get(versionId) ?? []).filter((p) => p.id !== preguntaId));
+        preguntasDe.set(
+          versionId,
+          (preguntasDe.get(versionId) ?? []).filter((p) => p.id !== preguntaId),
+        );
         return true;
       },
       async findVersionDePregunta(preguntaId) {
@@ -1430,7 +1450,10 @@ export function crearRepositoriosEnMemoria(
       async ordenarPreguntas(versionId, preguntaIds) {
         if (!esBorrador(versionId)) return false;
         const lista = preguntasDe.get(versionId) ?? [];
-        preguntasDe.set(versionId, preguntaIds.flatMap((id) => lista.filter((p) => p.id === id)));
+        preguntasDe.set(
+          versionId,
+          preguntaIds.flatMap((id) => lista.filter((p) => p.id === id)),
+        );
         return true;
       },
       async catalogoActividades(empresaId) {
@@ -1461,7 +1484,11 @@ export function crearRepositoriosEnMemoria(
         return enBorrador(actividadId, (a) => {
           const base = { ...a, titulo: d.titulo, descripcion: d.descripcion?.trim() || null, obligatoria: d.obligatoria };
           if (base.tipo === 'modulo' && d.config) {
-            return { ...base, cursoId: d.cursoId ?? base.cursoId, config: { evaluacion: d.config['evaluacion'] === true, peligros: d.config['peligros'] === true } };
+            return {
+              ...base,
+              cursoId: d.cursoId ?? base.cursoId,
+              config: { evaluacion: d.config['evaluacion'] === true, peligros: d.config['peligros'] === true },
+            };
           }
           if (base.tipo === 'documento' && d.config) return { ...base, config: configDocumento(d.config) };
           return base;
@@ -1475,7 +1502,10 @@ export function crearRepositoriosEnMemoria(
         const vecina = lista[i + direccion];
         const actual = lista[i];
         if (!vecina || !actual) return 'extremo';
-        reemplazarSeccion(lugar, lista.map((x) => (x.id === actual.id ? { ...x, orden: vecina.orden } : x.id === vecina.id ? { ...x, orden: actual.orden } : x)));
+        reemplazarSeccion(
+          lugar,
+          lista.map((x) => (x.id === actual.id ? { ...x, orden: vecina.orden } : x.id === vecina.id ? { ...x, orden: actual.orden } : x)),
+        );
         return 'ok';
       },
       async agregarActividad(n) {
@@ -1569,7 +1599,10 @@ export function crearRepositoriosEnMemoria(
   function enBorrador(actividadId: string, cambio: (a: Actividad) => Actividad): boolean {
     const lugar = ubicar(actividadId);
     if (!lugar || lugar.programa.estado !== 'borrador') return false;
-    reemplazarSeccion(lugar, lugar.seccion.actividades.map((a) => (a.id === actividadId ? cambio(a) : a)));
+    reemplazarSeccion(
+      lugar,
+      lugar.seccion.actividades.map((a) => (a.id === actividadId ? cambio(a) : a)),
+    );
     return true;
   }
 
@@ -1577,7 +1610,12 @@ export function crearRepositoriosEnMemoria(
   function configCruda(a: Actividad): Record<string, unknown> {
     if (a.tipo === 'formato') return { archivo_url: a.config.archivoUrl, peso: a.config.peso, requiere_firma: a.config.requiereFirma };
     if (a.tipo === 'documento') {
-      return { requisito: a.config.requisito, vigencia_dias: a.config.vigenciaDias, permite_no_posee: a.config.permiteNoPosee, dosis: a.config.dosis };
+      return {
+        requisito: a.config.requisito,
+        vigencia_dias: a.config.vigenciaDias,
+        permite_no_posee: a.config.permiteNoPosee,
+        dosis: a.config.dosis,
+      };
     }
     return {};
   }

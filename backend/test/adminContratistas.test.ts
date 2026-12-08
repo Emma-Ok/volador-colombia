@@ -28,7 +28,13 @@ import {
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
-const CONSULTA = { id: '88888888-8888-4888-8888-888888888888', empresaId: EMPRESA.id, email: 'consulta@volador.test', nombre: 'Auditor', rol: 'consulta' as const };
+const CONSULTA = {
+  id: '88888888-8888-4888-8888-888888888888',
+  empresaId: EMPRESA.id,
+  email: 'consulta@volador.test',
+  nombre: 'Auditor',
+  rol: 'consulta' as const,
+};
 
 const json = (body: unknown, cookie: string) => ({
   method: 'POST',
@@ -154,9 +160,17 @@ describe('API /api/admin/contratistas', () => {
     const [fila] = lista.filas;
     expect(fila).toMatchObject({ estado: 'en_revision', novedades: 1, seguridadSocialVence: '2026-12-15' });
     expect(fila?.formatos).toEqual({ enviados: 0, total: 4 });
-    expect(fila?.semaforo).toMatchObject({ formatos: 'pendiente', induccion: 'pendiente', cedula: 'revision', seguridad_social: 'revision', vacunas: 'alerta' });
+    expect(fila?.semaforo).toMatchObject({
+      formatos: 'pendiente',
+      induccion: 'pendiente',
+      cedula: 'revision',
+      seguridad_social: 'revision',
+      vacunas: 'alerta',
+    });
     expect(lista.kpis).toMatchObject({ total: 1, enRevision: 1, conNovedades: 1, porVencer: 1, certificados: 0 });
-    expect(lista.alertas).toEqual([{ trabajadorId: ID, nombre: CONTRATISTA.nombre, tipo: 'seguridad_social', venceEl: '2026-12-15', dias: 9 }]);
+    expect(lista.alertas).toEqual([
+      { trabajadorId: ID, nombre: CONTRATISTA.nombre, tipo: 'seguridad_social', venceEl: '2026-12-15', dias: 9 },
+    ]);
 
     const filtrar = async (q: string) =>
       ((await (await m.request(`/api/admin/contratistas?${q}`, { headers: { cookie } })).json()) as ContratistasAdmin).filas.length;
@@ -196,12 +210,20 @@ describe('API /api/admin/contratistas', () => {
     const docs = (await (await m.request('/api/contratistas/documentos', { headers: { cookie: cookieContratista } })).json()) as {
       requisitos: { requisito: string; estado: string; rechazoMotivo: string | null }[];
     };
-    expect(docs.requisitos.find((r) => r.requisito === 'cedula')).toMatchObject({ estado: 'rechazado', rechazoMotivo: 'La foto está borrosa' });
+    expect(docs.requisitos.find((r) => r.requisito === 'cedula')).toMatchObject({
+      estado: 'rechazado',
+      rechazoMotivo: 'La foto está borrosa',
+    });
 
     await m.request(accion('cedula', 'aprobar'), json({}, cookie));
-    const detalle = (await (await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie))).json()) as ContratistaDetalle;
+    const detalle = (await (
+      await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie))
+    ).json()) as ContratistaDetalle;
     expect(detalle.requisitos.find((r) => r.requisito === 'cedula')?.estado).toBe('aprobado');
-    expect(detalle.requisitos.find((r) => r.requisito === 'vacuna_hepatitis_b')).toMatchObject({ estado: 'no_posee', novedadAceptada: true });
+    expect(detalle.requisitos.find((r) => r.requisito === 'vacuna_hepatitis_b')).toMatchObject({
+      estado: 'no_posee',
+      novedadAceptada: true,
+    });
 
     const acciones = m.memoria.auditoria.map((a) => a.accion);
     expect(acciones).toEqual(expect.arrayContaining(['requisito_rechazado', 'requisito_aprobado', 'novedad_aceptada']));
@@ -241,9 +263,11 @@ describe('API /api/admin/contratistas', () => {
     expect(((await antes.json()) as { error: { code: string } }).error.code).toBe('requisitos_incompletos');
 
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
+      await m.request(accion(r, 'aprobar'), json({}, cookie));
     await m.enviarFormatos(['TH-FOR-011', 'SST-FOR-057']);
-    const leer = async () => (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
+    const leer = async () =>
+      (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
     let detalle = await leer();
     expect(detalle.faltantes).toEqual(['Formato SST-FOR-065 sin enviar', 'Formato SST-FOR-106 sin enviar', 'Vacuna hepatitis B']);
     await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
@@ -297,7 +321,8 @@ describe('API /api/admin/contratistas', () => {
     let cookie = await m.admin();
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     await m.enviarFormatos();
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
+      await m.request(accion(r, 'aprobar'), json({}, cookie));
     await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
     const generar = (c: string, body: unknown = {}) => m.request(`/api/admin/contratistas/${ID}/certificado`, json(body, c));
     const primero = ((await (await generar(cookie, { vigenciaMeses: 1 })).json()) as ContratistaDetalle).certificado?.codigo ?? '';
@@ -328,18 +353,25 @@ describe('API /api/admin/contratistas', () => {
       [nuevo?.codigo, false],
     ]);
     expect(((await (await m.request(`/api/publico/certificados/${primero}`)).json()) as CertificadoPublico).valido).toBe(false);
-    expect(m.memoria.auditoria.find((a) => a.accion === 'certificado_ingreso_archivado')?.detalle).toMatchObject({ codigo: primero, motivo: 'vencido' });
+    expect(m.memoria.auditoria.find((a) => a.accion === 'certificado_ingreso_archivado')?.detalle).toMatchObject({
+      codigo: primero,
+      motivo: 'vencido',
+    });
     expect(m.memoria.auditoria.at(-1)).toMatchObject({ accion: 'certificado_ingreso_generado', detalle: { renovacionDe: primero } });
     const lista = (await (await m.request('/api/admin/contratistas', { headers: { cookie } })).json()) as ContratistasAdmin;
     expect(lista.filas[0]).toMatchObject({ estado: 'certificado' });
 
     // Revocado: también se renueva.
-    expect((await m.request(`/api/admin/certificados/${nuevo?.codigo}/revocar`, json({ motivo: 'Datos errados' }, cookie))).status).toBe(204);
+    expect((await m.request(`/api/admin/certificados/${nuevo?.codigo}/revocar`, json({ motivo: 'Datos errados' }, cookie))).status).toBe(
+      204,
+    );
     const tercero = ((await (await generar(cookie)).json()) as ContratistaDetalle).certificado;
     expect(tercero).toMatchObject({ vigente: true, revocado: false });
     expect(m.memoria.certificados.filter((c) => c.archivadoAt === null).map((c) => c.codigo)).toEqual([tercero?.codigo]);
     expect(m.memoria.certificados).toHaveLength(3);
-    expect(m.memoria.auditoria.filter((a) => a.accion === 'certificado_ingreso_archivado').at(-1)?.detalle).toMatchObject({ motivo: 'revocado' });
+    expect(m.memoria.auditoria.filter((a) => a.accion === 'certificado_ingreso_archivado').at(-1)?.detalle).toMatchObject({
+      motivo: 'revocado',
+    });
   });
 
   it('alerta del certificado que vence en 15 días o menos', async () => {
@@ -366,8 +398,14 @@ describe('API /api/admin/contratistas', () => {
     const sinCorreo = montar();
     await sinCorreo.contratistaConDocumentos();
     const cookieSin = await sinCorreo.admin();
-    expect(((await (await sinCorreo.request(`/api/admin/contratistas/${ID}`, { headers: { cookie: cookieSin } })).json()) as ContratistaDetalle).correoHabilitado).toBe(false);
-    const negado = await sinCorreo.request(`/api/admin/contratistas/${ID}/certificado/enviar`, json({ correos: ['sst@empresa.co'] }, cookieSin));
+    expect(
+      ((await (await sinCorreo.request(`/api/admin/contratistas/${ID}`, { headers: { cookie: cookieSin } })).json()) as ContratistaDetalle)
+        .correoHabilitado,
+    ).toBe(false);
+    const negado = await sinCorreo.request(
+      `/api/admin/contratistas/${ID}/certificado/enviar`,
+      json({ correos: ['sst@empresa.co'] }, cookieSin),
+    );
     expect(negado.status).toBe(409);
     expect(((await negado.json()) as { error: { message: string } }).error.message).toBe('Correo pendiente de configurar.');
 
@@ -378,7 +416,8 @@ describe('API /api/admin/contratistas', () => {
     expect((await enviar(['sst@empresa.co'])).status).toBe(409); // aún sin certificado
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     await m.enviarFormatos();
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
+      await m.request(accion(r, 'aprobar'), json({}, cookie));
     await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
     await m.request(`/api/admin/contratistas/${ID}/certificado`, json({}, cookie));
 
@@ -403,7 +442,9 @@ describe('API /api/admin/contratistas', () => {
     const consulta = await m.admin(CONSULTA.email);
     const [archivo] = m.memoria.archivosContratistas;
     // Un enlace emitido al rol SST tampoco le sirve a consulta (va firmado para otro admin: 410 antes del rol).
-    const { url } = (await (await m.request(`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, sst))).json()) as EnlaceFormato;
+    const { url } = (await (
+      await m.request(`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, sst))
+    ).json()) as EnlaceFormato;
     expect((await m.request(url, { headers: { cookie: consulta } })).status).toBe(410);
 
     const intentos: readonly [string, RequestInit][] = [
@@ -431,7 +472,9 @@ describe('API /api/admin/contratistas', () => {
     expect(negaciones.every((a) => (a.detalle as { rol: string }).rol === 'consulta')).toBe(true);
     // Nada cambió y no se consultó ningún archivo.
     expect(m.memoria.auditoria.filter((a) => a.accion === 'archivo_contratista_consultado')).toHaveLength(1);
-    const detalle = (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie: consulta } })).json()) as ContratistaDetalle;
+    const detalle = (await (
+      await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie: consulta } })
+    ).json()) as ContratistaDetalle;
     expect(detalle.requisitos.find((r) => r.requisito === 'cedula')?.estado).toBe('enviado');
     expect(m.memoria.certificados).toHaveLength(0);
   });
@@ -442,17 +485,26 @@ describe('API /api/admin/contratistas', () => {
     m.memoria.admins.push({ ...CONSULTA, rol: 'sst' });
     const cookie = await m.admin(CONSULTA.email);
     const [archivo] = m.memoria.archivosContratistas;
-    const { url } = (await (await m.request(`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, cookie))).json()) as EnlaceFormato;
+    const { url } = (await (
+      await m.request(`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, cookie))
+    ).json()) as EnlaceFormato;
     const cuenta = m.memoria.admins.find((a) => a.email === CONSULTA.email);
     if (cuenta) cuenta.rol = 'consulta';
     expect((await m.request(url, { headers: { cookie } })).status).toBe(403);
-    expect(m.memoria.auditoria.at(-1)).toMatchObject({ accion: 'contratista_denegado', detalle: { accion: 'descargar_archivo', rol: 'consulta' } });
+    expect(m.memoria.auditoria.at(-1)).toMatchObject({
+      accion: 'contratista_denegado',
+      detalle: { accion: 'descargar_archivo', rol: 'consulta' },
+    });
   });
 
   it('CSP de los soportes: el PDF se puede ver (sin sandbox); la imagen conserva la CSP estricta; nosniff siempre', async () => {
     const m = montar();
     const cookieContratista = await m.contratistaConDocumentos();
-    await m.request('/api/contratistas/documentos/cedula', { method: 'POST', headers: { cookie: cookieContratista, 'content-type': 'image/png' }, body: PNG });
+    await m.request('/api/contratistas/documentos/cedula', {
+      method: 'POST',
+      headers: { cookie: cookieContratista, 'content-type': 'image/png' },
+      body: PNG,
+    });
     const cookie = await m.admin();
     const pdf = m.memoria.archivosContratistas.find((a) => a.mime === 'application/pdf');
     const png = m.memoria.archivosContratistas.find((a) => a.mime === 'image/png');
@@ -461,7 +513,10 @@ describe('API /api/admin/contratistas', () => {
       const { url } = (await (await m.request(`/api/admin/contratistas/archivos/${id}/enlace`, json({}, cookie))).json()) as EnlaceFormato;
       return m.request(url, { headers: { cookie } });
     };
-    for (const res of [await verAdmin(pdf?.id), await m.request(`/api/contratistas/archivos/${pdf?.id}`, { headers: { cookie: cookieContratista } })]) {
+    for (const res of [
+      await verAdmin(pdf?.id),
+      await m.request(`/api/contratistas/archivos/${pdf?.id}`, { headers: { cookie: cookieContratista } }),
+    ]) {
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toBe('application/pdf');
       expect(res.headers.get('content-disposition')).toMatch(/^inline;/);
@@ -471,7 +526,10 @@ describe('API /api/admin/contratistas', () => {
       expect(csp).not.toContain("default-src 'none'");
       expect(csp).not.toContain('object-src');
     }
-    for (const res of [await verAdmin(png?.id), await m.request(`/api/contratistas/archivos/${png?.id}`, { headers: { cookie: cookieContratista } })]) {
+    for (const res of [
+      await verAdmin(png?.id),
+      await m.request(`/api/contratistas/archivos/${png?.id}`, { headers: { cookie: cookieContratista } }),
+    ]) {
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toBe('image/png');
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');

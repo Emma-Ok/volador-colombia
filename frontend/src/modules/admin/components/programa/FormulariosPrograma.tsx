@@ -6,29 +6,33 @@ import { fieldControl, fieldLabel } from '@core/ui/tokens';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import type { AyudasCambiadas } from '@modules/admin/services/useProgramaEditor';
 
-/** Agregar al borrador un formato del catálogo de la empresa o un requisito del catálogo fijo. */
-export function AgregarForm({
-  datos,
-  texts: t,
-  ocupado,
-  error,
-  onCancelar,
-  onAgregar,
-}: {
+interface AgregarFormProps {
   readonly datos: ProgramaContenido;
   readonly texts: AdminProgramasTexts['agregarDialog'];
   readonly ocupado: boolean;
   readonly error: ReactNode;
   readonly onCancelar: () => void;
   readonly onAgregar: (payload: AgregarActividadPayload) => void;
-}) {
+}
+
+/** Formatos del catálogo (`f:<origen>`) y requisitos del catálogo fijo (`r:<requisito>`) que se pueden agregar. */
+function opcionesAgregar(datos: ProgramaContenido): OpcionAgregar[] {
+  return [
+    ...datos.formatosDisponibles.map((f) => ({
+      valor: `f:${f.origenId}`,
+      texto: f.codigo ? `${f.codigo} · ${f.titulo}` : f.titulo,
+      grupo: 'f',
+    })),
+    ...datos.requisitosDisponibles.map((r) => ({ valor: `r:${r.requisito}`, texto: r.titulo, grupo: 'r' })),
+  ];
+}
+
+/** Agregar al borrador un formato del catálogo de la empresa o un requisito del catálogo fijo. */
+export function AgregarForm({ datos, texts: t, ocupado, error, onCancelar, onAgregar }: AgregarFormProps) {
   const id = useId();
   const secciones = datos.borrador?.secciones ?? [];
   const [seccionId, setSeccionId] = useState(secciones[0]?.id ?? '');
-  const opciones = [
-    ...datos.formatosDisponibles.map((f) => ({ valor: `f:${f.origenId}`, texto: f.codigo ? `${f.codigo} · ${f.titulo}` : f.titulo, grupo: 'f' })),
-    ...datos.requisitosDisponibles.map((r) => ({ valor: `r:${r.requisito}`, texto: r.titulo, grupo: 'r' })),
-  ];
+  const opciones = opcionesAgregar(datos);
   const [elegida, setElegida] = useState(opciones[0]?.valor ?? '');
 
   const enviar = (ev: SubmitEvent<HTMLFormElement>) => {
@@ -72,7 +76,9 @@ export function AgregarForm({
         </label>
         <select id={`${id}-a`} value={elegida} onChange={(x) => setElegida(x.target.value)} className={fieldControl}>
           {datos.formatosDisponibles.length > 0 && <GrupoOpciones label={t.formatos} opciones={opciones.filter((o) => o.grupo === 'f')} />}
-          {datos.requisitosDisponibles.length > 0 && <GrupoOpciones label={t.requisitos} opciones={opciones.filter((o) => o.grupo === 'r')} />}
+          {datos.requisitosDisponibles.length > 0 && (
+            <GrupoOpciones label={t.requisitos} opciones={opciones.filter((o) => o.grupo === 'r')} />
+          )}
         </select>
       </div>
       {error}

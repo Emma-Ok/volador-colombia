@@ -1,10 +1,4 @@
-import {
-  EsquemaFormatoSchema,
-  NO_RESPONDE,
-  validarDatosFormato,
-  type EsquemaFormato,
-  type SesionTrabajador,
-} from '@volador/shared';
+import { EsquemaFormatoSchema, NO_RESPONDE, validarDatosFormato, type EsquemaFormato, type SesionTrabajador } from '@volador/shared';
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -84,7 +78,13 @@ const ESQUEMA_SALUD: EsquemaFormato = {
       id: 'declaracion',
       titulo: 'Declaración',
       campos: [
-        { id: 'acepto', etiqueta: 'Declaración', tipo: 'casillas', obligatorio: true, opciones: [{ valor: 'acepto', etiqueta: 'Declaro que es verdad.' }] },
+        {
+          id: 'acepto',
+          etiqueta: 'Declaración',
+          tipo: 'casillas',
+          obligatorio: true,
+          opciones: [{ valor: 'acepto', etiqueta: 'Declaro que es verdad.' }],
+        },
       ],
     },
   ],
@@ -134,9 +134,7 @@ const PROGRAMA_DIGITAL: ProgramaEmpresa = {
   ...PROGRAMA,
   secciones: PROGRAMA.secciones.map((s) => ({
     ...s,
-    actividades: s.actividades.map((a) =>
-      a.tipo === 'formato' ? { ...a, formatoId: a.id === ACT.formato1 ? F_SALUD : F_DATOS } : a,
-    ),
+    actividades: s.actividades.map((a) => (a.tipo === 'formato' ? { ...a, formatoId: a.id === ACT.formato1 ? F_SALUD : F_DATOS } : a)),
   })),
 };
 
@@ -355,9 +353,9 @@ describe('formatos digitales (trabajador)', () => {
     const { services, memoria } = montar();
     const origen = { ip: '1.2.3.4', userAgent: null };
     await services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, origen);
-    expect(await codigoDeError(services.formatos.enviar(SESION, ACT.formato1, { datos: { ...DATOS_SALUD, rh: 'A+' }, firma: FIRMA }, origen))).toBe(
-      '409 formato_enviado',
-    );
+    expect(
+      await codigoDeError(services.formatos.enviar(SESION, ACT.formato1, { datos: { ...DATOS_SALUD, rh: 'A+' }, firma: FIRMA }, origen)),
+    ).toBe('409 formato_enviado');
     expect(await codigoDeError(services.formatos.vistaPrevia(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: null }))).toBe(
       '409 formato_enviado',
     );
@@ -387,7 +385,9 @@ describe('formatos digitales (trabajador)', () => {
     const { services, memoria } = montar();
     const origen = { ip: '1.2.3.4', userAgent: null };
     expect(
-      await codigoDeError(services.formatos.enviar(SESION, ACT.formato1, { datos: { ...DATOS_SALUD, diabetes: { valor: 'si' } }, firma: FIRMA }, origen)),
+      await codigoDeError(
+        services.formatos.enviar(SESION, ACT.formato1, { datos: { ...DATOS_SALUD, diabetes: { valor: 'si' } }, firma: FIRMA }, origen),
+      ),
     ).toBe('400 formato_invalido');
     const noPng = `data:image/png;base64,${Buffer.from('no es una imagen, solo texto para la prueba de firma inválida').toString('base64')}`;
     expect(await codigoDeError(services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: noPng }, origen))).toBe(
@@ -430,7 +430,14 @@ describe('formatos en el panel admin', () => {
     const { services } = await conEnvio();
     const detalle = await services.admin.detalle(adminDe('consulta'), TRABAJADOR.id);
     expect(detalle.formatos).toEqual([
-      { formatoId: F_SALUD, codigo: 'SST-FOR-057', titulo: 'Formato SST-FOR-057', sensible: true, enviadoAt: T, hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      {
+        formatoId: F_SALUD,
+        codigo: 'SST-FOR-057',
+        titulo: 'Formato SST-FOR-057',
+        sensible: true,
+        enviadoAt: T,
+        hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
       { formatoId: F_DATOS, codigo: 'TH-FOR-011', titulo: 'Formato TH-FOR-011', sensible: false, enviadoAt: null, hash: null },
     ]);
     expect(JSON.stringify(detalle)).not.toContain('metformina');
@@ -439,7 +446,11 @@ describe('formatos en el panel admin', () => {
   it('datos de salud: el rol consulta recibe 403 y queda auditado', async () => {
     const { services, memoria } = await conEnvio();
     expect(await codigoDeError(services.admin.enlaceFormato(adminDe('consulta'), TRABAJADOR.id, F_SALUD))).toBe('403 datos_sensibles');
-    expect(memoria.auditoria.at(-1)).toMatchObject({ accion: 'formato_denegado', entidad: 'formatos_respuestas', detalle: { codigo: 'SST-FOR-057', rol: 'consulta' } });
+    expect(memoria.auditoria.at(-1)).toMatchObject({
+      accion: 'formato_denegado',
+      entidad: 'formatos_respuestas',
+      detalle: { codigo: 'SST-FOR-057', rol: 'consulta' },
+    });
   });
 
   it('rol SST: enlace firmado de 60 s, auditado, que solo sirve a ese admin y vence', async () => {
@@ -455,7 +466,14 @@ describe('formatos en el panel admin', () => {
     expect(sha256(pdf.contenido)).toBe(memoria.formatosRespuestas[0]?.hashSha256);
 
     // Alterado, de otro admin o con otro rol → no sirve.
-    expect(await codigoDeError(services.admin.archivoFormato(sst, token.replace(/.$/, (c) => (c === '0' ? '1' : '0'))))).toBe('410 enlace_vencido');
+    expect(
+      await codigoDeError(
+        services.admin.archivoFormato(
+          sst,
+          token.replace(/.$/, (c) => (c === '0' ? '1' : '0')),
+        ),
+      ),
+    ).toBe('410 enlace_vencido');
     expect(await codigoDeError(services.admin.archivoFormato(adminDe('sst', ADMIN_OTRA_EMPRESA), token))).toBe('410 enlace_vencido');
     expect(await codigoDeError(services.admin.archivoFormato(adminDe('consulta'), token))).toBe('403 datos_sensibles');
     reloj.avanzar(61);

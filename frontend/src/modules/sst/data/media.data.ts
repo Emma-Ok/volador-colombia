@@ -52,8 +52,7 @@ export const driveVideos = {
  */
 export const ipvrdcTrainingGuide = {
   title: 'Capacitación IPVRDC: identificación de peligros y controles',
-  description:
-    'Guía de los 4 pasos en la plataforma: video, evaluación, identificación de peligros y certificado PDF para enviar a SST.',
+  description: 'Guía de los 4 pasos en la plataforma: video, evaluación, identificación de peligros y certificado PDF para enviar a SST.',
   externalUrl: '/docs/sst/capacitacion-ipvrdc.pdf',
 } as const;
 

@@ -36,11 +36,7 @@ export type ApiResult<T> =
   /** `status: 0` = sin red. `message` viene del backend en español (o vacío si no hubo respuesta). */
   | { readonly ok: false; readonly status: number; readonly code: string; readonly message: string };
 
-async function send<T>(
-  url: string,
-  init: RequestInit,
-  isT: ((value: unknown) => value is T) | null,
-): Promise<ApiResult<T>> {
+async function send<T>(url: string, init: RequestInit, isT: ((value: unknown) => value is T) | null): Promise<ApiResult<T>> {
   let response: Response;
   try {
     response = await fetch(url, { credentials: 'same-origin', ...init });
@@ -105,7 +101,11 @@ export function registrarPeligros(api: ApiRecorrido, payload: IdentificacionPayl
 }
 
 /** Envía el formato firmado (queda inmutable). Si con él el programa queda completo, trae el certificado. */
-export function enviarFormato(api: ApiRecorrido, actividadId: string, payload: EnviarFormatoPayload): Promise<ApiResult<ResultadoEnvioFormato>> {
+export function enviarFormato(
+  api: ApiRecorrido,
+  actividadId: string,
+  payload: EnviarFormatoPayload,
+): Promise<ApiResult<ResultadoEnvioFormato>> {
   return send(api.formatoEnviar(actividadId), postJson(payload), isResultadoEnvioFormato);
 }
 
@@ -215,7 +215,11 @@ export function noPoseeDocumento(requisito: string, motivo: string): Promise<Api
 }
 
 /** PDF de vista previa (no se guarda). */
-export async function vistaPreviaFormato(api: ApiRecorrido, actividadId: string, payload: VistaPreviaFormatoPayload): Promise<ApiResult<Blob>> {
+export async function vistaPreviaFormato(
+  api: ApiRecorrido,
+  actividadId: string,
+  payload: VistaPreviaFormatoPayload,
+): Promise<ApiResult<Blob>> {
   let response: Response;
   try {
     response = await fetch(api.formatoVistaPrevia(actividadId), { credentials: 'same-origin', ...postJson(payload) });

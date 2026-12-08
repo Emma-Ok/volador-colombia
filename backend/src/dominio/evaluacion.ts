@@ -135,7 +135,11 @@ export function validarRespuesta(pregunta: PreguntaConOpciones, r: RespuestaPayl
 }
 
 /** Única, múltiple exacta y elegir N: solo `opcionIds`, en la cantidad que pide el tipo y todas de la pregunta. */
-function respuestaDeOpciones(pregunta: PreguntaConOpciones, tipo: 'unica' | 'multiple_exacta' | 'multiple_n', r: RespuestaPayload): RespuestaElegida | null {
+function respuestaDeOpciones(
+  pregunta: PreguntaConOpciones,
+  tipo: 'unica' | 'multiple_exacta' | 'multiple_n',
+  r: RespuestaPayload,
+): RespuestaElegida | null {
   const opcionIds = r.opcionIds ?? [];
   if (r.grupos || r.texto !== undefined) return null;
   if (!seleccionCompleta(tipo, opcionIds.length, pregunta.seleccionar ?? null) || !idsValidos(opcionIds, pregunta)) return null;
@@ -214,10 +218,13 @@ export function esCorrecta(pregunta: PreguntaConOpciones, r: RespuestaElegida): 
     case 'grupos':
       return (pregunta.grupos ?? []).every((g) => {
         const ids = r.grupos?.[g.id] ?? [];
-        return ids.length === g.seleccionar && ids.every((id) => {
-          const o = porId.get(id);
-          return o?.esCorrecta === true && o.grupo === g.id;
-        });
+        return (
+          ids.length === g.seleccionar &&
+          ids.every((id) => {
+            const o = porId.get(id);
+            return o?.esCorrecta === true && o.grupo === g.id;
+          })
+        );
       });
     case 'abierta':
       return null;

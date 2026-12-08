@@ -55,9 +55,7 @@ export interface VideosRepository {
   listar(empresaId: string): Promise<readonly VideoRegistro[]>;
   find(id: string, empresaId: string): Promise<VideoRegistro | null>;
   /** `'duplicado'` si la empresa ya tiene ese Video ID. */
-  crear(
-    video: Omit<VideoRegistro, 'id' | 'createdAt'> & { readonly creadoPor: string },
-  ): Promise<VideoRegistro | 'duplicado'>;
+  crear(video: Omit<VideoRegistro, 'id' | 'createdAt'> & { readonly creadoPor: string }): Promise<VideoRegistro | 'duplicado'>;
   actualizar(
     id: string,
     cambios: Partial<Pick<VideoRegistro, 'titulo' | 'estado' | 'duracionSeg' | 'miniaturaUrl' | 'porcentajeMinimo'>>,

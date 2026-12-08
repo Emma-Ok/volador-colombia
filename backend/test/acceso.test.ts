@@ -145,8 +145,7 @@ describe('ingreso del admin por enlace al correo (PKCE)', () => {
     const solicitud = new URL(enviado.redirectTo).searchParams.get('solicitud') ?? '';
     return { solicitud, enviado };
   }
-  const confirmar = (m: ReturnType<typeof montar>, body: Record<string, unknown>) =>
-    m.request('/api/admin/login/enlace', json(body));
+  const confirmar = (m: ReturnType<typeof montar>, body: Record<string, unknown>) => m.request('/api/admin/login/enlace', json(body));
 
   it('solicitar: el enlace vuelve SIEMPRE a la ruta fija del portal con el id de la solicitud; nada para quien no es admin', async () => {
     const m = montar();

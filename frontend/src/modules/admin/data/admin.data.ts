@@ -24,7 +24,13 @@ export const adminContent = {
     title: 'Panel SST',
     description: 'Panel del responsable SST: cumplimiento de la capacitación, trabajadores y certificados.',
   },
-  nav: { label: 'Secciones del panel', resumen: 'Trabajadores', peligros: 'Peligros', contratistas: 'Contratistas', contenido: 'Contenido' },
+  nav: {
+    label: 'Secciones del panel',
+    resumen: 'Trabajadores',
+    peligros: 'Peligros',
+    contratistas: 'Contratistas',
+    contenido: 'Contenido',
+  },
   shell: {
     logout: 'Salir',
     qrButton: 'QR de acceso',
@@ -39,7 +45,8 @@ export const adminContent = {
     requesting: 'Enviando…',
     codeTitle: 'Revisa tu correo',
     codeSent: 'Te enviamos un correo. Ábrelo y toca el enlace, o escribe el código si lo trae.',
-    codeSentNote: 'Solo llega si {email} está autorizado. Puede tardar un minuto; revisa también el correo no deseado. El enlace vence en una hora.',
+    codeSentNote:
+      'Solo llega si {email} está autorizado. Puede tardar un minuto; revisa también el correo no deseado. El enlace vence en una hora.',
     codeLabel: 'Código (si el correo lo trae)',
     codeHint: 'Escribe solo los números del correo.',
     verify: 'Ingresar',
@@ -147,7 +154,12 @@ export const adminContent = {
       soloSst: 'Solo el responsable SST puede abrir los datos de salud.',
       hash: 'SHA-256',
     },
-    pasosModulo: { video: 'Video', evaluacion: 'Evaluación', peligros: 'Identificación de peligros', asistencia: 'Asistencia (automática)' },
+    pasosModulo: {
+      video: 'Video',
+      evaluacion: 'Evaluación',
+      peligros: 'Identificación de peligros',
+      asistencia: 'Asistencia (automática)',
+    },
     timeline: {
       video: 'Video',
       videoAvance: '{porcentaje}% visto',

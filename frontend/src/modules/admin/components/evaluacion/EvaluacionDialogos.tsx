@@ -32,7 +32,9 @@ function DialogoPregunta({ editor, t }: DialogoProps) {
     <Dialog open={modal?.tipo === 'pregunta'} onOpenChange={(o) => !o && acciones.cerrar()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-2xl">
         <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{modal?.tipo === 'pregunta' && modal.pregunta ? t.form.tituloEditar : t.form.tituloNueva}</DialogTitle>
+          <DialogTitle className="text-ink">
+            {modal?.tipo === 'pregunta' && modal.pregunta ? t.form.tituloEditar : t.form.tituloNueva}
+          </DialogTitle>
           <DialogDescription className="sr-only">{datos.curso.titulo}</DialogDescription>
         </DialogHeader>
         {modal?.tipo === 'pregunta' && (
@@ -129,14 +131,19 @@ function PreguntaVista({ p, i, t }: { readonly p: PreguntaPrevia; readonly i: nu
       </p>
       {p.ayuda && <p className="text-xs text-ink-secondary">{p.ayuda}</p>}
       {p.tipo === 'abierta' ? (
-        <p className="rounded-lg border border-dashed border-line-control px-3 py-2 text-sm text-ink-subtle">{t.vistaPreviaDialog.abierta}</p>
+        <p className="rounded-lg border border-dashed border-line-control px-3 py-2 text-sm text-ink-subtle">
+          {t.vistaPreviaDialog.abierta}
+        </p>
       ) : (
         <>
           {p.grupos && <p className="text-xs text-ink-subtle">{p.grupos.map((g) => `${g.titulo} (${g.seleccionar})`).join(' · ')}</p>}
           <ul className="flex flex-col gap-1.5">
             {p.opciones.map((o) => (
               <li key={o.id} className="flex items-center gap-2 rounded-lg border border-line-control px-3 py-2 text-sm text-ink">
-                <span aria-hidden="true" className={cn('size-4 shrink-0 border border-line-strong', p.tipo === 'unica' ? 'rounded-full' : 'rounded')} />
+                <span
+                  aria-hidden="true"
+                  className={cn('size-4 shrink-0 border border-line-strong', p.tipo === 'unica' ? 'rounded-full' : 'rounded')}
+                />
                 {o.texto}
               </li>
             ))}

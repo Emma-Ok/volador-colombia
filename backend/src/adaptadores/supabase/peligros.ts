@@ -2,12 +2,7 @@ import { CATEGORIAS_PELIGRO, NIVELES_PELIGRO } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import { errores } from '../../lib/errors.ts';
-import type {
-  IdentificacionConTrabajador,
-  IdentificacionGuardada,
-  PeligroCatalogo,
-  PeligrosRepository,
-} from '../../puertos/peligros.ts';
+import type { IdentificacionConTrabajador, IdentificacionGuardada, PeligroCatalogo, PeligrosRepository } from '../../puertos/peligros.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 
 // ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
@@ -92,7 +87,11 @@ async function buscarIdentificacion(db: Db, trabajadorId: string, cursoId: strin
 
 /** Orden del catálogo: categoría GTC 45, luego `orden` (sin orden al final) y nombre. */
 function compararPeligros(a: PeligroCatalogo, b: PeligroCatalogo): number {
-  return ordenCategoria(a.categoria) - ordenCategoria(b.categoria) || (a.orden ?? 999) - (b.orden ?? 999) || a.nombre.localeCompare(b.nombre, 'es');
+  return (
+    ordenCategoria(a.categoria) - ordenCategoria(b.categoria) ||
+    (a.orden ?? 999) - (b.orden ?? 999) ||
+    a.nombre.localeCompare(b.nombre, 'es')
+  );
 }
 
 export function peligrosRepository(db: Db): PeligrosRepository {

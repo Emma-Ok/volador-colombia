@@ -61,9 +61,7 @@ export const DocumentosContratistaSchema = z.object({ requisitos: z.array(Requis
 export type DocumentosContratista = z.infer<typeof DocumentosContratistaSchema>;
 
 /** `POST …/documentos/:requisito/no-posee`. */
-export const NoPoseePayloadSchema = z
-  .object({ motivo: z.string().trim().max(REGLAS_DOCUMENTOS.maxMotivo).optional() })
-  .strict();
+export const NoPoseePayloadSchema = z.object({ motivo: z.string().trim().max(REGLAS_DOCUMENTOS.maxMotivo).optional() }).strict();
 export type NoPoseePayload = z.infer<typeof NoPoseePayloadSchema>;
 
 /** Query de la subida: dosis y fecha (vacunas) o vigencia (seguridad social). */

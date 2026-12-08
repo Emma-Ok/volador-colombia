@@ -3,12 +3,7 @@ import type { Db } from './cliente.ts';
 import type { Tables, TablesInsert, TablesUpdate } from './database.types.ts';
 import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
 import type { TrabajadorCertificado } from '../../puertos/certificados.ts';
-import type {
-  LoginEventosRepository,
-  EmpresasRepository,
-  SesionesRepository,
-  TrabajadoresRepository,
-} from '../../puertos/acceso.ts';
+import type { LoginEventosRepository, EmpresasRepository, SesionesRepository, TrabajadoresRepository } from '../../puertos/acceso.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 
 const TRABAJADOR_COLUMNAS = 'id, empresa_id, nombre, cedula, cargo, tipo, fecha_expedicion' as const;
@@ -94,7 +89,9 @@ export function empresasRepository(db: Db): EmpresasRepository {
 }
 
 /** TrabajadoresRepository: findByEmpresaYCedula, findParaCertificado, findDeEmpresa, crear, actualizar. */
-function trabajadoresRepositoryGrupo1(db: Db): Pick<TrabajadoresRepository, 'findByEmpresaYCedula' | 'findParaCertificado' | 'findDeEmpresa' | 'crear' | 'actualizar'> {
+function trabajadoresRepositoryGrupo1(
+  db: Db,
+): Pick<TrabajadoresRepository, 'findByEmpresaYCedula' | 'findParaCertificado' | 'findDeEmpresa' | 'crear' | 'actualizar'> {
   return {
     async findByEmpresaYCedula(empresaId, cedula) {
       const { data, error } = await db
@@ -109,11 +106,7 @@ function trabajadoresRepositoryGrupo1(db: Db): Pick<TrabajadoresRepository, 'fin
       );
     },
     async findParaCertificado(trabajadorId) {
-      const { data, error } = await db
-        .from('trabajadores')
-        .select(TRABAJADOR_COLUMNAS)
-        .eq('id', trabajadorId)
-        .maybeSingle();
+      const { data, error } = await db.from('trabajadores').select(TRABAJADOR_COLUMNAS).eq('id', trabajadorId).maybeSingle();
       if (error) fallo('trabajadores.findParaCertificado', error);
       return data && toTrabajador(data);
     },
@@ -160,7 +153,9 @@ function trabajadoresRepositoryGrupo1(db: Db): Pick<TrabajadoresRepository, 'fin
 }
 
 /** TrabajadoresRepository: listCedulas, upsertMuchos, idsSinFechaExpedicion, contarSinFechaExpedicion. */
-function trabajadoresRepositoryGrupo2(db: Db): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos' | 'idsSinFechaExpedicion' | 'contarSinFechaExpedicion'> {
+function trabajadoresRepositoryGrupo2(
+  db: Db,
+): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos' | 'idsSinFechaExpedicion' | 'contarSinFechaExpedicion'> {
   return {
     async listCedulas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
@@ -221,9 +216,7 @@ export function trabajadoresRepository(db: Db): TrabajadoresRepository {
 export function sesionesRepository(db: Db): SesionesRepository {
   return {
     async create({ trabajadorId, tokenHash, expiresAt }) {
-      const { error } = await db
-        .from('sesiones')
-        .insert({ trabajador_id: trabajadorId, token_hash: tokenHash, expires_at: expiresAt });
+      const { error } = await db.from('sesiones').insert({ trabajador_id: trabajadorId, token_hash: tokenHash, expires_at: expiresAt });
       if (error) fallo('sesiones.create', error);
     },
     async findActivaPorHash(tokenHash, ahora) {

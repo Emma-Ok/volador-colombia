@@ -28,7 +28,12 @@ import {
 
 /** Evaluación real (SST-FOR-093, 0009): tipos de pregunta, orden fijo, umbral 10/12 y revisión del responsable. */
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const P = (n: number): PreguntaConOpciones => {
   const p = PREGUNTAS_093[n - 1];
   if (!p) throw new Error(`falta la pregunta ${n}`);
@@ -215,6 +220,9 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
     const memoria = crearRepositoriosEnMemoria(reloj.ahora, [{ ...CURSO_093, notaMinima: 11 }], PREGUNTAS_093, PROGRAMA_MODULOS);
     const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     await memoria.completarVideo(TRABAJADOR.id, CURSO_093.id);
-    await expect(services.evaluacion.iniciarIntento(SESION, CURSO_093.id)).rejects.toMatchObject({ status: 404, code: 'evaluacion_no_disponible' });
+    await expect(services.evaluacion.iniciarIntento(SESION, CURSO_093.id)).rejects.toMatchObject({
+      status: 404,
+      code: 'evaluacion_no_disponible',
+    });
   });
 });

@@ -86,45 +86,36 @@ export function DateSelects({
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-sm font-medium text-ink">{legend}</legend>
       <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-dia`} className="text-xs text-ink-subtle">
-            {labels.day}
-          </label>
-          <select id={`${id}-dia`} name={name && `${name}-dia`} value={campos.day} onChange={(e) => cambiar('day', e.target.value)} {...comun}>
-            <option value="">{labels.placeholderDay}</option>
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-              <option key={d} value={String(d)}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-mes`} className="text-xs text-ink-subtle">
-            {labels.month}
-          </label>
-          <select id={`${id}-mes`} name={name && `${name}-mes`} value={campos.month} onChange={(e) => cambiar('month', e.target.value)} {...comun}>
-            <option value="">{labels.placeholderMonth}</option>
-            {labels.months.map((mes, i) => (
-              <option key={mes} value={String(i + 1)}>
-                {mes}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-anio`} className="text-xs text-ink-subtle">
-            {labels.year}
-          </label>
-          <select id={`${id}-anio`} name={name && `${name}-anio`} value={campos.year} onChange={(e) => cambiar('year', e.target.value)} {...comun}>
-            <option value="">{labels.placeholderYear}</option>
-            {anios.map((a) => (
-              <option key={a} value={String(a)}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectParte
+          id={`${id}-dia`}
+          name={name && `${name}-dia`}
+          label={labels.day}
+          placeholder={labels.placeholderDay}
+          value={campos.day}
+          opciones={Array.from({ length: 31 }, (_, i) => ({ valor: String(i + 1), texto: String(i + 1) }))}
+          onChange={(v) => cambiar('day', v)}
+          comun={comun}
+        />
+        <SelectParte
+          id={`${id}-mes`}
+          name={name && `${name}-mes`}
+          label={labels.month}
+          placeholder={labels.placeholderMonth}
+          value={campos.month}
+          opciones={labels.months.map((mes, i) => ({ valor: String(i + 1), texto: mes }))}
+          onChange={(v) => cambiar('month', v)}
+          comun={comun}
+        />
+        <SelectParte
+          id={`${id}-anio`}
+          name={name && `${name}-anio`}
+          label={labels.year}
+          placeholder={labels.placeholderYear}
+          value={campos.year}
+          opciones={anios.map((a) => ({ valor: String(a), texto: String(a) }))}
+          onChange={(v) => cambiar('year', v)}
+          comun={comun}
+        />
       </div>
       {hint && (
         <p id={hintId} className="text-xs text-ink-subtle">
@@ -132,6 +123,41 @@ export function DateSelects({
         </p>
       )}
     </fieldset>
+  );
+}
+
+interface SelectParteProps {
+  readonly id: string;
+  readonly name: string | undefined;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly value: string;
+  readonly opciones: readonly { readonly valor: string; readonly texto: string }[];
+  readonly onChange: (valor: string) => void;
+  /** aria-invalid, aria-describedby y la clase, iguales en los tres. */
+  readonly comun: {
+    readonly 'aria-invalid': true | undefined;
+    readonly 'aria-describedby': string | undefined;
+    readonly className: string;
+  };
+}
+
+/** Día, mes o año: etiqueta pequeña y su select (la clave de cada opción es su texto, como antes). */
+function SelectParte({ id, name, label, placeholder, value, opciones, onChange, comun }: SelectParteProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-xs text-ink-subtle">
+        {label}
+      </label>
+      <select id={id} name={name} value={value} onChange={(e) => onChange(e.target.value)} {...comun}>
+        <option value="">{placeholder}</option>
+        {opciones.map((o) => (
+          <option key={o.texto} value={o.valor}>
+            {o.texto}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

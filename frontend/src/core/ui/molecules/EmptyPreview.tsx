@@ -17,10 +17,7 @@ export interface EmptyPreviewProps {
 /** Estado vacío de un visor: icono, motivo en una línea y, si existe, el enlace para abrir fuera. Llena su contenedor. */
 export function EmptyPreview({ title, description, action, icon = 'file-text', className }: EmptyPreviewProps) {
   return (
-    <div
-      role="status"
-      className={cn('flex size-full flex-col items-center justify-center gap-2 px-6 py-6 text-center', className)}
-    >
+    <div role="status" className={cn('flex size-full flex-col items-center justify-center gap-2 px-6 py-6 text-center', className)}>
       <span className="flex size-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-subtle">
         <Icon name={icon} className="size-5" />
       </span>

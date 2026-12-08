@@ -66,7 +66,9 @@ export function useVideosPanel(inicial: VideosContenido, t: AdminVideosTexts, ne
       () =>
         videosApi.registrarManual({
           titulo: String(f.get('titulo') ?? '').trim(),
-          streamUid: String(f.get('streamUid') ?? '').trim().toLowerCase(),
+          streamUid: String(f.get('streamUid') ?? '')
+            .trim()
+            .toLowerCase(),
           duracionSeg: Number.isInteger(duracion) && duracion > 0 ? duracion : null,
           porcentajeMinimo: Number(f.get('porcentaje')) || REGLAS_VIDEO.porcentajeMinimo.defecto,
         }),

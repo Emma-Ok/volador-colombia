@@ -158,7 +158,10 @@ function PasoStepper({ p, i, total, actual, texts, onVista }: PasoStepperProps) 
     <>
       <span
         aria-hidden="true"
-        className={cn('flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs tabular-nums', claseCirculo(hecho, actual))}
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-xs tabular-nums',
+          claseCirculo(hecho, actual),
+        )}
       >
         {hecho ? <Icon name="check" className="size-3" /> : i + 1}
       </span>
@@ -167,7 +170,11 @@ function PasoStepper({ p, i, total, actual, texts, onVista }: PasoStepperProps) 
   );
   return (
     <li className="flex items-center gap-1.5" data-paso={p.paso} data-estado={p.estado}>
-      {i > 0 && <span aria-hidden="true" className="text-zinc-300">·</span>}
+      {i > 0 && (
+        <span aria-hidden="true" className="text-zinc-300">
+          ·
+        </span>
+      )}
       {navegable && p.paso !== 'asistencia' ? (
         <button
           type="button"
@@ -208,7 +215,11 @@ function CuerpoPaso({ m, vista }: { readonly m: Modulo; readonly vista: Vista })
     return (
       <EstadoCard icon="lock" tone="locked" title={m.texts.pasoBloqueado}>
         {anterior.paso !== 'asistencia' && (
-          <Button icon="arrow-right" iconPosition="end" onClick={() => m.setVista(anterior.paso === 'asistencia' ? 'completado' : anterior.paso)}>
+          <Button
+            icon="arrow-right"
+            iconPosition="end"
+            onClick={() => m.setVista(anterior.paso === 'asistencia' ? 'completado' : anterior.paso)}
+          >
             {m.texts.pasos[anterior.paso]}
           </Button>
         )}
@@ -238,7 +249,9 @@ function PasoCompletado({ m }: { readonly m: Modulo }) {
       icon="circle-check"
       tone="success"
       title={texts.completadoTitulo}
-      message={asistencia?.completadaAt ? formatTemplate(texts.completadoMensaje, { fecha: fechaCorta(asistencia.completadaAt) }) : undefined}
+      message={
+        asistencia?.completadaAt ? formatTemplate(texts.completadoMensaje, { fecha: fechaCorta(asistencia.completadaAt) }) : undefined
+      }
     >
       {m.continuar}
       <Button variant="ghost" icon="play" onClick={() => setVista('video')}>

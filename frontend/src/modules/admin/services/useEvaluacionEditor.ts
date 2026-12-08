@@ -87,12 +87,18 @@ export function useEvaluacionEditor(inicial: EvaluacionContenido, t: TextsEvalua
 
   const abrirVista = () => {
     setModal({ tipo: 'vista', datos: null });
-    void ejecutar(() => contenidoApi.vistaPrevia(curso.id), (d) => setModal({ tipo: 'vista', datos: d }));
+    void ejecutar(
+      () => contenidoApi.vistaPrevia(curso.id),
+      (d) => setModal({ tipo: 'vista', datos: d }),
+    );
   };
 
   const abrirPublicar = () => {
     setModal({ tipo: 'publicar', resumen: null });
-    void ejecutar(() => contenidoApi.resumen(curso.id), (r) => setModal({ tipo: 'publicar', resumen: r }));
+    void ejecutar(
+      () => contenidoApi.resumen(curso.id),
+      (r) => setModal({ tipo: 'publicar', resumen: r }),
+    );
   };
 
   const cerrar = () => {

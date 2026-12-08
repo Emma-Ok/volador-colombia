@@ -150,7 +150,11 @@ function reescribirFila(
 }
 
 /** Llena la plantilla: `filas[i]` va en la fila 6 + i. Devuelve el .xlsx. */
-export function generarMatrizXlsx(plantilla: Uint8Array, esquema: EsquemaFormato, filas: readonly Readonly<Record<string, ValorCampo>>[]): Uint8Array {
+export function generarMatrizXlsx(
+  plantilla: Uint8Array,
+  esquema: EsquemaFormato,
+  filas: readonly Readonly<Record<string, ValorCampo>>[],
+): Uint8Array {
   const archivos = unzipSync(plantilla);
   const hoja = archivos[HOJA_MATRIZ];
   if (!hoja) throw new Error('Plantilla SST-FOR-011 sin la hoja de la matriz');

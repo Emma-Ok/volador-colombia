@@ -1,11 +1,4 @@
-import type {
-  Actividad,
-  ActividadFormato,
-  EstadoActividad,
-  EstadoPaso,
-  ProgramaTrabajador,
-  ProgresoPrograma,
-} from '@volador/shared';
+import type { Actividad, ActividadFormato, EstadoActividad, EstadoPaso, ProgramaTrabajador, ProgresoPrograma } from '@volador/shared';
 import { pasoActual, type PasoModulo } from '@volador/shared/reglas';
 import type { DocumentActivity, ModuloTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
@@ -74,9 +67,7 @@ export function adyacentes(pt: ProgramaTrabajador, id: string) {
 }
 
 /** Destino de "Continuar": lo siguiente que se puede hacer ya (distinto de lo que está abierto) o el certificado. */
-export type Destino =
-  | { readonly kind: 'actividad'; readonly actividad: Actividad }
-  | { readonly kind: 'certificado' };
+export type Destino = { readonly kind: 'actividad'; readonly actividad: Actividad } | { readonly kind: 'certificado' };
 
 export function siguienteDestino(pt: ProgramaTrabajador, abiertaId: string | null): Destino | null {
   const hacible = (a: Actividad) => {
@@ -88,7 +79,10 @@ export function siguienteDestino(pt: ProgramaTrabajador, abiertaId: string | nul
   if (sugerida && sugerida.id !== abiertaId && hacible(sugerida)) return { kind: 'actividad', actividad: sugerida };
   // La sugerida es la que está abierta: la siguiente hacible después de ella (y si no, desde el inicio).
   const orden = actividadesEnOrden(pt);
-  const desde = Math.max(0, orden.findIndex((a) => a.id === abiertaId));
+  const desde = Math.max(
+    0,
+    orden.findIndex((a) => a.id === abiertaId),
+  );
   const otra = [...orden.slice(desde + 1), ...orden.slice(0, desde)].find((a) => a.id !== abiertaId && hacible(a));
   if (otra) return { kind: 'actividad', actividad: otra };
   return pt.progreso.certificado.disponible ? { kind: 'certificado' } : null;
@@ -127,7 +121,9 @@ export function aDocumento(actividad: ActividadFormato): DocumentActivity {
 
 /** Hoy en Colombia, `aaaa-mm-dd` (para comparar con las fechas de vigencia). */
 export function hoyBogota(momento: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(momento);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    momento,
+  );
 }
 
 /** Fecha ISO → "05/12/2026" en la hora de Colombia. */

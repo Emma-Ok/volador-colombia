@@ -59,7 +59,13 @@ function clienteFalso(filas: Readonly<Record<string, readonly unknown[]>>) {
 }
 
 const N = 2_345; // más de dos páginas de 1000
-const contratistas = Array.from({ length: N }, (_, i) => ({ id: `t${i}`, cedula: `${7_000_000_000 + i}`, nombre: `Persona ${i}`, cargo: 'Ayudante', empresas_contratistas: null }));
+const contratistas = Array.from({ length: N }, (_, i) => ({
+  id: `t${i}`,
+  cedula: `${7_000_000_000 + i}`,
+  nombre: `Persona ${i}`,
+  cargo: 'Ayudante',
+  empresas_contratistas: null,
+}));
 const requisitos = Array.from({ length: N }, (_, i) => ({
   trabajador_id: `t${i}`,
   requisito: 'cedula',

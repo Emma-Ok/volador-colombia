@@ -15,7 +15,12 @@ import { fileURLToPath } from 'node:url';
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const docs = join(raiz, 'docs');
-const archivos = [join(raiz, 'README.md'), ...readdirSync(docs).filter((f) => f.endsWith('.md')).map((f) => join(docs, f))];
+const archivos = [
+  join(raiz, 'README.md'),
+  ...readdirSync(docs)
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => join(docs, f)),
+];
 
 function bloquesMermaid() {
   const bloques = [];
@@ -85,11 +90,27 @@ if (!args.includes('--sin-mermaid')) {
   const { devDependencies } = JSON.parse(readFileSync(join(raiz, 'frontend', 'package.json'), 'utf8'));
   const version = String(devDependencies['@playwright/test']).replace(/^[^\d]*/, '');
   const user = typeof process.getuid === 'function' ? ['--user', `${process.getuid()}:${process.getgid?.() ?? 0}`] : [];
-  const inner = 'npm i --silent --no-audit --no-fund --prefix /tmp/mermaid mermaid@11 >/dev/null && node scripts/verificar-docs.mjs --mermaid-dentro';
+  const inner =
+    'npm i --silent --no-audit --no-fund --prefix /tmp/mermaid mermaid@11 >/dev/null && node scripts/verificar-docs.mjs --mermaid-dentro';
   const r = spawnSync(
     'docker',
-    ['run', '--rm', '--init', '--ipc=host', ...user, '-e', 'HOME=/tmp', '-v', `${raiz}:/work`, '-w', '/work',
-      `mcr.microsoft.com/playwright:v${version}-noble`, 'sh', '-c', inner],
+    [
+      'run',
+      '--rm',
+      '--init',
+      '--ipc=host',
+      ...user,
+      '-e',
+      'HOME=/tmp',
+      '-v',
+      `${raiz}:/work`,
+      '-w',
+      '/work',
+      `mcr.microsoft.com/playwright:v${version}-noble`,
+      'sh',
+      '-c',
+      inner,
+    ],
     { stdio: 'inherit' },
   );
   mermaidOk = r.status === 0;

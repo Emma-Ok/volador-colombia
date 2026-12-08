@@ -182,7 +182,10 @@ export function isProgramaTrabajador(value: unknown): value is ProgramaTrabajado
     Array.isArray(estados) &&
     estados.every(
       (e: unknown) =>
-        isRecord(e) && typeof e['actividadId'] === 'string' && isOneOf(e['estado'], ESTADOS_ACTIVIDAD) && typeof e['bloqueada'] === 'boolean',
+        isRecord(e) &&
+        typeof e['actividadId'] === 'string' &&
+        isOneOf(e['estado'], ESTADOS_ACTIVIDAD) &&
+        typeof e['bloqueada'] === 'boolean',
     ) &&
     typeof progreso['completadas'] === 'number' &&
     typeof progreso['total'] === 'number' &&

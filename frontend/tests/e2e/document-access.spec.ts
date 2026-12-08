@@ -90,9 +90,7 @@ test.describe('Formatos SST: descarga y vista previa reales', () => {
       expect((await published.body()).equals(await repoFile(doc.downloadUrl))).toBe(true);
 
       // Y el visor real lo abre (sesión de Word/Excel), sin caer en "File not found".
-      await expect
-        .poll(() => officeViewerState(page), { timeout: 60_000, message: `visor de Office para ${fileUrl}` })
-        .not.toBe('loading');
+      await expect.poll(() => officeViewerState(page), { timeout: 60_000, message: `visor de Office para ${fileUrl}` }).not.toBe('loading');
       expect(officeViewerState(page)).toBe('rendered');
     }
   });

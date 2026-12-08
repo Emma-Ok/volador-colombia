@@ -71,24 +71,30 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
   const { seekBlocked, onSeeking, onSeeked, onRateChange } = useGuardasDeSalto(allowedMaxRef, lastTimeRef);
   const estado = useEstadoReproduccion(flush, lastTimeRef);
 
-  const onLoadedMetadata = useCallback((event: MediaEvent) => {
-    const video = event.currentTarget;
-    const real = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : curso.duracionSeg;
-    setDuration(real);
-    const resumeAt = allowedMaxRef.current >= real - 1 ? 0 : allowedMaxRef.current;
-    video.currentTime = resumeAt;
-    lastTimeRef.current = resumeAt;
-    setCurrentTime(resumeAt);
-  }, [curso.duracionSeg]);
+  const onLoadedMetadata = useCallback(
+    (event: MediaEvent) => {
+      const video = event.currentTarget;
+      const real = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : curso.duracionSeg;
+      setDuration(real);
+      const resumeAt = allowedMaxRef.current >= real - 1 ? 0 : allowedMaxRef.current;
+      video.currentTime = resumeAt;
+      lastTimeRef.current = resumeAt;
+      setCurrentTime(resumeAt);
+    },
+    [curso.duracionSeg],
+  );
 
-  const onTimeUpdate = useCallback((event: MediaEvent) => {
-    const video = event.currentTarget;
-    const t = video.currentTime;
-    if (!video.seeking && !video.paused) acumular(t - lastTimeRef.current, lastTimeRef.current, t, pendingRef, allowedMaxRef);
-    lastTimeRef.current = t;
-    setCurrentTime(t);
-    if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg) void flush();
-  }, [flush]);
+  const onTimeUpdate = useCallback(
+    (event: MediaEvent) => {
+      const video = event.currentTarget;
+      const t = video.currentTime;
+      if (!video.seeking && !video.paused) acumular(t - lastTimeRef.current, lastTimeRef.current, t, pendingRef, allowedMaxRef);
+      lastTimeRef.current = t;
+      setCurrentTime(t);
+      if (pendingRef.current >= REGLAS_PROGRESO.heartbeatCadaSeg) void flush();
+    },
+    [flush],
+  );
 
   const togglePlay = useCallback(() => {
     const video = media();
@@ -125,13 +131,7 @@ export function useVideoProgress({ curso, onUnauthenticated }: UseVideoProgressO
 }
 
 /** Paso de reproducción continua: suma lo visto y, si venía de una zona permitida, amplía hasta dónde se puede saltar. */
-function acumular(
-  step: number,
-  desde: number,
-  t: number,
-  pendingRef: RefObject<number>,
-  allowedMaxRef: RefObject<number>,
-): void {
+function acumular(step: number, desde: number, t: number, pendingRef: RefObject<number>, allowedMaxRef: RefObject<number>): void {
   if (step <= 0 || step >= MAX_CONTINUOUS_STEP_SEG) return;
   pendingRef.current += step;
   if (desde <= allowedMaxRef.current + REGLAS_PROGRESO.toleranciaAdelantarSeg) {
@@ -170,34 +170,37 @@ function useHeartbeat({ api, curso, media, onUnauthenticated, allowedMaxRef, pen
   const onUnauthenticatedRef = useRef(onUnauthenticated);
   onUnauthenticatedRef.current = onUnauthenticated;
 
-  const flush = useCallback(async function flushPending(keepalive = false): Promise<void> {
-    const video = media();
-    if (!video || inFlightRef.current) return;
-    const delta = Math.min(Math.floor(pendingRef.current), REGLAS_PROGRESO.deltaMaximoSeg);
-    if (delta < 1) return;
+  const flush = useCallback(
+    async function flushPending(keepalive = false): Promise<void> {
+      const video = media();
+      if (!video || inFlightRef.current) return;
+      const delta = Math.min(Math.floor(pendingRef.current), REGLAS_PROGRESO.deltaMaximoSeg);
+      if (delta < 1) return;
 
-    pendingRef.current -= delta;
-    inFlightRef.current = true;
-    const result = await sendHeartbeat(api, { cursoId: curso.id, posicion: video.currentTime, delta }, keepalive);
-    inFlightRef.current = false;
+      pendingRef.current -= delta;
+      inFlightRef.current = true;
+      const result = await sendHeartbeat(api, { cursoId: curso.id, posicion: video.currentTime, delta }, keepalive);
+      inFlightRef.current = false;
 
-    if (result.ok) {
-      setProgreso(result.data);
-      setSyncState('ok');
-      allowedMaxRef.current = Math.max(allowedMaxRef.current, result.data.maxPosicion);
-    } else if (result.status === 401) {
-      setSyncState('unauthenticated');
-      video.pause();
-      onUnauthenticatedRef.current();
-      return;
-    } else {
-      if (reintentable(result)) pendingRef.current += delta;
-      if (result.status === 0) setSyncState('offline');
-    }
+      if (result.ok) {
+        setProgreso(result.data);
+        setSyncState('ok');
+        allowedMaxRef.current = Math.max(allowedMaxRef.current, result.data.maxPosicion);
+      } else if (result.status === 401) {
+        setSyncState('unauthenticated');
+        video.pause();
+        onUnauthenticatedRef.current();
+        return;
+      } else {
+        if (reintentable(result)) pendingRef.current += delta;
+        if (result.status === 0) setSyncState('offline');
+      }
 
-    // Lo acumulado mientras este envío estaba en curso: completa otro intervalo o se pausó.
-    if (hayOtroEnvio(pendingRef.current, video.paused, result.ok)) void flushPending(keepalive);
-  }, [api, curso.id, media, allowedMaxRef, pendingRef]);
+      // Lo acumulado mientras este envío estaba en curso: completa otro intervalo o se pausó.
+      if (hayOtroEnvio(pendingRef.current, video.paused, result.ok)) void flushPending(keepalive);
+    },
+    [api, curso.id, media, allowedMaxRef, pendingRef],
+  );
 
   useEnviosAutomaticos(flush, media, syncState);
   return { progreso, syncState, flush };
@@ -252,19 +255,25 @@ function useGuardasDeSalto(allowedMaxRef: RefObject<number>, lastTimeRef: RefObj
     return () => window.clearTimeout(id);
   }, [seekBlocked]);
 
-  const onSeeking = useCallback((event: MediaEvent) => {
-    const video = event.currentTarget;
-    const permitida = posicionTrasSalto(video.currentTime, allowedMaxRef.current);
-    if (permitida !== video.currentTime) {
-      video.currentTime = permitida;
-      setSeekBlocked(true);
-    }
-    lastTimeRef.current = video.currentTime;
-  }, [allowedMaxRef, lastTimeRef]);
+  const onSeeking = useCallback(
+    (event: MediaEvent) => {
+      const video = event.currentTarget;
+      const permitida = posicionTrasSalto(video.currentTime, allowedMaxRef.current);
+      if (permitida !== video.currentTime) {
+        video.currentTime = permitida;
+        setSeekBlocked(true);
+      }
+      lastTimeRef.current = video.currentTime;
+    },
+    [allowedMaxRef, lastTimeRef],
+  );
 
-  const onSeeked = useCallback((event: MediaEvent) => {
-    lastTimeRef.current = event.currentTarget.currentTime;
-  }, [lastTimeRef]);
+  const onSeeked = useCallback(
+    (event: MediaEvent) => {
+      lastTimeRef.current = event.currentTarget.currentTime;
+    },
+    [lastTimeRef],
+  );
 
   const onRateChange = useCallback((event: MediaEvent) => {
     const video = event.currentTarget;
@@ -283,11 +292,14 @@ function useEstadoReproduccion(flush: () => Promise<void>, lastTimeRef: RefObjec
   /** Reproduciendo pero sin datos (señal lenta): el reproductor muestra "Cargando…". */
   const [cargando, setCargando] = useState(false);
 
-  const onPlay = useCallback((event: MediaEvent) => {
-    lastTimeRef.current = event.currentTarget.currentTime;
-    setVideoError(false);
-    setPlaying(true);
-  }, [lastTimeRef]);
+  const onPlay = useCallback(
+    (event: MediaEvent) => {
+      lastTimeRef.current = event.currentTarget.currentTime;
+      setVideoError(false);
+      setPlaying(true);
+    },
+    [lastTimeRef],
+  );
 
   const onPause = useCallback(() => {
     setPlaying(false);

@@ -216,7 +216,12 @@ class Lienzo {
     filas.forEach(([etiqueta, valor], i) => {
       const yFila = top - altoFila * (i + 1);
       if (i > 0) {
-        p.drawLine({ start: { x: xDatos, y: yFila + altoFila }, end: { x: MARGEN + CONTENIDO, y: yFila + altoFila }, thickness: 0.8, color: COLOR.zinc300 });
+        p.drawLine({
+          start: { x: xDatos, y: yFila + altoFila },
+          end: { x: MARGEN + CONTENIDO, y: yFila + altoFila },
+          thickness: 0.8,
+          color: COLOR.zinc300,
+        });
       }
       this.texto(`${etiqueta}:`, xDatos + 8, yFila + altoFila / 2 - 3, { font: this.negrita, size: 8, color: COLOR.zinc700 });
       this.texto(valor, xDatos + 52, yFila + altoFila / 2 - 3, { font: this.regular, size: 8, color: COLOR.zinc900 });
@@ -244,7 +249,12 @@ class Lienzo {
   }
 
   separador(): void {
-    this.pagina.drawLine({ start: { x: MARGEN, y: this.y - 3 }, end: { x: MARGEN + CONTENIDO, y: this.y - 3 }, thickness: 0.4, color: COLOR.zinc300 });
+    this.pagina.drawLine({
+      start: { x: MARGEN, y: this.y - 3 },
+      end: { x: MARGEN + CONTENIDO, y: this.y - 3 },
+      thickness: 0.4,
+      color: COLOR.zinc300,
+    });
     this.y -= 7;
   }
 
@@ -265,7 +275,12 @@ class Lienzo {
     } else {
       this.texto('Sin firmar', MARGEN + 8, abajo + 56, { font: this.regular, size: 8, color: COLOR.zinc500 });
     }
-    this.pagina.drawLine({ start: { x: MARGEN + 10, y: abajo + 32 }, end: { x: MARGEN + ancho - 10, y: abajo + 32 }, thickness: 0.6, color: COLOR.zinc700 });
+    this.pagina.drawLine({
+      start: { x: MARGEN + 10, y: abajo + 32 },
+      end: { x: MARGEN + ancho - 10, y: abajo + 32 },
+      thickness: 0.6,
+      color: COLOR.zinc700,
+    });
     this.texto(nombre, MARGEN + 10, abajo + 20, { font: this.negrita, size: 8, color: COLOR.zinc900 });
     this.texto(`C.C. ${cedula}`, MARGEN + 10, abajo + 9, { font: this.regular, size: 8, color: COLOR.zinc700 });
     this.y = abajo;
@@ -284,7 +299,13 @@ class Lienzo {
         : ['VISTA PREVIA — documento sin enviar y sin validez.'];
       lineas.forEach((l, j) => {
         const estilo = envio ? pequeno : { font: this.negrita, size: 7.5, color: COLOR.amber600 };
-        pagina.drawText(limpio(estilo.font, l), { x: MARGEN, y: Y_PIE - 11 - j * 9, font: estilo.font, size: estilo.size, color: estilo.color });
+        pagina.drawText(limpio(estilo.font, l), {
+          x: MARGEN,
+          y: Y_PIE - 11 - j * 9,
+          font: estilo.font,
+          size: estilo.size,
+          color: estilo.color,
+        });
       });
       const numero = `Página ${i + 1} de ${this.paginas.length}`;
       pagina.drawText(limpio(this.regular, numero), {
@@ -330,10 +351,7 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
   pdf.setProducer('Volador Colombia');
 
   const [regular, negrita] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold)]);
-  const [logo, imagenFirma] = await Promise.all([
-    incrustarPng(pdf, base64ABytes(LOGO_FORMATOS_PNG_BASE64)),
-    incrustarPng(pdf, firma),
-  ]);
+  const [logo, imagenFirma] = await Promise.all([incrustarPng(pdf, base64ABytes(LOGO_FORMATOS_PNG_BASE64)), incrustarPng(pdf, firma)]);
   const lienzo = new Lienzo(pdf, regular, negrita, logo, formato);
 
   const cuerpo = { font: regular, size: 8.5, color: COLOR.zinc900 };

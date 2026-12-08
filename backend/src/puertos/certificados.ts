@@ -1,4 +1,3 @@
-
 /** Datos de la empresa que van en el certificado. */
 export interface EmpresaCertificado {
   readonly id: string;

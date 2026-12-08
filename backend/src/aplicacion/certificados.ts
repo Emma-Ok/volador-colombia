@@ -10,14 +10,7 @@ import type {
 } from '../puertos/certificados.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { generarPdfCertificado } from './certificadoPdf.ts';
-import {
-  fechaBogota,
-  generarCodigoCertificado,
-  enmascararCedula,
-  venceTras,
-  rutaPdf,
-  urlVerificacion,
-} from '../dominio/certificados.ts';
+import { fechaBogota, generarCodigoCertificado, enmascararCedula, venceTras, rutaPdf, urlVerificacion } from '../dominio/certificados.ts';
 import { bytesSeguros } from '../lib/crypto.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -182,12 +175,31 @@ function contextoCertificado(deps: CertificadoServiceDeps) {
     return { contenido, nombreArchivo: `certificado-${certificado.datos.cedula}.pdf` };
   }
 
-  return { deps, empresas, trabajadores, certificados, archivos, ahora, publicSiteUrl, cargarImagen, bytesAleatorios, empresaDeTrabajador, imagen, publicarPdf, buscarPorCodigo, deEmpresa, pdfDe };
+  return {
+    deps,
+    empresas,
+    trabajadores,
+    certificados,
+    archivos,
+    ahora,
+    publicSiteUrl,
+    cargarImagen,
+    bytesAleatorios,
+    empresaDeTrabajador,
+    imagen,
+    publicarPdf,
+    buscarPorCodigo,
+    deEmpresa,
+    pdfDe,
+  };
 }
 
 type ContextoCertificado = ReturnType<typeof contextoCertificado>;
 
-async function emitir(ctx: ContextoCertificado, ...[entrada]: Parameters<CertificadoService['emitir']>): ReturnType<CertificadoService['emitir']> {
+async function emitir(
+  ctx: ContextoCertificado,
+  ...[entrada]: Parameters<CertificadoService['emitir']>
+): ReturnType<CertificadoService['emitir']> {
   const { empresas, trabajadores, certificados, ahora, bytesAleatorios, publicarPdf } = ctx;
   const { trabajadorId, programa, cursoId, intento, ingreso } = entrada;
   const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
@@ -234,7 +246,10 @@ async function emitir(ctx: ContextoCertificado, ...[entrada]: Parameters<Certifi
   throw errores.baseDeDatos();
 }
 
-async function pdfDelDueno(ctx: ContextoCertificado, ...[sesion, codigo]: Parameters<CertificadoService['pdfDelDueno']>): ReturnType<CertificadoService['pdfDelDueno']> {
+async function pdfDelDueno(
+  ctx: ContextoCertificado,
+  ...[sesion, codigo]: Parameters<CertificadoService['pdfDelDueno']>
+): ReturnType<CertificadoService['pdfDelDueno']> {
   const { buscarPorCodigo, pdfDe } = ctx;
   const certificado = await buscarPorCodigo(codigo);
   if (certificado.trabajadorId !== sesion.trabajadorId) throw errores.certificadoAjeno();
@@ -242,7 +257,10 @@ async function pdfDelDueno(ctx: ContextoCertificado, ...[sesion, codigo]: Parame
   return pdfDe(certificado);
 }
 
-async function verificar(ctx: ContextoCertificado, ...[codigo]: Parameters<CertificadoService['verificar']>): ReturnType<CertificadoService['verificar']> {
+async function verificar(
+  ctx: ContextoCertificado,
+  ...[codigo]: Parameters<CertificadoService['verificar']>
+): ReturnType<CertificadoService['verificar']> {
   const { ahora, buscarPorCodigo } = ctx;
   const { datos, revocado, revocadoAt, venceEl } = await buscarPorCodigo(codigo);
   const vencido = venceEl !== null && venceEl < fechaBogota(ahora());
@@ -260,12 +278,18 @@ async function verificar(ctx: ContextoCertificado, ...[codigo]: Parameters<Certi
   };
 }
 
-async function pdfDeEmpresa(ctx: ContextoCertificado, ...[empresaId, codigo]: Parameters<CertificadoService['pdfDeEmpresa']>): ReturnType<CertificadoService['pdfDeEmpresa']> {
+async function pdfDeEmpresa(
+  ctx: ContextoCertificado,
+  ...[empresaId, codigo]: Parameters<CertificadoService['pdfDeEmpresa']>
+): ReturnType<CertificadoService['pdfDeEmpresa']> {
   const { deEmpresa, pdfDe } = ctx;
   return pdfDe(await deEmpresa(empresaId, codigo));
 }
 
-async function revocar(ctx: ContextoCertificado, ...[empresaId, codigo, motivo]: Parameters<CertificadoService['revocar']>): ReturnType<CertificadoService['revocar']> {
+async function revocar(
+  ctx: ContextoCertificado,
+  ...[empresaId, codigo, motivo]: Parameters<CertificadoService['revocar']>
+): ReturnType<CertificadoService['revocar']> {
   const { certificados, ahora, deEmpresa } = ctx;
   const certificado = await deEmpresa(empresaId, codigo);
   if (certificado.revocado) throw errores.certificadoYaRevocado();

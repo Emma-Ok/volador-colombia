@@ -38,20 +38,12 @@ export const FechaExpedicionSchema = z
   .trim()
   .refine(esFechaIso, 'Elige el día, el mes y el año de expedición.')
   .refine((value) => value >= '1900-01-01', 'La fecha de expedición no es válida.')
-  .refine(
-    (value) => Date.parse(`${value}T00:00:00Z`) <= Date.now() + 24 * 60 * 60 * 1000,
-    'La fecha de expedición no puede ser futura.',
-  );
+  .refine((value) => Date.parse(`${value}T00:00:00Z`) <= Date.now() + 24 * 60 * 60 * 1000, 'La fecha de expedición no puede ser futura.');
 
 export const LoginPayloadSchema = z.object({
   cedula: CedulaSchema,
   fechaExpedicion: FechaExpedicionSchema,
-  codigoEmpresa: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .min(1, 'Escribe el código de tu empresa.')
-    .max(40, 'El código de empresa no es válido.'),
+  codigoEmpresa: z.string().trim().toUpperCase().min(1, 'Escribe el código de tu empresa.').max(40, 'El código de empresa no es válido.'),
 });
 export type LoginPayload = z.infer<typeof LoginPayloadSchema>;
 
@@ -99,7 +91,10 @@ export const CursoDetalleSchema = CursoResumenSchema.extend({
    * Video en Cloudflare Stream (`VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`, recorrido de contratistas): el
    * reproductor usa el iframe de Stream con el mismo seguimiento. `null` = el reproductor propio con `videoUrl`.
    */
-  streamId: z.string().regex(/^[a-f0-9]{32}$/).nullable(),
+  streamId: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .nullable(),
   /**
    * Manifiesto HLS del video de Stream (con `PUBLIC_STREAM_CUSTOMER_CODE`): el reproductor propio lo reproduce con
    * hls.js (o HLS nativo en Safari), sin barra para adelantar. `null` con `streamId` = iframe de Stream.

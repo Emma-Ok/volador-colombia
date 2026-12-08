@@ -90,7 +90,12 @@ export function AccountMenu({ config }: { readonly config: AccountMenuConfig }) 
           <span aria-hidden="true" className="hidden text-zinc-300 md:inline">
             ·
           </span>
-          <button type="button" onClick={() => void logout()} disabled={leaving} className={cn(linkClass, 'cursor-pointer disabled:opacity-60')}>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            disabled={leaving}
+            className={cn(linkClass, 'cursor-pointer disabled:opacity-60')}
+          >
             <Icon name="log-out" />
             <span className="hidden sm:inline">{config.labels.logout}</span>
             <span className="sr-only sm:hidden">{config.labels.logout}</span>

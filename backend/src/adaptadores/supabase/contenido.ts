@@ -45,7 +45,12 @@ function filaPregunta(p: PreguntaPayload) {
 /** Opciones de la pregunta para `contenido_crear_pregunta` / `contenido_guardar_pregunta` (en orden). */
 function opcionesPregunta(p: PreguntaPayload) {
   if (p.tipo === 'abierta') return [];
-  return p.opciones.map((o) => ({ texto: o.texto, es_correcta: o.esCorrecta, grupo: p.tipo === 'grupos' ? (o.grupo ?? null) : null, fija: o.fija }));
+  return p.opciones.map((o) => ({
+    texto: o.texto,
+    es_correcta: o.esCorrecta,
+    grupo: p.tipo === 'grupos' ? (o.grupo ?? null) : null,
+    fija: o.fija,
+  }));
 }
 
 /** Ejecuta una operación que exige un borrador: `false` si ya no lo es. */
@@ -64,8 +69,19 @@ function idDe(operacion: string, data: unknown): string {
   return id.data;
 }
 
-/** ContenidoRepository: borradorEvaluacion, publicarEvaluacion, descartarEvaluacion, listVersionesEvaluacion, borradorPrograma, publicarPrograma, descartarPrograma, catalogoActividades. */
-function contenidoRepositoryGrupo1(db: Db): Pick<ContenidoRepository, 'borradorEvaluacion' | 'publicarEvaluacion' | 'descartarEvaluacion' | 'listVersionesEvaluacion' | 'borradorPrograma' | 'publicarPrograma' | 'descartarPrograma' | 'catalogoActividades'> {
+/** ContenidoRepository: borradorEvaluacion, publicarEvaluacion, descartarEvaluacion, listVersionesEvaluacion, borradorPrograma, publicarPrograma, descartarPrograma. */
+function contenidoRepositoryGrupo1(
+  db: Db,
+): Pick<
+  ContenidoRepository,
+  | 'borradorEvaluacion'
+  | 'publicarEvaluacion'
+  | 'descartarEvaluacion'
+  | 'listVersionesEvaluacion'
+  | 'borradorPrograma'
+  | 'publicarPrograma'
+  | 'descartarPrograma'
+> {
   return {
     async borradorEvaluacion(cursoId, adminId) {
       const { data, error } = await db.rpc('contenido_borrador_evaluacion', { p_curso_id: cursoId, p_admin_id: adminId });
@@ -108,10 +124,18 @@ function contenidoRepositoryGrupo1(db: Db): Pick<ContenidoRepository, 'borradorE
     descartarPrograma(programaId) {
       return sobreBorrador('contenido.descartarPrograma', db.rpc('contenido_descartar_programa', { p_programa_id: programaId }));
     },
+  };
+}
+
+/** ContenidoRepository: catalogoActividades, editarActividad, moverActividad. */
+function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'catalogoActividades' | 'editarActividad' | 'moverActividad'> {
+  return {
     async catalogoActividades(empresaId) {
       const { data, error } = await db
         .from('actividades')
-        .select('id, clave, tipo, titulo, codigo, descripcion, config, formato_id, secciones!inner(programas!inner(empresa_id, audiencia, version))')
+        .select(
+          'id, clave, tipo, titulo, codigo, descripcion, config, formato_id, secciones!inner(programas!inner(empresa_id, audiencia, version))',
+        )
         .in('tipo', ['formato', 'documento'])
         .eq('secciones.programas.empresa_id', empresaId)
         .limit(2000);
@@ -134,12 +158,6 @@ function contenidoRepositoryGrupo1(db: Db): Pick<ContenidoRepository, 'borradorE
         formatoId: r.formato_id,
       }));
     },
-  };
-}
-
-/** ContenidoRepository: editarActividad, moverActividad, agregarActividad, quitarActividad, guardarEsquemaFormato, actualizarConfigEvaluacion, crearPregunta. */
-function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'editarActividad' | 'moverActividad' | 'agregarActividad' | 'quitarActividad' | 'guardarEsquemaFormato' | 'actualizarConfigEvaluacion' | 'crearPregunta'> {
-  return {
     editarActividad(actividadId, d) {
       return sobreBorrador(
         'contenido.editarActividad',
@@ -159,6 +177,14 @@ function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'editarAct
       if (error) fallo('contenido.moverActividad', error);
       return data === true ? 'ok' : 'extremo';
     },
+  };
+}
+
+/** ContenidoRepository: agregarActividad, quitarActividad, guardarEsquemaFormato, actualizarConfigEvaluacion. */
+function contenidoRepositoryGrupo3(
+  db: Db,
+): Pick<ContenidoRepository, 'agregarActividad' | 'quitarActividad' | 'guardarEsquemaFormato' | 'actualizarConfigEvaluacion'> {
+  return {
     async agregarActividad(n) {
       const { data, error } = await db.rpc('contenido_agregar_actividad', {
         p_seccion_id: n.seccionId,
@@ -183,7 +209,11 @@ function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'editarAct
       return 'ok';
     },
     async guardarEsquemaFormato(formatoId, empresaId, esquema) {
-      const { error } = await db.from('formatos').update({ esquema: aJson(esquema) }).eq('id', formatoId).eq('empresa_id', empresaId);
+      const { error } = await db
+        .from('formatos')
+        .update({ esquema: aJson(esquema) })
+        .eq('id', formatoId)
+        .eq('empresa_id', empresaId);
       if (error) fallo('contenido.guardarEsquemaFormato', error);
     },
     async actualizarConfigEvaluacion(versionId, config) {
@@ -203,6 +233,14 @@ function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'editarAct
       if (error) fallo('contenido.actualizarConfigEvaluacion', error);
       return data.length > 0;
     },
+  };
+}
+
+/** ContenidoRepository: crearPregunta, reemplazarPregunta, eliminarPregunta, findVersionDePregunta, ordenarPreguntas. */
+function contenidoRepositoryGrupo4(
+  db: Db,
+): Pick<ContenidoRepository, 'crearPregunta' | 'reemplazarPregunta' | 'eliminarPregunta' | 'findVersionDePregunta' | 'ordenarPreguntas'> {
+  return {
     async crearPregunta(versionId, cursoId, pregunta) {
       const { data, error } = await db.rpc('contenido_crear_pregunta', {
         p_version_id: versionId,
@@ -214,12 +252,6 @@ function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'editarAct
       if (error) fallo('contenido.crearPregunta', error);
       return idDe('contenido.crearPregunta', data);
     },
-  };
-}
-
-/** ContenidoRepository: reemplazarPregunta, eliminarPregunta, findVersionDePregunta, ordenarPreguntas, listVersionesPrograma. */
-function contenidoRepositoryGrupo3(db: Db): Pick<ContenidoRepository, 'reemplazarPregunta' | 'eliminarPregunta' | 'findVersionDePregunta' | 'ordenarPreguntas' | 'listVersionesPrograma'> {
-  return {
     reemplazarPregunta(versionId, cursoId, preguntaId, pregunta) {
       return sobreBorrador(
         'contenido.reemplazarPregunta',
@@ -233,7 +265,10 @@ function contenidoRepositoryGrupo3(db: Db): Pick<ContenidoRepository, 'reemplaza
       );
     },
     eliminarPregunta(versionId, preguntaId) {
-      return sobreBorrador('contenido.eliminarPregunta', db.rpc('contenido_quitar_pregunta', { p_version_id: versionId, p_pregunta_id: preguntaId }));
+      return sobreBorrador(
+        'contenido.eliminarPregunta',
+        db.rpc('contenido_quitar_pregunta', { p_version_id: versionId, p_pregunta_id: preguntaId }),
+      );
     },
     async findVersionDePregunta(preguntaId) {
       const { data, error } = await db.from('preguntas').select('version_id').eq('id', preguntaId).maybeSingle();
@@ -241,8 +276,17 @@ function contenidoRepositoryGrupo3(db: Db): Pick<ContenidoRepository, 'reemplaza
       return data?.version_id ?? null;
     },
     ordenarPreguntas(versionId, preguntaIds) {
-      return sobreBorrador('contenido.ordenarPreguntas', db.rpc('contenido_ordenar_preguntas', { p_version_id: versionId, p_ids: [...preguntaIds] }));
+      return sobreBorrador(
+        'contenido.ordenarPreguntas',
+        db.rpc('contenido_ordenar_preguntas', { p_version_id: versionId, p_ids: [...preguntaIds] }),
+      );
     },
+  };
+}
+
+/** ContenidoRepository: listVersionesPrograma. */
+function contenidoRepositoryGrupo5(db: Db): Pick<ContenidoRepository, 'listVersionesPrograma'> {
+  return {
     async listVersionesPrograma(empresaId, audiencia) {
       const { data, error } = await db
         .from('programas')
@@ -256,20 +300,24 @@ function contenidoRepositoryGrupo3(db: Db): Pick<ContenidoRepository, 'reemplaza
         console.error('[db] contenido.listVersionesPrograma: forma inesperada', filas.error.issues[0]);
         throw errores.baseDeDatos();
       }
-      return filas.data.map(
-        (f): VersionPrograma => ({
-          id: f.id,
-          version: f.version,
-          estado: f.estado,
-          nombre: f.nombre,
-          publicadoAt: f.publicado_at,
-          updatedAt: f.updated_at,
-        }),
-      );
+      return filas.data.map((f): VersionPrograma => ({
+        id: f.id,
+        version: f.version,
+        estado: f.estado,
+        nombre: f.nombre,
+        publicadoAt: f.publicado_at,
+        updatedAt: f.updated_at,
+      }));
     },
   };
 }
 
 export function contenidoRepository(db: Db): ContenidoRepository {
-  return { ...contenidoRepositoryGrupo1(db), ...contenidoRepositoryGrupo2(db), ...contenidoRepositoryGrupo3(db) };
+  return {
+    ...contenidoRepositoryGrupo1(db),
+    ...contenidoRepositoryGrupo2(db),
+    ...contenidoRepositoryGrupo3(db),
+    ...contenidoRepositoryGrupo4(db),
+    ...contenidoRepositoryGrupo5(db),
+  };
 }

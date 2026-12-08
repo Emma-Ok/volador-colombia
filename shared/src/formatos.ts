@@ -47,7 +47,10 @@ export const CampoFormatoSchema = z.object({
   equivalente: z
     .object({ formato: z.string().min(1), campo: z.string().min(1), mapa: z.record(z.string(), z.string()).optional() })
     .optional(),
-  columna: z.string().regex(/^[A-Z]{1,3}$/).optional(),
+  columna: z
+    .string()
+    .regex(/^[A-Z]{1,3}$/)
+    .optional(),
 }) satisfies z.ZodType<CampoFormato>;
 
 export const EsquemaFormatoSchema = z

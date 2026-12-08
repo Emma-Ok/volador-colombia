@@ -14,7 +14,10 @@ export interface DetalleStream {
 }
 
 export interface StreamCliente {
-  crearSubida(input: { readonly maxDuracionSeg: number; readonly nombre: string }): Promise<{ readonly uploadUrl: string; readonly uid: string }>;
+  crearSubida(input: {
+    readonly maxDuracionSeg: number;
+    readonly nombre: string;
+  }): Promise<{ readonly uploadUrl: string; readonly uid: string }>;
   /** `null` si el video no existe en la cuenta. */
   detalle(uid: string): Promise<DetalleStream | null>;
 }

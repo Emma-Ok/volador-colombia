@@ -214,6 +214,8 @@ export const programasApi = {
   resumen: (a: Audiencia): Promise<AdminResult<ResumenCambios>> => send(API_ADMIN.programaResumen(a), { method: 'GET' }, isResumenCambios),
   publicar: (a: Audiencia): Promise<AdminResult<ProgramaContenido>> =>
     send(API_ADMIN.programaPublicar(a), json('POST', {}), isProgramaContenido),
-  ayudas: (formatoId: string, ayudas: readonly { readonly campoId: string; readonly ayuda: string }[]): Promise<AdminResult<FormatoAyudas>> =>
-    send(API_ADMIN.formatoAyudas(formatoId), json('PATCH', { ayudas }), isFormatoAyudas),
+  ayudas: (
+    formatoId: string,
+    ayudas: readonly { readonly campoId: string; readonly ayuda: string }[],
+  ): Promise<AdminResult<FormatoAyudas>> => send(API_ADMIN.formatoAyudas(formatoId), json('PATCH', { ayudas }), isFormatoAyudas),
 };

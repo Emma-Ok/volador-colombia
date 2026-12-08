@@ -2,12 +2,7 @@ import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { errores } from '../../lib/errors.ts';
-import type {
-  ArchivosRepository,
-  Certificado,
-  CertificadosRepository,
-  DatosCertificado,
-} from '../../puertos/certificados.ts';
+import type { ArchivosRepository, Certificado, CertificadosRepository, DatosCertificado } from '../../puertos/certificados.ts';
 import { fallo, UNIQUE_VIOLATION } from './comun.ts';
 
 /** Valida el jsonb `datos` al leerlo (la base solo garantiza que es un objeto). */

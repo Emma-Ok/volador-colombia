@@ -27,12 +27,9 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   // documentos del contratista tiene su propio límite (10 MB) en su ruta.
   const limiteGeneral = bodyLimit({
     maxSize: 2 * 1024 * 1024,
-    onError: (c) =>
-      c.json<ApiError>({ error: { code: 'cuerpo_demasiado_grande', message: 'La solicitud es demasiado grande.' } }, 413),
+    onError: (c) => c.json<ApiError>({ error: { code: 'cuerpo_demasiado_grande', message: 'La solicitud es demasiado grande.' } }, 413),
   });
-  app.use('/api/*', (c, next) =>
-    c.req.method === 'POST' && RUTA_SUBIDA.test(c.req.path) ? next() : limiteGeneral(c, next),
-  );
+  app.use('/api/*', (c, next) => (c.req.method === 'POST' && RUTA_SUBIDA.test(c.req.path) ? next() : limiteGeneral(c, next)));
 
   app.route('/api/sst', sstRoutes);
   app.route('/api/contratistas', contratistasRoutes);

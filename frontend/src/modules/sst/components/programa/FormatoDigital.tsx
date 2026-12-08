@@ -49,13 +49,24 @@ export function FormatoDigital({ actividad, formato, texts, loginHref, onEnviado
 }
 
 /** "Descargar formato en blanco": enlace secundario de consulta (no completa la actividad). */
-function BlankDownload({ href, nombre, texts }: { readonly href: string; readonly nombre: string | null; readonly texts: CapacitacionFormatoTexts }) {
+function BlankDownload({
+  href,
+  nombre,
+  texts,
+}: {
+  readonly href: string;
+  readonly nombre: string | null;
+  readonly texts: CapacitacionFormatoTexts;
+}) {
   return (
     <div className="flex flex-col gap-1 border-t border-line-soft pt-4">
       <a
         href={href}
         download={nombre ?? true}
-        className={cn('inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-ink-secondary underline-offset-4 hover:text-ink hover:underline', focusRing)}
+        className={cn(
+          'inline-flex w-fit items-center gap-1.5 rounded-md text-sm text-ink-secondary underline-offset-4 hover:text-ink hover:underline',
+          focusRing,
+        )}
         data-formato-blanco
       >
         <Icon name="download" className="size-4" />

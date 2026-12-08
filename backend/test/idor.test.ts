@@ -65,7 +65,10 @@ function montar() {
     for (const id of [ACT.formato1, ACT.formato2]) await request(`/api/sst/actividades/${id}/completar`, json({}, cookie));
     const res = await request(
       `/api/sst/cursos/${CURSO.id}/peligros`,
-      json({ cursoId: CURSO.id, area: 'Frente 3', actividad: 'Formaleta', items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }] }, cookie),
+      json(
+        { cursoId: CURSO.id, area: 'Frente 3', actividad: 'Formaleta', items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }] },
+        cookie,
+      ),
     );
     const body = (await res.json()) as { certificadoCodigo?: string };
     if (!body.certificadoCodigo) throw new Error(`sin certificado: ${res.status}`);
@@ -110,7 +113,10 @@ describe('IDOR /api/sst: un trabajador no alcanza recursos de otro trabajador ni
     const victima = await m.loginTrabajador(CEDULA_OTRO, CODIGO);
     const intento = (await (await m.request(`/api/sst/cursos/${CURSO.id}/intentos`, json({}, victima))).json()) as IntentoActivo;
 
-    for (const [cedula, codigo] of [[CEDULA, CODIGO], [TRABAJADOR_OTRA_EMPRESA.cedula, OTRA_EMPRESA.codigo]] as const) {
+    for (const [cedula, codigo] of [
+      [CEDULA, CODIGO],
+      [TRABAJADOR_OTRA_EMPRESA.cedula, OTRA_EMPRESA.codigo],
+    ] as const) {
       const atacante = await m.loginTrabajador(cedula, codigo);
       const res = await m.request(`/api/sst/intentos/${intento.intentoId}/respuestas`, json(respuestasPara(intento, 10), atacante));
       expect(res.status).toBe(403);
@@ -132,7 +138,10 @@ describe('IDOR /api/sst: un trabajador no alcanza recursos de otro trabajador ni
   it('GET /certificados/:codigo/pdf de otro trabajador (misma u otra empresa) → 403 sin el PDF', async () => {
     const m = montar();
     const codigo = await m.certificadoDeVolador();
-    for (const [cedula, empresa] of [[CEDULA_OTRO, CODIGO], [TRABAJADOR_OTRA_EMPRESA.cedula, OTRA_EMPRESA.codigo]] as const) {
+    for (const [cedula, empresa] of [
+      [CEDULA_OTRO, CODIGO],
+      [TRABAJADOR_OTRA_EMPRESA.cedula, OTRA_EMPRESA.codigo],
+    ] as const) {
       const atacante = await m.loginTrabajador(cedula, empresa);
       const res = await m.request(`/api/sst/certificados/${codigo}/pdf`, get(atacante));
       expect(res.status).toBe(403);
@@ -185,7 +194,9 @@ describe('IDOR /api/admin: el admin de otra empresa no ve ni toca datos de VOLAD
     const m = montar();
     const codigo = await m.certificadoDeVolador();
     const otra = await m.loginAdmin(ADMIN_OTRA_EMPRESA.email);
-    expect((await m.request(`/api/admin/certificados/${codigo}/revocar`, json({ motivo: 'Intento ajeno de revocar' }, otra))).status).toBe(404);
+    expect((await m.request(`/api/admin/certificados/${codigo}/revocar`, json({ motivo: 'Intento ajeno de revocar' }, otra))).status).toBe(
+      404,
+    );
     expect(m.certificados.find((c) => c.codigo === codigo)?.revocado).toBe(false);
     const pdf = await m.request(`/api/admin/certificados/${codigo}/pdf`, get(otra));
     expect(pdf.status).toBe(404);
@@ -224,7 +235,10 @@ describe('Endurecimiento de entradas', () => {
       );
       expect(res.status).toBe(401);
     }
-    const bloqueado = await m.request('/api/sst/login', json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: CODIGO }, undefined, 'POST', ip));
+    const bloqueado = await m.request(
+      '/api/sst/login',
+      json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: CODIGO }, undefined, 'POST', ip),
+    );
     expect(bloqueado.status).toBe(429);
     expect(bloqueado.headers.get('set-cookie')).toBeNull();
     // Otra IP no queda bloqueada.

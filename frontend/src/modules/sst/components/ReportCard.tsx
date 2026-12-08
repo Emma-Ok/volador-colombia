@@ -47,11 +47,7 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
 
   return (
     <>
-      <section
-        aria-labelledby={titleId}
-        data-report-card
-        className="relative overflow-hidden rounded-lg border border-line bg-surface"
-      >
+      <section aria-labelledby={titleId} data-report-card className="relative overflow-hidden rounded-lg border border-line bg-surface">
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-destructive" />
 
         <header className="flex items-center gap-3 px-4 pt-5 md:px-5">
@@ -101,10 +97,19 @@ export function ReportCard({ channel, organization }: ReportCardProps) {
         </div>
       </section>
 
-      <QrModal channel={channel} organization={organization} open={qrOpen} wide={wide} download={download} onClose={() => setQrOpen(false)} />
+      <QrModal
+        channel={channel}
+        organization={organization}
+        open={qrOpen}
+        wide={wide}
+        download={download}
+        onClose={() => setQrOpen(false)}
+      />
 
       {/* Móvil: barra fija con la acción cuando el botón de la tarjeta queda fuera de la vista. */}
-      <StickyReportBar show={showBar}><ReportarAhora channel={channel} /></StickyReportBar>
+      <StickyReportBar show={showBar}>
+        <ReportarAhora channel={channel} />
+      </StickyReportBar>
     </>
   );
 }
@@ -116,15 +121,7 @@ function ReportarAhora({ channel }: { readonly channel: UnsafeReportChannel }) {
       {channel.ctaLabel}
     </Button>
   ) : (
-    <Button
-      href={channel.reportUrl}
-      external
-      variant="danger"
-      size="md"
-      icon="arrow-up-right"
-      iconPosition="end"
-      fullWidth
-    >
+    <Button href={channel.reportUrl} external variant="danger" size="md" icon="arrow-up-right" iconPosition="end" fullWidth>
       {channel.ctaLabel}
     </Button>
   );
@@ -166,9 +163,7 @@ function QrModal({ channel, organization, open, wide, download, onClose }: QrMod
       description={`${channel.credentialTitle} · ${organization}`}
       closeLabel={channel.close}
       contentClassName={
-        wide
-          ? 'bg-surface sm:max-w-xl'
-          : 'data-[vaul-drawer-direction=bottom]:h-[94dvh] data-[vaul-drawer-direction=bottom]:max-h-[94dvh]'
+        wide ? 'bg-surface sm:max-w-xl' : 'data-[vaul-drawer-direction=bottom]:h-[94dvh] data-[vaul-drawer-direction=bottom]:max-h-[94dvh]'
       }
       // Un solo cierre, como en los demás modales del portal: la X de la cabecera (más Esc, gesto y fondo).
       footer={<div className="flex justify-center lg:justify-end">{download}</div>}

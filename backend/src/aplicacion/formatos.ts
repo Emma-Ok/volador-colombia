@@ -148,7 +148,12 @@ function contextoFormatos(deps: FormatosServiceDeps) {
     return { formato, perfil, prellenado: calcularPrellenado(formato.esquema, perfil, otras), respuesta, programaId };
   }
 
-  function aPublico(actividadId: string, formato: FormatoDefinicion, prellenado: Prellenado, respuesta: RespuestaFormato | null): FormatoTrabajador {
+  function aPublico(
+    actividadId: string,
+    formato: FormatoDefinicion,
+    prellenado: Prellenado,
+    respuesta: RespuestaFormato | null,
+  ): FormatoTrabajador {
     return {
       actividadId,
       formato: {
@@ -171,13 +176,19 @@ function contextoFormatos(deps: FormatosServiceDeps) {
 
 type ContextoFormatos = ReturnType<typeof contextoFormatos>;
 
-async function obtener(ctx: ContextoFormatos, ...[sesion, actividadId]: Parameters<FormatosService['obtener']>): ReturnType<FormatosService['obtener']> {
+async function obtener(
+  ctx: ContextoFormatos,
+  ...[sesion, actividadId]: Parameters<FormatosService['obtener']>
+): ReturnType<FormatosService['obtener']> {
   const { contexto, aPublico } = ctx;
   const { formato, prellenado, respuesta } = await contexto(sesion, actividadId);
   return aPublico(actividadId, formato, prellenado, respuesta);
 }
 
-async function vistaPrevia(ctx: ContextoFormatos, ...[sesion, actividadId, payload]: Parameters<FormatosService['vistaPrevia']>): ReturnType<FormatosService['vistaPrevia']> {
+async function vistaPrevia(
+  ctx: ContextoFormatos,
+  ...[sesion, actividadId, payload]: Parameters<FormatosService['vistaPrevia']>
+): ReturnType<FormatosService['vistaPrevia']> {
   const { contexto } = ctx;
   const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
   if (respuesta) throw errores.formatoEnviado();
@@ -193,7 +204,10 @@ async function vistaPrevia(ctx: ContextoFormatos, ...[sesion, actividadId, paylo
   return { contenido, nombreArchivo: `vista-previa-${nombreArchivoFormato(formato.codigo, perfil.cedula)}` };
 }
 
-async function enviar(ctx: ContextoFormatos, ...[sesion, actividadId, payload, origen]: Parameters<FormatosService['enviar']>): ReturnType<FormatosService['enviar']> {
+async function enviar(
+  ctx: ContextoFormatos,
+  ...[sesion, actividadId, payload, origen]: Parameters<FormatosService['enviar']>
+): ReturnType<FormatosService['enviar']> {
   const { formatos, programa, notificador, claveHmac, ahora, aleatorios, contexto } = ctx;
   const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
   // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
@@ -258,7 +272,10 @@ async function enviar(ctx: ContextoFormatos, ...[sesion, actividadId, payload, o
   return { enviadoAt, hash, certificadoCodigo };
 }
 
-async function pdf(ctx: ContextoFormatos, ...[sesion, actividadId]: Parameters<FormatosService['pdf']>): ReturnType<FormatosService['pdf']> {
+async function pdf(
+  ctx: ContextoFormatos,
+  ...[sesion, actividadId]: Parameters<FormatosService['pdf']>
+): ReturnType<FormatosService['pdf']> {
   const { formatos, trabajadores, programa } = ctx;
   const { formatoId } = await programa.formatoDisponible(sesion, actividadId);
   const [formato, respuesta, trabajador] = await Promise.all([

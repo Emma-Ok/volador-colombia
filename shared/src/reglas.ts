@@ -275,7 +275,10 @@ export function seleccionCompleta(tipo: 'unica' | 'multiple_exacta' | 'multiple_
 }
 
 /** Pregunta por grupos: cada grupo con exactamente las opciones que pide. */
-export function gruposCompletos(grupos: readonly { readonly id: string; readonly seleccionar: number }[], elegidas: (grupoId: string) => number): boolean {
+export function gruposCompletos(
+  grupos: readonly { readonly id: string; readonly seleccionar: number }[],
+  elegidas: (grupoId: string) => number,
+): boolean {
   return grupos.every((g) => elegidas(g.id) === g.seleccionar);
 }
 
@@ -421,8 +424,7 @@ export const API_ADMIN = {
   importar: '/api/admin/trabajadores/importar',
   reiniciar: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/reiniciar`,
   revocar: (codigo: string) => `/api/admin/certificados/${encodeURIComponent(codigo)}/revocar`,
-  certificadoPdf: (codigo: string, vista = false) =>
-    `/api/admin/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
+  certificadoPdf: (codigo: string, vista = false) => `/api/admin/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
   exportarCumplimiento: '/api/admin/exportar/cumplimiento.csv',
   exportarPeligros: '/api/admin/exportar/peligros.csv',
   exportarMatrizSociodemografica: '/api/admin/exportar/matriz-sociodemografica.xlsx',
@@ -543,7 +545,15 @@ export const REGLAS_CONTRATISTAS = {
 } as const;
 
 /** Columnas del semáforo de la tabla de contratistas. */
-export const COLUMNAS_CONTRATISTA = ['induccion', 'formatos', 'cedula', 'seguridad_social', 'entrega_epp', 'induccion_empresa', 'vacunas'] as const;
+export const COLUMNAS_CONTRATISTA = [
+  'induccion',
+  'formatos',
+  'cedula',
+  'seguridad_social',
+  'entrega_epp',
+  'induccion_empresa',
+  'vacunas',
+] as const;
 export type ColumnaContratista = (typeof COLUMNAS_CONTRATISTA)[number];
 
 /** `ok` aprobado/hecho · `revision` espera al responsable SST · `alerta` rechazado o novedad · `pendiente`. */

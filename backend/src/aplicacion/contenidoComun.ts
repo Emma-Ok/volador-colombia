@@ -18,8 +18,7 @@ export const erroresContenido = {
   preguntaNoEncontrada: () => new AppError(404, 'pregunta_no_encontrada', 'Esta pregunta no está en el borrador.'),
   demasiadasPreguntas: () =>
     new AppError(409, 'demasiadas_preguntas', `Una evaluación admite hasta ${REGLAS_CONTENIDO.maxPreguntas} preguntas.`),
-  versionCambio: () =>
-    new AppError(409, 'version_cambio', 'Otro responsable publicó o descartó este borrador. Recarga la página.'),
+  versionCambio: () => new AppError(409, 'version_cambio', 'Otro responsable publicó o descartó este borrador. Recarga la página.'),
   streamNoConfigurado: () =>
     new AppError(409, 'stream_no_configurado', 'Stream pendiente de configurar: pega el Video ID y la duración a mano.'),
   videoNoEncontrado: () => new AppError(404, 'video_no_encontrado', 'Este video no existe en la empresa.'),
@@ -32,8 +31,7 @@ export const erroresContenido = {
       'video_en_programa_publicado',
       'Este módulo está en un programa publicado: asígnale otro video listo en lugar de quitarlo.',
     ),
-  duracionRequerida: () =>
-    new AppError(400, 'duracion_requerida', 'Sin Stream configurado, escribe la duración del video en segundos.'),
+  duracionRequerida: () => new AppError(400, 'duracion_requerida', 'Sin Stream configurado, escribe la duración del video en segundos.'),
   actividadNoEncontrada: () => new AppError(404, 'actividad_no_encontrada', 'Esta actividad no está en el borrador.'),
   actividadDependida: () =>
     new AppError(409, 'actividad_dependida', 'Otra actividad depende de esta: quita o cambia primero esa actividad.'),

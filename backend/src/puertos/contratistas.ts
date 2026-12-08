@@ -71,7 +71,12 @@ export interface ContratistasRepository {
   listArchivos(trabajadorId: string): Promise<readonly ArchivoContratista[]>;
   findArchivo(id: string): Promise<ArchivoContratista | null>;
   /** Crea el requisito si no existía y aplica los cambios (`updated_at` = `ahora`). */
-  guardarRequisito(trabajadorId: string, requisito: RequisitoContratista, cambios: CambioRequisito, ahora: string): Promise<RequisitoRegistro>;
+  guardarRequisito(
+    trabajadorId: string,
+    requisito: RequisitoContratista,
+    cambios: CambioRequisito,
+    ahora: string,
+  ): Promise<RequisitoRegistro>;
   /** `'clave_duplicada'`: otra petición con la misma clave de idempotencia ya creó su archivo (carrera). */
   crearArchivo(archivo: Omit<ArchivoContratista, 'id' | 'createdAt'>): Promise<ArchivoContratista | 'clave_duplicada'>;
   /** Bucket privado `contratistas` (sin sobrescribir: cada subida usa un path nuevo). */

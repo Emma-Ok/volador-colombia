@@ -1,10 +1,5 @@
 /** Detalle de un contratista en el panel. */
-import {
-  type ContratistaDetalle,
-  type RequisitoAdmin,
-  type RequisitoContratista,
-  tieneDatosSensibles,
-} from '@volador/shared';
+import { type ContratistaDetalle, type RequisitoAdmin, type RequisitoContratista, tieneDatosSensibles } from '@volador/shared';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import {
   aCertificadoIngreso,
@@ -18,7 +13,11 @@ import { ahoraHoy } from './adminContratistasComun.ts';
 import type { RequisitoRegistro } from '../puertos/contratistas.ts';
 
 /** Detalle de un contratista: evaluación, formatos, requisitos con su estado, certificado de ingreso y faltantes. */
-export async function detalleContratista(ctx: ContextoAdminContratistas, admin: AdminSesionActiva, trabajadorId: string): Promise<ContratistaDetalle> {
+export async function detalleContratista(
+  ctx: ContextoAdminContratistas,
+  admin: AdminSesionActiva,
+  trabajadorId: string,
+): Promise<ContratistaDetalle> {
   const { deps, contratistas, formatos, correo, ahora, contratistaDe, contexto, aprobadoDe } = ctx;
   const t = await contratistaDe(admin, trabajadorId);
   const info = await contexto(admin.empresaId, t.id);
@@ -86,7 +85,13 @@ async function formatosDelContratista(
     (info?.formatoActividades ?? []).map(async (a) => {
       const def = a.formatoId ? await ctx.formatos.findFormato(a.formatoId, empresaId) : null;
       if (!def) return null;
-      return { formatoId: def.id, codigo: def.codigo, titulo: def.titulo, sensible: tieneDatosSensibles(def.esquema), enviadoAt: enviadoDe.get(def.id) ?? null };
+      return {
+        formatoId: def.id,
+        codigo: def.codigo,
+        titulo: def.titulo,
+        sensible: tieneDatosSensibles(def.esquema),
+        enviadoAt: enviadoDe.get(def.id) ?? null,
+      };
     }),
   );
   return filas.filter((f) => f !== null);

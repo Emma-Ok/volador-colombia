@@ -4,14 +4,7 @@ import { LIMITES_PELIGROS } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@core/ui/primitives/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import { Progress } from '@core/ui/primitives/progress';
 import { cardSurface, focusRing, progressFill, progressTrack } from '@core/ui/tokens';
 import type { CapacitacionPeligrosTexts } from '@modules/sst/domain/types';
@@ -39,15 +32,9 @@ export interface PeligrosWizardProps {
  * único con confirmación.
  */
 export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistrado, accion }: PeligrosWizardProps) {
-  const { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar } = usePeligros({
-    cursoId,
-    catalogo,
-    texts,
-    loginHref,
-    onRegistrado,
-  });
+  const peligros = usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado });
+  const { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar } = peligros;
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [intentoAvanzar, setIntentoAvanzar] = useState(false);
   const id = useId();
 
   const parte = PARTES[draft.parte] ?? 'lugar';
@@ -57,18 +44,7 @@ export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistra
   // Foco al título de cada parte nueva (no en la primera pantalla al abrir la página).
   const headingRef = useFocoAlCambiar(done ? 'done' : parte);
 
-  const avanzar = () => {
-    if (falta[parte]) {
-      setIntentoAvanzar(true);
-      return;
-    }
-    setIntentoAvanzar(false);
-    irA(draft.parte + 1);
-  };
-  const retroceder = () => {
-    setIntentoAvanzar(false);
-    irA(draft.parte - 1);
-  };
+  const { intentoAvanzar, avanzar, retroceder } = useAvance(draft.parte, falta[parte], irA);
 
   const avisoId = `${id}-aviso`;
   const aviso = avisoDe(parte, texts);
@@ -83,7 +59,14 @@ export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistra
           <Terminado texts={texts} headingRef={headingRef} accion={accion} />
         ) : (
           <div className="flex flex-col gap-5">
-            <EncabezadoParte id={id} numero={draft.parte} titulo={texts.parts[parte]} restored={restored} texts={texts} headingRef={headingRef} />
+            <EncabezadoParte
+              id={id}
+              numero={draft.parte}
+              titulo={texts.parts[parte]}
+              restored={restored}
+              texts={texts}
+              headingRef={headingRef}
+            />
 
             <ParteActual
               parte={parte}
@@ -166,6 +149,24 @@ function EncabezadoParte({ id, numero, titulo, restored, texts, headingRef }: En
   );
 }
 
+/** Siguiente (si a la parte no le falta nada; si no, marca el intento para mostrar el aviso) y Anterior. */
+function useAvance(actual: number, falta: boolean, irA: (parte: number) => void) {
+  const [intentoAvanzar, setIntentoAvanzar] = useState(false);
+  const avanzar = () => {
+    if (falta) {
+      setIntentoAvanzar(true);
+      return;
+    }
+    setIntentoAvanzar(false);
+    irA(actual + 1);
+  };
+  const retroceder = () => {
+    setIntentoAvanzar(false);
+    irA(actual - 1);
+  };
+  return { intentoAvanzar, avanzar, retroceder };
+}
+
 /** Ref del título: recibe el foco cada vez que cambia `clave` (no al montar). */
 function useFocoAlCambiar(clave: string) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -187,20 +188,28 @@ function avisoDe(parte: Parte, texts: CapacitacionPeligrosTexts): string {
 }
 
 /** Pantalla final: identificación registrada y el siguiente paso del recorrido. */
-function Terminado({ texts, headingRef, accion }: { readonly texts: CapacitacionPeligrosTexts; readonly headingRef: RefObject<HTMLHeadingElement | null>; readonly accion: ReactNode }) {
+function Terminado({
+  texts,
+  headingRef,
+  accion,
+}: {
+  readonly texts: CapacitacionPeligrosTexts;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  readonly accion: ReactNode;
+}) {
   return (
-        <div className="flex flex-col items-start gap-4">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-success-line bg-success-soft text-success">
-            <Icon name="circle-check" className="size-5" />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h2 ref={headingRef} tabIndex={-1} className={headingClass}>
-              {texts.doneTitle}
-            </h2>
-            <p className="text-sm text-pretty text-ink-secondary">{texts.doneMessage}</p>
-          </div>
-          {accion}
-        </div>
+    <div className="flex flex-col items-start gap-4">
+      <span className="flex size-9 items-center justify-center rounded-lg border border-success-line bg-success-soft text-success">
+        <Icon name="circle-check" className="size-5" />
+      </span>
+      <div className="flex flex-col gap-1.5">
+        <h2 ref={headingRef} tabIndex={-1} className={headingClass}>
+          {texts.doneTitle}
+        </h2>
+        <p className="text-sm text-pretty text-ink-secondary">{texts.doneMessage}</p>
+      </div>
+      {accion}
+    </div>
   );
 }
 
@@ -220,61 +229,66 @@ function ParteActual({ parte, draft, catalogo, porId, texts, intentoAvanzar, sub
   const { cambiar, alternar, cambiarItem, irA } = acciones;
   return (
     <>
-        {parte === 'lugar' && (
-          <div className="flex flex-col gap-4">
-            <TextField
-              label={texts.areaLabel}
-              hint={texts.areaHint}
-              value={draft.area}
-              maxLength={LIMITES_PELIGROS.area}
-              invalid={intentoAvanzar && draft.area.trim() === ''}
-              error={texts.required}
-              onChange={(area) => cambiar({ area })}
-              autoComplete="off"
-            />
-            <TextField
-              label={texts.actividadLabel}
-              hint={texts.actividadHint}
-              value={draft.actividad}
-              maxLength={LIMITES_PELIGROS.actividad}
-              invalid={intentoAvanzar && draft.actividad.trim() === ''}
-              error={texts.required}
-              onChange={(actividad) => cambiar({ actividad })}
-              autoComplete="off"
-            />
-          </div>
-        )}
+      {parte === 'lugar' && (
+        <div className="flex flex-col gap-4">
+          <TextField
+            label={texts.areaLabel}
+            hint={texts.areaHint}
+            value={draft.area}
+            maxLength={LIMITES_PELIGROS.area}
+            invalid={intentoAvanzar && draft.area.trim() === ''}
+            error={texts.required}
+            onChange={(area) => cambiar({ area })}
+            autoComplete="off"
+          />
+          <TextField
+            label={texts.actividadLabel}
+            hint={texts.actividadHint}
+            value={draft.actividad}
+            maxLength={LIMITES_PELIGROS.actividad}
+            invalid={intentoAvanzar && draft.actividad.trim() === ''}
+            error={texts.required}
+            onChange={(actividad) => cambiar({ actividad })}
+            autoComplete="off"
+          />
+        </div>
+      )}
 
-        {parte === 'peligros' && (
-          <CatalogoChips catalogo={catalogo} seleccion={draft.seleccion} texts={texts} onToggle={alternar} />
-        )}
+      {parte === 'peligros' && <CatalogoChips catalogo={catalogo} seleccion={draft.seleccion} texts={texts} onToggle={alternar} />}
 
-        {parte === 'detalle' && (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-pretty text-ink-secondary">{texts.detalleIntro}</p>
-            <ol className="flex flex-col gap-3">
-              {draft.seleccion.map((peligroId) => {
-                const peligro = porId.get(peligroId);
-                const item = draft.items[peligroId];
-                if (!peligro || !item) return null;
-                return (
-                  <DetallePeligro
-                    key={peligroId}
-                    peligro={peligro}
-                    item={item}
-                    texts={texts}
-                    marcarFaltante={intentoAvanzar && !item.nivel}
-                    onChange={(cambio) => cambiarItem(peligroId, cambio)}
-                  />
-                );
-              })}
-            </ol>
-          </div>
-        )}
+      {parte === 'detalle' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-pretty text-ink-secondary">{texts.detalleIntro}</p>
+          <ol className="flex flex-col gap-3">
+            {draft.seleccion.map((peligroId) => {
+              const peligro = porId.get(peligroId);
+              const item = draft.items[peligroId];
+              if (!peligro || !item) return null;
+              return (
+                <DetallePeligro
+                  key={peligroId}
+                  peligro={peligro}
+                  item={item}
+                  texts={texts}
+                  marcarFaltante={intentoAvanzar && !item.nivel}
+                  onChange={(cambio) => cambiarItem(peligroId, cambio)}
+                />
+              );
+            })}
+          </ol>
+        </div>
+      )}
 
-        {parte === 'resumen' && (
-          <Resumen draft={draft} porId={porId} texts={texts} disabled={submitting} onEdit={(n) => irA(n)} onObservaciones={(observaciones) => cambiar({ observaciones })} />
-        )}
+      {parte === 'resumen' && (
+        <Resumen
+          draft={draft}
+          porId={porId}
+          texts={texts}
+          disabled={submitting}
+          onEdit={(n) => irA(n)}
+          onObservaciones={(observaciones) => cambiar({ observaciones })}
+        />
+      )}
     </>
   );
 }
@@ -293,20 +307,20 @@ interface NavegacionProps {
 /** Anterior y Siguiente (o Enviar en el resumen). */
 function Navegacion({ texts, parte, primera, submitting, avisoId, onAnterior, onSiguiente, onEnviar }: NavegacionProps) {
   return (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
-          <Button variant="outline" icon="arrow-left" onClick={onAnterior} disabled={primera || submitting}>
-            {texts.previous}
-          </Button>
-          {parte === 'resumen' ? (
-            <Button icon="check" onClick={onEnviar} disabled={submitting} aria-disabled={submitting}>
-              {submitting ? texts.submitting : texts.submit}
-            </Button>
-          ) : (
-            <Button icon="arrow-right" iconPosition="end" onClick={onSiguiente} aria-describedby={avisoId}>
-              {texts.next}
-            </Button>
-          )}
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
+      <Button variant="outline" icon="arrow-left" onClick={onAnterior} disabled={primera || submitting}>
+        {texts.previous}
+      </Button>
+      {parte === 'resumen' ? (
+        <Button icon="check" onClick={onEnviar} disabled={submitting} aria-disabled={submitting}>
+          {submitting ? texts.submitting : texts.submit}
+        </Button>
+      ) : (
+        <Button icon="arrow-right" iconPosition="end" onClick={onSiguiente} aria-describedby={avisoId}>
+          {texts.next}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -320,24 +334,21 @@ interface ConfirmarEnvioProps {
 /** Confirmación del envío (es único: no se puede cambiar después). */
 function ConfirmarEnvio({ open, texts, onOpenChange, onConfirmar }: ConfirmarEnvioProps) {
   return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{texts.confirmTitle}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{texts.confirmMessage}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              {texts.confirmCancel}
-            </Button>
-            <Button
-              icon="check"
-              onClick={onConfirmar}
-            >
-              {texts.confirmSubmit}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-ink">{texts.confirmTitle}</DialogTitle>
+          <DialogDescription className="text-ink-secondary">{texts.confirmMessage}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {texts.confirmCancel}
+          </Button>
+          <Button icon="check" onClick={onConfirmar}>
+            {texts.confirmSubmit}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

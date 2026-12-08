@@ -3,7 +3,8 @@ import type { AdminContratistasTexts } from '@modules/admin/domain/types';
 /** Textos del panel de contratistas (`/admin/contratistas`). */
 export const adminContratistasContent = {
   title: 'Contratistas',
-  intro: 'Ingreso de contratistas: inducción de seguridad, formatos y documentos soporte. Revisa cada documento y genera el certificado de ingreso.',
+  intro:
+    'Ingreso de contratistas: inducción de seguridad, formatos y documentos soporte. Revisa cada documento y genera el certificado de ingreso.',
   sinPrograma: 'Tu empresa aún no tiene un programa de ingreso de contratistas activo.',
   exportar: 'Exportar CSV',
   kpis: {

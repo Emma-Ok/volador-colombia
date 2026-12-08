@@ -39,12 +39,7 @@ import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.t
 import { porcentajeCumplimiento, prepararImportacion } from '../dominio/admin.ts';
 import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
 import { detalleTrabajador } from './adminDetalle.ts';
-import {
-  consolidadoPeligros,
-  exportarCumplimiento,
-  exportarPeligros,
-  matrizSociodemografica,
-} from './adminExportes.ts';
+import { consolidadoPeligros, exportarCumplimiento, exportarPeligros, matrizSociodemografica } from './adminExportes.ts';
 import { archivoFormato, enlaceFormato } from './adminFormatos.ts';
 
 export { CODIGO_MATRIZ_SOCIODEMOGRAFICA } from './adminExportes.ts';
@@ -117,7 +112,8 @@ export interface AdminService {
 
 /** Dependencias y ayudantes compartidos por los casos de uso de AdminService. */
 function contextoAdmin(deps: AdminServiceDeps) {
-  const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora } = deps;
+  const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora } =
+    deps;
   const { empresasContratistas } = deps;
 
   /**
@@ -181,7 +177,32 @@ function contextoAdmin(deps: AdminServiceDeps) {
 
   const sufijoArchivo = (admin: AdminSesionActiva) => `${admin.codigoEmpresa.toLowerCase()}-${fechaBogota(ahora())}`;
 
-  return { deps, cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora, empresasContratistas, contexto, versionDe, cursoPrincipal, auditar, exigirProgramaContratistas, trabajadorDe, urlAcceso, firmaEnlace, respuestaDe, sufijoArchivo };
+  return {
+    deps,
+    cursos,
+    trabajadores,
+    progreso,
+    evaluacion,
+    peligros,
+    consultas,
+    auditoria,
+    certificado,
+    programas,
+    programa,
+    formatos,
+    ahora,
+    empresasContratistas,
+    contexto,
+    versionDe,
+    cursoPrincipal,
+    auditar,
+    exigirProgramaContratistas,
+    trabajadorDe,
+    urlAcceso,
+    firmaEnlace,
+    respuestaDe,
+    sufijoArchivo,
+  };
 }
 
 export type ContextoAdmin = ReturnType<typeof contextoAdmin>;
@@ -266,11 +287,19 @@ async function crear(ctx: ContextoAdmin, ...[admin, payload]: Parameters<AdminSe
   if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
   const creado = await trabajadores.crear(admin.empresaId, payload);
   if (creado === 'cedula_duplicada') throw errores.cedulaDuplicada();
-  await auditar(admin, { accion: 'crear_trabajador', entidad: 'trabajador', entidadId: creado.id, detalle: { cedula: enmascararCedula(creado.cedula) } });
+  await auditar(admin, {
+    accion: 'crear_trabajador',
+    entidad: 'trabajador',
+    entidadId: creado.id,
+    detalle: { cedula: enmascararCedula(creado.cedula) },
+  });
   return aBasico(creado);
 }
 
-async function editar(ctx: ContextoAdmin, ...[admin, trabajadorId, cambios]: Parameters<AdminService['editar']>): ReturnType<AdminService['editar']> {
+async function editar(
+  ctx: ContextoAdmin,
+  ...[admin, trabajadorId, cambios]: Parameters<AdminService['editar']>
+): ReturnType<AdminService['editar']> {
   const { trabajadores, auditar, exigirProgramaContratistas, trabajadorDe } = ctx;
   const anterior = await trabajadorDe(admin, trabajadorId);
   if (cambios.tipo === 'Contratista' && anterior.tipo !== 'Contratista') await exigirProgramaContratistas(admin);
@@ -307,7 +336,8 @@ async function importar(ctx: ContextoAdmin, ...[admin, csv]: Parameters<AdminSer
     : preparacion.errores;
   // Empresas contratistas nuevas (por NIT; manda el nombre de la primera fila) y el id de cada una.
   const porNit = new Map<string, { readonly nombre: string; readonly nit: string }>();
-  for (const f of preparadas) if (f.empresaContratista && !porNit.has(f.empresaContratista.nit)) porNit.set(f.empresaContratista.nit, f.empresaContratista);
+  for (const f of preparadas)
+    if (f.empresaContratista && !porNit.has(f.empresaContratista.nit)) porNit.set(f.empresaContratista.nit, f.empresaContratista);
   const ids = porNit.size > 0 ? await empresasContratistas.asegurar(admin.empresaId, [...porNit.values()]) : new Map<string, string>();
   const validas: FilaImportacion[] = preparadas.map(({ empresaContratista, linea: _linea, ...fila }) => {
     const id = empresaContratista && ids.get(empresaContratista.nit);
@@ -326,7 +356,10 @@ async function importar(ctx: ContextoAdmin, ...[admin, csv]: Parameters<AdminSer
   return resultado;
 }
 
-async function reiniciar(ctx: ContextoAdmin, ...[admin, trabajadorId]: Parameters<AdminService['reiniciar']>): ReturnType<AdminService['reiniciar']> {
+async function reiniciar(
+  ctx: ContextoAdmin,
+  ...[admin, trabajadorId]: Parameters<AdminService['reiniciar']>
+): ReturnType<AdminService['reiniciar']> {
   const { progreso, evaluacion, programa, ahora, cursoPrincipal, auditar, trabajadorDe } = ctx;
   const trabajador = await trabajadorDe(admin, trabajadorId);
   const curso = await cursoPrincipal(admin.empresaId);
@@ -339,7 +372,10 @@ async function reiniciar(ctx: ContextoAdmin, ...[admin, trabajadorId]: Parameter
   return detalleTrabajador(ctx, admin, trabajador.id);
 }
 
-async function revocar(ctx: ContextoAdmin, ...[admin, codigo, motivo]: Parameters<AdminService['revocar']>): ReturnType<AdminService['revocar']> {
+async function revocar(
+  ctx: ContextoAdmin,
+  ...[admin, codigo, motivo]: Parameters<AdminService['revocar']>
+): ReturnType<AdminService['revocar']> {
   const { certificado, auditar } = ctx;
   const revocado = await certificado.revocar(admin.empresaId, codigo, motivo);
   await auditar(admin, {

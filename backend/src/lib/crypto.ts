@@ -18,9 +18,7 @@ export async function sha256Hex(value: string): Promise<string> {
  * revertirlos con un diccionario: sin la clave, el hash no sirve.
  */
 export async function hmacSha256Hex(clave: string, value: string): Promise<string> {
-  const llave = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-  ]);
+  const llave = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const firma = await crypto.subtle.sign('HMAC', llave, new TextEncoder().encode(value));
   return Array.from(new Uint8Array(firma), (b) => b.toString(16).padStart(2, '0')).join('');
 }

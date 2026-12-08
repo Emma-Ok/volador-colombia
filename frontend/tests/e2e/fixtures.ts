@@ -35,14 +35,15 @@ export function first<T>(items: readonly T[], what: string): T {
   return item;
 }
 
-const EXTERNAL_SERVICES =
-  /^https:\/\/(drive\.google\.com|docs\.google\.com|forms\.gle|www\.canva\.com|view\.officeapps\.live\.com)\//;
+const EXTERNAL_SERVICES = /^https:\/\/(drive\.google\.com|docs\.google\.com|forms\.gle|www\.canva\.com|view\.officeapps\.live\.com)\//;
 
 /** Bloquea servicios externos (Drive/Forms/Canva/visor de Office) para que las pruebas sean deterministas y offline. */
 export async function stubExternalServices(page: Page): Promise<void> {
-  await page.context().route(EXTERNAL_SERVICES, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>stub</title>' }),
-  );
+  await page
+    .context()
+    .route(EXTERNAL_SERVICES, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>stub</title>' }),
+    );
 }
 
 const BLOCKING = new Set(['serious', 'critical']);

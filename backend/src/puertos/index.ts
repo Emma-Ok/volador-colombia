@@ -1,9 +1,4 @@
-import type {
-  EmpresasRepository,
-  TrabajadoresRepository,
-  SesionesRepository,
-  LoginEventosRepository,
-} from './acceso.ts';
+import type { EmpresasRepository, TrabajadoresRepository, SesionesRepository, LoginEventosRepository } from './acceso.ts';
 import type { CursosRepository, ProgresoRepository } from './cursos.ts';
 import type { EvaluacionRepository } from './evaluacion.ts';
 import type { CertificadosRepository, ArchivosRepository } from './certificados.ts';

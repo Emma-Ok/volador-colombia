@@ -66,7 +66,12 @@ export function VideosPanel({ inicial, texts: t, networkError }: VideosPanelProp
         onActualizar={(v) => void ejecutar(() => videosApi.actualizar(v), null)}
       />
 
-      <ModulosVideo t={t} datos={datos} ocupado={ocupado} onAsignar={(curso, video) => void ejecutar(() => videosApi.asignar(curso, video), t.guardado)} />
+      <ModulosVideo
+        t={t}
+        datos={datos}
+        ocupado={ocupado}
+        onAsignar={(curso, video) => void ejecutar(() => videosApi.asignar(curso, video), t.guardado)}
+      />
     </div>
   );
 }
@@ -83,26 +88,33 @@ function FormSubir({ t, ocupado, progreso, onSubir }: FormSubirProps) {
   const id = useId();
   return (
     <form onSubmit={(e) => void onSubir(e)} className={cn(cardSurface, 'flex flex-col gap-4 p-4 sm:p-5')} aria-labelledby={`${id}-subir`}>
-        <h2 id={`${id}-subir`} className="text-sm font-semibold text-ink">
-          {t.subir.title}
-        </h2>
-        <Campo id={`${id}-st`} label={t.subir.titulo}>
-          <input id={`${id}-st`} name="titulo" required maxLength={200} className={fieldControl} />
-        </Campo>
-        <Campo id={`${id}-sa`} label={t.subir.archivo} hint={formatTemplate(t.subir.archivoHint, { mb: MAX_MB })}>
-          <input id={`${id}-sa`} name="archivo" type="file" required accept={REGLAS_VIDEO.tipos.join(',')} className={cn(fieldControl, 'py-1.5')} />
-        </Campo>
-        {progreso !== null && (
-          <p aria-live="polite" className="font-mono text-sm text-ink-secondary">
-            {formatTemplate(t.subir.progreso, { p: progreso })}
-          </p>
-        )}
-        <div>
-          <Button type="submit" icon="upload" disabled={ocupado}>
-            {t.subir.enviar}
-          </Button>
-        </div>
-      </form>
+      <h2 id={`${id}-subir`} className="text-sm font-semibold text-ink">
+        {t.subir.title}
+      </h2>
+      <Campo id={`${id}-st`} label={t.subir.titulo}>
+        <input id={`${id}-st`} name="titulo" required maxLength={200} className={fieldControl} />
+      </Campo>
+      <Campo id={`${id}-sa`} label={t.subir.archivo} hint={formatTemplate(t.subir.archivoHint, { mb: MAX_MB })}>
+        <input
+          id={`${id}-sa`}
+          name="archivo"
+          type="file"
+          required
+          accept={REGLAS_VIDEO.tipos.join(',')}
+          className={cn(fieldControl, 'py-1.5')}
+        />
+      </Campo>
+      {progreso !== null && (
+        <p aria-live="polite" className="font-mono text-sm text-ink-secondary">
+          {formatTemplate(t.subir.progreso, { p: progreso })}
+        </p>
+      )}
+      <div>
+        <Button type="submit" icon="upload" disabled={ocupado}>
+          {t.subir.enviar}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -294,6 +306,21 @@ function Campo({
   );
 }
 
+/** Miniatura de Stream (o un ícono mientras no hay). */
+function MiniaturaVideo({ url, alt }: { readonly url: string | null; readonly alt: string }) {
+  return (
+    <div className="aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-line bg-surface-muted sm:w-40">
+      {url ? (
+        <img src={url} alt={alt} loading="lazy" className="size-full object-cover" />
+      ) : (
+        <span className="flex size-full items-center justify-center text-ink-subtle">
+          <Icon name="film" className="size-5" />
+        </span>
+      )}
+    </div>
+  );
+}
+
 function VideoFila({
   video: v,
   modulos,
@@ -317,15 +344,7 @@ function VideoFila({
   const [porcentaje, setPorcentaje] = useState(v.porcentajeMinimo);
   return (
     <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
-      <div className="aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-line bg-surface-muted sm:w-40">
-        {v.miniaturaUrl ? (
-          <img src={v.miniaturaUrl} alt={formatTemplate(t.lista.miniatura, { titulo: v.titulo })} loading="lazy" className="size-full object-cover" />
-        ) : (
-          <span className="flex size-full items-center justify-center text-ink-subtle">
-            <Icon name="film" className="size-5" />
-          </span>
-        )}
-      </div>
+      <MiniaturaVideo url={v.miniaturaUrl} alt={formatTemplate(t.lista.miniatura, { titulo: v.titulo })} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium text-ink">{v.titulo}</span>

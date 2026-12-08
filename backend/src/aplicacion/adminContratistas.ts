@@ -1,5 +1,4 @@
 import {
-  type Actividad,
   API_ADMIN,
   type ColumnaContratista,
   type ContratistaDetalle,
@@ -8,10 +7,7 @@ import {
   type EnvioCertificado,
   type FiltrosContratistas,
   REGLAS_ADMIN,
-  REGLAS_CONTRATISTAS,
-  reglasDeActividad,
   type RequisitoContratista,
-  requisitosDeActividad,
   type TipoArchivoDocumento,
 } from '@volador/shared';
 import { hmacSha256Hex, igualesHex } from '../lib/crypto.ts';
@@ -24,15 +20,14 @@ import type { ProgramasRepository } from '../puertos/programa.ts';
 import type { CertificadosRepository } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
-import type { CertificadoService, PdfCertificado } from './certificados.ts';
+import type { CertificadoService } from './certificados.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
-import { escaparHtml } from '../lib/html.ts';
 import type { CorreoService } from '../puertos/correo.ts';
 import type { Persona, ProgramaService } from './programa.ts';
-import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
 import { detalleContratista } from './adminContratistasDetalle.ts';
 import { filasContratistas } from './adminContratistasFilas.ts';
-import { type Contexto, ETIQUETA_ESTADO, ETIQUETA_SEMAFORO } from './adminContratistasComun.ts';
+import { type Contexto, contextoDePrograma, ETIQUETA_ESTADO, ETIQUETA_SEMAFORO } from './adminContratistasComun.ts';
+import { enviarCertificado, generarCertificado } from './adminContratistasCertificado.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -99,22 +94,7 @@ function contextoAdminContratistas(deps: AdminContratistasDeps) {
     const suyo = inscrito ? await programas.findPorId(inscrito) : null;
     const programa = suyo?.empresaId === empresaId ? suyo : await programas.findActivoDeEmpresa(empresaId, 'contratista');
     if (!programa) return null;
-    const actividades = actividadesEnOrden(programa);
-    const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
-    return {
-      programa,
-      actividades,
-      cursoId: evaluacionDelPrograma?.cursoId ?? null,
-      evaluacionActividadId: evaluacionDelPrograma?.id ?? null,
-      requisitos: actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config) : [])),
-      reglas: new Map(
-        actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : [])).map((r) => [r.requisito, r] as const),
-      ),
-      formatoActividades: actividades.filter((a): a is Extract<Actividad, { tipo: 'formato' }> => a.tipo === 'formato'),
-      formatosRequeridos: actividades.flatMap((a) =>
-        a.tipo === 'formato' && a.formatoId ? [{ formatoId: a.formatoId, codigo: a.codigo ?? a.titulo }] : [],
-      ),
-    };
+    return contextoDePrograma(programa);
   }
 
   async function contratistaDe(admin: AdminSesionActiva, id: string) {
@@ -162,12 +142,36 @@ function contextoAdminContratistas(deps: AdminContratistasDeps) {
     return archivo;
   }
 
-  return { deps, trabajadores, contratistas, programas, evaluacion, formatos, certificados, certificado, auditoria, correo, ahora, auditar, exigirSst, contexto, contratistaDe, requisitoDe, aprobadoDe, revisar, firmaArchivo, archivoDeEmpresa };
+  return {
+    deps,
+    trabajadores,
+    contratistas,
+    programas,
+    evaluacion,
+    formatos,
+    certificados,
+    certificado,
+    auditoria,
+    correo,
+    ahora,
+    auditar,
+    exigirSst,
+    contexto,
+    contratistaDe,
+    requisitoDe,
+    aprobadoDe,
+    revisar,
+    firmaArchivo,
+    archivoDeEmpresa,
+  };
 }
 
 export type ContextoAdminContratistas = ReturnType<typeof contextoAdminContratistas>;
 
-async function listar(ctx: ContextoAdminContratistas, ...[admin, filtros]: Parameters<AdminContratistasService['listar']>): ReturnType<AdminContratistasService['listar']> {
+async function listar(
+  ctx: ContextoAdminContratistas,
+  ...[admin, filtros]: Parameters<AdminContratistasService['listar']>
+): ReturnType<AdminContratistasService['listar']> {
   const { contexto } = ctx;
   const info = await contexto(admin.empresaId);
   const { filas: todas, alertas } = await filasContratistas(ctx, admin, info);
@@ -196,7 +200,10 @@ async function listar(ctx: ContextoAdminContratistas, ...[admin, filtros]: Param
   };
 }
 
-async function aprobar(ctx: ContextoAdminContratistas, ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aprobar']>): ReturnType<AdminContratistasService['aprobar']> {
+async function aprobar(
+  ctx: ContextoAdminContratistas,
+  ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aprobar']>
+): ReturnType<AdminContratistasService['aprobar']> {
   const { exigirSst, requisitoDe, revisar } = ctx;
   await exigirSst(admin, 'aprobar', 'trabajadores', trabajadorId);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
@@ -205,7 +212,10 @@ async function aprobar(ctx: ContextoAdminContratistas, ...[admin, trabajadorId, 
   return detalleContratista(ctx, admin, t.id);
 }
 
-async function rechazar(ctx: ContextoAdminContratistas, ...[admin, trabajadorId, valor, motivo]: Parameters<AdminContratistasService['rechazar']>): ReturnType<AdminContratistasService['rechazar']> {
+async function rechazar(
+  ctx: ContextoAdminContratistas,
+  ...[admin, trabajadorId, valor, motivo]: Parameters<AdminContratistasService['rechazar']>
+): ReturnType<AdminContratistasService['rechazar']> {
   const { exigirSst, requisitoDe, revisar } = ctx;
   await exigirSst(admin, 'rechazar', 'trabajadores', trabajadorId);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
@@ -221,7 +231,10 @@ async function rechazar(ctx: ContextoAdminContratistas, ...[admin, trabajadorId,
   return detalleContratista(ctx, admin, t.id);
 }
 
-async function aceptarNovedad(ctx: ContextoAdminContratistas, ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aceptarNovedad']>): ReturnType<AdminContratistasService['aceptarNovedad']> {
+async function aceptarNovedad(
+  ctx: ContextoAdminContratistas,
+  ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aceptarNovedad']>
+): ReturnType<AdminContratistasService['aceptarNovedad']> {
   const { ahora, exigirSst, requisitoDe, revisar } = ctx;
   await exigirSst(admin, 'aceptar_novedad', 'trabajadores', trabajadorId);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
@@ -231,7 +244,10 @@ async function aceptarNovedad(ctx: ContextoAdminContratistas, ...[admin, trabaja
   return detalleContratista(ctx, admin, t.id);
 }
 
-async function enlaceArchivo(ctx: ContextoAdminContratistas, ...[admin, archivoId]: Parameters<AdminContratistasService['enlaceArchivo']>): ReturnType<AdminContratistasService['enlaceArchivo']> {
+async function enlaceArchivo(
+  ctx: ContextoAdminContratistas,
+  ...[admin, archivoId]: Parameters<AdminContratistasService['enlaceArchivo']>
+): ReturnType<AdminContratistasService['enlaceArchivo']> {
   const { ahora, auditar, exigirSst, firmaArchivo, archivoDeEmpresa } = ctx;
   const archivo = await archivoDeEmpresa(admin, archivoId);
   await exigirSst(admin, 'enlace_archivo', 'contratista_archivos', archivo.id);
@@ -247,7 +263,10 @@ async function enlaceArchivo(ctx: ContextoAdminContratistas, ...[admin, archivoI
   return { url: API_ADMIN.contratistaArchivo(token), expiraEnSegundos: segundos };
 }
 
-async function archivo(ctx: ContextoAdminContratistas, ...[admin, token]: Parameters<AdminContratistasService['archivo']>): ReturnType<AdminContratistasService['archivo']> {
+async function archivo(
+  ctx: ContextoAdminContratistas,
+  ...[admin, token]: Parameters<AdminContratistasService['archivo']>
+): ReturnType<AdminContratistasService['archivo']> {
   const { contratistas, ahora, exigirSst, firmaArchivo, archivoDeEmpresa } = ctx;
   const [archivoId, venceTexto, firma] = token.split('.');
   const vence = Number(venceTexto);
@@ -266,97 +285,21 @@ async function archivo(ctx: ContextoAdminContratistas, ...[admin, token]: Parame
   return { contenido, tipo: archivo.mime, nombreArchivo: archivo.nombreOriginal };
 }
 
-/** El intento aprobado con su puntaje (sin él no hay certificado de ingreso). */
-function intentoCalificado(intento: Intento | undefined) {
-  if (!intento || intento.puntaje === null || intento.total === null) throw errores.certificadoIngresoNoDisponible(1);
-  return { id: intento.id, puntaje: intento.puntaje, total: intento.total };
-}
-
-/** Renovación: el anterior queda en el histórico (código verificable, no válido) y deja libre el único por programa. */
-async function archivarAnterior(ctx: ContextoAdminContratistas, admin: AdminSesionActiva, trabajadorId: string, programaId: string) {
-  const { certificados, ahora, auditar } = ctx;
-  const anterior = await certificados.findByTrabajadorPrograma(trabajadorId, programaId);
-  if (!anterior) return null;
-  await certificados.archivar(anterior.id, ahora().toISOString());
-  await auditar(admin, {
-    accion: 'certificado_ingreso_archivado',
-    entidad: 'certificados',
-    entidadId: anterior.id,
-    detalle: { codigo: anterior.codigo, motivo: anterior.revocado ? 'revocado' : 'vencido', venceEl: anterior.venceEl },
-  });
-  return anterior;
-}
-
-async function generarCertificado(ctx: ContextoAdminContratistas, ...[admin, trabajadorId, vigenciaMeses]: Parameters<AdminContratistasService['generarCertificado']>): ReturnType<AdminContratistasService['generarCertificado']> {
-  const { evaluacion, certificado, auditar, exigirSst, contexto, contratistaDe, aprobadoDe } = ctx;
-  await exigirSst(admin, 'generar_certificado', 'trabajadores', trabajadorId);
-  const t = await contratistaDe(admin, trabajadorId);
-  const info = await contexto(admin.empresaId, t.id);
-  if (!info?.cursoId) throw errores.programaNoEncontrado();
-  const actual = await detalleContratista(ctx, admin, t.id);
-  // Idempotente mientras el certificado esté vigente.
-  if (actual.certificado?.vigente) return actual;
-  // Sin certificado o renovación (vencido o revocado): mismas exigencias que la primera vez, al día de hoy.
-  if (actual.faltantes.length > 0) throw errores.certificadoIngresoNoDisponible(actual.faltantes.length);
-  const intento = intentoCalificado(aprobadoDe(await evaluacion.listIntentos(t.id, info.cursoId)));
-  const anterior = actual.certificado ? await archivarAnterior(ctx, admin, t.id, info.programa.id) : null;
-  const meses = vigenciaMeses ?? REGLAS_CONTRATISTAS.vigenciaMesesDefecto;
-  const emitido = await certificado.emitir({
-    trabajadorId: t.id,
-    programa: { id: info.programa.id, nombre: info.programa.nombre, proyecto: info.programa.proyecto },
-    cursoId: info.cursoId,
-    intento,
-    requierePeligros: false,
-    ingreso: { vigenciaMeses: meses, empresaContratista: actual.empresaContratista },
-  });
-  await auditar(admin, {
-    accion: 'certificado_ingreso_generado',
-    entidad: 'certificados',
-    entidadId: emitido.id,
-    detalle: { codigo: emitido.codigo, vigenciaMeses: meses, venceEl: emitido.venceEl, renovacionDe: anterior?.codigo ?? null },
-  });
-  return detalleContratista(ctx, admin, t.id);
-}
-
-async function enviarCertificado(ctx: ContextoAdminContratistas, ...[admin, trabajadorId, correos]: Parameters<AdminContratistasService['enviarCertificado']>): ReturnType<AdminContratistasService['enviarCertificado']> {
-  const { certificados, certificado, correo, auditar, exigirSst, contexto, contratistaDe } = ctx;
-  await exigirSst(admin, 'enviar_certificado', 'trabajadores', trabajadorId);
-  const t = await contratistaDe(admin, trabajadorId);
-  if (!correo.habilitado) throw errores.correoNoConfigurado();
-  const info = await contexto(admin.empresaId, t.id);
-  const cert = info ? await certificados.findByTrabajadorPrograma(t.id, info.programa.id) : null;
-  if (!cert || cert.revocado) throw errores.sinCertificadoIngreso();
-  const pdf: PdfCertificado = await certificado.pdfDeEmpresa(admin.empresaId, cert.codigo);
-  const vence = cert.venceEl ? ` Vigente hasta el ${cert.venceEl.split('-').reverse().join('/')}.` : '';
-  const texto = `${admin.empresaNombre} adjunta el certificado de ingreso de ${t.nombre} (código ${cert.codigo}).${vence}`;
-  try {
-    await correo.enviar({
-      para: correos,
-      asunto: `Certificado de ingreso · ${t.nombre}`,
-      texto,
-      html: `<p>${escaparHtml(texto)}</p>`,
-      adjuntos: [{ nombre: `certificado-ingreso-${cert.codigo}.pdf`, contenido: pdf.contenido }],
-    });
-  } catch (error) {
-    console.error(`[correo] certificado de ingreso ${cert.id}: ${error instanceof Error ? error.message : 'error'}`);
-    throw errores.correoFallido();
-  }
-  // Solo los dominios: la auditoría no guarda los correos completos.
-  const dominios = [...new Set(correos.map((c) => c.split('@')[1] ?? ''))].join(', ');
-  await auditar(admin, {
-    accion: 'certificado_ingreso_enviado',
-    entidad: 'certificados',
-    entidadId: cert.id,
-    detalle: { codigo: cert.codigo, destinatarios: correos.length, dominios },
-  });
-  return { enviados: correos.length };
-}
-
-async function exportarCsv(ctx: ContextoAdminContratistas, ...[admin]: Parameters<AdminContratistasService['exportarCsv']>): ReturnType<AdminContratistasService['exportarCsv']> {
+async function exportarCsv(
+  ctx: ContextoAdminContratistas,
+  ...[admin]: Parameters<AdminContratistasService['exportarCsv']>
+): ReturnType<AdminContratistasService['exportarCsv']> {
   const { ahora, auditar, contexto } = ctx;
   const info = await contexto(admin.empresaId);
   const { filas: todas } = await filasContratistas(ctx, admin, info);
-  const columnas: readonly ColumnaContratista[] = ['induccion', 'cedula', 'seguridad_social', 'entrega_epp', 'induccion_empresa', 'vacunas'];
+  const columnas: readonly ColumnaContratista[] = [
+    'induccion',
+    'cedula',
+    'seguridad_social',
+    'entrega_epp',
+    'induccion_empresa',
+    'vacunas',
+  ];
   const contenido = escribirCsv(
     [
       'Nombre',

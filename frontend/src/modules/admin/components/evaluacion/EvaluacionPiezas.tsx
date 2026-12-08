@@ -248,7 +248,10 @@ function DetallePregunta({ p, i, t }: { readonly p: PreguntaEditable; readonly i
             const clave = o.esCorrecta && p.califica;
             return (
               <li key={o.id} className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
-                <Icon name={clave ? 'circle-check' : 'chevron-right'} className={cn('size-4 shrink-0', clave ? 'text-success' : 'text-ink-subtle')} />
+                <Icon
+                  name={clave ? 'circle-check' : 'chevron-right'}
+                  className={cn('size-4 shrink-0', clave ? 'text-success' : 'text-ink-subtle')}
+                />
                 <span className={cn(clave && 'text-ink')}>{o.texto}</span>
                 {clave && <span className="sr-only">({t.preguntas.correcta})</span>}
                 {o.grupo && <Badge variant="mono">{p.grupos?.find((g) => g.id === o.grupo)?.titulo ?? o.grupo}</Badge>}
@@ -281,8 +284,19 @@ function AccionesPregunta({ p, i, total, editor, t }: AccionesPreguntaProps) {
         disabled={ocupado || i === total - 1}
         onClick={() => acciones.mover(p.id, 'bajar')}
       />
-      <IconButton icon="pencil" label={t.preguntas.editar} disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'pregunta', pregunta: p })} />
-      <IconButton icon="x" tone="danger" label={t.preguntas.quitar} disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'quitar', pregunta: p })} />
+      <IconButton
+        icon="pencil"
+        label={t.preguntas.editar}
+        disabled={ocupado}
+        onClick={() => acciones.setModal({ tipo: 'pregunta', pregunta: p })}
+      />
+      <IconButton
+        icon="x"
+        tone="danger"
+        label={t.preguntas.quitar}
+        disabled={ocupado}
+        onClick={() => acciones.setModal({ tipo: 'quitar', pregunta: p })}
+      />
     </div>
   );
 }

@@ -5,7 +5,10 @@ import { errores } from '../lib/errors.ts';
 import { nombreArchivoFormato } from '../dominio/formatos.ts';
 import type { AdminService, ContextoAdmin } from './admin.ts';
 
-export async function enlaceFormato(ctx: ContextoAdmin, ...[admin, trabajadorId, formatoId]: Parameters<AdminService['enlaceFormato']>): ReturnType<AdminService['enlaceFormato']> {
+export async function enlaceFormato(
+  ctx: ContextoAdmin,
+  ...[admin, trabajadorId, formatoId]: Parameters<AdminService['enlaceFormato']>
+): ReturnType<AdminService['enlaceFormato']> {
   const { ahora, auditar, firmaEnlace, respuestaDe } = ctx;
   const { trabajador, formato, respuesta } = await respuestaDe(admin, trabajadorId, formatoId);
   const sensible = tieneDatosSensibles(formato.esquema);
@@ -21,7 +24,10 @@ export async function enlaceFormato(ctx: ContextoAdmin, ...[admin, trabajadorId,
   return { url: API_ADMIN.formatoArchivo(token), expiraEnSegundos: segundos };
 }
 
-export async function archivoFormato(ctx: ContextoAdmin, ...[admin, token]: Parameters<AdminService['archivoFormato']>): ReturnType<AdminService['archivoFormato']> {
+export async function archivoFormato(
+  ctx: ContextoAdmin,
+  ...[admin, token]: Parameters<AdminService['archivoFormato']>
+): ReturnType<AdminService['archivoFormato']> {
   const { formatos, ahora, firmaEnlace, respuestaDe } = ctx;
   const [trabajadorId, formatoId, venceTexto, firma] = token.split('.');
   const vence = Number(venceTexto);
@@ -40,4 +46,3 @@ export async function archivoFormato(ctx: ContextoAdmin, ...[admin, token]: Para
   if (!contenido) throw errores.formatoNoEnviado();
   return { contenido, nombreArchivo: nombreArchivoFormato(formato.codigo, trabajador.cedula) };
 }
-

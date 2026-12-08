@@ -53,7 +53,10 @@ export interface ContratistasService {
   /** "No poseo este documento": novedad visible para el responsable SST. */
   noPosee(sesion: SesionTrabajador, requisito: string, motivo: string | undefined): Promise<DocumentosContratista>;
   /** Un archivo propio (para verlo de nuevo). 404 si no es suyo. */
-  archivo(sesion: SesionTrabajador, archivoId: string): Promise<{ readonly contenido: Uint8Array; readonly tipo: TipoArchivoDocumento; readonly nombre: string }>;
+  archivo(
+    sesion: SesionTrabajador,
+    archivoId: string,
+  ): Promise<{ readonly contenido: Uint8Array; readonly tipo: TipoArchivoDocumento; readonly nombre: string }>;
 }
 
 export interface ContratistasServiceDeps {
@@ -97,7 +100,10 @@ function contextoContratistas(deps: ContratistasServiceDeps) {
 
 type ContextoContratistas = ReturnType<typeof contextoContratistas>;
 
-async function documentos(ctx: ContextoContratistas, ...[sesion]: Parameters<ContratistasService['documentos']>): ReturnType<ContratistasService['documentos']> {
+async function documentos(
+  ctx: ContextoContratistas,
+  ...[sesion]: Parameters<ContratistasService['documentos']>
+): ReturnType<ContratistasService['documentos']> {
   const { requisitosDelPrograma, vista } = ctx;
   return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
 }
@@ -144,7 +150,10 @@ function requisitoTrasSubir(estado: ReturnType<typeof estadoTrasSubir>, vigencia
   };
 }
 
-async function subir(ctx: ContextoContratistas, ...[sesion, valor, archivo, query]: Parameters<ContratistasService['subir']>): ReturnType<ContratistasService['subir']> {
+async function subir(
+  ctx: ContextoContratistas,
+  ...[sesion, valor, archivo, query]: Parameters<ContratistasService['subir']>
+): ReturnType<ContratistasService['subir']> {
   const { contratistas, programa, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
   const regla = await requisitoDelPrograma(sesion, valor);
   const { requisito } = regla;
@@ -190,7 +199,10 @@ async function subir(ctx: ContextoContratistas, ...[sesion, valor, archivo, quer
   return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
 }
 
-async function noPosee(ctx: ContextoContratistas, ...[sesion, valor, motivo]: Parameters<ContratistasService['noPosee']>): ReturnType<ContratistasService['noPosee']> {
+async function noPosee(
+  ctx: ContextoContratistas,
+  ...[sesion, valor, motivo]: Parameters<ContratistasService['noPosee']>
+): ReturnType<ContratistasService['noPosee']> {
   const { contratistas, programa, ahora, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
   const regla = await requisitoDelPrograma(sesion, valor);
   if (!regla.permiteNoPosee) throw errores.noPoseeNoPermitido();
@@ -217,7 +229,10 @@ async function noPosee(ctx: ContextoContratistas, ...[sesion, valor, motivo]: Pa
   return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
 }
 
-async function archivo(ctx: ContextoContratistas, ...[sesion, archivoId]: Parameters<ContratistasService['archivo']>): ReturnType<ContratistasService['archivo']> {
+async function archivo(
+  ctx: ContextoContratistas,
+  ...[sesion, archivoId]: Parameters<ContratistasService['archivo']>
+): ReturnType<ContratistasService['archivo']> {
   const { contratistas } = ctx;
   const archivo = await contratistas.findArchivo(archivoId);
   // De otra persona responde igual que uno inexistente.

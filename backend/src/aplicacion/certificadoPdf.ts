@@ -239,7 +239,13 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
 
   // ── Participante ─────────────────────────────────────────────────────────────────────────────────────────
   const nombre = datos.nombre.toUpperCase();
-  const anchoNombre = centrado(page, nombre, CENTRO, 343, ajustar(nombre, 640, { font: negrita, size: 26, color: COLOR.zinc900, tracking: 0.5 }, 14));
+  const anchoNombre = centrado(
+    page,
+    nombre,
+    CENTRO,
+    343,
+    ajustar(nombre, 640, { font: negrita, size: 26, color: COLOR.zinc900, tracking: 0.5 }, 14),
+  );
   const largoLinea = Math.min(Math.max(anchoNombre + 48, 360), 680);
   page.drawLine({
     start: { x: CENTRO - largoLinea / 2, y: 332 },
@@ -255,11 +261,29 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
   const parrafo: Estilo = { font: regular, size: 11, color: COLOR.zinc600 };
   lineas(textoCertificaDe(datos), 600, parrafo).forEach((linea, i) => centrado(page, linea, CENTRO, 266 - i * 15.5, parrafo));
 
-  // ── Firmas ───────────────────────────────────────────────────────────────────────────────────────────────
-  const firmas = [
+  dibujarFirmas(page, { regular, negrita }, [
     { cx: CENTRO - 175, imagen: firmaSst, nombre: datos.responsable_sst, rol: 'RESPONSABLE SST' },
     { cx: CENTRO + 175, imagen: firmaRepresentante, nombre: datos.representante_legal, rol: 'REPRESENTANTE LEGAL' },
-  ];
+  ]);
+  dibujarPie(page, { regular, negrita }, { codigo, datos, urlVerificacion });
+
+  return pdf.save();
+}
+
+interface Fuentes {
+  readonly regular: PDFFont;
+  readonly negrita: PDFFont;
+}
+
+interface Firma {
+  readonly cx: number;
+  readonly imagen: PDFImage | null;
+  readonly nombre: string | null | undefined;
+  readonly rol: string;
+}
+
+/** Firmas: imagen (si hay), línea, nombre y rol, centradas en `cx`. */
+function dibujarFirmas(page: PDFPage, { regular, negrita }: Fuentes, firmas: readonly Firma[]): void {
   for (const firma of firmas) {
     if (firma.imagen) imagenEnCaja(page, firma.imagen, firma.cx, 154, 150, 44);
     page.drawLine({ start: { x: firma.cx - 100, y: 150 }, end: { x: firma.cx + 100, y: 150 }, thickness: 0.75, color: COLOR.zinc500 });
@@ -268,13 +292,21 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
     }
     centrado(page, firma.rol, firma.cx, 124, { font: regular, size: 7.5, color: COLOR.zinc500, tracking: 1.2 });
   }
+}
 
-  // ── Pie: datos, código y QR de verificación ──────────────────────────────────────────────────────────────
+/** Pie: capacitación, puntaje, fechas, código y el QR de verificación con su URL. */
+function dibujarPie(page: PDFPage, { regular, negrita }: Fuentes, { codigo, datos, urlVerificacion }: Omit<EntradaPdf, 'imagenes'>): void {
   page.drawLine({ start: { x: 48, y: 106 }, end: { x: ANCHO - 48, y: 106 }, thickness: 0.5, color: COLOR.zinc200 });
   const pie: Estilo = { font: regular, size: 8.5, color: COLOR.zinc600 };
   const curso = lineas(`Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
   page.drawText(curso, { x: 48, y: 87, font: regular, size: 8.5, color: COLOR.zinc600 });
-  page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}`), { x: 48, y: 73, font: regular, size: 8.5, color: COLOR.zinc600 });
+  page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}`), {
+    x: 48,
+    y: 73,
+    font: regular,
+    size: 8.5,
+    color: COLOR.zinc600,
+  });
   const fechas = datos.vence_el
     ? `Fecha: ${fechaDDMMAAAA(datos.fecha)}  ·  Vigente hasta: ${fechaDDMMAAAA(datos.vence_el)}`
     : `Fecha: ${fechaDDMMAAAA(datos.fecha)}`;
@@ -286,7 +318,11 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
   dibujarQr(page, urlVerificacion, xQr, 38, ladoQr);
   alineadoDerecha(page, 'Verifica este certificado', xQr - 12, 80, { font: negrita, size: 8.5, color: COLOR.zinc900 });
   alineadoDerecha(page, 'Escanea el código QR o visita', xQr - 12, 67, { font: regular, size: 7.5, color: COLOR.zinc500 });
-  alineadoDerecha(page, urlVerificacion, xQr - 12, 56, ajustar(urlVerificacion, 300, { font: regular, size: 7.5, color: COLOR.zinc600 }, 5));
-
-  return pdf.save();
+  alineadoDerecha(
+    page,
+    urlVerificacion,
+    xQr - 12,
+    56,
+    ajustar(urlVerificacion, 300, { font: regular, size: 7.5, color: COLOR.zinc600 }, 5),
+  );
 }

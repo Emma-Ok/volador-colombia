@@ -2,12 +2,7 @@ import type { SesionTrabajador } from '@volador/shared';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/lib/errors.ts';
-import {
-  enmascararCedula,
-  fechaBogota,
-  generarCodigoCertificado,
-  urlVerificacion,
-} from '../src/dominio/certificados.ts';
+import { enmascararCedula, fechaBogota, generarCodigoCertificado, urlVerificacion } from '../src/dominio/certificados.ts';
 import { fechaDDMMAAAA, formatearCedula } from '../src/aplicacion/certificadoPdf.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
@@ -22,7 +17,12 @@ import {
   uuid,
 } from './fakes.ts';
 
-const SESION: SesionTrabajador = { trabajadorId: TRABAJADOR.id, empresaId: TRABAJADOR.empresaId, nombre: TRABAJADOR.nombre, audiencia: 'trabajador' };
+const SESION: SesionTrabajador = {
+  trabajadorId: TRABAJADOR.id,
+  empresaId: TRABAJADOR.empresaId,
+  nombre: TRABAJADOR.nombre,
+  audiencia: 'trabajador',
+};
 const SESION_OTRO: SesionTrabajador = {
   trabajadorId: OTRO_TRABAJADOR.id,
   empresaId: OTRO_TRABAJADOR.empresaId,

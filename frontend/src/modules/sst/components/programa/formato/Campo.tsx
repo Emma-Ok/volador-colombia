@@ -76,7 +76,8 @@ export function Campo(props: CampoProps) {
   if (campo.tipo === 'calculado') return <CampoCalculado {...parte} />;
   if (campo.tipo === 'fechas') return <CampoFechas {...parte} />;
   if (bloqueado) return <CampoBloqueado {...parte} />;
-  if (campo.tipo === 'texto' || campo.tipo === 'textarea' || campo.tipo === 'numero' || campo.tipo === 'fecha') return <CampoTexto {...parte} />;
+  if (campo.tipo === 'texto' || campo.tipo === 'textarea' || campo.tipo === 'numero' || campo.tipo === 'fecha')
+    return <CampoTexto {...parte} />;
   if (campo.tipo === 'casillas') return <CampoCasillas {...parte} />;
   return <CampoOpciones {...parte} />;
 }
@@ -103,7 +104,11 @@ function CampoCalculado({ campo, valor, texts, domId }: ParteProps) {
       <span id={`${domId}-label`} className="text-sm font-medium text-ink">
         {campo.etiqueta}
       </span>
-      <output id={domId} aria-labelledby={`${domId}-label`} className={cn(inputClass, 'min-h-10 bg-surface-subtle text-zinc-700 tabular-nums')}>
+      <output
+        id={domId}
+        aria-labelledby={`${domId}-label`}
+        className={cn(inputClass, 'min-h-10 bg-surface-subtle text-zinc-700 tabular-nums')}
+      >
         {textoValor(campo, valor as ValorCampo | undefined, textos)}
       </output>
       <p className="text-xs text-ink-subtle">{texts.calculated}</p>
@@ -117,7 +122,13 @@ function CampoFechas(props: ParteProps) {
   const fechas = Array.isArray(valor) ? valor.map((v) => (typeof v === 'string' ? v : '')) : [];
   const maximo = maxFechas(campo);
   return (
-    <fieldset id={domId} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none" aria-describedby={describedBy} data-campo={campo.id}>
+    <fieldset
+      id={domId}
+      tabIndex={-1}
+      className="flex flex-col gap-2 focus:outline-none"
+      aria-describedby={describedBy}
+      data-campo={campo.id}
+    >
       <legend className="mb-1.5">
         <Etiqueta campo={campo} />
       </legend>
@@ -131,7 +142,11 @@ function CampoFechas(props: ParteProps) {
             className={cn(inputClass, 'max-w-48', error && 'border-danger')}
             onChange={(e) => onChange(fechas.map((f, j) => (j === i ? e.target.value : f)))}
           />
-          <IconButton icon="x" label={formatTemplate(texts.removeDate, { n: i + 1 })} onClick={() => onChange(fechas.filter((_, j) => j !== i))} />
+          <IconButton
+            icon="x"
+            label={formatTemplate(texts.removeDate, { n: i + 1 })}
+            onClick={() => onChange(fechas.filter((_, j) => j !== i))}
+          />
         </div>
       ))}
       <Button variant="outline" icon="plus" className="w-fit" disabled={fechas.length >= maximo} onClick={() => onChange([...fechas, ''])}>
@@ -177,7 +192,8 @@ function ControlTexto({ campo, comun }: { readonly campo: CampoFormato; readonly
   if (campo.tipo === 'textarea') return <textarea {...comun} rows={3} maxLength={LIMITES_FORMATO.textarea} />;
   if (campo.tipo === 'fecha') return <input {...comun} type="date" className={cn(comun.className, 'max-w-48')} />;
   if (campo.tipo !== 'numero') return <input {...comun} type="text" maxLength={LIMITES_FORMATO.texto} />;
-  if (campo.decimales) return <input {...comun} type="text" inputMode="decimal" maxLength={8} className={cn(comun.className, 'max-w-32')} />;
+  if (campo.decimales)
+    return <input {...comun} type="text" inputMode="decimal" maxLength={8} className={cn(comun.className, 'max-w-32')} />;
   return <input {...comun} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={4} className={cn(comun.className, 'max-w-32')} />;
 }
 
@@ -200,7 +216,12 @@ function CampoTexto(props: ParteProps) {
       <ControlTexto campo={campo} comun={comun} />
       {campo.sensible && (
         <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-ink-secondary">
-          <input type="checkbox" checked={noResponde} onChange={(e) => onChange(e.target.checked ? NO_RESPONDE : '')} className="size-4 accent-zinc-900" />
+          <input
+            type="checkbox"
+            checked={noResponde}
+            onChange={(e) => onChange(e.target.checked ? NO_RESPONDE : '')}
+            className="size-4 accent-zinc-900"
+          />
           {texts.noAnswer}
         </label>
       )}
@@ -214,7 +235,13 @@ function CampoCasillas(props: ParteProps) {
   const { campo, valor, onChange, domId, describedBy } = props;
   const marcadas = Array.isArray(valor) ? valor.filter((v): v is string => typeof v === 'string') : [];
   return (
-    <fieldset id={domId} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none" aria-describedby={describedBy} data-campo={campo.id}>
+    <fieldset
+      id={domId}
+      tabIndex={-1}
+      className="flex flex-col gap-2 focus:outline-none"
+      aria-describedby={describedBy}
+      data-campo={campo.id}
+    >
       <legend className="mb-1.5">
         <Etiqueta campo={campo} />
       </legend>
@@ -271,7 +298,13 @@ function CampoOpciones(props: ParteProps) {
   const enFila = campo.tipo !== 'seleccion' || base.length <= 3;
 
   return (
-    <fieldset id={domId} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none" aria-describedby={describedBy} data-campo={campo.id}>
+    <fieldset
+      id={domId}
+      tabIndex={-1}
+      className="flex flex-col gap-2 focus:outline-none"
+      aria-describedby={describedBy}
+      data-campo={campo.id}
+    >
       <legend className="mb-1.5">
         <Etiqueta campo={campo} />
       </legend>
@@ -296,7 +329,15 @@ function CampoOpciones(props: ParteProps) {
   );
 }
 
-function CampoCual({ campo, error, texts, onChange, domId, elegido, cual }: ParteProps & { readonly elegido: string; readonly cual: string }) {
+function CampoCual({
+  campo,
+  error,
+  texts,
+  onChange,
+  domId,
+  elegido,
+  cual,
+}: ParteProps & { readonly elegido: string; readonly cual: string }) {
   return (
     <div className="flex flex-col gap-1.5 border-l-2 border-line pl-3" data-campo-cual={campo.id}>
       <label htmlFor={`${domId}-cual`} className="text-sm font-medium text-ink">

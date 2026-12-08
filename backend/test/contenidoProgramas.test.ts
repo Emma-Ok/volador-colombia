@@ -99,7 +99,8 @@ describe('editor de programas', () => {
     expect(publicado.publicada?.version).toBe(2);
     expect(publicado.borrador).toBeNull();
 
-    const titulos = async (s: SesionTrabajador) => actividadesDe((await services.programa.obtener(s)).programa.secciones).map((a) => a.titulo);
+    const titulos = async (s: SesionTrabajador) =>
+      actividadesDe((await services.programa.obtener(s)).programa.secciones).map((a) => a.titulo);
     expect(await titulos(enCurso)).toEqual(actividadesDe(antes.programa.secciones).map((a) => a.titulo));
     expect(await titulos(sesion(OTRO_TRABAJADOR, 'trabajador'))).toContain('Autorización (v2)');
   });
@@ -124,17 +125,28 @@ describe('editor de programas', () => {
     });
     expect(
       await codigoDeError(
-        editor.editarActividad(SST, 'contratista', cedula.id, { ...cambiosDe(cedula), documento: { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } } }),
+        editor.editarActividad(SST, 'contratista', cedula.id, {
+          ...cambiosDe(cedula),
+          documento: { vigenciaDias: null, permiteNoPosee: true, dosis: { vacuna_tetano: 1 } },
+        }),
       ),
     ).toBe('400 cambios_no_aplican');
     await editor.quitarActividad(SST, 'contratista', seguridad.id);
-    const conEpp = await editor.agregarActividad(SST, 'contratista', { tipo: 'documento', seccionId: cedula.seccionId, requisito: 'entrega_epp' });
+    const conEpp = await editor.agregarActividad(SST, 'contratista', {
+      tipo: 'documento',
+      seccionId: cedula.seccionId,
+      requisito: 'entrega_epp',
+    });
     expect(conEpp.requisitosDisponibles.map((r) => r.requisito)).toEqual(['seguridad_social', 'induccion_empresa']);
-    expect(await codigoDeError(editor.agregarActividad(SST, 'contratista', { tipo: 'documento', seccionId: cedula.seccionId, requisito: 'entrega_epp' }))).toBe(
-      '409 actividad_duplicada',
-    );
     expect(
-      await codigoDeError(editor.agregarActividad(SST, 'trabajador', { tipo: 'documento', seccionId: cedula.seccionId, requisito: 'cedula' })),
+      await codigoDeError(
+        editor.agregarActividad(SST, 'contratista', { tipo: 'documento', seccionId: cedula.seccionId, requisito: 'entrega_epp' }),
+      ),
+    ).toBe('409 actividad_duplicada');
+    expect(
+      await codigoDeError(
+        editor.agregarActividad(SST, 'trabajador', { tipo: 'documento', seccionId: cedula.seccionId, requisito: 'cedula' }),
+      ),
     ).toBe('409 sin_borrador');
 
     const resumen = await editor.resumen(SST, 'contratista');
@@ -151,11 +163,23 @@ describe('editor de programas', () => {
       ['entrega_epp', true, null],
     ]);
     expect(await codigoDeError(services.contratistas.noPosee(ctr, 'cedula', undefined))).toBe('409 no_posee_no_permitido');
-    const subida = await services.contratistas.subir(ctr, 'cedula', { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'cedula.pdf', clave: null }, {});
-    expect(subida.requisitos.find((r) => r.requisito === 'cedula')?.fechaVigencia).toBe('2027-01-04');
-    expect(await codigoDeError(services.contratistas.subir(ctr, 'vacuna_tetano', { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'v.pdf', clave: null }, { dosis: 3, fecha: '2026-01-01' }))).toBe(
-      '400 datos_documento_invalidos',
+    const subida = await services.contratistas.subir(
+      ctr,
+      'cedula',
+      { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'cedula.pdf', clave: null },
+      {},
     );
+    expect(subida.requisitos.find((r) => r.requisito === 'cedula')?.fechaVigencia).toBe('2027-01-04');
+    expect(
+      await codigoDeError(
+        services.contratistas.subir(
+          ctr,
+          'vacuna_tetano',
+          { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'v.pdf', clave: null },
+          { dosis: 3, fecha: '2026-01-01' },
+        ),
+      ),
+    ).toBe('400 datos_documento_invalidos');
   });
 
   it('no publica un módulo con evaluación sin publicar; quitar algo de lo que otra depende responde 409', async () => {
@@ -187,22 +211,26 @@ describe('editor de programas', () => {
       version: '1',
       fechaVersion: '2026-01-01',
       esquema: {
-        secciones: [{ id: 'datos', titulo: 'Datos', campos: [{ id: 'nombre', etiqueta: 'Nombre completo', tipo: 'texto', obligatorio: true }] }],
+        secciones: [
+          { id: 'datos', titulo: 'Datos', campos: [{ id: 'nombre', etiqueta: 'Nombre completo', tipo: 'texto', obligatorio: true }] },
+        ],
       },
     });
     const detalle = await editor.detalle(SST, 'contratista');
     const formato = detalle.formatos[0];
     const campo = formato?.campos[0];
     if (!formato || !campo) throw new Error('sin formatos digitales');
-    const r = await editor.editarAyudas(SST, formato.formatoId, { ayudas: [{ campoId: campo.campoId, ayuda: 'Como aparece en tu cédula.' }] });
+    const r = await editor.editarAyudas(SST, formato.formatoId, {
+      ayudas: [{ campoId: campo.campoId, ayuda: 'Como aparece en tu cédula.' }],
+    });
     expect(r.campos[0]?.ayuda).toBe('Como aparece en tu cédula.');
     expect(JSON.stringify(esquemasGuardados.get(`${EMPRESA.id}:${formato.formatoId}`))).toContain('Como aparece en tu cédula.');
     expect(auditoria.at(-1)?.accion).toBe('contenido_formato_ayudas');
     expect(await codigoDeError(editor.editarAyudas(SST, formato.formatoId, { ayudas: [{ campoId: 'no_existe', ayuda: 'x' }] }))).toBe(
       '400 cambios_no_aplican',
     );
-    expect(await codigoDeError(editor.editarAyudas(admin('consulta'), formato.formatoId, { ayudas: [{ campoId: campo.campoId, ayuda: '' }] }))).toBe(
-      '403 solo_lectura',
-    );
+    expect(
+      await codigoDeError(editor.editarAyudas(admin('consulta'), formato.formatoId, { ayudas: [{ campoId: campo.campoId, ayuda: '' }] })),
+    ).toBe('403 solo_lectura');
   });
 });

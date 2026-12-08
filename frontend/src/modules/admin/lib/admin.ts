@@ -78,7 +78,8 @@ export function safeAdminNext(raw: string | null | undefined): string {
     const url = new URL(raw, base);
     if (url.origin !== base) return routes.inicio;
     const path = url.pathname;
-    if (path === routes.ingresar || path.startsWith(routes.confirmar) || (path !== routes.inicio && !path.startsWith(`${routes.inicio}/`))) return routes.inicio;
+    if (path === routes.ingresar || path.startsWith(routes.confirmar) || (path !== routes.inicio && !path.startsWith(`${routes.inicio}/`)))
+      return routes.inicio;
     return `${path}${url.search}`;
   } catch {
     return routes.inicio;
@@ -176,7 +177,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function isApiError(value: unknown): value is ApiError {
-  return isRecord(value) && isRecord(value['error']) && typeof value['error']['code'] === 'string' && typeof value['error']['message'] === 'string';
+  return (
+    isRecord(value) &&
+    isRecord(value['error']) &&
+    typeof value['error']['code'] === 'string' &&
+    typeof value['error']['message'] === 'string'
+  );
 }
 
 export function isAdminSesion(value: unknown): value is AdminSesion {
@@ -220,7 +226,10 @@ export function isImportacionResultado(value: unknown): value is ImportacionResu
     Array.isArray(value['errores']) &&
     value['errores'].every(
       (e: unknown) =>
-        isRecord(e) && typeof e['fila'] === 'number' && typeof e['mensaje'] === 'string' && (e['cedula'] === null || typeof e['cedula'] === 'string'),
+        isRecord(e) &&
+        typeof e['fila'] === 'number' &&
+        typeof e['mensaje'] === 'string' &&
+        (e['cedula'] === null || typeof e['cedula'] === 'string'),
     )
   );
 }

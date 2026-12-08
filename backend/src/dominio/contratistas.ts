@@ -95,7 +95,8 @@ export function aRequisitoEstado(
 
 /** Estado, vigencia, novedad y rechazo del registro (pendiente si aún no hay registro). */
 function estadoDelRegistro(registro: RequisitoRegistro | undefined) {
-  if (!registro) return { estado: 'pendiente', fechaVigencia: null, noPoseeMotivo: null, novedadAceptada: false, rechazoMotivo: null } as const;
+  if (!registro)
+    return { estado: 'pendiente', fechaVigencia: null, noPoseeMotivo: null, novedadAceptada: false, rechazoMotivo: null } as const;
   return {
     estado: registro.estado,
     fechaVigencia: registro.fechaVigencia,
@@ -112,7 +113,10 @@ function aArchivoPublico(a: ArchivoContratista): ArchivoRequisito {
 /** Nombre del archivo para guardar en la base: sin rutas ni caracteres de control, máx. 200. */
 export function limpiarNombre(nombre: string | null, tipo: TipoArchivoDocumento): string {
   const base = (nombre ?? '').split(/[\\/]/).pop() ?? '';
-  const limpio = base.replace(/\p{Cc}/gu, '').trim().slice(0, REGLAS_DOCUMENTOS.maxNombre);
+  const limpio = base
+    .replace(/\p{Cc}/gu, '')
+    .trim()
+    .slice(0, REGLAS_DOCUMENTOS.maxNombre);
   return limpio || `documento.${EXTENSION[tipo]}`;
 }
 

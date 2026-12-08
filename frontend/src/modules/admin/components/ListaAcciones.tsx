@@ -93,7 +93,15 @@ export function ListaAcciones({ nuevoHref, texts }: ListaAccionesProps) {
 type TextosImportar = ListaAccionesProps['texts']['importar'];
 
 /** Reporte de la importación: creados, actualizados y una tabla con los errores por fila. */
-function ResultadoImportacion({ resultado, t, onCerrar }: { readonly resultado: ImportacionResultado; readonly t: TextosImportar; readonly onCerrar: () => void }) {
+function ResultadoImportacion({
+  resultado,
+  t,
+  onCerrar,
+}: {
+  readonly resultado: ImportacionResultado;
+  readonly t: TextosImportar;
+  readonly onCerrar: () => void;
+}) {
   return (
     <div className="flex flex-col gap-3">
       <p role="status" className="font-mono text-sm text-ink tabular-nums">
@@ -110,9 +118,15 @@ function ResultadoImportacion({ resultado, t, onCerrar }: { readonly resultado: 
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-danger-soft text-red-800">
                 <tr>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{t.fila}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{t.cedula}</th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">{t.mensaje}</th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">
+                    {t.fila}
+                  </th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">
+                    {t.cedula}
+                  </th>
+                  <th scope="col" className="px-2 py-1.5 font-medium">
+                    {t.mensaje}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-100">

@@ -129,14 +129,7 @@ function VideoStage({ media, labels }: { readonly media: MediaItem; readonly lab
         {expanded && <span tabIndex={0} data-focus-guard onFocus={() => closeRef.current?.focus()} />}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Button
-          ref={triggerRef}
-          variant="outline"
-          size="sm"
-          icon="maximize"
-          aria-haspopup="dialog"
-          onClick={() => void enter()}
-        >
+        <Button ref={triggerRef} variant="outline" size="sm" icon="maximize" aria-haspopup="dialog" onClick={() => void enter()}>
           {labels.fullscreen}
         </Button>
         <a
@@ -156,7 +149,8 @@ function VideoStage({ media, labels }: { readonly media: MediaItem; readonly lab
   );
 }
 
-type PdfState = { readonly kind: 'checking' } | { readonly kind: 'ready' } | { readonly kind: 'fallback'; readonly reason: PdfFallbackReason };
+type PdfState =
+  { readonly kind: 'checking' } | { readonly kind: 'ready' } | { readonly kind: 'fallback'; readonly reason: PdfFallbackReason };
 
 /** Parámetros del visor de PDF del navegador: sin barra y ajustado al ancho. */
 const PDF_VIEW_PARAMS = '#toolbar=0&view=FitH';

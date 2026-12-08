@@ -8,7 +8,13 @@ import { DialogFooter } from '@core/ui/primitives/dialog';
 import { fieldControl, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
-import { dosisValida, useActividadForm, type DocumentoForm, type Modulo } from '@modules/admin/services/useActividadForm';
+import {
+  dosisValida,
+  useActividadForm,
+  type CamposActividad,
+  type DocumentoForm,
+  type Modulo,
+} from '@modules/admin/services/useActividadForm';
 
 type TextsEditar = AdminProgramasTexts['editarDialog'];
 
@@ -27,53 +33,46 @@ export interface ActividadFormProps {
 }
 
 /** Edición de una actividad del borrador: título, descripción, obligatoria y lo propio del módulo o del documento. */
-export function ActividadForm({ actividad: a, datos, videosHref, evaluacionHrefs, texts: t, ocupado, error, onCancelar, onGuardar }: ActividadFormProps) {
+export function ActividadForm({
+  actividad: a,
+  datos,
+  videosHref,
+  evaluacionHrefs,
+  texts: t,
+  ocupado,
+  error,
+  onCancelar,
+  onGuardar,
+}: ActividadFormProps) {
   const id = useId();
   const e = t.editarDialog;
   const { campos, modulo, setModulo, documento, setDocumento, esVacunas, sinVacunas, enviar } = useActividadForm(a, onGuardar);
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-t`} className={fieldLabel}>
-          {e.titulo}
-        </label>
-        <input id={`${id}-t`} required maxLength={200} value={campos.titulo} onChange={(x) => campos.setTitulo(x.target.value)} className={fieldControl} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-d`} className={fieldLabel}>
-          {e.descripcion}
-        </label>
-        <textarea
-          id={`${id}-d`}
-          rows={2}
-          maxLength={600}
-          value={campos.descripcion}
-          onChange={(x) => campos.setDescripcion(x.target.value)}
-          className={cn(fieldControl, 'h-auto py-2')}
-        />
-      </div>
-      <Casilla id={`${id}-o`} label={e.obligatoria} hint={e.obligatoriaHint} checked={campos.obligatoria} onChange={campos.setObligatoria} />
+      <CamposComunes id={id} e={e} campos={campos} />
 
       {modulo && (
-        <CamposModulo id={id} e={e} modulo={modulo} datos={datos} videosHref={videosHref} evaluacionHref={evaluacionHrefs[modulo.cursoId]} onModulo={setModulo} />
+        <CamposModulo
+          id={id}
+          e={e}
+          modulo={modulo}
+          datos={datos}
+          videosHref={videosHref}
+          evaluacionHref={evaluacionHrefs[modulo.cursoId]}
+          onModulo={setModulo}
+        />
       )}
 
       {documento && (
-        <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
-          {esVacunas ? (
-            <DosisVacunas id={id} e={e} documento={documento} onDocumento={setDocumento} />
-          ) : (
-            <VigenciaCampo id={id} e={e} documento={documento} seguridadSocial={a.tipo === 'documento' && a.config.requisito === 'seguridad_social'} onDocumento={setDocumento} />
-          )}
-          <Casilla
-            id={`${id}-np`}
-            label={e.permiteNoPosee}
-            hint={e.permiteNoPoseeHint}
-            checked={documento.permiteNoPosee}
-            onChange={(v) => setDocumento({ ...documento, permiteNoPosee: v })}
-          />
-        </fieldset>
+        <CamposDocumento
+          id={id}
+          e={e}
+          documento={documento}
+          esVacunas={esVacunas}
+          seguridadSocial={a.tipo === 'documento' && a.config.requisito === 'seguridad_social'}
+          onDocumento={setDocumento}
+        />
       )}
 
       {error}
@@ -89,12 +88,54 @@ export function ActividadForm({ actividad: a, datos, videosHref, evaluacionHrefs
   );
 }
 
+/** Título, descripción y si es obligatoria (comunes a todos los tipos). */
+function CamposComunes({ id, e, campos }: { readonly id: string; readonly e: TextsEditar; readonly campos: CamposActividad }) {
+  return (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-t`} className={fieldLabel}>
+          {e.titulo}
+        </label>
+        <input
+          id={`${id}-t`}
+          required
+          maxLength={200}
+          value={campos.titulo}
+          onChange={(x) => campos.setTitulo(x.target.value)}
+          className={fieldControl}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-d`} className={fieldLabel}>
+          {e.descripcion}
+        </label>
+        <textarea
+          id={`${id}-d`}
+          rows={2}
+          maxLength={600}
+          value={campos.descripcion}
+          onChange={(x) => campos.setDescripcion(x.target.value)}
+          className={cn(fieldControl, 'h-auto py-2')}
+        />
+      </div>
+      <Casilla
+        id={`${id}-o`}
+        label={e.obligatoria}
+        hint={e.obligatoriaHint}
+        checked={campos.obligatoria}
+        onChange={campos.setObligatoria}
+      />
+    </>
+  );
+}
+
 type Curso = ProgramaContenido['cursos'][number];
 
 /** "Video: … · Evaluación: …" del curso elegido. */
 function infoCurso(curso: Curso, e: TextsEditar): string {
   const video = curso.videoListo ? (curso.videoTitulo ?? e.videoPropio) : e.sinVideo;
-  const evaluacion = curso.evaluacionVersion === null ? e.sinEvaluacion : formatTemplate(e.evaluacionVersion, { n: curso.evaluacionVersion });
+  const evaluacion =
+    curso.evaluacionVersion === null ? e.sinEvaluacion : formatTemplate(e.evaluacionVersion, { n: curso.evaluacionVersion });
   return formatTemplate(e.cursoInfo, { video, evaluacion });
 }
 
@@ -117,7 +158,12 @@ function CamposModulo({ id, e, modulo, datos, videosHref, evaluacionHref, onModu
         <label htmlFor={`${id}-c`} className={fieldLabel}>
           {e.curso}
         </label>
-        <select id={`${id}-c`} value={modulo.cursoId} onChange={(x) => onModulo({ ...modulo, cursoId: x.target.value })} className={fieldControl}>
+        <select
+          id={`${id}-c`}
+          value={modulo.cursoId}
+          onChange={(x) => onModulo({ ...modulo, cursoId: x.target.value })}
+          className={fieldControl}
+        >
           {datos.cursos.map((c) => (
             <option key={c.id} value={c.id}>
               {c.titulo}
@@ -143,7 +189,12 @@ function CamposModulo({ id, e, modulo, datos, videosHref, evaluacionHref, onModu
           )}
         </p>
       </div>
-      <Casilla id={`${id}-me`} label={e.conEvaluacion} checked={modulo.evaluacion} onChange={(v) => onModulo({ ...modulo, evaluacion: v })} />
+      <Casilla
+        id={`${id}-me`}
+        label={e.conEvaluacion}
+        checked={modulo.evaluacion}
+        onChange={(v) => onModulo({ ...modulo, evaluacion: v })}
+      />
       <Casilla id={`${id}-mp`} label={e.conPeligros} checked={modulo.peligros} onChange={(v) => onModulo({ ...modulo, peligros: v })} />
     </fieldset>
   );
@@ -154,6 +205,33 @@ interface DocumentoProps {
   readonly e: TextsEditar;
   readonly documento: DocumentoForm;
   readonly onDocumento: (documento: DocumentoForm) => void;
+}
+
+/** Requisito del documento: dosis por vacuna o vigencia, y si admite "No poseo". */
+function CamposDocumento({
+  id,
+  e,
+  documento,
+  esVacunas,
+  seguridadSocial,
+  onDocumento,
+}: DocumentoProps & { readonly esVacunas: boolean; readonly seguridadSocial: boolean }) {
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
+      {esVacunas ? (
+        <DosisVacunas id={id} e={e} documento={documento} onDocumento={onDocumento} />
+      ) : (
+        <VigenciaCampo id={id} e={e} documento={documento} seguridadSocial={seguridadSocial} onDocumento={onDocumento} />
+      )}
+      <Casilla
+        id={`${id}-np`}
+        label={e.permiteNoPosee}
+        hint={e.permiteNoPoseeHint}
+        checked={documento.permiteNoPosee}
+        onChange={(v) => onDocumento({ ...documento, permiteNoPosee: v })}
+      />
+    </fieldset>
+  );
 }
 
 /** Vacunas exigidas y cuántas dosis de cada una. */

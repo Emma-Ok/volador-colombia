@@ -34,6 +34,22 @@ const env = ['HOME=/tmp', 'COREPACK_ENABLE_DOWNLOAD_PROMPT=0', 'pnpm_config_veri
 if (process.env['PLAYWRIGHT_BASE_URL']) env.push(`PLAYWRIGHT_BASE_URL=${process.env['PLAYWRIGHT_BASE_URL']}`);
 
 const network = process.env['PLAYWRIGHT_BASE_URL'] ? ['--network', 'host'] : [];
-const args = ['run', '--rm', '--init', '--ipc=host', ...network, ...user, ...env.flatMap((e) => ['-e', e]), '-v', `${root}:/work`, '-w', '/work', image, 'sh', '-c', inner];
+const args = [
+  'run',
+  '--rm',
+  '--init',
+  '--ipc=host',
+  ...network,
+  ...user,
+  ...env.flatMap((e) => ['-e', e]),
+  '-v',
+  `${root}:/work`,
+  '-w',
+  '/work',
+  image,
+  'sh',
+  '-c',
+  inner,
+];
 const result = spawnSync('docker', args, { stdio: 'inherit' });
 process.exit(result.status ?? 1);

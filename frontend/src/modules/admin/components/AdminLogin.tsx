@@ -123,12 +123,7 @@ function PasoCodigo({ id, login, texts, errorEl }: PasoProps) {
         <Button type="submit" icon="arrow-right" iconPosition="end" disabled={login.enviando} aria-disabled={login.enviando}>
           {login.enviando ? texts.verifying : texts.verify}
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={login.cambiarCorreo}
-          disabled={login.enviando}
-        >
+        <Button type="button" variant="ghost" onClick={login.cambiarCorreo} disabled={login.enviando}>
           {texts.changeEmail}
         </Button>
         <Button type="button" variant="ghost" icon="refresh" onClick={() => void login.pedir()} disabled={login.enviando}>
@@ -136,6 +131,5 @@ function PasoCodigo({ id, login, texts, errorEl }: PasoProps) {
         </Button>
       </div>
     </form>
-
   );
 }
