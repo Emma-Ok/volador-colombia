@@ -12,6 +12,7 @@ import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acce
 import { generarPdfCertificado } from './certificadoPdf.ts';
 import { fechaBogota, generarCodigoCertificado, enmascararCedula, venceTras, rutaPdf, urlVerificacion } from '../dominio/certificados.ts';
 import { bytesSeguros } from '../lib/crypto.ts';
+import { describirError, log } from '../lib/log.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -238,11 +239,11 @@ async function emitir(
     } catch (error) {
       // El certificado ya está emitido (es la evidencia); el PDF se regenera al descargarlo.
       // Sin el código en el log: identifica el certificado por su id interno.
-      console.error(`[certificado] ${resultado.certificado.id}: no se pudo publicar el PDF`, error);
+      log.error('certificado_pdf_no_publicado', { certificadoId: resultado.certificado.id, ...describirError(error) });
       return resultado.certificado;
     }
   }
-  console.error('[certificado] no se encontró un código libre');
+  log.error('certificado_sin_codigo_libre');
   throw errores.baseDeDatos();
 }
 

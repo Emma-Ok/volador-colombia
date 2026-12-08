@@ -25,6 +25,7 @@ import {
   nombreArchivoFormato,
 } from '../dominio/formatos.ts';
 import type { PerfilFormato, Prellenado } from '../dominio/formatos.ts';
+import { describirError, log } from '../lib/log.ts';
 
 async function sha256Bytes(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
@@ -72,10 +73,10 @@ export function crearNotificadorCorreo(habilitado: boolean): NotificadorFormatos
   return {
     async formatoEnviado(aviso) {
       if (!habilitado) {
-        console.info(`[correo] EMAIL_ENABLED=false: no se avisa del ${aviso.codigo} enviado (${aviso.enviadoAt}).`);
+        log.info('correo_aviso_omitido', { motivo: 'EMAIL_ENABLED=false', formato: aviso.codigo });
         return;
       }
-      console.warn(`[correo] EMAIL_ENABLED=true sin proveedor configurado: aviso del ${aviso.codigo} no enviado.`);
+      log.warn('correo_aviso_omitido', { motivo: 'sin_proveedor', formato: aviso.codigo });
     },
   };
 }
@@ -289,7 +290,7 @@ async function enviar(
       hash,
     });
   } catch (error) {
-    console.error('[correo] aviso de formato enviado falló', error);
+    log.error('correo_aviso_fallido', { formato: formato.codigo, ...describirError(error) });
   }
   return ok({ enviadoAt, hash, certificadoCodigo });
 }

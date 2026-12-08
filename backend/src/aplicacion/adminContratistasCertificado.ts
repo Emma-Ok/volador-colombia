@@ -7,6 +7,7 @@ import type { PdfCertificado } from './certificados.ts';
 import { escaparHtml } from '../lib/html.ts';
 import { detalleContratista } from './adminContratistasDetalle.ts';
 import type { AdminContratistasService, ContextoAdminContratistas } from './adminContratistas.ts';
+import { describirError, log } from '../lib/log.ts';
 
 /** El intento aprobado con su puntaje (sin él no hay certificado de ingreso). */
 function intentoCalificado(intento: Intento | undefined) {
@@ -86,7 +87,7 @@ export async function enviarCertificado(
       adjuntos: [{ nombre: `certificado-ingreso-${cert.codigo}.pdf`, contenido: pdf.contenido }],
     });
   } catch (error) {
-    console.error(`[correo] certificado de ingreso ${cert.id}: ${error instanceof Error ? error.message : 'error'}`);
+    log.error('correo_certificado_fallido', { certificadoId: cert.id, ...describirError(error) });
     throw errores.correoFallido();
   }
   // Solo los dominios: la auditoría no guarda los correos completos.

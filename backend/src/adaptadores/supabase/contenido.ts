@@ -6,6 +6,7 @@ import { errores } from '../../dominio/errores.ts';
 import type { ContenidoRepository, VersionPrograma } from '../../puertos/contenido.ts';
 import { fallo, UNIQUE_VIOLATION, NO_ES_BORRADOR, FOREIGN_KEY_VIOLATION, aJson } from './comun.ts';
 import { VERSION_EVALUACION_COLUMNAS, toVersionEvaluacion } from './evaluacion.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 const ActividadCatalogoRowSchema = z.object({
   id: z.string(),
@@ -63,7 +64,7 @@ async function sobreBorrador(operacion: string, llamada: PromiseLike<{ error: Po
 function idDe(operacion: string, data: unknown): string {
   const id = z.uuid().safeParse(data);
   if (!id.success) {
-    console.error(`[db] ${operacion}: no devolvió el borrador`);
+    log.error('db_sin_borrador', { operacion });
     throw errores.baseDeDatos();
   }
   return id.data;
@@ -142,7 +143,7 @@ function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'catalogoA
       if (error) fallo('contenido.catalogoActividades', error);
       const filas = z.array(ActividadCatalogoRowSchema).safeParse(data);
       if (!filas.success) {
-        console.error('[db] contenido.catalogoActividades: forma inesperada', filas.error.issues[0]);
+        log.error('db_forma_inesperada', { origen: 'contenido.catalogoActividades', ...describirZod(filas.error) });
         throw errores.baseDeDatos();
       }
       return filas.data.map((r) => ({
@@ -297,7 +298,7 @@ function contenidoRepositoryGrupo5(db: Db): Pick<ContenidoRepository, 'listVersi
       if (error) fallo('contenido.listVersionesPrograma', error);
       const filas = z.array(VersionProgramaRowSchema).safeParse(data);
       if (!filas.success) {
-        console.error('[db] contenido.listVersionesPrograma: forma inesperada', filas.error.issues[0]);
+        log.error('db_forma_inesperada', { origen: 'contenido.listVersionesPrograma', ...describirZod(filas.error) });
         throw errores.baseDeDatos();
       }
       return filas.data.map((f): VersionPrograma => ({

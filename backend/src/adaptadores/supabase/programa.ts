@@ -4,6 +4,7 @@ import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { ProgramaEmpresa, ProgramasRepository, RegistroActividad } from '../../puertos/programa.ts';
 import { fallo, todasLasPaginas } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 // ── Programa unificado (/sst) ────────────────────────────────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ function toActividad(row: ActividadRow): Actividad {
   const candidata = { ...base, ...campos(row, row.config) };
   const actividad = ActividadSchema.safeParse(candidata);
   if (!actividad.success) {
-    console.error(`[db] actividad ${row.id}: configuración inválida`, actividad.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'actividades.config', actividadId: row.id, ...describirZod(actividad.error) });
     throw errores.baseDeDatos();
   }
   return actividad.data;
@@ -114,7 +115,7 @@ function toRegistroActividad(row: z.infer<typeof RegistroActividadRowSchema>): R
 function registrosActividad(operacion: string, data: unknown): RegistroActividad[] {
   const filas = z.array(RegistroActividadRowSchema).safeParse(data);
   if (!filas.success) {
-    console.error(`[db] ${operacion}: forma inesperada`, filas.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: operacion, ...describirZod(filas.error) });
     throw errores.baseDeDatos();
   }
   return filas.data.map(toRegistroActividad);
@@ -131,7 +132,7 @@ const PROGRAMA_COLUMNAS =
 export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
   const row = ProgramaRowSchema.safeParse(data);
   if (!row.success) {
-    console.error('[db] programa con forma inesperada', row.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'programas', ...describirZod(row.error) });
     throw errores.baseDeDatos();
   }
   const secciones = [...row.data.secciones].sort((a, b) => a.orden - b.orden);
@@ -200,7 +201,7 @@ function programasRepositoryGrupo1(
       if (error) fallo('programas.inscribir', error);
       const inscrito = await this.findInscripcion(trabajadorId, audiencia);
       if (!inscrito) {
-        console.error('[db] programas.inscribir: la inscripción no quedó guardada');
+        log.error('db_no_guardado', { operacion: 'programas.inscribir' });
         throw errores.baseDeDatos();
       }
       return inscrito;
@@ -217,7 +218,7 @@ function programasRepositoryGrupo1(
         if (error) fallo('programas.listInscripciones', error);
         const parsed = z.array(AUDIENCIA_ROW).safeParse(data);
         if (!parsed.success) {
-          console.error('[db] programas.listInscripciones: forma inesperada', parsed.error.issues[0]);
+          log.error('db_forma_inesperada', { origen: 'programas.listInscripciones', ...describirZod(parsed.error) });
           throw errores.baseDeDatos();
         }
         return parsed.data;
@@ -248,7 +249,7 @@ function programasRepositoryGrupo2(
           if (error) fallo('programas.listProgresoDeClaves', error);
           const parsed = z.array(Fila).safeParse(data);
           if (!parsed.success) {
-            console.error('[db] programas.listProgresoDeClaves: forma inesperada', parsed.error.issues[0]);
+            log.error('db_forma_inesperada', { origen: 'programas.listProgresoDeClaves', ...describirZod(parsed.error) });
             throw errores.baseDeDatos();
           }
           return parsed.data;

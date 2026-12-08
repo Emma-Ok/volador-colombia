@@ -23,6 +23,7 @@ import {
   cursosDelPrograma,
 } from '../dominio/programa.ts';
 import type { FuentesLogros, TipoAutomatico } from '../dominio/programa.ts';
+import { log } from '../lib/log.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ async function emitir(
   const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
   const aprobado = evaluacionDelPrograma && intentoAprobado(fuentes.intentos.get(evaluacionDelPrograma.cursoId));
   if (!evaluacionDelPrograma || !aprobado || aprobado.puntaje === null || aprobado.total === null) {
-    console.error(`[programa] ${programa.id}: completo, pero sin evaluación aprobada para el certificado`);
+    log.error('programa_sin_evaluacion_aprobada', { programaId: programa.id });
     return null;
   }
   const versionEvaluacion = await evaluacion.findVersion(aprobado.versionId);

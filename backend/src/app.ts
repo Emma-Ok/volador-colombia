@@ -1,9 +1,11 @@
 import type { ApiError } from '@volador/shared';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { contextStorage, tryGetContext } from 'hono/context-storage';
 import { requestId } from 'hono/request-id';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './dominio/errores.ts';
+import { configurarLog, describirError, log } from './lib/log.ts';
 import { responderError } from './http/respuestas.ts';
 import { adminRoutes } from './http/rutas/admin.ts';
 import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
@@ -20,6 +22,9 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
 
   // `X-Request-Id` (el que traiga la petición o uno nuevo): va en la respuesta y en cada log de la petición.
   app.use('*', requestId());
+  // Contexto de la petición disponible para el logger (requestId en cada línea, sin pasarlo de mano en mano).
+  app.use('*', contextStorage());
+  configurarLog({ requestId: () => tryGetContext<AppEnv>()?.var.requestId });
   app.use('*', async (c, next) => {
     c.set('services', servicesFor(c.env));
     await next();
@@ -52,8 +57,12 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
  */
 export function manejarError(err: Error, c: Context<AppEnv>): Response {
   if (err instanceof AppError) return responderError(c, err);
-  console.error(
-    JSON.stringify({ nivel: 'error', evento: 'error_no_controlado', requestId: c.get('requestId'), error: err.name, detalle: err.message }),
-  );
+  // La ruta como patrón (`/api/admin/trabajadores/:id`): la URL real puede llevar códigos o tokens.
+  log.error('error_no_controlado', {
+    ...describirError(err),
+    requestId: c.get('requestId'),
+    metodo: c.req.method,
+    ruta: c.req.routePath,
+  });
   return responderError(c, errores.baseDeDatos());
 }

@@ -16,6 +16,7 @@ import {
   desempeno,
   resumir,
 } from '../dominio/evaluacion.ts';
+import { log } from '../lib/log.ts';
 
 // ── Servicio (orquesta repositorios) ─────────────────────────────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ function contextoEvaluacion(deps: EvaluacionServiceDeps) {
     const porId = new Map((await evaluacion.findPreguntas(intento.preguntasIds)).map((p) => [p.id, p]));
     const preguntas = intento.preguntasIds.map((id) => porId.get(id));
     if (preguntas.some((p) => p === undefined)) {
-      console.error(`[evaluacion] intento ${intento.id}: faltan preguntas`);
+      log.error('evaluacion_intento_sin_preguntas', { intentoId: intento.id });
       throw errores.baseDeDatos();
     }
     return preguntas.filter((p): p is PreguntaConOpciones => p !== undefined);
@@ -79,7 +80,7 @@ function contextoEvaluacion(deps: EvaluacionServiceDeps) {
   async function versionPorId(versionId: string): Promise<EvaluacionVersion> {
     const version = await evaluacion.findVersion(versionId);
     if (!version) {
-      console.error(`[evaluacion] versión ${versionId} inexistente`);
+      log.error('evaluacion_version_inexistente', { versionId });
       throw errores.baseDeDatos();
     }
     return version;
@@ -142,9 +143,14 @@ async function iniciarIntento(
   const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p, version.modoNota), 0);
   if (disponibles.length < version.preguntasPorIntento || calificables < version.notaMinima) {
     // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
-    console.error(
-      `[evaluacion] curso ${curso.id} v${version.version}: ${disponibles.length} preguntas válidas (${calificables} calificables), se necesitan ${version.preguntasPorIntento} y nota mínima ${version.notaMinima}`,
-    );
+    log.error('evaluacion_mal_configurada', {
+      cursoId: curso.id,
+      version: version.version,
+      validas: disponibles.length,
+      calificables,
+      porIntento: version.preguntasPorIntento,
+      notaMinima: version.notaMinima,
+    });
     throw errores.evaluacionNoDisponible();
   }
   const creado = await evaluacion.crearIntento({

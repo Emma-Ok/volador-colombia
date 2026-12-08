@@ -1,3 +1,5 @@
+import { describirError, log } from './log.ts';
+
 /** Tope de tamaño de una imagen del certificado (logo o firma). */
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -16,7 +18,7 @@ export async function cargarImagenRemota(url: string): Promise<Uint8Array | null
     const contenido = new Uint8Array(await respuesta.arrayBuffer());
     return contenido.byteLength > 0 && contenido.byteLength <= MAX_BYTES ? contenido : null;
   } catch (error) {
-    console.error(`[certificado] no se pudo descargar la imagen ${url}`, error);
+    log.warn('certificado_imagen_no_descargada', { url, ...describirError(error) });
     return null;
   }
 }

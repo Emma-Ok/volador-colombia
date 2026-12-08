@@ -4,6 +4,7 @@ import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { IdentificacionConTrabajador, IdentificacionGuardada, PeligroCatalogo, PeligrosRepository } from '../../puertos/peligros.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 // ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
 
@@ -46,7 +47,7 @@ const IDENTIFICACION_COLUMNAS =
 function toIdentificacion(raw: unknown): IdentificacionGuardada {
   const row = IdentificacionRowSchema.safeParse(raw);
   if (!row.success) {
-    console.error('[db] identificación con forma inesperada', row.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'identificaciones_peligros', ...describirZod(row.error) });
     throw errores.baseDeDatos();
   }
   const r = row.data;
@@ -103,7 +104,7 @@ export function peligrosRepository(db: Db): PeligrosRepository {
       if (error) fallo('peligros.listCatalogoActivo', error);
       const filas = z.array(PeligroRowSchema).safeParse(data);
       if (!filas.success) {
-        console.error('[db] catálogo de peligros con forma inesperada', filas.error.issues[0]);
+        log.error('db_forma_inesperada', { origen: 'peligros', ...describirZod(filas.error) });
         throw errores.baseDeDatos();
       }
       return filas.data
@@ -139,7 +140,7 @@ export function peligrosRepository(db: Db): PeligrosRepository {
       if (items.error) {
         // Sin transacciones en PostgREST: se deshace la cabecera para que el trabajador pueda reintentar.
         const borrado = await db.from('identificaciones_peligros').delete().eq('id', data.id);
-        if (borrado.error) console.error(`[db] peligros.crearIdentificacion: no se pudo deshacer ${data.id}`);
+        if (borrado.error) log.error('db_error', { operacion: 'peligros.crearIdentificacion.deshacer', identificacionId: data.id });
         fallo('peligros.crearIdentificacion.items', items.error);
       }
       const guardada = await findIdentificacion(nueva.trabajadorId, nueva.cursoId);
@@ -162,7 +163,7 @@ export function peligrosRepository(db: Db): PeligrosRepository {
       return filas.map((raw): IdentificacionConTrabajador => {
         const row = IdentificacionConTrabajadorRowSchema.safeParse(raw);
         if (!row.success) {
-          console.error('[db] identificación con forma inesperada', row.error.issues[0]);
+          log.error('db_forma_inesperada', { origen: 'identificaciones_peligros', ...describirZod(row.error) });
           throw errores.baseDeDatos();
         }
         return { ...toIdentificacion(raw), trabajador: row.data.trabajadores };

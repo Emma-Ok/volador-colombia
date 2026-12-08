@@ -6,6 +6,7 @@ import { errores } from '../../dominio/errores.ts';
 import type { FormatoDefinicion, FormatosRepository, PerfilLaboral, RespuestaFormato } from '../../puertos/formatos.ts';
 import { PERFIL_LABORAL_VACIO } from '../../puertos/formatos.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas, statusDe } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 // ── Formatos digitales (0010) ────────────────────────────────────────────────────────────────────────────────
 
@@ -16,7 +17,7 @@ const DatosFormatoRowSchema = z.record(z.string(), ValorCampoSchema);
 
 function datosDeFila(origen: string, datos: Json): DatosFormato {
   const r = DatosFormatoRowSchema.safeParse(datos);
-  if (!r.success) console.error(`[db] ${origen}: datos con forma inesperada`);
+  if (!r.success) log.error('db_forma_inesperada', { origen, ...describirZod(r.error) });
   return r.success ? (r.data as DatosFormato) : {};
 }
 
@@ -65,7 +66,7 @@ function toFormatoDefinicion(data: {
 }): FormatoDefinicion | null {
   const esquema = EsquemaFormatoSchema.safeParse(data.esquema);
   if (!esquema.success) {
-    console.error(`[db] formatos ${data.codigo}: esquema inválido`, esquema.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'formatos.esquema', formato: data.codigo, ...describirZod(esquema.error) });
     return null;
   }
   return {
@@ -259,7 +260,7 @@ function formatosRepositoryGrupo2(
     async subirArchivo(path, contenido, tipo) {
       const { error } = await db.storage.from(BUCKET_FORMATOS).upload(path, contenido, { contentType: tipo, upsert: false });
       if (error) {
-        console.error(`[storage] formatos.subirArchivo: ${error.message}`);
+        log.error('storage_error', { operacion: 'formatos.subirArchivo', detalle: error.message });
         throw errores.baseDeDatos();
       }
     },
@@ -268,7 +269,7 @@ function formatosRepositoryGrupo2(
       if (error) {
         const status = statusDe(error);
         if (status === 404 || status === 400) return null;
-        console.error(`[storage] formatos.descargarArchivo: ${error.message}`);
+        log.error('storage_error', { operacion: 'formatos.descargarArchivo', detalle: error.message });
         throw errores.baseDeDatos();
       }
       return new Uint8Array(await data.arrayBuffer());

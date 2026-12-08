@@ -11,6 +11,7 @@ import type {
   RespuestaCalificada,
 } from '../../puertos/evaluacion.ts';
 import { fallo, UNIQUE_VIOLATION } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 const INTENTO_COLUMNAS =
   'id, trabajador_id, curso_id, version_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado, archivado' as const;
@@ -62,7 +63,7 @@ function toPregunta(
 ): PreguntaConOpciones {
   const parsed = PreguntaRowSchema.safeParse({ tipo: row.tipo, grupos: row.grupos });
   if (!parsed.success) {
-    console.error(`[evaluacion] pregunta ${row.id} con tipo o grupos inválidos`);
+    log.error('db_forma_inesperada', { origen: 'preguntas', preguntaId: row.id, problema: 'tipo o grupos inválidos' });
     throw errores.baseDeDatos();
   }
   // Opciones en su `orden` (las anteriores a 0009 no lo tienen: quedan como vinieron).
@@ -116,7 +117,7 @@ const VersionEvaluacionRowSchema = z.object({
 export function toVersionEvaluacion(raw: unknown): EvaluacionVersion {
   const row = VersionEvaluacionRowSchema.safeParse(raw);
   if (!row.success) {
-    console.error('[db] versión de evaluación con forma inesperada', row.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'evaluacion_versiones', ...describirZod(row.error) });
     throw errores.baseDeDatos();
   }
   const r = row.data;
@@ -182,7 +183,7 @@ function evaluacionRepositoryGrupo1(
       if (error) fallo('evaluacion.asignar', error);
       const asignada = await this.findAsignacion(trabajadorId, cursoId);
       if (!asignada) {
-        console.error('[db] evaluacion.asignar: la asignación no quedó guardada');
+        log.error('db_no_guardado', { operacion: 'evaluacion.asignar' });
         throw errores.baseDeDatos();
       }
       return asignada;

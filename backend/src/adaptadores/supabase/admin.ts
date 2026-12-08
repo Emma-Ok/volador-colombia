@@ -13,6 +13,7 @@ import type {
   OtpEventosRepository,
 } from '../../puertos/admin.ts';
 import { fallo, PAGINA_DB } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 // ── Fase 3: panel admin ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -126,7 +127,7 @@ function leerVerificador(crudo: string | null | undefined): string | null {
 export function codigoCorreoRepository(db: Db, clienteAuth: ClienteAuth): CodigoCorreoRepository {
   const cerrarSesionSupabase = async (accessToken: string, origen: string) => {
     const salida = await db.auth.admin.signOut(accessToken, 'local');
-    if (salida.error) console.error(`[auth] signOut tras ${origen}: ${salida.error.message}`);
+    if (salida.error) log.error('auth_error', { operacion: `signOut tras ${origen}`, detalle: salida.error.message });
   };
 
   return {
@@ -138,13 +139,18 @@ export function codigoCorreoRepository(db: Db, clienteAuth: ClienteAuth): Codigo
       });
       if (error) {
         // Sin el correo en el log (dato personal).
-        console.error(`[auth] signInWithOtp: ${error.status ?? ''} ${error.code ?? ''} ${error.message}`);
+        log.error('auth_error', {
+          operacion: 'signInWithOtp',
+          status: error.status ?? null,
+          codigo: error.code ?? null,
+          detalle: error.message,
+        });
         return null;
       }
       // supabase-js deja el verificador en `<storageKey>-code-verifier` (y en una ranura por flujo).
       const codeVerifier = leerVerificador(almacen.valores.get(`${CLAVE_ALMACEN_AUTH}-code-verifier`));
       if (!codeVerifier) {
-        console.error('[auth] signInWithOtp sin verificador PKCE: el enlace del correo no se podrá canjear');
+        log.error('auth_sin_verificador_pkce', { operacion: 'signInWithOtp' });
         return null;
       }
       return { codeVerifier };
@@ -152,7 +158,8 @@ export function codigoCorreoRepository(db: Db, clienteAuth: ClienteAuth): Codigo
     async verificar(email, codigo) {
       const { data, error } = await clienteAuth().auth.verifyOtp({ email, token: codigo, type: 'email' });
       if (error || !data.session) {
-        if (error && (error.status ?? 0) >= 500) console.error(`[auth] verifyOtp: ${error.status} ${error.message}`);
+        if (error && (error.status ?? 0) >= 500)
+          log.error('auth_error', { operacion: 'verifyOtp', status: error.status ?? null, detalle: error.message });
         return false;
       }
       await cerrarSesionSupabase(data.session.access_token, 'verifyOtp');
@@ -162,7 +169,8 @@ export function codigoCorreoRepository(db: Db, clienteAuth: ClienteAuth): Codigo
       const almacen = almacenEnMemoria({ [`${CLAVE_ALMACEN_AUTH}-code-verifier`]: JSON.stringify(codeVerifier) });
       const { data, error } = await clienteAuth(almacen).auth.exchangeCodeForSession(code);
       if (error || !data.session) {
-        if (error && (error.status ?? 0) >= 500) console.error(`[auth] exchangeCodeForSession: ${error.status} ${error.message}`);
+        if (error && (error.status ?? 0) >= 500)
+          log.error('auth_error', { operacion: 'exchangeCodeForSession', status: error.status ?? null, detalle: error.message });
         return null;
       }
       await cerrarSesionSupabase(data.session.access_token, 'exchangeCodeForSession');
@@ -177,7 +185,7 @@ export function enlacesAdminRepository(db: Db): EnlacesAdminRepository {
       const { error } = await db.from('admin_enlaces').insert({ id, email, code_verifier: codeVerifier, expires_at: expiresAt });
       if (error) fallo('enlacesAdmin.crear', error);
       const purga = await db.from('admin_enlaces').delete().lt('expires_at', ahora);
-      if (purga.error) console.error(`[db] enlacesAdmin.purga: ${purga.error.code} ${purga.error.message}`);
+      if (purga.error) log.error('db_error', { operacion: 'enlacesAdmin.purga', codigo: purga.error.code, detalle: purga.error.message });
     },
     async consumir(id, ahora) {
       // DELETE … RETURNING: si dos peticiones llegan a la vez, solo una recibe la fila.
@@ -285,7 +293,7 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
     if (error) fallo('consultasAdmin.listar', error);
     const filas = z.array(FilaCumplimientoSchema).safeParse(data);
     if (!filas.success) {
-      console.error('[db] admin_listar_trabajadores con forma inesperada', filas.error.issues[0]);
+      log.error('db_forma_inesperada', { origen: 'admin_listar_trabajadores', ...describirZod(filas.error) });
       throw errores.baseDeDatos();
     }
     return { filas: filas.data.map(toFila), total: filas.data[0]?.total ?? 0 };
@@ -300,7 +308,7 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
       if (error) fallo('consultasAdmin.resumen', error);
       const fila = ResumenRowSchema.safeParse(data[0]);
       if (!fila.success) {
-        console.error('[db] admin_resumen con forma inesperada', fila.error.issues[0]);
+        log.error('db_forma_inesperada', { origen: 'admin_resumen', ...describirZod(fila.error) });
         throw errores.baseDeDatos();
       }
       const r = fila.data;

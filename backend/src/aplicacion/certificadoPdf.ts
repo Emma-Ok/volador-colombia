@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import qrcode from 'qrcode-generator';
 import type { DatosCertificado } from '../puertos/certificados.ts';
+import { describirError, log } from '../lib/log.ts';
 
 /**
  * PDF del certificado con pdf-lib (JS puro: funciona en Workers, sin Puppeteer ni APIs de Node).
@@ -146,7 +147,7 @@ async function incrustar(pdf: PDFDocument, bytes: Uint8Array | null): Promise<PD
     if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return await pdf.embedPng(bytes);
     if (bytes[0] === 0xff && bytes[1] === 0xd8) return await pdf.embedJpg(bytes);
   } catch (error) {
-    console.error('[certificado] imagen inválida, se omite', error);
+    log.warn('certificado_imagen_invalida', describirError(error));
   }
   return null;
 }

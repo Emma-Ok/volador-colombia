@@ -2,6 +2,7 @@ import type { EstadoVideo } from '@volador/shared/reglas';
 import { z } from 'zod';
 import { ErrorServicioExterno } from '../../dominio/errores.ts';
 import type { StreamCliente } from '../../puertos/stream.ts';
+import { log } from '../../lib/log.ts';
 
 export const API = 'https://api.cloudflare.com/client/v4/accounts';
 
@@ -60,7 +61,7 @@ export function crearStreamCloudflare(
       const datos = SubidaSchema.safeParse(await res.json().catch(() => null));
       if (!res.ok || !datos.success) {
         // Sin el cuerpo: puede traer datos de la cuenta.
-        console.error(`[stream] direct_upload respondió ${res.status}`);
+        log.error('stream_error', { operacion: 'direct_upload', status: res.status });
         throw noDisponible();
       }
       return { uploadUrl: datos.data.result.uploadURL, uid: datos.data.result.uid };
@@ -71,7 +72,7 @@ export function crearStreamCloudflare(
       if (res.status === 404) return null;
       const datos = DetalleSchema.safeParse(await res.json().catch(() => null));
       if (!res.ok || !datos.success) {
-        console.error(`[stream] detalle respondió ${res.status}`);
+        log.error('stream_error', { operacion: 'detalle', status: res.status });
         throw noDisponible();
       }
       const r = datos.data.result;

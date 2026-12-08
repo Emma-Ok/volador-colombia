@@ -13,6 +13,7 @@ import type {
 } from '../../puertos/contratistas.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { CERTIFICADO_COLUMNAS, toCertificado } from './certificados.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 // ── Empresas contratistas (0012) ─────────────────────────────────────────────────────────────────────────────
 
@@ -86,7 +87,7 @@ const ArchivoRowSchema = z.object({
 export function filas<S extends z.ZodType>(operacion: string, schema: S, data: unknown): z.output<S>[] {
   const r = z.array(schema).safeParse(data);
   if (!r.success) {
-    console.error(`[db] ${operacion}: forma inesperada`, r.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: operacion, ...describirZod(r.error) });
     throw errores.baseDeDatos();
   }
   return r.data;
@@ -213,18 +214,18 @@ function contratistasRepositoryGrupo2(
     async subirArchivo(path, contenido, mime) {
       const { error } = await db.storage.from(BUCKET_CONTRATISTAS).upload(path, contenido, { contentType: mime, upsert: false });
       if (error) {
-        console.error(`[storage] contratistas.subirArchivo: ${error.message}`);
+        log.error('storage_error', { operacion: 'contratistas.subirArchivo', detalle: error.message });
         throw errores.baseDeDatos();
       }
     },
     async descartarArchivo(path) {
       const { error } = await db.storage.from(BUCKET_CONTRATISTAS).remove([path]);
-      if (error) console.error(`[storage] contratistas.descartarArchivo: ${error.message}`);
+      if (error) log.error('storage_error', { operacion: 'contratistas.descartarArchivo', detalle: error.message });
     },
     async descargarArchivo(path) {
       const { data, error } = await db.storage.from(BUCKET_CONTRATISTAS).download(path);
       if (error || !data) {
-        console.error(`[storage] contratistas.descargarArchivo: ${error?.message ?? 'sin datos'}`);
+        log.error('storage_error', { operacion: 'contratistas.descargarArchivo', detalle: error?.message ?? 'sin datos' });
         return null;
       }
       return new Uint8Array(await data.arrayBuffer());

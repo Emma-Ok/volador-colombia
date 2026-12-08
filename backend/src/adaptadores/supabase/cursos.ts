@@ -3,6 +3,7 @@ import type { Tables } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../../puertos/cursos.ts';
 import { fallo } from './comun.ts';
+import { log } from '../../lib/log.ts';
 
 const CURSO_COLUMNAS =
   'id, empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, requiere_peligros, video_id, videos(stream_uid, estado, duracion_seg, porcentaje_minimo)' as const;
@@ -98,7 +99,7 @@ export function progresoRepository(db: Db): ProgresoRepository {
       if (error) fallo('progreso.ensure', error);
       const creado = await find(trabajadorId, cursoId);
       if (!creado) {
-        console.error('[db] progreso.ensure: el registro no aparece después de crearlo');
+        log.error('db_no_guardado', { operacion: 'progreso.ensure' });
         throw errores.baseDeDatos();
       }
       return creado;

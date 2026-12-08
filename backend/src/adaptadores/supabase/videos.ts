@@ -4,6 +4,7 @@ import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { VideoRegistro, VideosRepository } from '../../puertos/contenido.ts';
 import { fallo, UNIQUE_VIOLATION } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 // ── Videos de Cloudflare Stream (0018) ───────────────────────────────────────────────────────────────────────
 
@@ -26,7 +27,7 @@ const VideoRowSchema = z.object({
 function toVideo(raw: unknown): VideoRegistro {
   const row = VideoRowSchema.safeParse(raw);
   if (!row.success) {
-    console.error('[db] video con forma inesperada', row.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'videos', ...describirZod(row.error) });
     throw errores.baseDeDatos();
   }
   const r = row.data;

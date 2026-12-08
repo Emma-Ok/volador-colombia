@@ -77,7 +77,9 @@ Pruebas al empezar: 295. Sin push.
   nunca los valores) y en `http/validacion.ts` los ayudantes `idDe`, `parametro`, `codigoCertificado`,
   `bandera`, `leerQuery` y `tokenEnlace` (requisito, acción, `?vista`, `?descargar`, `?t=` y tipo de subida
   pasan por zod; se quitaron las copias por archivo). Pruebas: 313.
-- [ ] 4. Logger JSON sin datos personales.
+- [x] 4. Logger JSON (`lib/log.ts`): una línea por evento con `nivel`, `evento`, `requestId` (contextStorage
+  de Hono) y campos simples; `sinDatosPersonales` enmascara correos, cédulas/teléfonos, tokens y queries
+  (conserva UUID). Los 54 `console.*` del backend pasan al logger. El SSR del frontend no se tocó. Pruebas: 317.
 - [ ] 5. Frontend: cliente API único, ErrorBoundary por isla, catálogo de mensajes.
 - [ ] 6. Husky + lint-staged + commitlint.
 - [ ] 7. Skill `manejo-errores` (local) y mención en CLAUDE.md.

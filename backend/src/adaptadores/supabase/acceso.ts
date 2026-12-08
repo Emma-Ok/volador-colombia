@@ -5,6 +5,7 @@ import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
 import type { TrabajadorCertificado } from '../../puertos/certificados.ts';
 import type { LoginEventosRepository, EmpresasRepository, SesionesRepository, TrabajadoresRepository } from '../../puertos/acceso.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
+import { log } from '../../lib/log.ts';
 
 const TRABAJADOR_COLUMNAS = 'id, empresa_id, nombre, cedula, cargo, tipo, fecha_expedicion' as const;
 
@@ -260,7 +261,7 @@ export function loginEventosRepository(db: Db): LoginEventosRepository {
       if (error) fallo('loginEventos.registrarFallo', error);
       const limite = new Date(new Date(momento).getTime() - 24 * 60 * 60 * 1000).toISOString();
       const purga = await db.from('login_eventos').delete().lt('created_at', limite);
-      if (purga.error) console.error(`[db] loginEventos.purga: ${purga.error.code} ${purga.error.message}`);
+      if (purga.error) log.error('db_error', { operacion: 'loginEventos.purga', codigo: purga.error.code, detalle: purga.error.message });
     },
     async contarFallosDesde(claveHash, desde) {
       const { count, error } = await db

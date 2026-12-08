@@ -4,6 +4,7 @@ import type { Tables } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { ArchivosRepository, Certificado, CertificadosRepository, DatosCertificado } from '../../puertos/certificados.ts';
 import { fallo, UNIQUE_VIOLATION } from './comun.ts';
+import { describirZod, log } from '../../lib/log.ts';
 
 /** Valida el jsonb `datos` al leerlo (la base solo garantiza que es un objeto). */
 const DatosCertificadoSchema = z.object({
@@ -52,7 +53,7 @@ type CertificadoRow = Pick<
 export function toCertificado(row: CertificadoRow): Certificado {
   const datos = DatosCertificadoSchema.safeParse(row.datos);
   if (!datos.success) {
-    console.error(`[db] certificado ${row.id}: datos con forma inesperada`, datos.error.issues[0]);
+    log.error('db_forma_inesperada', { origen: 'certificados.datos', certificadoId: row.id, ...describirZod(datos.error) });
     throw errores.baseDeDatos();
   }
   return {
@@ -150,7 +151,7 @@ export function archivosRepository(db: Db): ArchivosRepository {
         .from(BUCKET_CERTIFICADOS)
         .upload(path, contenido, { contentType: 'application/pdf', upsert: true });
       if (error) {
-        console.error(`[storage] subirPdf: ${error.message}`);
+        log.error('storage_error', { operacion: 'certificados.subirPdf', detalle: error.message });
         throw errores.baseDeDatos();
       }
     },
@@ -160,7 +161,7 @@ export function archivosRepository(db: Db): ArchivosRepository {
         // Inexistente (404, o 400 "Object not found" en algunas versiones): el servicio lo regenera.
         const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined;
         if (status === 404 || status === 400) return null;
-        console.error(`[storage] descargarPdf: ${error.message}`);
+        log.error('storage_error', { operacion: 'certificados.descargarPdf', detalle: error.message });
         throw errores.baseDeDatos();
       }
       return new Uint8Array(await data.arrayBuffer());
