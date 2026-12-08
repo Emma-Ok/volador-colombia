@@ -8,7 +8,7 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 | 1 · Instalable (manifest, íconos, service worker, `/offline`) | ✅ hecha |
 | 2 · Caché de lectura | ✅ hecha |
 | 3 · Cola de escritura | ✅ hecha |
-| 4 · Video sin conexión | pendiente |
+| 4 · Video sin conexión | ✅ hecha |
 | 5 · Pruebas | pendiente |
 
 ## Fase 1 · Instalable
@@ -129,3 +129,14 @@ que ya se envió), olvida la copia y recarga desde la red.
   esta versión, `/api/sst/me`). Al procesar, lo que no es de la sesión actual se borra sin enviarse. Al
   **entrar** otra persona se borra lo ajeno. Al **salir** se borra la cola (con confirmación si hay pendientes).
 - Desde la cola el aviso es uno solo ("Se envió: …", del shell); el panel solo actualiza su estado.
+
+## Fase 4 · Video sin conexión
+- `useEnLinea` (`core/pwa/useEnLinea.ts`, `useSyncExternalStore` sobre `online`/`offline`).
+- `useCursoVideo` pausa el video al perder la red y `CursoVideo` tapa el escenario con **"Necesitas señal para ver
+  este video"** (y deshabilita Reproducir). El reproductor **no se desmonta**: conserva la posición, y los
+  latidos pendientes los reintenta `useVideoProgress` como siempre; al volver la señal se sigue donde iba.
+- El video nunca se guarda: Stream es de otro origen (el service worker no lo toca) y, por si un video quedara
+  algún día en `/images` o `/docs`, `estrategiaDe` manda a la red todo `.mp4`, `.webm`, `.mov`, `.m3u8`, `.ts`
+  y `.m4s` (prueba en `test/pwa-rutas.test.ts`). Nada cambia en las reglas anti-adelanto ni en el servidor.
+- Los latidos de progreso **no** van a la cola: el servidor rechaza un `delta` mayor que el tiempo real
+  transcurrido, así que reenviarlos tarde no sumaría nada (y la regla anti-trampa se mantiene).

@@ -42,6 +42,9 @@ const PAGINAS_PUBLICAS = new Set(['/', '/sst/capacitaciones', '/sst/reportes', '
 /** Archivos públicos fuera de `/_astro/` (los de `/_astro/` llevan hash en el nombre). */
 const ESTATICOS = [/^\/_astro\//, /^\/icons\//, /^\/images\//, /^\/docs\//, /^\/favicon\.svg$/, /^\/manifest\.webmanifest$/];
 
+/** Video (archivo o HLS): nunca se guarda (pesa demasiado y no se puede ver sin red ni adelantar). */
+const VIDEO = /\.(mp4|m4v|webm|mov|m3u8|ts|m4s)$/i;
+
 const SEGMENTO = '[^/]+';
 const BASE_API = '/api/(sst|contratistas)';
 const API_DATOS = [
@@ -90,6 +93,7 @@ export interface PeticionRuta {
 export function estrategiaDe({ url, method, mode, origen }: PeticionRuta): Estrategia {
   if (url.origin !== origen || method !== 'GET') return { tipo: 'red' };
   const ruta = normalizar(url.pathname);
+  if (VIDEO.test(ruta)) return { tipo: 'red' };
   if (ruta === '/admin' || ruta.startsWith('/admin/') || ruta.startsWith('/api/admin')) return { tipo: 'red' };
   if (mode === 'navigate') return estrategiaDePagina(ruta);
   if (ruta.startsWith('/api/')) return estrategiaDeApi(ruta);

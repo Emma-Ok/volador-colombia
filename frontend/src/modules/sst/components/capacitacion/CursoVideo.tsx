@@ -12,6 +12,7 @@ import { formatPercent } from '@modules/sst/lib/capacitacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useCursoVideo, type CursoVideoEstado } from '@modules/sst/services/useCursoVideo';
 import { StreamVideo } from '@modules/sst/components/capacitacion/StreamVideo';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 
 export interface CursoVideoProps {
   readonly curso: CursoDetalle;
@@ -78,6 +79,7 @@ function Escenario({ curso, texts, estado, percent }: ParteProps & { readonly pe
         <div className={cn('relative', expanded ? 'aspect-video max-h-full w-full max-w-[calc(100dvh*16/9)]' : 'aspect-video w-full')}>
           <Reproductor curso={curso} estado={estado} />
           <SuperficieReproducir texts={texts} estado={estado} playLabel={playLabel} />
+          {!estado.enLinea && <SinSenal />}
           <span className={cn(overlayPill, 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3')} aria-hidden="true">
             {formatTemplate(texts.watchedOverlay, { porcentaje: percent })}
           </span>
@@ -88,7 +90,7 @@ function Escenario({ curso, texts, estado, percent }: ParteProps & { readonly pe
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button variant="outline" size="sm" icon={playing ? 'pause' : 'play'} onClick={togglePlay}>
+        <Button variant="outline" size="sm" icon={playing ? 'pause' : 'play'} onClick={togglePlay} disabled={!estado.enLinea}>
           {playLabel}
         </Button>
         <Button ref={triggerRef} variant="outline" size="sm" icon="maximize" aria-haspopup="dialog" onClick={() => void enter()}>
@@ -96,6 +98,25 @@ function Escenario({ curso, texts, estado, percent }: ParteProps & { readonly pe
         </Button>
       </div>
     </>
+  );
+}
+
+/**
+ * Sin red: tapa el escenario (no se puede reproducir, adelantar ni guardar el video). El avance ya medido por el
+ * servidor no se pierde; al volver la señal se sigue donde iba.
+ */
+function SinSenal() {
+  const { titulo, mensaje } = sinConexionContent.video;
+  return (
+    <div
+      role="status"
+      data-video-sin-senal
+      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/85 p-4 text-center text-white"
+    >
+      <Icon name="wifi-off" className="size-6" />
+      <p className="text-base font-semibold text-balance">{titulo}</p>
+      <p className="max-w-md text-sm text-pretty text-white/80">{mensaje}</p>
+    </div>
   );
 }
 

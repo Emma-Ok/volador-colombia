@@ -26,6 +26,13 @@ describe('estrategiaDe: lo que nunca se guarda', () => {
     expect(de('/api/publico/certificados/VC-2026-ABCDEFGH')).toBe('red');
   });
 
+  it('el video nunca se guarda, aunque esté entre los archivos públicos', () => {
+    expect(de('/images/induccion.mp4')).toBe('red');
+    expect(de('/docs/sst/video.webm')).toBe('red');
+    expect(de('/_astro/segmento.m4s')).toBe('red');
+    expect(de('/images/stream/index.m3u8')).toBe('red');
+  });
+
   it('el login y la verificación pública son solo red (con respaldo sin conexión)', () => {
     expect(pagina('/sst/ingresar')).toBe('pagina-red');
     expect(pagina('/verificar/VC-2026-ABCDEFGH')).toBe('pagina-red');

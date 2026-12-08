@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CursoDetalle } from '@volador/shared';
+import { useEnLinea } from '@core/pwa/useEnLinea';
 import { useHlsSource } from '@modules/sst/services/useHlsSource';
 import { useVideoProgress } from '@modules/sst/services/useVideoProgress';
 
@@ -13,7 +14,7 @@ interface UseCursoVideoOptions {
 
 /**
  * Lógica de la actividad de video: progreso medido por el servidor, fuente HLS, reintento (cada "Reintentar" monta
- * de nuevo el reproductor y retoma en lo más lejano visto) y aviso al shell al completarse.
+ * de nuevo el reproductor y retoma en lo más lejano visto), pausa sin red y aviso al shell al completarse.
  */
 export function useCursoVideo({ curso, loginHref, onCompletado }: UseCursoVideoOptions) {
   const goToLogin = useCallback(() => {
@@ -40,7 +41,13 @@ export function useCursoVideo({ curso, loginHref, onCompletado }: UseCursoVideoO
     onCompletadoRef.current();
   }, [video.progreso.completado]);
 
-  return { ...video, intento, reintentar };
+  // Sin red el video se pausa (no se guarda en el celular ni se puede adelantar): el escenario muestra el aviso.
+  const enLinea = useEnLinea();
+  useEffect(() => {
+    if (!enLinea) videoRef.current?.pause();
+  }, [enLinea, videoRef]);
+
+  return { ...video, intento, reintentar, enLinea };
 }
 
 export type CursoVideoEstado = ReturnType<typeof useCursoVideo>;
