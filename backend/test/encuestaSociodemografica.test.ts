@@ -38,6 +38,9 @@ import {
   TRABAJADOR,
   crearRepositoriosEnMemoria,
   relojEn,
+  esErr,
+  valor,
+  desenvolver,
 } from './fakes.ts';
 
 // ── Fuentes: la migración 0011 (esquemas reales) y la plantilla oficial incrustada ──────────────────────────
@@ -197,7 +200,8 @@ function montar() {
 
 async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   try {
-    await promesa;
+    const salida = await promesa;
+    if (esErr(salida)) throw salida.error;
   } catch (error) {
     if (error instanceof AppError) return `${error.status} ${error.codigo}`;
     throw error;
@@ -320,7 +324,7 @@ describe('encuesta sociodemográfica: cálculos', () => {
       cargo: TRABAJADOR.cargo,
       hoy: HOY,
     };
-    const datos = prepararDatos(ENCUESTA, RESPUESTAS, calcularPrellenado(ENCUESTA, perfil), HOY);
+    const datos = desenvolver(prepararDatos(ENCUESTA, RESPUESTAS, calcularPrellenado(ENCUESTA, perfil), HOY));
     expect(datos['edad']).toBe(35);
     expect(datos['peso']).toBe(70.5);
     expect(datos['talla']).toBe(1.75);
@@ -463,7 +467,7 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
       `${OTRO_TRABAJADOR.cedula};${OTRO_TRABAJADOR.nombre};Auxiliar de obra;Trabajador;Cedula ciudadanía;Obra civil;Quibdó;10/06/2024;Contratista Volador ;Por obra o labor`,
       '7654321;Luis Mora;;Contratista;;;;31/02/2024;;',
     ].join('\n');
-    const { validas, errores } = prepararImportacion(csv);
+    const { validas, errores } = desenvolver(prepararImportacion(csv));
     expect(errores).toEqual([{ fila: 3, cedula: '7654321', mensaje: 'Fecha de ingreso inválida (usa aaaa-mm-dd o dd/mm/aaaa).' }]);
     expect(validas[0]?.perfil).toEqual({
       tipoDocumento: 'Cedula ciudadanía',
@@ -475,7 +479,7 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
     });
 
     const { memoria, services } = montar();
-    await services.admin.importar(adminDe('sst'), csv);
+    await valor(services.admin.importar(adminDe('sst'), csv));
     expect(memoria.perfiles.get(OTRO_TRABAJADOR.id)?.sede).toBe('Quibdó');
     const formato = await services.formatos.obtener(sesionDe(OTRO_TRABAJADOR), ACT.formato2);
     expect(formato.bloqueados).toEqual(
@@ -521,11 +525,8 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
       expect(otro.bloqueados).not.toContain(id);
 
     // Al revés: envía la encuesta (sin firma) y el 057 la toma.
-    const enviado = await services.formatos.enviar(
-      sesion,
-      ACT.formato2,
-      { datos: RESPUESTAS, firma: null },
-      { ip: '190.1.2.3', userAgent: null },
+    const enviado = await valor(
+      services.formatos.enviar(sesion, ACT.formato2, { datos: RESPUESTAS, firma: null }, { ip: '190.1.2.3', userAgent: null }),
     );
     expect(enviado.hash).toMatch(/^[0-9a-f]{64}$/);
     const salud = await services.formatos.obtener(sesion, ACT.formato1);
@@ -543,7 +544,7 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
   it('envío sin firma: no guarda PNG, guarda el perfil laboral que faltaba y la actividad queda completa', async () => {
     const { memoria, services } = montar();
     const sesion = sesionDe(TRABAJADOR);
-    await services.formatos.enviar(sesion, ACT.formato2, { datos: RESPUESTAS, firma: null }, { ip: '190.1.2.3', userAgent: null });
+    await valor(services.formatos.enviar(sesion, ACT.formato2, { datos: RESPUESTAS, firma: null }, { ip: '190.1.2.3', userAgent: null }));
     const guardada = memoria.formatosRespuestas.find((r) => r.formatoId === F_ENCUESTA);
     expect(guardada?.firmaPath).toBeNull();
     expect([...memoria.archivosFormatos.values()].map((a) => a.tipo)).toEqual(['application/pdf']);
@@ -570,11 +571,13 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
 describe('matriz sociodemográfica (.xlsx)', () => {
   it('misma plantilla: encabezado, columnas en el orden exacto, hoja Lista y validaciones intactas; una fila por trabajador', async () => {
     const { memoria, services } = montar();
-    await services.formatos.enviar(
-      sesionDe(TRABAJADOR),
-      ACT.formato2,
-      { datos: RESPUESTAS, firma: null },
-      { ip: '190.1.2.3', userAgent: null },
+    await valor(
+      services.formatos.enviar(
+        sesionDe(TRABAJADOR),
+        ACT.formato2,
+        { datos: RESPUESTAS, firma: null },
+        { ip: '190.1.2.3', userAgent: null },
+      ),
     );
     const { contenido, nombreArchivo } = await services.admin.matrizSociodemografica(adminDe('sst'));
     expect(nombreArchivo).toMatch(/^SST-FOR-011-matriz-sociodemografica-[a-z0-9]+-2026-12-06\.xlsx$/);
@@ -629,11 +632,13 @@ describe('matriz sociodemográfica (.xlsx)', () => {
 
   it('textos peligrosos quedan como texto (inlineStr escapado), nunca como fórmula', async () => {
     const { services } = montar();
-    await services.formatos.enviar(
-      sesionDe(TRABAJADOR),
-      ACT.formato2,
-      { datos: { ...RESPUESTAS, barrio: '=HYPERLINK("http://x")', direccion: 'a < b & c' }, firma: null },
-      { ip: '190.1.2.3', userAgent: null },
+    await valor(
+      services.formatos.enviar(
+        sesionDe(TRABAJADOR),
+        ACT.formato2,
+        { datos: { ...RESPUESTAS, barrio: '=HYPERLINK("http://x")', direccion: 'a < b & c' }, firma: null },
+        { ip: '190.1.2.3', userAgent: null },
+      ),
     );
     const { contenido } = await services.admin.matrizSociodemografica(adminDe('sst'));
     const xml = libro(contenido).texto(HOJA);

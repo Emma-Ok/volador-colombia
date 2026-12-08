@@ -17,7 +17,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
 import { ErrorValidacion, errores } from '../../dominio/errores.ts';
-import { cabecerasArchivoSubido, responderDescarga, responderPdf } from '../respuestas.ts';
+import { cabecerasArchivoSubido, responderDescarga, responderPdf, responderResultado } from '../respuestas.ts';
 import { codigoCertificado, leerJson } from '../validacion.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
@@ -97,12 +97,12 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .post('/trabajadores', requireAdmin, async (c) => {
     const payload = await leerJson(c, TrabajadorPayloadSchema);
-    return c.json(await c.var.services.admin.crear(c.var.admin, payload), 201);
+    return responderResultado(c, await c.var.services.admin.crear(c.var.admin, payload), 201);
   })
 
   .post('/trabajadores/importar', requireAdmin, async (c) => {
     const { csv } = await leerJson(c, ImportarPayloadSchema);
-    return c.json(await c.var.services.admin.importar(c.var.admin, csv));
+    return responderResultado(c, await c.var.services.admin.importar(c.var.admin, csv));
   })
 
   .get('/trabajadores/:id', requireAdmin, async (c) =>
@@ -112,7 +112,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .patch('/trabajadores/:id', requireAdmin, async (c) => {
     const id = trabajadorId(c.req.param('id'));
     const cambios = await leerJson(c, TrabajadorCambiosSchema);
-    return c.json(await c.var.services.admin.editar(c.var.admin, id, soloDefinidos(cambios)));
+    return responderResultado(c, await c.var.services.admin.editar(c.var.admin, id, soloDefinidos(cambios)));
   })
 
   .post('/trabajadores/:id/reiniciar', requireAdmin, async (c) => {

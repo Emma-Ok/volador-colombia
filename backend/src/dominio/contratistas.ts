@@ -15,7 +15,8 @@ import {
   type EstadoContratista,
   type Semaforo,
 } from '@volador/shared';
-import { errores } from './errores.ts';
+import { ErrorValidacion, errores } from './errores.ts';
+import { err, ok, type Result } from './resultado.ts';
 import type { ArchivoContratista, RequisitoRegistro } from '../puertos/contratistas.ts';
 import type { Certificado } from '../puertos/certificados.ts';
 
@@ -123,35 +124,36 @@ export function limpiarNombre(nombre: string | null, tipo: TipoArchivoDocumento)
 type DatosSubida = { readonly dosis: number | null; readonly fechaDosis: string | null; readonly vigencia: string | null };
 
 /** Datos de la subida según el requisito: dosis y fecha (vacunas), vigencia (seguridad social). */
-export function validarSubida(regla: ReglaRequisito, query: SubidaQuery, hoy: string): DatosSubida {
+export function validarSubida(regla: ReglaRequisito, query: SubidaQuery, hoy: string): Result<DatosSubida, ErrorValidacion> {
   const { requisito } = regla;
   if (esVacuna(requisito)) return subidaDeVacuna(regla.dosis ?? VACUNAS_CONTRATISTA[requisito], query, hoy);
-  if (query.dosis !== undefined || query.fecha) throw errores.datosDocumentoInvalidos('Este documento no lleva dosis.');
+  if (query.dosis !== undefined || query.fecha) return err(errores.datosDocumentoInvalidos('Este documento no lleva dosis.'));
   if (requisito === 'seguridad_social') return subidaDeSeguridadSocial(query, hoy);
-  if (query.vigencia) throw errores.datosDocumentoInvalidos('Este documento no lleva fecha de vigencia.');
+  if (query.vigencia) return err(errores.datosDocumentoInvalidos('Este documento no lleva fecha de vigencia.'));
   // Vigencia configurada en el programa: vence tantos días después del envío.
-  return { dosis: null, fechaDosis: null, vigencia: regla.vigenciaDias !== null ? sumarDias(hoy, regla.vigenciaDias) : null };
+  return ok({ dosis: null, fechaDosis: null, vigencia: regla.vigenciaDias !== null ? sumarDias(hoy, regla.vigenciaDias) : null });
 }
 
 /** Vacuna: dosis entre 1 y las requeridas, fecha de aplicación real y no futura, sin vigencia. */
-function subidaDeVacuna(requeridas: number, query: SubidaQuery, hoy: string): DatosSubida {
+function subidaDeVacuna(requeridas: number, query: SubidaQuery, hoy: string): Result<DatosSubida, ErrorValidacion> {
   if (query.dosis === undefined || query.dosis > requeridas) {
-    throw errores.datosDocumentoInvalidos(`Indica la dosis (1 a ${requeridas}).`);
+    return err(errores.datosDocumentoInvalidos(`Indica la dosis (1 a ${requeridas}).`));
   }
   if (!query.fecha || !fechaReal(query.fecha) || query.fecha > hoy) {
-    throw errores.datosDocumentoInvalidos('Indica la fecha de aplicación de la dosis (no puede ser futura).');
+    return err(errores.datosDocumentoInvalidos('Indica la fecha de aplicación de la dosis (no puede ser futura).'));
   }
-  if (query.vigencia) throw errores.datosDocumentoInvalidos('Las vacunas no llevan fecha de vigencia.');
-  return { dosis: query.dosis, fechaDosis: query.fecha, vigencia: null };
+  if (query.vigencia) return err(errores.datosDocumentoInvalidos('Las vacunas no llevan fecha de vigencia.'));
+  return ok({ dosis: query.dosis, fechaDosis: query.fecha, vigencia: null });
 }
 
 /** Seguridad social / ARL: vigencia real y no vencida. */
-function subidaDeSeguridadSocial(query: SubidaQuery, hoy: string): DatosSubida {
+function subidaDeSeguridadSocial(query: SubidaQuery, hoy: string): Result<DatosSubida, ErrorValidacion> {
   if (!query.vigencia || !fechaReal(query.vigencia)) {
-    throw errores.datosDocumentoInvalidos('Indica hasta qué fecha está vigente tu seguridad social / ARL.');
+    return err(errores.datosDocumentoInvalidos('Indica hasta qué fecha está vigente tu seguridad social / ARL.'));
   }
-  if (query.vigencia < hoy) throw errores.datosDocumentoInvalidos('Tu seguridad social / ARL está vencida: sube un certificado vigente.');
-  return { dosis: null, fechaDosis: null, vigencia: query.vigencia };
+  if (query.vigencia < hoy)
+    return err(errores.datosDocumentoInvalidos('Tu seguridad social / ARL está vencida: sube un certificado vigente.'));
+  return ok({ dosis: null, fechaDosis: null, vigencia: query.vigencia });
 }
 
 function fechaReal(fecha: string): boolean {

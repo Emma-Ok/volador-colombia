@@ -19,6 +19,7 @@ import type { Certificado } from '../puertos/certificados.ts';
 import type { Intento } from '../puertos/evaluacion.ts';
 import type { RegistroProgreso } from '../puertos/cursos.ts';
 import { fechaBogota } from './certificados.ts';
+import { err, ok, type Result } from './resultado.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -139,16 +140,13 @@ type Parte<T> = { readonly ok: true; readonly dato: T } | { readonly ok: false; 
 type PerfilImportado = { -readonly [K in keyof NonNullable<FilaImportacion['perfil']>]?: string };
 
 /** Columnas del encabezado reconocidas (con alias) → su posición. Exige cedula, nombre y tipo. */
-function indicesDeEncabezado(campos: readonly string[]): Map<ColumnaImportacion, number> {
+function indicesDeEncabezado(campos: readonly string[]): Map<ColumnaImportacion, number> | null {
   const indices = new Map<ColumnaImportacion, number>();
   campos.forEach((campo, i) => {
     const nombre = normalizarEncabezado(campo);
     if ((COLUMNAS_IMPORTACION as readonly string[]).includes(nombre)) indices.set(nombre as ColumnaImportacion, i);
   });
-  if (!indices.has('cedula') || !indices.has('nombre') || !indices.has('tipo')) {
-    throw new ErrorValidacion('csv_encabezado', 'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).');
-  }
-  return indices;
+  return indices.has('cedula') && indices.has('nombre') && indices.has('tipo') ? indices : null;
 }
 
 /** Cédula, nombre, cargo y tipo (el tipo acepta mayúsculas/minúsculas). */
@@ -229,13 +227,18 @@ function prepararFila(linea: number, leer: Leer): Parte<FilaImportacionPreparada
  * Valida un CSV `cedula,nombre,cargo,tipo` fila por fila (el número de fila es la línea del archivo). Una cédula
  * repetida dentro del archivo es error en la segunda aparición. El tipo acepta mayúsculas/minúsculas.
  */
-export function prepararImportacion(csv: string): ImportacionPreparada {
+export function prepararImportacion(csv: string): Result<ImportacionPreparada, ErrorValidacion> {
   const [encabezado, ...datos] = leerCsv(csv);
-  if (!encabezado) throw new ErrorValidacion('csv_vacio', 'El archivo no tiene filas.');
+  if (!encabezado) return err(new ErrorValidacion('csv_vacio', 'El archivo no tiene filas.'));
   const indices = indicesDeEncabezado(encabezado.campos);
-  if (datos.length === 0) throw new ErrorValidacion('csv_vacio', 'El archivo no tiene trabajadores (solo el encabezado).');
+  if (!indices) {
+    return err(
+      new ErrorValidacion('csv_encabezado', 'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).'),
+    );
+  }
+  if (datos.length === 0) return err(new ErrorValidacion('csv_vacio', 'El archivo no tiene trabajadores (solo el encabezado).'));
   if (datos.length > REGLAS_ADMIN.maxFilasCsv) {
-    throw new ErrorValidacion('csv_grande', `Máximo ${REGLAS_ADMIN.maxFilasCsv} trabajadores por archivo.`);
+    return err(new ErrorValidacion('csv_grande', `Máximo ${REGLAS_ADMIN.maxFilasCsv} trabajadores por archivo.`));
   }
 
   const validas: FilaImportacionPreparada[] = [];
@@ -259,7 +262,7 @@ export function prepararImportacion(csv: string): ImportacionPreparada {
     vistas.set(fila.dato.cedula, linea);
     validas.push(fila.dato);
   }
-  return { validas, errores: erroresFila };
+  return ok({ validas, errores: erroresFila });
 }
 
 const ETIQUETA_ESTADO: Record<EstadoTrabajador, string> = {

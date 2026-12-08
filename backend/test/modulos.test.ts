@@ -16,6 +16,7 @@ import {
   relojEn,
   respuestasPara,
   versionUnoDe,
+  valor,
 } from './fakes.ts';
 
 /**
@@ -149,15 +150,17 @@ describe('programa con módulos (servicios)', () => {
     expect(induccion?.estado).toBe('en_progreso');
     expect(induccion?.pasos && pasoActual(induccion.pasos)).toBe('peligros');
 
-    await services.peligros.registrar(
-      SESION,
-      CURSO.id,
-      IdentificacionPayloadSchema.parse({
-        cursoId: CURSO.id,
-        area: 'Frente 1',
-        actividad: 'Excavación',
-        items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }],
-      }),
+    await valor(
+      services.peligros.registrar(
+        SESION,
+        CURSO.id,
+        IdentificacionPayloadSchema.parse({
+          cursoId: CURSO.id,
+          area: 'Frente 1',
+          actividad: 'Excavación',
+          items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }],
+        }),
+      ),
     );
     pt = await services.programa.obtener(SESION);
     induccion = pt.estados.find((e) => e.actividadId === MOD.induccion);

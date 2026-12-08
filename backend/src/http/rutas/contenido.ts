@@ -16,6 +16,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
+import { responderResultado } from '../respuestas.ts';
 import { leerJson } from '../validacion.ts';
 import { requireAdmin } from '../middleware/admin.ts';
 import { erroresContenido } from '../../aplicacion/contenido.ts';
@@ -155,7 +156,10 @@ export const contenidoRoutes = new Hono<AppEnv>()
 
   .post('/programas/:audiencia/borrador/actividades', async (c) => {
     const payload = await leerJson(c, AgregarActividadPayloadSchema);
-    return c.json(await c.var.services.contenidoProgramas.agregarActividad(c.var.admin, audiencia(c.req.param('audiencia')), payload));
+    return responderResultado(
+      c,
+      await c.var.services.contenidoProgramas.agregarActividad(c.var.admin, audiencia(c.req.param('audiencia')), payload),
+    );
   })
 
   .patch('/programas/:audiencia/borrador/actividades/:actividadId', async (c) => {
@@ -211,12 +215,12 @@ export const contenidoRoutes = new Hono<AppEnv>()
 
   .post('/videos/subida', async (c) => {
     const { titulo } = await leerJson(c, SubidaVideoPayloadSchema);
-    return c.json(await c.var.services.contenido.crearSubida(c.var.admin, titulo));
+    return responderResultado(c, await c.var.services.contenido.crearSubida(c.var.admin, titulo));
   })
 
   .post('/videos/manual', async (c) => {
     const payload = await leerJson(c, VideoManualPayloadSchema);
-    return c.json(await c.var.services.contenido.registrarManual(c.var.admin, payload));
+    return responderResultado(c, await c.var.services.contenido.registrarManual(c.var.admin, payload));
   })
 
   .patch('/videos/:videoId', async (c) => {

@@ -28,6 +28,9 @@ import {
   TRABAJADOR_OTRA_EMPRESA,
   crearRepositoriosEnMemoria,
   relojEn,
+  esErr,
+  valor,
+  desenvolver,
 } from './fakes.ts';
 
 // ── Datos de prueba ──────────────────────────────────────────────────────────────────────────────────────────
@@ -203,7 +206,8 @@ function montar() {
 
 async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   try {
-    await promesa;
+    const salida = await promesa;
+    if (esErr(salida)) throw salida.error;
   } catch (error) {
     if (error instanceof AppError) return `${error.status} ${error.codigo}`;
     throw error;
@@ -282,10 +286,13 @@ describe('validación de formatos (shared, sin zod)', () => {
   });
 
   it('firma: solo PNG real y de tamaño razonable', () => {
-    expect(decodificarFirma(FIRMA).length).toBeGreaterThan(64);
+    expect(desenvolver(decodificarFirma(FIRMA)).length).toBeGreaterThan(64);
     const jpeg = `data:image/png;base64,${Buffer.from([0xff, 0xd8, ...new Array(100).fill(0)]).toString('base64')}`;
-    expect(() => decodificarFirma(jpeg)).toThrow(AppError);
-    expect(() => decodificarFirma(`data:image/png;base64,${Buffer.from(png(10, 10)).toString('base64')}`)).toThrow(AppError);
+    expect(decodificarFirma(jpeg)).toMatchObject({ ok: false, error: { codigo: 'firma_invalida' } });
+    expect(decodificarFirma(`data:image/png;base64,${Buffer.from(png(10, 10)).toString('base64')}`)).toMatchObject({
+      ok: false,
+      error: { codigo: 'firma_invalida' },
+    });
   });
 
   it('IP enmascarada en el pie', () => {
@@ -309,12 +316,14 @@ describe('formatos digitales (trabajador)', () => {
 
   it('enviar: PDF con hash, firma y PDF en el bucket, actividad completa y modalidad al perfil', async () => {
     const { services, memoria } = montar();
-    const r = await services.formatos.enviar(
-      SESION,
-      ACT.formato1,
-      // Los campos bloqueados se reescriben desde el perfil aunque el cliente mande otra cosa.
-      { datos: { ...DATOS_SALUD, nombre: 'Impostor', cedula: '999', fecha: '2020-01-01' }, firma: FIRMA },
-      { ip: '181.52.10.200', userAgent: 'Prueba/1.0' },
+    const r = await valor(
+      services.formatos.enviar(
+        SESION,
+        ACT.formato1,
+        // Los campos bloqueados se reescriben desde el perfil aunque el cliente mande otra cosa.
+        { datos: { ...DATOS_SALUD, nombre: 'Impostor', cedula: '999', fecha: '2020-01-01' }, firma: FIRMA },
+        { ip: '181.52.10.200', userAgent: 'Prueba/1.0' },
+      ),
     );
     expect(r).toMatchObject({ enviadoAt: T, certificadoCodigo: null });
 
@@ -352,7 +361,7 @@ describe('formatos digitales (trabajador)', () => {
   it('inmutable: un segundo envío o una vista previa después de enviar → 409', async () => {
     const { services, memoria } = montar();
     const origen = { ip: '1.2.3.4', userAgent: null };
-    await services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, origen);
+    await valor(services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, origen));
     expect(
       await codigoDeError(services.formatos.enviar(SESION, ACT.formato1, { datos: { ...DATOS_SALUD, rh: 'A+' }, firma: FIRMA }, origen)),
     ).toBe('409 formato_enviado');
@@ -399,7 +408,7 @@ describe('formatos digitales (trabajador)', () => {
 
   it('vista previa: PDF sin guardar nada', async () => {
     const { services, memoria } = montar();
-    const pdf = await services.formatos.vistaPrevia(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: null });
+    const pdf = await valor(services.formatos.vistaPrevia(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: null }));
     expect(pdfComoTexto(pdf.contenido).startsWith('%PDF-')).toBe(true);
     expect(memoria.formatosRespuestas).toHaveLength(0);
     expect(memoria.archivosFormatos.size).toBe(0);
@@ -407,7 +416,7 @@ describe('formatos digitales (trabajador)', () => {
 
   it('IDOR: el PDF solo lo descarga su dueño', async () => {
     const { services } = montar();
-    await services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, { ip: '1.2.3.4', userAgent: null });
+    await valor(services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, { ip: '1.2.3.4', userAgent: null }));
     const propio = await services.formatos.pdf(SESION, ACT.formato1);
     expect(propio.nombreArchivo).toBe(`SST-FOR-057-${TRABAJADOR.cedula}.pdf`);
     // Otro trabajador de la misma empresa, misma actividad: busca SU respuesta (no hay) → 404.
@@ -422,7 +431,7 @@ describe('formatos digitales (trabajador)', () => {
 describe('formatos en el panel admin', () => {
   async function conEnvio() {
     const m = montar();
-    await m.services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, { ip: '1.2.3.4', userAgent: null });
+    await valor(m.services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, { ip: '1.2.3.4', userAgent: null }));
     return m;
   }
 
@@ -485,11 +494,13 @@ describe('formatos en el panel admin', () => {
     expect(await codigoDeError(services.admin.enlaceFormato(adminDe('sst', ADMIN_OTRA_EMPRESA), TRABAJADOR.id, F_SALUD))).toBe(
       '404 trabajador_no_encontrado',
     );
-    await services.formatos.enviar(
-      SESION,
-      ACT.formato2,
-      { datos: { ciudad: 'Quibdó', acepto: ['acepto'] }, firma: FIRMA },
-      { ip: '1.2.3.4', userAgent: null },
+    await valor(
+      services.formatos.enviar(
+        SESION,
+        ACT.formato2,
+        { datos: { ciudad: 'Quibdó', acepto: ['acepto'] }, firma: FIRMA },
+        { ip: '1.2.3.4', userAgent: null },
+      ),
     );
     expect((await services.admin.enlaceFormato(adminDe('consulta'), TRABAJADOR.id, F_DATOS)).expiraEnSegundos).toBe(60);
   });
@@ -500,11 +511,13 @@ describe('formatos en el panel admin', () => {
     const pendientes = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
     // Ambos tienen algún formato sin enviar (TRABAJADOR envió solo uno).
     expect(pendientes.filas.map((f) => f.id).sort()).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id].sort());
-    await services.formatos.enviar(
-      SESION,
-      ACT.formato2,
-      { datos: { ciudad: 'Quibdó', acepto: ['acepto'] }, firma: FIRMA },
-      { ip: '1.2.3.4', userAgent: null },
+    await valor(
+      services.formatos.enviar(
+        SESION,
+        ACT.formato2,
+        { datos: { ciudad: 'Quibdó', acepto: ['acepto'] }, firma: FIRMA },
+        { ip: '1.2.3.4', userAgent: null },
+      ),
     );
     const despues = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
     expect(despues.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);

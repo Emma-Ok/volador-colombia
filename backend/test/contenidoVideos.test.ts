@@ -5,7 +5,7 @@ import { crearStreamCloudflare, estadoDeStream } from '../src/adaptadores/stream
 import type { DetalleStream, StreamCliente } from '../src/puertos/stream.ts';
 import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
-import { ADMIN, CODIGO, CONFIG_PRUEBAS, CURSO, EMPRESA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
+import { ADMIN, CODIGO, CONFIG_PRUEBAS, CURSO, EMPRESA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn, esErr, valor } from './fakes.ts';
 
 const admin = (rol: 'sst' | 'consulta'): AdminSesionActiva => ({
   adminId: ADMIN.id,
@@ -52,7 +52,7 @@ function montar(stream: StreamCliente | null) {
 
 async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   const error = await promesa.then(
-    () => null,
+    (v) => (esErr(v) ? v.error : null),
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');
@@ -118,7 +118,9 @@ describe('gestor de videos', () => {
     expect(
       await codigoDeError(contenido.registrarManual(SST, { titulo: 'Inducción', streamUid: UID, duracionSeg: null, porcentajeMinimo: 90 })),
     ).toBe('400 duracion_requerida');
-    const con = await contenido.registrarManual(SST, { titulo: 'Inducción', streamUid: UID, duracionSeg: 120, porcentajeMinimo: 90 });
+    const con = await valor(
+      contenido.registrarManual(SST, { titulo: 'Inducción', streamUid: UID, duracionSeg: 120, porcentajeMinimo: 90 }),
+    );
     expect(con.videos[0]).toMatchObject({ estado: 'listo', duracionSeg: 120, porcentajeMinimo: 90, origen: 'manual' });
     expect(
       await codigoDeError(contenido.registrarManual(SST, { titulo: 'Otra', streamUid: UID, duracionSeg: 10, porcentajeMinimo: 95 })),
@@ -128,7 +130,7 @@ describe('gestor de videos', () => {
   it('subida directa: el backend entrega la URL de Stream; la lista pasa de procesando a listo', async () => {
     const stream = streamFalso();
     const { contenido, memoria } = montar(stream.cliente);
-    const subida = await contenido.crearSubida(SST, 'Inducción');
+    const subida = await valor(contenido.crearSubida(SST, 'Inducción'));
     expect(subida.uploadUrl).toMatch(/^https:\/\/upload\.videodelivery\.net\//);
     expect(subida.video).toMatchObject({ estado: 'subiendo', origen: 'subida' });
     // La URL de un solo uso no queda en la auditoría.
@@ -147,7 +149,7 @@ describe('gestor de videos', () => {
   it('asignar el video al módulo: solo si está listo; el trabajador recibe el streamId, la duración y el % mínimo', async () => {
     const stream = streamFalso();
     const { contenido, services } = montar(stream.cliente);
-    const subida = await contenido.crearSubida(SST, 'Inducción');
+    const subida = await valor(contenido.crearSubida(SST, 'Inducción'));
     expect(await codigoDeError(contenido.asignarVideo(SST, CURSO.id, subida.video.id))).toBe('409 video_no_listo');
 
     stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: null });
@@ -168,7 +170,7 @@ describe('gestor de videos', () => {
   it('fuera de un programa publicado, quitar el video vuelve al de respaldo y el panel lo advierte', async () => {
     const stream = streamFalso();
     const { contenido, services, memoria } = montar(stream.cliente);
-    const subida = await contenido.crearSubida(SST, 'Inducción');
+    const subida = await valor(contenido.crearSubida(SST, 'Inducción'));
     stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: null });
     await contenido.refrescarVideo(SST, subida.video.id);
     const asignado = await contenido.asignarVideo(SST, CURSO.id, subida.video.id);
@@ -183,7 +185,7 @@ describe('gestor de videos', () => {
   it('refrescar no degrada un video listo: si Stream lo reprocesa, el módulo no cae al de respaldo', async () => {
     const stream = streamFalso();
     const { contenido, services } = montar(stream.cliente);
-    const subida = await contenido.crearSubida(SST, 'Inducción');
+    const subida = await valor(contenido.crearSubida(SST, 'Inducción'));
     stream.detalles.set(subida.video.streamUid, { estado: 'listo', duracionSeg: 75, miniaturaUrl: null });
     await contenido.refrescarVideo(SST, subida.video.id);
     await contenido.asignarVideo(SST, CURSO.id, subida.video.id);
@@ -198,7 +200,7 @@ describe('gestor de videos', () => {
   it('refrescar el estado queda en audit_log con el antes y el después (solo si cambia)', async () => {
     const stream = streamFalso();
     const { contenido, memoria } = montar(stream.cliente);
-    const subida = await contenido.crearSubida(SST, 'Inducción');
+    const subida = await valor(contenido.crearSubida(SST, 'Inducción'));
     const refrescos = () => memoria.auditoria.filter((a) => a.accion === 'contenido_video_refrescar');
     await contenido.refrescarVideo(SST, subida.video.id);
     expect(refrescos()).toHaveLength(0);

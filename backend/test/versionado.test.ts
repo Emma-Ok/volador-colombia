@@ -15,6 +15,7 @@ import {
   relojEn,
   respuestasPara,
   versionUnoDe,
+  valor,
 } from './fakes.ts';
 
 /**
@@ -129,15 +130,17 @@ describe('versionado de programas', () => {
     await m.aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
     await m.completarVideo(TRABAJADOR.id, CURSO_POLITICAS.id);
     for (const id of [ACT.formato1, ACT.formato2]) await m.services.programa.completar(EN_CURSO, id);
-    const identificacion = await m.services.peligros.registrar(
-      EN_CURSO,
-      CURSO.id,
-      IdentificacionPayloadSchema.parse({
-        cursoId: CURSO.id,
-        area: 'Frente 3',
-        actividad: 'Formaleta',
-        items: [{ peligroId: CATALOGO[0]?.id ?? '', nivelPercibido: 'alto' }],
-      }),
+    const identificacion = await valor(
+      m.services.peligros.registrar(
+        EN_CURSO,
+        CURSO.id,
+        IdentificacionPayloadSchema.parse({
+          cursoId: CURSO.id,
+          area: 'Frente 3',
+          actividad: 'Formaleta',
+          items: [{ peligroId: CATALOGO[0]?.id ?? '', nivelPercibido: 'alto' }],
+        }),
+      ),
     );
     const codigo = identificacion.certificadoCodigo;
     if (!codigo) throw new Error('no se emitió el certificado');

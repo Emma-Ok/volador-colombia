@@ -16,6 +16,7 @@ import {
   TRABAJADOR,
   crearRepositoriosEnMemoria,
   relojEn,
+  esErr,
 } from './fakes.ts';
 
 const adminDe = (rol: 'sst' | 'consulta', cuenta = ADMIN): AdminSesionActiva => ({
@@ -46,7 +47,7 @@ function montar() {
 
 async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   const error = await promesa.then(
-    () => null,
+    (v) => (esErr(v) ? v.error : null),
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');

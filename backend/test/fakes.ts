@@ -23,6 +23,7 @@ import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/dominio/admin.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
+import type { Err, Result } from '../src/dominio/resultado.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -1811,4 +1812,22 @@ export function respuesta093(p: PreguntaPublica, correcta: boolean) {
         ? { preguntaId: p.id, grupos: { trabajador: [uuid(111, 1)], empleador: [uuid(111, 3)] } }
         : { preguntaId: p.id, grupos: { trabajador: [uuid(111, 3)], empleador: [uuid(111, 1)] } };
   }
+}
+
+// ── Result (errores esperados) ─────────────────────────────────────────────────────────────────────────────
+
+/** `true` si el valor es el `Err` de un `Result` (para tratar igual un error lanzado y uno devuelto). */
+export function esErr(valor: unknown): valor is Err<unknown> {
+  return typeof valor === 'object' && valor !== null && 'ok' in valor && valor.ok === false && 'error' in valor;
+}
+
+/** Valor de un `Result` que debe ser exitoso; si no, lanza su error (la prueba falla con el código). */
+export function desenvolver<T>(resultado: Result<T>): T {
+  if (!resultado.ok) throw resultado.error;
+  return resultado.valor;
+}
+
+/** `desenvolver` de un caso de uso asíncrono. */
+export async function valor<T>(promesa: Promise<Result<T>>): Promise<T> {
+  return desenvolver(await promesa);
 }

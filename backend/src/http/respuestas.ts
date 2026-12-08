@@ -1,4 +1,17 @@
+import type { ApiError } from '@volador/shared';
 import type { Context } from 'hono';
+import type { AppError } from '../dominio/errores.ts';
+import type { Result } from '../dominio/resultado.ts';
+
+/** Cuerpo y estado de un error esperado: `{ codigo, mensaje }` (la misma forma que arma `app.onError`). */
+export function responderError(c: Context, error: AppError): Response {
+  return c.json<ApiError>({ codigo: error.codigo, mensaje: error.message }, error.status);
+}
+
+/** `Result` de un caso de uso → su valor en JSON (200 o 201) o el error esperado, sin pasar por `throw`. */
+export function responderResultado<T>(c: Context, resultado: Result<T>, status: 200 | 201 = 200): Response {
+  return resultado.ok ? c.json(resultado.valor, status) : responderError(c, resultado.error);
+}
 
 /**
  * IP del visitante para los límites de intentos: `CF-Connecting-IP` (Cloudflare la fija en el borde y el proxy

@@ -69,7 +69,10 @@ Pruebas al empezar: 295. Sin push.
 - [x] 1. `AppError` + subclases en `dominio/errores.ts`; `app.onError` → `{ codigo, mensaje }` + log con `requestId`.
   Los 12 `try/catch` del backend recuperan algo (valor por defecto, error traducido o envío que no debe tumbar la
   petición): no había ninguno que solo relanzara o solo registrara. Pruebas: 301.
-- [ ] 2. `Result<T,E>` en validación y duplicados.
+- [x] 2. `Result<T,E>` (`dominio/resultado.ts`) en validación y duplicados: validadores del dominio (CSV,
+  datos y firma del formato, datos de la subida) y casos de uso (crear/editar/importar trabajadores, subir
+  documento, vista previa y envío de formato, videos, agregar actividad, peligros). Las rutas responden con
+  `responderResultado`. Permisos, inexistentes e infraestructura se siguen lanzando. Pruebas: 305.
 - [ ] 3. zod para el env y en las rutas que falten.
 - [ ] 4. Logger JSON sin datos personales.
 - [ ] 5. Frontend: cliente API único, ErrorBoundary por isla, catálogo de mensajes.

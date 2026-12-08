@@ -11,7 +11,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
-import { origenDe, responderPdf } from '../respuestas.ts';
+import { origenDe, responderError, responderPdf, responderResultado } from '../respuestas.ts';
 import { codigoCertificado, leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
 
@@ -70,7 +70,7 @@ export function recorridoRoutes(audiencia: Audiencia) {
       .post('/cursos/:id/peligros', sesion, async (c) => {
         const id = cursoId(c.req.param('id'));
         const payload = await leerJson(c, IdentificacionPayloadSchema);
-        return c.json(await c.var.services.peligros.registrar(c.var.sesion, id, payload), 201);
+        return responderResultado(c, await c.var.services.peligros.registrar(c.var.sesion, id, payload), 201);
       })
 
       .get('/certificados/:codigo/pdf', sesion, async (c) => {
@@ -87,15 +87,16 @@ export function recorridoRoutes(audiencia: Audiencia) {
         const id = actividadId(c.req.param('actividadId'));
         const payload = await leerJson(c, VistaPreviaFormatoPayloadSchema);
         const pdf = await c.var.services.formatos.vistaPrevia(c.var.sesion, id, payload);
+        if (!pdf.ok) return responderError(c, pdf.error);
         c.header('Cache-Control', 'no-store');
-        return responderPdf(c, pdf, true);
+        return responderPdf(c, pdf.valor, true);
       })
 
       .post('/formatos/:actividadId/enviar', sesion, async (c) => {
         const id = actividadId(c.req.param('actividadId'));
         const payload = await leerJson(c, EnviarFormatoPayloadSchema);
         const origen = { ip: origenDe(c), userAgent: c.req.header('user-agent') ?? null };
-        return c.json(await c.var.services.formatos.enviar(c.var.sesion, id, payload, origen), 201);
+        return responderResultado(c, await c.var.services.formatos.enviar(c.var.sesion, id, payload, origen), 201);
       })
 
       .get('/formatos/:actividadId/pdf', sesion, async (c) => {

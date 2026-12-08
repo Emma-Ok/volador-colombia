@@ -1,5 +1,6 @@
 import type {
   DatosFormato,
+  EsquemaFormato,
   EnviarFormatoPayload,
   FormatoTrabajador,
   ResultadoEnvioFormato,
@@ -7,7 +8,8 @@ import type {
   VistaPreviaFormatoPayload,
 } from '@volador/shared';
 import { hmacSha256Hex } from '../lib/crypto.ts';
-import { errores } from '../dominio/errores.ts';
+import { errores, type ErrorValidacion } from '../dominio/errores.ts';
+import { err, ok, type Result } from '../dominio/resultado.ts';
 import type { EmpresasContratistasRepository } from '../puertos/contratistas.ts';
 import type { FormatoDefinicion, FormatosRepository, RespuestaFormato } from '../puertos/formatos.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
@@ -94,9 +96,16 @@ export interface FormatosService {
   /** `GET /api/sst/formatos/:actividadId`. */
   obtener(sesion: SesionTrabajador, actividadId: string): Promise<FormatoTrabajador>;
   /** PDF sin guardar (marca "VISTA PREVIA"). La firma es opcional. */
-  vistaPrevia(sesion: SesionTrabajador, actividadId: string, payload: VistaPreviaFormatoPayload): Promise<PdfFormato>;
+  /** Formato ya enviado, campo inválido o firma ilegible → error esperado (no se lanza). */
+  vistaPrevia(sesion: SesionTrabajador, actividadId: string, payload: VistaPreviaFormatoPayload): Promise<Result<PdfFormato>>;
   /** Valida, genera el PDF, lo guarda en Storage y registra la respuesta (inmutable). 409 si ya lo envió. */
-  enviar(sesion: SesionTrabajador, actividadId: string, payload: EnviarFormatoPayload, origen: OrigenEnvio): Promise<ResultadoEnvioFormato>;
+  /** Como `vistaPrevia`, más la firma obligatoria y el envío duplicado (dos a la vez): errores esperados. */
+  enviar(
+    sesion: SesionTrabajador,
+    actividadId: string,
+    payload: EnviarFormatoPayload,
+    origen: OrigenEnvio,
+  ): Promise<Result<ResultadoEnvioFormato>>;
   /** PDF enviado (solo su dueño: se busca por su sesión). */
   pdf(sesion: SesionTrabajador, actividadId: string): Promise<PdfFormato>;
 }
@@ -191,17 +200,34 @@ async function vistaPrevia(
 ): ReturnType<FormatosService['vistaPrevia']> {
   const { contexto } = ctx;
   const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
-  if (respuesta) throw errores.formatoEnviado();
+  if (respuesta) return err(errores.formatoEnviado());
   const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
+  if (!datos.ok) return datos;
+  const firma = payload.firma && formato.esquema.firma ? decodificarFirma(payload.firma) : ok(null);
+  if (!firma.ok) return firma;
   const contenido = await generarPdfFormato({
     formato,
-    datos,
+    datos: datos.valor,
     firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
     empresa: perfil.empresa,
-    firma: payload.firma && formato.esquema.firma ? decodificarFirma(payload.firma) : null,
+    firma: firma.valor,
     envio: null,
   });
-  return { contenido, nombreArchivo: `vista-previa-${nombreArchivoFormato(formato.codigo, perfil.cedula)}` };
+  return ok({ contenido, nombreArchivo: `vista-previa-${nombreArchivoFormato(formato.codigo, perfil.cedula)}` });
+}
+
+/** Datos validados y, si el esquema la pide, la firma (obligatoria); sin firma en el esquema, lo que llegue se ignora. */
+function validarEnvio(
+  esquema: EsquemaFormato,
+  payload: EnviarFormatoPayload,
+  prellenado: Prellenado,
+  hoy: string,
+): Result<{ readonly datos: DatosFormato; readonly firma: Uint8Array | null }, ErrorValidacion> {
+  const datos = prepararDatos(esquema, payload.datos, prellenado, hoy);
+  if (!datos.ok) return datos;
+  if (!esquema.firma) return ok({ datos: datos.valor, firma: null });
+  const firma = payload.firma ? decodificarFirma(payload.firma) : err(errores.firmaInvalida());
+  return firma.ok ? ok({ datos: datos.valor, firma: firma.valor }) : firma;
 }
 
 async function enviar(
@@ -211,14 +237,10 @@ async function enviar(
   const { formatos, programa, notificador, claveHmac, ahora, aleatorios, contexto } = ctx;
   const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
   // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
-  if (respuesta) throw errores.formatoEnviado();
-  const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
-  // Sin firma en el esquema (la encuesta), lo que llegue se ignora; con ella, es obligatoria.
-  let firma: Uint8Array | null = null;
-  if (formato.esquema.firma) {
-    if (!payload.firma) throw errores.firmaInvalida();
-    firma = decodificarFirma(payload.firma);
-  }
+  if (respuesta) return err(errores.formatoEnviado());
+  const validado = validarEnvio(formato.esquema, payload, prellenado, perfil.hoy);
+  if (!validado.ok) return validado;
+  const { datos, firma } = validado.valor;
   const enviadoAt = ahora().toISOString();
 
   const huella = await huellaEnvio({ codigo: formato.codigo, version: formato.version, cedula: perfil.cedula, enviadoAt, datos, firma });
@@ -251,7 +273,7 @@ async function enviar(
     hashSha256: hash,
   });
   // Dos envíos a la vez: gana el primero (unique); los archivos del segundo quedan huérfanos y sin uso.
-  if (creada === 'duplicada') throw errores.formatoEnviado();
+  if (creada === 'duplicada') return err(errores.formatoEnviado());
 
   const laboral = perfilDiligenciado(formato.esquema, datos);
   if (Object.keys(laboral).length > 0) await formatos.completarPerfilLaboral(sesion.trabajadorId, laboral);
@@ -269,7 +291,7 @@ async function enviar(
   } catch (error) {
     console.error('[correo] aviso de formato enviado falló', error);
   }
-  return { enviadoAt, hash, certificadoCodigo };
+  return ok({ enviadoAt, hash, certificadoCodigo });
 }
 
 async function pdf(

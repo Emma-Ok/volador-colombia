@@ -15,6 +15,7 @@ import {
   crearRepositoriosEnMemoria,
   relojEn,
   uuid,
+  esErr,
 } from './fakes.ts';
 
 const SESION: SesionTrabajador = {
@@ -52,7 +53,7 @@ function montar(bytesAleatorios?: (n: number) => Uint8Array) {
 
 async function rechazo(promesa: Promise<unknown>): Promise<AppError> {
   const error = await promesa.then(
-    () => null,
+    (v) => (esErr(v) ? v.error : null),
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');

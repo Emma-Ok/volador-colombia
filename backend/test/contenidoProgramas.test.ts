@@ -15,6 +15,8 @@ import {
   TRABAJADOR,
   crearRepositoriosEnMemoria,
   relojEn,
+  esErr,
+  valor,
 } from './fakes.ts';
 
 /**
@@ -49,7 +51,7 @@ function montar() {
 
 async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   const error = await promesa.then(
-    () => null,
+    (v) => (esErr(v) ? v.error : null),
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');
@@ -132,11 +134,13 @@ describe('editor de programas', () => {
       ),
     ).toBe('400 cambios_no_aplican');
     await editor.quitarActividad(SST, 'contratista', seguridad.id);
-    const conEpp = await editor.agregarActividad(SST, 'contratista', {
-      tipo: 'documento',
-      seccionId: cedula.seccionId,
-      requisito: 'entrega_epp',
-    });
+    const conEpp = await valor(
+      editor.agregarActividad(SST, 'contratista', {
+        tipo: 'documento',
+        seccionId: cedula.seccionId,
+        requisito: 'entrega_epp',
+      }),
+    );
     expect(conEpp.requisitosDisponibles.map((r) => r.requisito)).toEqual(['seguridad_social', 'induccion_empresa']);
     expect(
       await codigoDeError(
@@ -163,11 +167,13 @@ describe('editor de programas', () => {
       ['entrega_epp', true, null],
     ]);
     expect(await codigoDeError(services.contratistas.noPosee(ctr, 'cedula', undefined))).toBe('409 no_posee_no_permitido');
-    const subida = await services.contratistas.subir(
-      ctr,
-      'cedula',
-      { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'cedula.pdf', clave: null },
-      {},
+    const subida = await valor(
+      services.contratistas.subir(
+        ctr,
+        'cedula',
+        { contenido: PDF, tipoDeclarado: 'application/pdf', nombre: 'cedula.pdf', clave: null },
+        {},
+      ),
     );
     expect(subida.requisitos.find((r) => r.requisito === 'cedula')?.fechaVigencia).toBe('2027-01-04');
     expect(

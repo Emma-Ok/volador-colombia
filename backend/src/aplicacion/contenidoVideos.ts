@@ -2,6 +2,7 @@
 import type { VideoAdmin, VideosContenido } from '@volador/shared';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import type { VideoRegistro } from '../puertos/contenido.ts';
+import { err, ok } from '../dominio/resultado.ts';
 import { erroresContenido, exigirEditor, json } from './contenidoComun.ts';
 import { REGLAS_VIDEO } from '@volador/shared/reglas';
 import type { ContenidoService, ContextoContenido } from './contenido.ts';
@@ -84,7 +85,7 @@ export async function crearSubida(
     origen: 'subida',
     creadoPor: admin.adminId,
   });
-  if (creado === 'duplicado') throw erroresContenido.videoDuplicado();
+  if (creado === 'duplicado') return err(erroresContenido.videoDuplicado());
   await auditar(admin, {
     accion: 'contenido_video_subida',
     entidad: 'video',
@@ -92,7 +93,7 @@ export async function crearSubida(
     detalle: { antes: null, despues: datosVideo(creado) },
   });
   // La URL de subida es de un solo uso: no va a la auditoría.
-  return { uploadUrl, video: aVideoAdmin(creado, []) };
+  return ok({ uploadUrl, video: aVideoAdmin(creado, []) });
 }
 
 export async function registrarManual(
@@ -111,7 +112,7 @@ export async function registrarManual(
     duracionSeg = d.duracionSeg ?? payload.duracionSeg;
     miniaturaUrl = d.miniaturaUrl;
   } else if (duracionSeg === null) {
-    throw erroresContenido.duracionRequerida();
+    return err(erroresContenido.duracionRequerida());
   }
   const creado = await videos.crear({
     empresaId: admin.empresaId,
@@ -124,14 +125,14 @@ export async function registrarManual(
     origen: 'manual',
     creadoPor: admin.adminId,
   });
-  if (creado === 'duplicado') throw erroresContenido.videoDuplicado();
+  if (creado === 'duplicado') return err(erroresContenido.videoDuplicado());
   await auditar(admin, {
     accion: 'contenido_video_manual',
     entidad: 'video',
     entidadId: creado.id,
     detalle: { antes: null, despues: datosVideo(creado) },
   });
-  return videosDe(ctx, admin);
+  return ok(await videosDe(ctx, admin));
 }
 
 export async function editarVideo(

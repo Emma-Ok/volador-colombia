@@ -24,6 +24,7 @@ import {
   crearRepositoriosEnMemoria,
   fechaDe,
   relojEn,
+  desenvolver,
 } from './fakes.ts';
 
 /**
@@ -175,7 +176,7 @@ describe('importación CSV con contratistas', () => {
       '7000000005;Eva Mar;Técnica;Contratista;Mal NIT;ABC',
       '7000000006;Fito Paez;Técnico;Contratista;;',
     ].join('\n');
-    const { validas, errores } = prepararImportacion(csv);
+    const { validas, errores } = desenvolver(prepararImportacion(csv));
     expect(validas.map((v) => [v.cedula, v.tipo, v.empresaContratista?.nit ?? null])).toEqual([
       ['7000000001', 'Contratista', '900.555.111-2'],
       ['7000000002', 'Contratista', '900555111-2'],
@@ -192,7 +193,7 @@ describe('importación CSV con contratistas', () => {
       '7000000022;Beto Gil;Ayudante;Trabajador;Volador Colombia SAS;900.111.222-3',
       '7000000023;Carla Paz;Auxiliar;Contratista;Volador Colombia SAS;900.111.222-3',
     ].join('\n');
-    const { validas, errores } = prepararImportacion(csv);
+    const { validas, errores } = desenvolver(prepararImportacion(csv));
     expect(errores).toEqual([]);
     // Sin alias: "Empresa" no se toma como empresa contratista, ni siquiera en el contratista.
     expect(validas.map((v) => [v.cedula, v.empresaContratista ?? null])).toEqual([

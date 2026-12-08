@@ -25,6 +25,8 @@ import { aPreguntaPublica } from '../dominio/evaluacion.ts';
 import { actividadesEnOrden } from '../dominio/programa.ts';
 import { aEditable, configDe, resumirCambios, sinClaves } from '../dominio/contenido.ts';
 import { erroresContenido, exigirEditor, json } from './contenidoComun.ts';
+import type { ErrorConflicto, ErrorValidacion } from '../dominio/errores.ts';
+import type { Result } from '../dominio/resultado.ts';
 import { asignarVideo, crearSubida, editarVideo, listarVideos, refrescarVideo, registrarManual } from './contenidoVideos.ts';
 
 export { erroresContenido, json } from './contenidoComun.ts';
@@ -65,8 +67,13 @@ export interface ContenidoService {
   /** Lista los videos (y consulta a Stream los que siguen procesando) y los módulos con su video. */
   listarVideos(admin: AdminSesionActiva): Promise<VideosContenido>;
   /** URL de subida directa de un solo uso (el navegador sube el archivo a Stream). */
-  crearSubida(admin: AdminSesionActiva, titulo: string): Promise<SubidaVideo>;
-  registrarManual(admin: AdminSesionActiva, payload: VideoManualPayload): Promise<VideosContenido>;
+  /** Video ID ya registrado en la empresa → `video_duplicado` (esperado: no se lanza). */
+  crearSubida(admin: AdminSesionActiva, titulo: string): Promise<Result<SubidaVideo, ErrorConflicto>>;
+  /** Además del duplicado, sin Stream la duración es obligatoria (`duracion_requerida`). */
+  registrarManual(
+    admin: AdminSesionActiva,
+    payload: VideoManualPayload,
+  ): Promise<Result<VideosContenido, ErrorConflicto | ErrorValidacion>>;
   editarVideo(admin: AdminSesionActiva, videoId: string, cambios: VideoCambios): Promise<VideosContenido>;
   refrescarVideo(admin: AdminSesionActiva, videoId: string): Promise<VideosContenido>;
   asignarVideo(admin: AdminSesionActiva, cursoId: string, videoId: string | null): Promise<VideosContenido>;

@@ -9,7 +9,8 @@ import {
   type SubidaQuery,
   type TipoArchivoDocumento,
 } from '@volador/shared';
-import { errores } from '../dominio/errores.ts';
+import { errores, type ErrorConflicto } from '../dominio/errores.ts';
+import { err, ok, type Result } from '../dominio/resultado.ts';
 import type { ContratistasRepository } from '../puertos/contratistas.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
 import type { Persona, ProgramaService } from './programa.ts';
@@ -49,7 +50,11 @@ export interface ContratistasService {
   /** `GET /api/contratistas/documentos`: requisitos del programa con su estado y archivos. */
   documentos(sesion: SesionTrabajador): Promise<DocumentosContratista>;
   /** Sube el soporte de un requisito (tipo por firma de bytes, máx. 10 MB). */
-  subir(sesion: SesionTrabajador, requisito: string, archivo: ArchivoSubido, query: SubidaQuery): Promise<DocumentosContratista>;
+  /**
+   * Errores esperados (no se lanzan): archivo vacío, grande o de otro tipo, dosis o fechas inválidas, requisito ya
+   * aprobado y clave de idempotencia usada en otro requisito.
+   */
+  subir(sesion: SesionTrabajador, requisito: string, archivo: ArchivoSubido, query: SubidaQuery): Promise<Result<DocumentosContratista>>;
   /** "No poseo este documento": novedad visible para el responsable SST. */
   noPosee(sesion: SesionTrabajador, requisito: string, motivo: string | undefined): Promise<DocumentosContratista>;
   /** Un archivo propio (para verlo de nuevo). 404 si no es suyo. */
@@ -115,23 +120,22 @@ async function yaSubido(
   clave: string | null,
   requisito: string,
   dosis: number | null,
-): Promise<boolean> {
-  if (clave === null) return false;
+): Promise<Result<boolean, ErrorConflicto>> {
+  if (clave === null) return ok(false);
   const previo = (await contratistas.listArchivos(trabajadorId)).find((a) => a.claveIdempotencia === clave);
-  if (!previo) return false;
-  if (previo.requisito !== requisito || previo.dosis !== dosis) throw errores.claveIdempotenciaReutilizada();
-  return true;
+  if (!previo) return ok(false);
+  if (previo.requisito !== requisito || previo.dosis !== dosis) return err(errores.claveIdempotenciaReutilizada());
+  return ok(true);
 }
 
 /** Tipo real del archivo (por su firma), que debe ser uno permitido y coincidir con el declarado. */
-function tipoValidado(archivo: Parameters<ContratistasService['subir']>[2]): keyof typeof EXTENSION {
+function tipoValidado(archivo: Parameters<ContratistasService['subir']>[2]): Result<keyof typeof EXTENSION> {
   const { contenido } = archivo;
-  if (contenido.byteLength === 0) throw errores.archivoVacio();
-  if (contenido.byteLength > REGLAS_DOCUMENTOS.maxBytes) throw errores.archivoDemasiadoGrande();
+  if (contenido.byteLength === 0) return err(errores.archivoVacio());
+  if (contenido.byteLength > REGLAS_DOCUMENTOS.maxBytes) return err(errores.archivoDemasiadoGrande());
   const declarado = archivo.tipoDeclarado.split(';')[0]?.trim().toLowerCase() ?? '';
   const real = tipoPorFirma(contenido);
-  if (!real || real !== declarado) throw errores.tipoArchivoNoPermitido();
-  return real;
+  return real && real === declarado ? ok(real) : err(errores.tipoArchivoNoPermitido());
 }
 
 /** Requisito tras una subida: en revisión, sin novedad, rechazo ni revisión anteriores. */
@@ -159,16 +163,21 @@ async function subir(
   const { requisito } = regla;
   const { contenido, clave } = archivo;
   // Reintento de una subida que ya se guardó (la respuesta se perdió por la señal): mismo estado, sin duplicar.
-  if (await yaSubido(contratistas, sesion.trabajadorId, clave, requisito, query.dosis ?? null)) {
-    return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
-  }
-  const real = tipoValidado(archivo);
+  const repetido = await yaSubido(contratistas, sesion.trabajadorId, clave, requisito, query.dosis ?? null);
+  if (!repetido.ok) return repetido;
+  if (repetido.valor) return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
+  const tipo = tipoValidado(archivo);
+  if (!tipo.ok) return tipo;
+  const real = tipo.valor;
 
   const registro = await registroDe(sesion.trabajadorId, requisito);
   const momento = ahora();
   // Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo.
-  if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento))) throw errores.requisitoAprobado();
-  const datos = validarSubida(regla, query, fechaBogota(momento));
+  if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento)))
+    return err(errores.requisitoAprobado());
+  const validados = validarSubida(regla, query, fechaBogota(momento));
+  if (!validados.ok) return validados;
+  const datos = validados.valor;
 
   const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
   const path = `${sesion.empresaId}/${sesion.trabajadorId}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
@@ -188,7 +197,7 @@ async function subir(
   if (creado === 'clave_duplicada') {
     // Dos envíos simultáneos con la misma clave: el otro ya registró el archivo y actualizó el requisito.
     await contratistas.descartarArchivo(path);
-    return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+    return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
   }
 
   const estado = estadoTrasSubir(regla, await contratistas.listArchivos(sesion.trabajadorId));
@@ -196,7 +205,7 @@ async function subir(
   // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión.
   await contratistas.guardarRequisito(sesion.trabajadorId, requisito, requisitoTrasSubir(estado, datos.vigencia, iso), iso);
   await programa.sincronizar(sesion);
-  return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+  return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
 }
 
 async function noPosee(

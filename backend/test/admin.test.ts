@@ -20,6 +20,7 @@ import {
   crearRepositoriosEnMemoria,
   relojEn,
   FECHA,
+  desenvolver,
 } from './fakes.ts';
 
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
@@ -456,15 +457,15 @@ describe('CSV', () => {
   });
 
   it('importación: cédula repetida en el mismo archivo, tipo inválido y encabezado sin la columna tipo', () => {
-    const { validas, errores } = prepararImportacion(
-      'cedula,nombre,cargo,tipo\n1234567,Ana,,Trabajador\n1234567,Ana B,,Trabajador\n7654321,Luis,,Visitante',
+    const { validas, errores } = desenvolver(
+      prepararImportacion('cedula,nombre,cargo,tipo\n1234567,Ana,,Trabajador\n1234567,Ana B,,Trabajador\n7654321,Luis,,Visitante'),
     );
     expect(validas).toHaveLength(1);
     expect(errores).toEqual([
       { fila: 3, cedula: '1234567', mensaje: 'Cédula repetida (ya está en la fila 2).' },
       { fila: 4, cedula: '7654321', mensaje: 'El tipo debe ser Trabajador o Contratista.' },
     ]);
-    expect(() => prepararImportacion('cedula,nombre\n1234567,Ana')).toThrow(/encabezado/);
+    expect(prepararImportacion('cedula,nombre\n1234567,Ana')).toMatchObject({ ok: false, error: { codigo: 'csv_encabezado' } });
   });
 });
 

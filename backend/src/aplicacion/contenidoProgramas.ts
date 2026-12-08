@@ -11,6 +11,8 @@ import {
   type ProgramasContenido,
   type ResumenCambios,
 } from '@volador/shared';
+import type { ErrorConflicto } from '../dominio/errores.ts';
+import { err, ok, type Result } from '../dominio/resultado.ts';
 import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
@@ -54,7 +56,12 @@ export interface ContenidoProgramasService {
     actividadId: string,
     direccion: 'subir' | 'bajar',
   ): Promise<ProgramaContenido>;
-  agregarActividad(admin: AdminSesionActiva, audiencia: Audiencia, payload: AgregarActividadPayload): Promise<ProgramaContenido>;
+  /** Formato o requisito que ya está en el borrador → `actividad_duplicada` (esperado: no se lanza). */
+  agregarActividad(
+    admin: AdminSesionActiva,
+    audiencia: Audiencia,
+    payload: AgregarActividadPayload,
+  ): Promise<Result<ProgramaContenido, ErrorConflicto>>;
   quitarActividad(admin: AdminSesionActiva, audiencia: Audiencia, actividadId: string): Promise<ProgramaContenido>;
   resumen(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ResumenCambios>;
   publicar(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ProgramaContenido>;
@@ -251,16 +258,21 @@ async function agregarActividad(
     payload.tipo === 'formato'
       ? nuevaDeFormato(payload, catalogo, actuales, audiencia)
       : nuevaDeRequisito(payload, catalogo, actuales, audiencia);
-  const r = await contenido.agregarActividad(nueva);
+  if (!nueva.ok) return nueva;
+  const r = await contenido.agregarActividad(nueva.valor);
   if (r === 'no_borrador') throw erroresContenido.versionCambio();
-  if (r === 'duplicada') throw erroresContenido.actividadDuplicada();
+  if (r === 'duplicada') return err(erroresContenido.actividadDuplicada());
   await auditar(admin, {
     accion: 'contenido_programa_actividad_agregar',
     entidad: 'actividad',
     entidadId: r.id,
-    detalle: { programa: borrador.id, antes: null, despues: json({ tipo: nueva.tipo, titulo: nueva.titulo, config: nueva.config }) },
+    detalle: {
+      programa: borrador.id,
+      antes: null,
+      despues: json({ tipo: nueva.valor.tipo, titulo: nueva.valor.titulo, config: nueva.valor.config }),
+    },
   });
-  return detalleDe(admin, audiencia);
+  return ok(await detalleDe(admin, audiencia));
 }
 
 async function quitarActividad(

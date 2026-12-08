@@ -14,7 +14,8 @@ import {
   type ValorCampo,
   type ValorConCual,
 } from '@volador/shared';
-import { errores } from './errores.ts';
+import { ErrorValidacion, errores } from './errores.ts';
+import { err, ok, type Result } from './resultado.ts';
 import type { PerfilLaboral } from '../puertos/formatos.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,14 +207,14 @@ export function prepararDatos(
   datos: Readonly<Record<string, unknown>>,
   prellenado: Prellenado,
   hoy: string,
-): DatosFormato {
+): Result<DatosFormato, ErrorValidacion> {
   const combinados: Record<string, unknown> = { ...datos };
   for (const id of prellenado.bloqueados) combinados[id] = prellenado.valores[id];
   const resultado = validarDatosFormato(esquema, combinados);
-  if (resultado.ok) return { ...resultado.datos, ...calcularCampos(esquema, resultado.datos, hoy) };
+  if (resultado.ok) return ok({ ...resultado.datos, ...calcularCampos(esquema, resultado.datos, hoy) });
   const [primero] = Object.keys(resultado.errores);
   const campo = camposConValor(esquema).find((c) => c.id === primero);
-  throw errores.formatoInvalido(campo?.etiqueta ?? primero ?? '');
+  return err(errores.formatoInvalido(campo?.etiqueta ?? primero ?? ''));
 }
 
 const opcionElegida = (valor: ValorCampo | undefined): string | null =>
@@ -257,24 +258,30 @@ export function modalidadDiligenciada(esquema: EsquemaFormato, datos: DatosForma
 const PNG_FIRMA = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 
 /** Firma en data URL → bytes PNG (firma PNG válida, tamaño acotado, dimensiones razonables). */
-export function decodificarFirma(dataUrl: string): Uint8Array {
-  const prefijo = 'data:image/png;base64,';
-  if (!dataUrl.startsWith(prefijo)) throw errores.firmaInvalida();
-  let binario: string;
-  try {
-    binario = atob(dataUrl.slice(prefijo.length));
-  } catch {
-    throw errores.firmaInvalida();
-  }
-  if (binario.length < 64 || binario.length > LIMITES_FORMATO.firmaBytes) throw errores.firmaInvalida();
-  const bytes = new Uint8Array(binario.length);
-  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
-  if (!PNG_FIRMA.every((b, i) => bytes[i] === b)) throw errores.firmaInvalida();
+export function decodificarFirma(dataUrl: string): Result<Uint8Array, ErrorValidacion> {
+  const bytes = pngDeDataUrl(dataUrl);
+  if (!bytes || !PNG_FIRMA.every((b, i) => bytes[i] === b)) return err(errores.firmaInvalida());
   // IHDR: ancho y alto (big-endian) en los bytes 16–23.
   const vista = new DataView(bytes.buffer);
   const ancho = vista.getUint32(16);
   const alto = vista.getUint32(20);
-  if (ancho < 50 || alto < 20 || ancho > 2000 || alto > 1000) throw errores.firmaInvalida();
+  if (ancho < 50 || alto < 20 || ancho > 2000 || alto > 1000) return err(errores.firmaInvalida());
+  return ok(bytes);
+}
+
+/** Bytes del base64 de una data URL PNG, o `null` si no lo es, no decodifica o su tamaño no es razonable. */
+function pngDeDataUrl(dataUrl: string): Uint8Array | null {
+  const prefijo = 'data:image/png;base64,';
+  if (!dataUrl.startsWith(prefijo)) return null;
+  let binario: string;
+  try {
+    binario = atob(dataUrl.slice(prefijo.length));
+  } catch {
+    return null;
+  }
+  if (binario.length < 64 || binario.length > LIMITES_FORMATO.firmaBytes) return null;
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
   return bytes;
 }
 

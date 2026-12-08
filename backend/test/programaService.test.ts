@@ -23,6 +23,8 @@ import {
   crearRepositoriosEnMemoria,
   relojEn,
   versionUnoDe,
+  esErr,
+  valor,
 } from './fakes.ts';
 
 const SESION: SesionTrabajador = {
@@ -50,7 +52,7 @@ function montar() {
 
 async function rechazo(promesa: Promise<unknown>): Promise<AppError> {
   const error = await promesa.then(
-    () => null,
+    (v) => (esErr(v) ? v.error : null),
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');
@@ -220,15 +222,17 @@ describe('programaService', () => {
     const { services, servicio, certificados, aprobarEvaluacion, completarVideo } = montar();
     await aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
     await completarVideo(TRABAJADOR.id, CURSO_POLITICAS.id);
-    await services.peligros.registrar(
-      SESION,
-      CURSO.id,
-      IdentificacionPayloadSchema.parse({
-        cursoId: CURSO.id,
-        area: 'Frente 1',
-        actividad: 'Excavación',
-        items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }],
-      }),
+    await valor(
+      services.peligros.registrar(
+        SESION,
+        CURSO.id,
+        IdentificacionPayloadSchema.parse({
+          cursoId: CURSO.id,
+          area: 'Frente 1',
+          actividad: 'Excavación',
+          items: [{ peligroId: CATALOGO[0]?.id, nivelPercibido: 'alto' }],
+        }),
+      ),
     );
     await servicio.completar(SESION, ACT.formato1);
     expect(certificados).toHaveLength(0);

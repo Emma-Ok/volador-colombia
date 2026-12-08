@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './dominio/errores.ts';
+import { responderError } from './http/respuestas.ts';
 import { adminRoutes } from './http/rutas/admin.ts';
 import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
 import { publicoRoutes } from './http/rutas/publico.ts';
@@ -50,10 +51,9 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
  * 500 `error_interno` (sin detalles al cliente) y una línea de log con el `requestId`.
  */
 export function manejarError(err: Error, c: Context<AppEnv>): Response {
-  if (err instanceof AppError) return c.json<ApiError>({ codigo: err.codigo, mensaje: err.message }, err.status);
+  if (err instanceof AppError) return responderError(c, err);
   console.error(
     JSON.stringify({ nivel: 'error', evento: 'error_no_controlado', requestId: c.get('requestId'), error: err.name, detalle: err.message }),
   );
-  const interno = errores.baseDeDatos();
-  return c.json<ApiError>({ codigo: interno.codigo, mensaje: interno.message }, interno.status);
+  return responderError(c, errores.baseDeDatos());
 }

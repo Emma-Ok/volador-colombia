@@ -13,7 +13,8 @@ import {
   type TrabajadorPayloadValidado,
 } from '@volador/shared';
 import { hmacSha256Hex } from '../lib/crypto.ts';
-import { errores } from '../dominio/errores.ts';
+import { errores, type ErrorConflicto, type ErrorValidacion } from '../dominio/errores.ts';
+import { err, ok, type Result } from '../dominio/resultado.ts';
 import { qrSvg } from '../lib/qr.ts';
 import type {
   AdminSesionActiva,
@@ -82,9 +83,15 @@ export interface AdminService {
   resumen(admin: AdminSesionActiva): Promise<ResumenAdmin>;
   listar(admin: AdminSesionActiva, filtros: FiltrosTrabajadores): Promise<ListaTrabajadores>;
   detalle(admin: AdminSesionActiva, trabajadorId: string): Promise<TrabajadorDetalle>;
-  crear(admin: AdminSesionActiva, payload: TrabajadorPayloadValidado): Promise<TrabajadorBasico>;
-  editar(admin: AdminSesionActiva, trabajadorId: string, cambios: Partial<DatosTrabajador>): Promise<TrabajadorBasico>;
-  importar(admin: AdminSesionActiva, csv: string): Promise<ImportacionResultado>;
+  /** Cédula ya registrada en la empresa → `ErrorConflicto` `cedula_duplicada` (esperado: no se lanza). */
+  crear(admin: AdminSesionActiva, payload: TrabajadorPayloadValidado): Promise<Result<TrabajadorBasico, ErrorConflicto>>;
+  editar(
+    admin: AdminSesionActiva,
+    trabajadorId: string,
+    cambios: Partial<DatosTrabajador>,
+  ): Promise<Result<TrabajadorBasico, ErrorConflicto>>;
+  /** CSV sin encabezado válido, vacío o demasiado grande → `ErrorValidacion` (los errores por fila van en el resultado). */
+  importar(admin: AdminSesionActiva, csv: string): Promise<Result<ImportacionResultado, ErrorValidacion>>;
   /**
    * Reinducción: video de la evaluación en cero e intentos archivados (esas actividades y su asistencia vuelven a
    * pendiente). NO borra el certificado, los formatos firmados ni la identificación de peligros.
@@ -286,14 +293,14 @@ async function crear(ctx: ContextoAdmin, ...[admin, payload]: Parameters<AdminSe
   const { trabajadores, auditar, exigirProgramaContratistas } = ctx;
   if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
   const creado = await trabajadores.crear(admin.empresaId, payload);
-  if (creado === 'cedula_duplicada') throw errores.cedulaDuplicada();
+  if (creado === 'cedula_duplicada') return err(errores.cedulaDuplicada());
   await auditar(admin, {
     accion: 'crear_trabajador',
     entidad: 'trabajador',
     entidadId: creado.id,
     detalle: { cedula: enmascararCedula(creado.cedula) },
   });
-  return aBasico(creado);
+  return ok(aBasico(creado));
 }
 
 async function editar(
@@ -304,7 +311,7 @@ async function editar(
   const anterior = await trabajadorDe(admin, trabajadorId);
   if (cambios.tipo === 'Contratista' && anterior.tipo !== 'Contratista') await exigirProgramaContratistas(admin);
   const actualizado = await trabajadores.actualizar(anterior.id, admin.empresaId, cambios);
-  if (actualizado === 'cedula_duplicada') throw errores.cedulaDuplicada();
+  if (actualizado === 'cedula_duplicada') return err(errores.cedulaDuplicada());
   if (!actualizado) throw errores.trabajadorNoEncontrado();
   await auditar(admin, {
     accion: 'editar_trabajador',
@@ -316,12 +323,14 @@ async function editar(
       cedula: enmascararCedula(actualizado.cedula),
     },
   });
-  return aBasico(actualizado);
+  return ok(aBasico(actualizado));
 }
 
 async function importar(ctx: ContextoAdmin, ...[admin, csv]: Parameters<AdminService['importar']>): ReturnType<AdminService['importar']> {
   const { trabajadores, programas, empresasContratistas, auditar } = ctx;
-  const preparacion = prepararImportacion(csv);
+  const preparada = prepararImportacion(csv);
+  if (!preparada.ok) return preparada;
+  const preparacion = preparada.valor;
   // Sin programa de contratistas publicado, las filas Contratista no se importan (cada una con su error).
   const sinPrograma =
     preparacion.validas.some((f) => f.tipo === 'Contratista') && !(await programas.findActivoDeEmpresa(admin.empresaId, 'contratista'));
@@ -353,7 +362,7 @@ async function importar(ctx: ContextoAdmin, ...[admin, csv]: Parameters<AdminSer
     entidadId: null,
     detalle: { creados: resultado.creados, actualizados, errores: erroresFila.length },
   });
-  return resultado;
+  return ok(resultado);
 }
 
 async function reiniciar(

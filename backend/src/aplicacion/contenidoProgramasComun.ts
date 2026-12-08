@@ -1,4 +1,5 @@
 /** Reglas de apoyo de los casos de uso del programa (sin I/O): actividades nuevas, catálogos y cambios. */
+import { err, ok } from '../dominio/resultado.ts';
 import {
   type Actividad,
   type ActividadCambios,
@@ -38,7 +39,7 @@ export function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpc
 export type PayloadFormato = Extract<AgregarActividadPayload, { tipo: 'formato' }>;
 export type PayloadRequisito = Exclude<AgregarActividadPayload, PayloadFormato>;
 
-/** Actividad nueva copiada de un formato del catálogo de la empresa (sin repetir uno que ya está). */
+/** Actividad nueva copiada de un formato del catálogo de la empresa; si ya está en el borrador, `actividad_duplicada`. */
 export function nuevaDeFormato(
   payload: PayloadFormato,
   catalogo: readonly ActividadCatalogo[],
@@ -49,9 +50,9 @@ export function nuevaDeFormato(
   if (!origen) throw erroresContenido.origenNoEncontrado();
   const llaves = llavesFormato(origen.formatoId, origen.config['archivo_url']);
   if (actuales.some((a) => a.tipo === 'formato' && llavesFormato(a.formatoId, a.config.archivoUrl).some((l) => llaves.includes(l)))) {
-    throw erroresContenido.actividadDuplicada();
+    return err(erroresContenido.actividadDuplicada());
   }
-  return {
+  return ok({
     seccionId: payload.seccionId,
     tipo: 'formato' as const,
     titulo: origen.titulo,
@@ -61,7 +62,7 @@ export function nuevaDeFormato(
     formatoId: origen.formatoId,
     // De esta audiencia: misma identidad (quien ya lo envió lo tiene hecho); de la otra, una nueva.
     clave: origen.audiencia === audiencia ? origen.clave : null,
-  };
+  });
 }
 
 /** Actividad nueva de un requisito de documentos (solo contratistas; conserva la clave de una versión anterior). */
@@ -72,11 +73,13 @@ export function nuevaDeRequisito(
   audiencia: Audiencia,
 ) {
   if (audiencia !== 'contratista') throw erroresContenido.requisitoNoAplica();
-  if (actuales.some((a) => a.tipo === 'documento' && a.config.requisito === payload.requisito)) throw erroresContenido.actividadDuplicada();
+  if (actuales.some((a) => a.tipo === 'documento' && a.config.requisito === payload.requisito)) {
+    return err(erroresContenido.actividadDuplicada());
+  }
   const previa = catalogo.find(
     (c) => c.tipo === 'documento' && c.audiencia === 'contratista' && c.config['requisito'] === payload.requisito,
   );
-  return {
+  return ok({
     seccionId: payload.seccionId,
     tipo: 'documento' as const,
     titulo: previa?.titulo ?? TITULOS_REQUISITO[payload.requisito],
@@ -85,7 +88,7 @@ export function nuevaDeRequisito(
     config: { requisito: payload.requisito, vigencia_dias: null, permite_no_posee: true, dosis: null },
     formatoId: null,
     clave: previa?.clave ?? null,
-  };
+  });
 }
 
 /** Formatos del catálogo que se pueden agregar (sin los presentes), uno por formato: el de esta audiencia, el digital y el más reciente. */

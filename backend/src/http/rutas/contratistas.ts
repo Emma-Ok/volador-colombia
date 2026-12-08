@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { ClaveIdempotenciaSchema, NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
-import { cabecerasArchivoSubido } from '../respuestas.ts';
+import { cabecerasArchivoSubido, responderResultado } from '../respuestas.ts';
 import { leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
 import { idValido, recorridoRoutes } from './recorrido.ts';
@@ -60,7 +60,7 @@ export const contratistasRoutes = new Hono<AppEnv>()
         { contenido, tipoDeclarado: tipo, nombre: nombreDe(c.req.header('x-nombre-archivo')), clave: clave?.data ?? null },
         query.data,
       );
-      return c.json(resultado);
+      return responderResultado(c, resultado);
     },
   )
   .post('/documentos/:requisito/no-posee', soloContratista, async (c) => {
