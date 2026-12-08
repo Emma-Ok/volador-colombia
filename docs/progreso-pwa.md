@@ -9,7 +9,7 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 | 2 · Caché de lectura | ✅ hecha |
 | 3 · Cola de escritura | ✅ hecha |
 | 4 · Video sin conexión | ✅ hecha |
-| 5 · Pruebas | pendiente |
+| 5 · Pruebas | ✅ hecha (unitarias en verde; e2e escritas, sin correr) |
 
 ## Fase 1 · Instalable
 
@@ -140,3 +140,53 @@ que ya se envió), olvida la copia y recarga desde la red.
   y `.m4s` (prueba en `test/pwa-rutas.test.ts`). Nada cambia en las reglas anti-adelanto ni en el servidor.
 - Los latidos de progreso **no** van a la cola: el servidor rechaza un `delta` mayor que el tiempo real
   transcurrido, así que reenviarlos tarde no sumaría nada (y la regla anti-trampa se mantiene).
+
+## Fase 5 · Pruebas
+
+### Unitarias (vitest, en `pnpm test`)
+- `frontend/test/cola.test.ts` (21): encolar sin dueño, sin duplicar por `ref` y conservando la clave de
+  idempotencia; envío, 409 de "ya estaba" contra rechazo real, orden; **reintentos** (sin red corta la vuelta y
+  cuenta el intento, espera creciente con tope, no antes de tiempo salvo "Enviar ahora", misma clave en cada
+  intento, 503 = red, 401 conserva sin contar); **dueño y cierre de sesión** (lo ajeno nunca se envía, al entrar
+  otra persona se borra, al salir no queda nada); guardas de lo leído de IndexedDB y el reducer del indicador.
+- `frontend/test/pwa-rutas.test.ts` (9): lista de permitidos del service worker (panel, login, POST, video).
+- `vitest.config.ts` ahora tiene los alias `@core`, `@modules` y `@app/modules.config` del tsconfig.
+
+### E2E (Playwright, `frontend/tests/e2e/pwa.spec.ts`) — escritas, **no se corrieron**
+- Sin API (build + preview): manifiesto e íconos; sin red una página no guardada muestra "Sin conexión"; el
+  panel nunca queda en caché.
+- Con API (`PUBLIC_PWA_DEV=true pnpm dev` y `PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker pwa`;
+  solo escritorio, en serie, reinician al trabajador 123456789): la actividad se ve sin red y aparece en
+  `/offline`, y al salir se borra la caché; "Marcar como firmado" sin red queda como "1 pendiente de enviar" y se
+  envía solo al volver la red; el video sin red muestra "Necesitas señal para ver este video".
+
+## Resumen: qué funciona sin conexión y qué no
+
+### Funciona sin señal
+- **Abrir la app instalada** (`/sst`): lleva a la última actividad que se abrió con red.
+- **Ver** las actividades del recorrido ya abiertas antes con red (panel lateral, avance, formatos de descarga,
+  textos), el certificado y los PDFs de formatos enviados y soportes subidos que ya se abrieron.
+- **Formatos digitales:** diligenciar, firmar y enviar; queda "pendiente de enviar" y sale solo con la señal.
+- **Identificación de peligros:** completar y enviar (a la cola).
+- **Evaluación:** responder y enviar **si el intento se abrió con red** (las preguntas las elige el servidor);
+  la calificación llega al volver la señal.
+- **"Marcar como firmado / leído"** y **subir soportes** del contratista (con su clave de idempotencia).
+- Indicador "N pendientes de enviar", envío automático al volver la red y "Enviar ahora".
+- Páginas públicas (`/`, capacitaciones, reportes, privacidad) y la página "Sin conexión" con lo guardado.
+
+### No funciona sin señal (por diseño)
+- **Ver videos** ("Necesitas señal para ver este video"): no se guardan ni se pueden adelantar; los latidos
+  de progreso no se encolan (el servidor no aceptaría tiempo que no pasó).
+- **Abrir una evaluación** por primera vez, ver la calificación antes de que llegue, la **vista previa en PDF**
+  de un formato (la arma el servidor) y "No poseo este documento" (ver pendientes-pwa.md).
+- **Ingresar** (login) y **salir** del servidor: sin red "Salir" borra lo del celular, pero la sesión del
+  servidor sigue viva hasta que venza (la cookie es httpOnly).
+- Actividades que nunca se abrieron con red, formatos Word/Excel en los visores externos, la verificación
+  pública de certificados y todo el **panel** del responsable SST (nunca se guarda).
+- Con señal muy débil `navigator.onLine` puede decir que hay red: los envíos igual caen a la cola si fallan por
+  red, pero el aviso "Sin conexión" puede no aparecer.
+
+### Sin verificar en navegador
+En esta sesión no se pudo abrir un navegador (Chromium no arranca en el WSL y Docker no estaba disponible): el
+service worker, la cola en IndexedDB y los avisos se verificaron con tipos, lint, build, pruebas unitarias y
+curl contra `pnpm dev`. Falta correr `pwa.spec.ts` y una prueba manual en un celular real (instalar, modo avión).
