@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CursoDetalle, ProgresoVideo } from '@volador/shared';
 import { REGLAS_PROGRESO, posicionTrasSalto, velocidadPermitida } from '@volador/shared/reglas';
 import { sendHeartbeat } from '@modules/sst/services/capacitacionApi';
@@ -129,8 +129,8 @@ function acumular(
   step: number,
   desde: number,
   t: number,
-  pendingRef: MutableRefObject<number>,
-  allowedMaxRef: MutableRefObject<number>,
+  pendingRef: RefObject<number>,
+  allowedMaxRef: RefObject<number>,
 ): void {
   if (step <= 0 || step >= MAX_CONTINUOUS_STEP_SEG) return;
   pendingRef.current += step;
@@ -155,8 +155,8 @@ interface HeartbeatOptions {
   readonly curso: CursoDetalle;
   readonly media: () => MediaLike | null;
   readonly onUnauthenticated: () => void;
-  readonly allowedMaxRef: MutableRefObject<number>;
-  readonly pendingRef: MutableRefObject<number>;
+  readonly allowedMaxRef: RefObject<number>;
+  readonly pendingRef: RefObject<number>;
 }
 
 /**
@@ -242,7 +242,7 @@ function useEnviosAutomaticos(flush: (keepalive?: boolean) => Promise<void>, med
 }
 
 /** No deja adelantar más allá de lo visto (+2 s) ni subir la velocidad por encima de 1×; el aviso se oculta solo. */
-function useGuardasDeSalto(allowedMaxRef: MutableRefObject<number>, lastTimeRef: MutableRefObject<number>) {
+function useGuardasDeSalto(allowedMaxRef: RefObject<number>, lastTimeRef: RefObject<number>) {
   const [seekBlocked, setSeekBlocked] = useState(false);
 
   // El aviso de "no se puede adelantar" se oculta solo.
@@ -277,7 +277,7 @@ function useGuardasDeSalto(allowedMaxRef: MutableRefObject<number>, lastTimeRef:
 }
 
 /** Reproduciendo, cargando (señal lenta) y error del video; al pausar o terminar se envía lo pendiente. */
-function useEstadoReproduccion(flush: () => Promise<void>, lastTimeRef: MutableRefObject<number>) {
+function useEstadoReproduccion(flush: () => Promise<void>, lastTimeRef: RefObject<number>) {
   const [playing, setPlaying] = useState(false);
   const [videoError, setVideoError] = useState(false);
   /** Reproduciendo pero sin datos (señal lenta): el reproductor muestra "Cargando…". */
