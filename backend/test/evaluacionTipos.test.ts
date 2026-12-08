@@ -222,7 +222,7 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
     await memoria.completarVideo(TRABAJADOR.id, CURSO_093.id);
     await expect(services.evaluacion.iniciarIntento(SESION, CURSO_093.id)).rejects.toMatchObject({
       status: 404,
-      code: 'evaluacion_no_disponible',
+      codigo: 'evaluacion_no_disponible',
     });
   });
 });

@@ -1,5 +1,5 @@
 import { CODIGO_CERTIFICADO_REGEX, type CertificadoPublico, type SesionTrabajador } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type {
   ArchivosRepository,
   Certificado,

@@ -1,6 +1,6 @@
 /** Certificado de ingreso del contratista: generar (o renovar uno vencido / revocado) y enviar por correo. */
 import { REGLAS_CONTRATISTAS } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import type { Intento } from '../puertos/evaluacion.ts';
 import type { PdfCertificado } from './certificados.ts';

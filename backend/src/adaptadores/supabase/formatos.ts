@@ -2,7 +2,7 @@ import { EsquemaFormatoSchema, MODALIDADES_VINCULACION, ValorCampoSchema, type D
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { Json } from './database.types.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type { FormatoDefinicion, FormatosRepository, PerfilLaboral, RespuestaFormato } from '../../puertos/formatos.ts';
 import { PERFIL_LABORAL_VACIO } from '../../puertos/formatos.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas, statusDe } from './comun.ts';

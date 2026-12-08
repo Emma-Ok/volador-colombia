@@ -1,6 +1,6 @@
 import { REGLAS_ADMIN, type SolicitudCodigo } from '@volador/shared';
 import { generarToken, sha256Hex } from '../lib/crypto.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type {
   AdminCuenta,
   AdminSesionActiva,

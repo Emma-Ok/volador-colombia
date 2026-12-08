@@ -260,7 +260,7 @@ describe('API /api/admin/contratistas', () => {
 
     const antes = await generar({});
     expect(antes.status).toBe(409);
-    expect(((await antes.json()) as { error: { code: string } }).error.code).toBe('requisitos_incompletos');
+    expect(((await antes.json()) as { codigo: string }).codigo).toBe('requisitos_incompletos');
 
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
@@ -277,7 +277,7 @@ describe('API /api/admin/contratistas', () => {
     expect(detalle.estado).not.toBe('listo');
     const sinFormatos = await generar({});
     expect(sinFormatos.status).toBe(409);
-    expect(((await sinFormatos.json()) as { error: { message: string } }).error.message).toContain('2 requisitos');
+    expect(((await sinFormatos.json()) as { mensaje: string }).mensaje).toContain('2 requisitos');
     const parcial = (await (await m.request('/api/admin/contratistas', { headers: { cookie } })).json()) as ContratistasAdmin;
     expect(parcial.filas[0]).toMatchObject({ formatos: { enviados: 2, total: 4 }, semaforo: { formatos: 'pendiente' } });
 
@@ -407,7 +407,7 @@ describe('API /api/admin/contratistas', () => {
       json({ correos: ['sst@empresa.co'] }, cookieSin),
     );
     expect(negado.status).toBe(409);
-    expect(((await negado.json()) as { error: { message: string } }).error.message).toBe('Correo pendiente de configurar.');
+    expect(((await negado.json()) as { mensaje: string }).mensaje).toBe('Correo pendiente de configurar.');
 
     const m = montar({ habilitado: true, enviar: async (msg) => void enviados.push(msg) });
     await m.contratistaConDocumentos();
@@ -458,7 +458,7 @@ describe('API /api/admin/contratistas', () => {
     for (const [ruta, init] of intentos) {
       const res = await m.request(ruta, init);
       expect(res.status).toBe(403);
-      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('solo_responsable_sst');
+      expect(((await res.json()) as { codigo: string }).codigo).toBe('solo_responsable_sst');
     }
     const negaciones = m.memoria.auditoria.filter((a) => a.accion === 'contratista_denegado');
     expect(negaciones.map((a) => (a.detalle as { accion: string }).accion)).toEqual([

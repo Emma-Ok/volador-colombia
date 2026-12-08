@@ -11,7 +11,7 @@ import {
   type ProgramasContenido,
   type ResumenCambios,
 } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';

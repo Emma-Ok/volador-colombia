@@ -326,7 +326,7 @@ describe('API /api/contratistas/documentos', () => {
     expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf', '', '1c6e9a2f-4d5b-4f3c-8b8e-7a2d3f4e5b6c')).status).toBe(200);
     const ajena = await subir(m, cookie, 'vacuna_tetano', PDF, 'application/pdf', '?dosis=1&fecha=2020-01-01', clave);
     expect(ajena.status).toBe(409);
-    expect(((await ajena.json()) as { error: { code: string } }).error.code).toBe('clave_idempotencia_reutilizada');
+    expect(((await ajena.json()) as { codigo: string }).codigo).toBe('clave_idempotencia_reutilizada');
     expect(m.memoria.archivosContratistas).toHaveLength(2);
     // Sin clave sigue funcionando (clientes anteriores); una clave que no es UUID, 400.
     expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf')).status).toBe(200);

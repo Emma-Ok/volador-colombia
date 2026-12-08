@@ -94,7 +94,7 @@ describe('login del admin por código al correo', () => {
     const { request, loginAdmin } = montar();
     const malo = await request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: '000000' }));
     expect(malo.status).toBe(401);
-    expect(((await malo.json()) as { error: { code: string } }).error.code).toBe('codigo_invalido');
+    expect(((await malo.json()) as { codigo: string }).codigo).toBe('codigo_invalido');
     expect(malo.headers.get('set-cookie')).toBeNull();
 
     const { res, setCookie, cookie } = await loginAdmin();

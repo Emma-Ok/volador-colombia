@@ -177,12 +177,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function isApiError(value: unknown): value is ApiError {
-  return (
-    isRecord(value) &&
-    isRecord(value['error']) &&
-    typeof value['error']['code'] === 'string' &&
-    typeof value['error']['message'] === 'string'
-  );
+  return isRecord(value) && typeof value['codigo'] === 'string' && typeof value['mensaje'] === 'string';
 }
 
 export function isAdminSesion(value: unknown): value is AdminSesion {

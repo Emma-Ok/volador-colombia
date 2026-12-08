@@ -1,7 +1,7 @@
 /** Enlaces firmados de 60 s a los formatos de un trabajador: casos de uso de `AdminService`. */
 import { API_ADMIN, REGLAS_ADMIN, tieneDatosSensibles } from '@volador/shared';
 import { igualesHex } from '../lib/crypto.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import { nombreArchivoFormato } from '../dominio/formatos.ts';
 import type { AdminService, ContextoAdmin } from './admin.ts';
 

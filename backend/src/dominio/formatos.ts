@@ -14,7 +14,7 @@ import {
   type ValorCampo,
   type ValorConCual,
 } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from './errores.ts';
 import type { PerfilLaboral } from '../puertos/formatos.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────

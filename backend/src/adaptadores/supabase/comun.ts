@@ -1,6 +1,6 @@
 import type { PostgrestError } from '@supabase/supabase-js';
 import type { Json } from './database.types.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 
 /** Registra el detalle técnico (solo en logs del Worker) y responde un 500 genérico. */
 export function fallo(operacion: string, error: PostgrestError): never {

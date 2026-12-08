@@ -59,9 +59,7 @@ describe('login del trabajador: cédula + fecha de expedición', () => {
     const fechaMal = await login({ cedula: CEDULA, fechaExpedicion: FECHA_OTRO });
     const inexistente = await login({ cedula: '987654321', fechaExpedicion: FECHA });
     const empresaMal = await login({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: 'NOEXISTE' });
-    const esperado = {
-      error: { code: 'datos_no_coinciden', message: 'Los datos no coinciden. Revisa tu cédula y la fecha de expedición.' },
-    };
+    const esperado = { codigo: 'datos_no_coinciden', mensaje: 'Los datos no coinciden. Revisa tu cédula y la fecha de expedición.' };
     for (const res of [fechaMal, inexistente, empresaMal]) {
       expect(res.status).toBe(401);
       expect(res.headers.get('set-cookie')).toBeNull();
@@ -84,9 +82,9 @@ describe('login del trabajador: cédula + fecha de expedición', () => {
       const res = await login({ cedula: '7770001', fechaExpedicion });
       expect(res.status).toBe(403);
       expect(res.headers.get('set-cookie')).toBeNull();
-      const cuerpo = (await res.json()) as { error: { code: string; message: string } };
-      expect(cuerpo.error.code).toBe('fecha_expedicion_pendiente');
-      expect(cuerpo.error.message).toContain('responsable SST');
+      const cuerpo = (await res.json()) as { codigo: string; mensaje: string };
+      expect(cuerpo.codigo).toBe('fecha_expedicion_pendiente');
+      expect(cuerpo.mensaje).toContain('responsable SST');
     }
   });
 
@@ -193,7 +191,7 @@ describe('ingreso del admin por enlace al correo (PKCE)', () => {
     const otraVez = await confirmar(m, { solicitud, code: CODE_ENLACE_VALIDO });
     expect(otraVez.status).toBe(401);
     expect(otraVez.headers.get('set-cookie')).toBeNull();
-    expect(((await otraVez.json()) as { error: { code: string } }).error.code).toBe('enlace_invalido');
+    expect(((await otraVez.json()) as { codigo: string }).codigo).toBe('enlace_invalido');
   });
 
   it('vencido (más de 1 h) → 401 enlace_invalido', async () => {

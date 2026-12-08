@@ -2,7 +2,7 @@ import { ESTADOS_VERSION, MODOS_NOTA, GrupoPreguntaSchema, TIPOS_PREGUNTA } from
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { Json, Tables } from './database.types.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type {
   EvaluacionVersion,
   EvaluacionRepository,

@@ -1,7 +1,7 @@
 import { PreguntaPayloadSchema, erroresVersion, type PreguntaPayload, type SesionTrabajador } from '@volador/shared';
 import { REGLAS_CONTENIDO } from '@volador/shared/reglas';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
@@ -50,7 +50,7 @@ async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');
-  return `${error.status} ${error.code}`;
+  return `${error.status} ${error.codigo}`;
 }
 
 const pregunta = (cambios: Partial<PreguntaPayload> = {}): PreguntaPayload =>

@@ -12,7 +12,7 @@ import {
 } from '@volador/shared';
 import { hmacSha256Hex, igualesHex } from '../lib/crypto.ts';
 import { escribirCsv } from '../lib/csv.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
 import type { ContratistasRepository, EmpresasContratistasRepository } from '../puertos/contratistas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';

@@ -15,7 +15,7 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import { leerJson } from '../validacion.ts';
 import { requireAdmin } from '../middleware/admin.ts';
 import { erroresContenido } from '../../aplicacion/contenido.ts';

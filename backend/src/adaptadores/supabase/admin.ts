@@ -1,7 +1,7 @@
 import { ROLES_ADMIN, ESTADOS_TRABAJADOR, TIPOS_TRABAJADOR } from '@volador/shared';
 import { z } from 'zod';
 import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from './cliente.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type {
   AdminSesionesRepository,
   AdminsRepository,

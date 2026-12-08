@@ -1,6 +1,6 @@
 import type { EstadoVideo } from '@volador/shared/reglas';
 import { z } from 'zod';
-import { AppError } from '../../lib/errors.ts';
+import { ErrorServicioExterno } from '../../dominio/errores.ts';
 import type { StreamCliente } from '../../puertos/stream.ts';
 
 export const API = 'https://api.cloudflare.com/client/v4/accounts';
@@ -20,7 +20,8 @@ const DetalleSchema = z.object({
   }),
 });
 
-const noDisponible = () => new AppError(502, 'stream_no_disponible', 'Cloudflare Stream no respondió. Intenta de nuevo en unos minutos.');
+const noDisponible = () =>
+  new ErrorServicioExterno('stream_no_disponible', 'Cloudflare Stream no respondió. Intenta de nuevo en unos minutos.');
 
 /** `pendingupload` → subiendo; `downloading | queued | inprogress` → procesando; `ready` → listo; `error`. */
 export function estadoDeStream(state: string | undefined, listo: boolean): EstadoVideo {

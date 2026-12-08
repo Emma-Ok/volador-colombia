@@ -254,7 +254,7 @@ describe('Endurecimiento de entradas', () => {
     const admin = await m.loginAdmin(ADMIN.email);
     const res = await m.request(`/api/admin/trabajadores?buscar=${'a'.repeat(200)}`, get(admin));
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: { code: 'datos_invalidos' } });
+    expect(await res.json()).toMatchObject({ codigo: 'datos_invalidos' });
   });
 
   it('cuerpos de más de 2 MB → 413 sin procesarlos', async () => {

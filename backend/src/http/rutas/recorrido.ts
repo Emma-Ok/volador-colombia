@@ -10,7 +10,7 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import { origenDe, responderPdf } from '../respuestas.ts';
 import { codigoCertificado, leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';

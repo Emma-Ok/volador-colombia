@@ -11,7 +11,7 @@ import {
   RUTA_CONFIRMAR_ENLACE_ADMIN,
 } from '@volador/shared';
 import { leerCsv, escribirCsv } from '../lib/csv.ts';
-import { AppError } from '../lib/errors.ts';
+import { ErrorValidacion } from './errores.ts';
 import type { FilaCumplimiento, FilaImportacion } from '../puertos/admin.ts';
 import type { ProgramaEmpresa, RegistroActividad } from '../puertos/programa.ts';
 import type { IdentificacionConTrabajador } from '../puertos/peligros.ts';
@@ -146,7 +146,7 @@ function indicesDeEncabezado(campos: readonly string[]): Map<ColumnaImportacion,
     if ((COLUMNAS_IMPORTACION as readonly string[]).includes(nombre)) indices.set(nombre as ColumnaImportacion, i);
   });
   if (!indices.has('cedula') || !indices.has('nombre') || !indices.has('tipo')) {
-    throw new AppError(400, 'csv_encabezado', 'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).');
+    throw new ErrorValidacion('csv_encabezado', 'La primera fila debe ser el encabezado cedula,nombre,cargo,tipo (descarga la plantilla).');
   }
   return indices;
 }
@@ -231,11 +231,11 @@ function prepararFila(linea: number, leer: Leer): Parte<FilaImportacionPreparada
  */
 export function prepararImportacion(csv: string): ImportacionPreparada {
   const [encabezado, ...datos] = leerCsv(csv);
-  if (!encabezado) throw new AppError(400, 'csv_vacio', 'El archivo no tiene filas.');
+  if (!encabezado) throw new ErrorValidacion('csv_vacio', 'El archivo no tiene filas.');
   const indices = indicesDeEncabezado(encabezado.campos);
-  if (datos.length === 0) throw new AppError(400, 'csv_vacio', 'El archivo no tiene trabajadores (solo el encabezado).');
+  if (datos.length === 0) throw new ErrorValidacion('csv_vacio', 'El archivo no tiene trabajadores (solo el encabezado).');
   if (datos.length > REGLAS_ADMIN.maxFilasCsv) {
-    throw new AppError(400, 'csv_grande', `Máximo ${REGLAS_ADMIN.maxFilasCsv} trabajadores por archivo.`);
+    throw new ErrorValidacion('csv_grande', `Máximo ${REGLAS_ADMIN.maxFilasCsv} trabajadores por archivo.`);
   }
 
   const validas: FilaImportacionPreparada[] = [];

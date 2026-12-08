@@ -1,6 +1,6 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import { calcularHeartbeat, porcentajeDe } from '../src/dominio/progreso.ts';
 import { ACT, CONFIG_PRUEBAS, CURSO, OTRA_EMPRESA_ID, PROGRAMA, TRABAJADOR, crearRepositoriosEnMemoria, relojEn } from './fakes.ts';
@@ -159,7 +159,7 @@ describe('ProgresoService.registrarHeartbeat', () => {
     reloj.avanzar(10);
     await expect(servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 10, delta: 10 })).rejects.toMatchObject({
       status: 409,
-      code: 'actividad_bloqueada',
+      codigo: 'actividad_bloqueada',
     });
   });
 
@@ -179,7 +179,7 @@ describe('ProgresoService.registrarHeartbeat', () => {
       const error = await servicio
         .registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 20 + i * 10, delta: 10 })
         .catch((e: unknown) => e);
-      expect(error).toMatchObject({ status: 400, code: 'delta_excede_tiempo_transcurrido' });
+      expect(error).toMatchObject({ status: 400, codigo: 'delta_excede_tiempo_transcurrido' });
     }
     expect([...progresos.values()][0]).toMatchObject({ segundosVistos: 10, maxPosicion: 10 });
   });
@@ -207,7 +207,7 @@ describe('ProgresoService.registrarHeartbeat', () => {
     reloj.avanzar(10);
     const error = await servicio.registrarHeartbeat(SESION, { cursoId: CURSO.id, posicion: 110, delta: 100 }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AppError);
-    expect(error).toMatchObject({ status: 400, code: 'delta_excede_maximo' });
+    expect(error).toMatchObject({ status: 400, codigo: 'delta_excede_maximo' });
     expect([...progresos.values()][0]).toEqual(antes);
   });
 
@@ -230,7 +230,7 @@ describe('ProgresoService.registrarHeartbeat', () => {
     const otraSesion = { ...SESION, empresaId: OTRA_EMPRESA_ID };
     await expect(servicio.registrarHeartbeat(otraSesion, { cursoId: CURSO.id, posicion: 10, delta: 10 })).rejects.toMatchObject({
       status: 404,
-      code: 'curso_no_encontrado',
+      codigo: 'curso_no_encontrado',
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../../puertos/cursos.ts';
 import { fallo } from './comun.ts';
 

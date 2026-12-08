@@ -9,7 +9,7 @@ import {
   type SubidaQuery,
   type TipoArchivoDocumento,
 } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type { ContratistasRepository } from '../puertos/contratistas.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
 import type { Persona, ProgramaService } from './programa.ts';

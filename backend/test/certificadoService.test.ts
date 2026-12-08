@@ -1,7 +1,7 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import { enmascararCedula, fechaBogota, generarCodigoCertificado, urlVerificacion } from '../src/dominio/certificados.ts';
 import { fechaDDMMAAAA, formatearCedula } from '../src/aplicacion/certificadoPdf.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -143,7 +143,7 @@ describe('certificadoService', () => {
     expect(archivos.size).toBe(1);
 
     const ajeno = await rechazo(servicio.pdfDelDueno(SESION_OTRO, codigo));
-    expect([ajeno.status, ajeno.code]).toEqual([403, 'certificado_ajeno']);
+    expect([ajeno.status, ajeno.codigo]).toEqual([403, 'certificado_ajeno']);
     expect((await rechazo(servicio.pdfDelDueno(SESION, 'VC-2026-ZZZZZZZZ'))).status).toBe(404);
     expect((await rechazo(servicio.pdfDelDueno(SESION, '../../etc'))).status).toBe(404);
   });
@@ -172,7 +172,7 @@ describe('certificadoService', () => {
     expect((await servicio.verificar(codigo)).valido).toBe(false);
 
     const inexistente = await rechazo(servicio.verificar('VC-2026-ZZZZZZZZ'));
-    expect([inexistente.status, inexistente.code]).toEqual([404, 'certificado_no_encontrado']);
+    expect([inexistente.status, inexistente.codigo]).toEqual([404, 'certificado_no_encontrado']);
   });
 
   it('un fallo al publicar el PDF no impide emitir el certificado', async () => {

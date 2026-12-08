@@ -141,7 +141,7 @@ describe('API /api/sst', () => {
 
     const automatica = await request(`/api/sst/actividades/${ACT.video}/completar`, json({}, cookie));
     expect(automatica.status).toBe(409);
-    expect(await automatica.json()).toMatchObject({ error: { code: 'actividad_automatica' } });
+    expect(await automatica.json()).toMatchObject({ codigo: 'actividad_automatica' });
     expect((await request('/api/sst/actividades/aaaaaaaa-0000-4000-8000-999999999999/completar', json({}, cookie))).status).toBe(404);
     expect((await request('/api/sst/actividades/no-es-uuid/completar', json({}, cookie))).status).toBe(404);
   });
@@ -173,7 +173,7 @@ describe('API /api/sst', () => {
     expect((await request(urlIntentos, json({}))).status).toBe(401);
     const pendiente = await request(urlIntentos, json({}, cookie));
     expect(pendiente.status).toBe(409);
-    expect(await pendiente.json()).toMatchObject({ error: { code: 'video_pendiente' } });
+    expect(await pendiente.json()).toMatchObject({ codigo: 'video_pendiente' });
     // Sin `Content-Type: application/json` → 415 (defensa CSRF).
     expect((await request(urlIntentos, { method: 'POST', headers: { cookie } })).status).toBe(415);
 
@@ -245,7 +245,7 @@ describe('API /api/sst', () => {
     const intento = (await (await request(urlIntentos, json({}, duena.cookie))).json()) as IntentoActivo;
     const ajeno = await request(`/api/sst/intentos/${intento.intentoId}/respuestas`, json(respuestasPara(intento, 10), otra.cookie));
     expect(ajeno.status).toBe(403);
-    expect(await ajeno.json()).toMatchObject({ error: { code: 'intento_ajeno' } });
+    expect(await ajeno.json()).toMatchObject({ codigo: 'intento_ajeno' });
 
     const { peligros } = await completarPrograma(m, duena.cookie, TRABAJADOR.id);
     const { certificadoCodigo } = (await peligros.json()) as { certificadoCodigo: string };

@@ -1,6 +1,6 @@
 import { IdentificacionPayloadSchema, type SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   actividadesEnOrden,
@@ -182,7 +182,7 @@ describe('programaService', () => {
     const { servicio } = montar();
     for (const id of [ACT.video, ACT.evaluacion, ACT.peligros, ACT.asistenciaVideo]) {
       const error = await rechazo(servicio.completar(SESION, id));
-      expect([error.status, error.code], id).toEqual([409, 'actividad_automatica']);
+      expect([error.status, error.codigo], id).toEqual([409, 'actividad_automatica']);
     }
     expect((await rechazo(servicio.completar(SESION, 'aaaaaaaa-0000-4000-8000-000000009999'))).status).toBe(404);
     const ajena = await rechazo(servicio.completar({ ...SESION, empresaId: OTRA_EMPRESA_ID }, ACT.formato1));
@@ -201,7 +201,7 @@ describe('programaService', () => {
     const memoria = crearRepositoriosEnMemoria(reloj.ahora, undefined, undefined, programa);
     const { programa: servicio } = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     const error = await rechazo(servicio.completar(SESION, ACT.formato2));
-    expect([error.status, error.code, error.message]).toEqual([409, 'actividad_bloqueada', 'Primero completa «Formato 1».']);
+    expect([error.status, error.codigo, error.message]).toEqual([409, 'actividad_bloqueada', 'Primero completa «Formato 1».']);
     await servicio.completar(SESION, ACT.formato1);
     expect((await servicio.completar(SESION, ACT.formato2)).progreso.completadas).toBe(2);
   });
@@ -211,7 +211,7 @@ describe('programaService', () => {
     const memoria = crearRepositoriosEnMemoria(reloj.ahora, undefined, undefined, null);
     const { programa } = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     const error = await rechazo(programa.obtener(SESION));
-    expect([error.status, error.code]).toEqual([404, 'programa_no_encontrado']);
+    expect([error.status, error.codigo]).toEqual([404, 'programa_no_encontrado']);
     expect(await programa.sincronizar(SESION)).toBeNull();
     expect(await programa.verificarDisponible(SESION, 'video', CURSO.id)).toBeNull();
   });

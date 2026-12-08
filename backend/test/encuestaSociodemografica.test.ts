@@ -16,7 +16,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PLANTILLA_SST011_XLSX_BASE64 } from '../src/assets/plantillaSst011.ts';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import type { FormatoDefinicion, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
@@ -199,7 +199,7 @@ async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   try {
     await promesa;
   } catch (error) {
-    if (error instanceof AppError) return `${error.status} ${error.code}`;
+    if (error instanceof AppError) return `${error.status} ${error.codigo}`;
     throw error;
   }
   throw new Error('se esperaba un error');

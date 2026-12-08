@@ -8,7 +8,7 @@ import {
   type CursoOpcion,
   type FormatoCatalogo,
 } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type { ActividadCatalogo } from '../puertos/contenido.ts';
 import type { ProgramaEmpresa } from '../puertos/programa.ts';
 import { erroresContenido } from './contenidoComun.ts';

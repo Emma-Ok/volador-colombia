@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../../env.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 
 /**
  * Cookie del admin (`sst_admin`), separada de la del trabajador: httpOnly, Secure y SameSite=Strict (el panel no
@@ -34,8 +34,7 @@ export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
   const admin = token ? await c.var.services.adminAuth.sesionDesdeToken(token) : null;
   if (!admin) {
     if (token) borrarCookieAdmin(c);
-    const error = errores.adminNoAutenticado();
-    return c.json(error.toBody(), error.status);
+    throw errores.adminNoAutenticado();
   }
   c.set('admin', admin);
   await next();

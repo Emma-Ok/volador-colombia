@@ -61,3 +61,17 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
   preview (tarjetas, reportes, a11y); los del panel admin solo con tipos, lint y build porque el modo automático no
   permitió crear una sesión de admin en la BD de dev (`execute_sql`). Si se permite, conviene un humo del panel:
   editor de programa y de evaluación, formulario de pregunta, revisión de contratista, videos y trabajadores.
+
+## Manejo de errores (7 fases, pedido del 2026-12-07)
+
+Pruebas al empezar: 295. Sin push.
+
+- [x] 1. `AppError` + subclases en `dominio/errores.ts`; `app.onError` → `{ codigo, mensaje }` + log con `requestId`.
+  Los 12 `try/catch` del backend recuperan algo (valor por defecto, error traducido o envío que no debe tumbar la
+  petición): no había ninguno que solo relanzara o solo registrara. Pruebas: 301.
+- [ ] 2. `Result<T,E>` en validación y duplicados.
+- [ ] 3. zod para el env y en las rutas que falten.
+- [ ] 4. Logger JSON sin datos personales.
+- [ ] 5. Frontend: cliente API único, ErrorBoundary por isla, catálogo de mensajes.
+- [ ] 6. Husky + lint-staged + commitlint.
+- [ ] 7. Skill `manejo-errores` (local) y mención en CLAUDE.md.

@@ -1,5 +1,5 @@
 import type { IdentificacionPayloadValidado, PeligroCatalogo, RegistroPeligrosResultado, SesionTrabajador } from '@volador/shared';
-import { AppError, errores } from '../lib/errors.ts';
+import { ErrorValidacion, errores } from '../dominio/errores.ts';
 import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
@@ -32,7 +32,7 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
     },
 
     async registrar(sesion, cursoId, payload) {
-      if (payload.cursoId !== cursoId) throw new AppError(400, 'datos_invalidos', 'La identificación no corresponde a este curso.');
+      if (payload.cursoId !== cursoId) throw new ErrorValidacion('datos_invalidos', 'La identificación no corresponde a este curso.');
       const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
       if (!curso) throw errores.cursoNoEncontrado();
       await programa.asegurarCurso(sesion, curso.id);

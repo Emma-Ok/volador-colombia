@@ -3,7 +3,7 @@ import type { MiddlewareHandler, Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '../../env.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 
 /** Cookie de sesión: httpOnly (inaccesible para JS), Secure, SameSite=Lax y para todo el sitio. */
 const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;
@@ -30,8 +30,7 @@ export const requireSesion = createMiddleware<AppEnv>(async (c, next) => {
   const sesion = token ? await c.var.services.auth.sesionDesdeToken(token) : null;
   if (!sesion) {
     if (token) borrarCookieSesion(c);
-    const error = errores.noAutenticado();
-    return c.json(error.toBody(), error.status);
+    throw errores.noAutenticado();
   }
   c.set('sesion', sesion);
   await next();
@@ -48,12 +47,10 @@ export function requireAudiencia(audiencia: Audiencia): MiddlewareHandler<AppEnv
     const sesion = token ? await c.var.services.auth.sesionDesdeToken(token) : null;
     if (!sesion) {
       if (token) borrarCookieSesion(c);
-      const error = errores.noAutenticado();
-      return c.json(error.toBody(), error.status);
+      throw errores.noAutenticado();
     }
     if (sesion.audiencia !== audiencia) {
-      const error = errores.audienciaNoPermitida();
-      return c.json(error.toBody(), error.status);
+      throw errores.audienciaNoPermitida();
     }
     c.set('sesion', sesion);
     await next();

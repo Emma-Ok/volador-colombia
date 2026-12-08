@@ -1,4 +1,5 @@
 import type { SesionTrabajador } from '@volador/shared';
+import type { RequestIdVariables } from 'hono/request-id';
 import type { AdminSesionActiva } from './puertos/admin.ts';
 import type { Services } from './aplicacion/index.ts';
 
@@ -28,7 +29,7 @@ export interface Env {
   readonly RESEND_FROM?: string;
 }
 
-export interface AppVariables {
+export interface AppVariables extends RequestIdVariables {
   /** Servicios de la petición (inyectados por `index.ts`; en pruebas se reemplazan por dobles). */
   services: Services;
   /** Trabajador autenticado (lo fija `requireSesion`). */

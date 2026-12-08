@@ -62,7 +62,7 @@ async function send<T>(url: string, init: RequestInit, isT: ((value: unknown) =>
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     return isApiError(body)
-      ? { ok: false, status: response.status, code: body.error.code, message: body.error.message }
+      ? { ok: false, status: response.status, code: body.codigo, message: body.mensaje }
       : { ok: false, status: response.status, code: 'respuesta_invalida', message: '' };
   }
   if (isT === null) return { ok: true, data: undefined as T };

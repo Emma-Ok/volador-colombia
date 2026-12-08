@@ -1,6 +1,6 @@
 import { audienciaDeTipo, REGLAS_PROGRESO, type LoginPayload, type SesionTrabajador } from '@volador/shared';
 import { generarToken, hmacSha256Hex, sha256Hex } from '../lib/crypto.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type {
   EmpresasRepository,
   LoginEventosRepository,

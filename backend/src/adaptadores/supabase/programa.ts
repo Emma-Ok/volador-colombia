@@ -1,7 +1,7 @@
 import { ActividadSchema, AUDIENCIAS, ESTADOS_VERSION, ESTADOS_ACTIVIDAD, type Actividad } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type { ProgramaEmpresa, ProgramasRepository, RegistroActividad } from '../../puertos/programa.ts';
 import { fallo, todasLasPaginas } from './comun.ts';
 

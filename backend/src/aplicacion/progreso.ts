@@ -1,5 +1,5 @@
 import type { HeartbeatPayload, ProgresoVideo, SesionTrabajador } from '@volador/shared';
-import { AppError, errores } from '../lib/errors.ts';
+import { ErrorConflicto, ErrorValidacion, errores } from '../dominio/errores.ts';
 import type { Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../puertos/cursos.ts';
 import type { ProgramaService } from './programa.ts';
 import { calcularHeartbeat, toProgresoVideo } from '../dominio/progreso.ts';
@@ -46,14 +46,14 @@ export function createProgresoService({ cursos, progreso, programa, ahora }: Pro
       if (registro.segundosVistos === 0) await programa.verificarDisponible(sesion, 'video', curso.id);
       const momento = ahora();
       const resultado = calcularHeartbeat(registro, { duracionSeg, porcentajeMinimo: curso.porcentajeMinimo }, payload, momento);
-      if (!resultado.ok) throw new AppError(400, resultado.motivo, MENSAJES_RECHAZO[resultado.motivo]);
+      if (!resultado.ok) throw new ErrorValidacion(resultado.motivo, MENSAJES_RECHAZO[resultado.motivo]);
 
       const actualizado = await progreso.updateSiNoCambio(registro.id, registro.updatedAt, {
         ...resultado.cambios,
         updatedAt: momento.toISOString(),
       });
       // Otro heartbeat del mismo trabajador ganó la carrera: no se suma dos veces el mismo tiempo.
-      if (!actualizado) throw new AppError(409, 'progreso_concurrente', 'Hubo otro reporte al mismo tiempo. Reintenta.');
+      if (!actualizado) throw new ErrorConflicto('progreso_concurrente', 'Hubo otro reporte al mismo tiempo. Reintenta.');
       // Acaba de completarse: la actividad del video (y su registro de asistencia) quedan completas.
       if (registro.completadoAt === null && actualizado.completadoAt !== null) {
         await programa.sincronizar(sesion);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import { aColumnasTrabajador, filaUpsertTrabajador } from '../src/adaptadores/supabase/acceso.ts';
 import { prepararImportacion } from '../src/dominio/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -99,7 +99,7 @@ describe('IDOR entre audiencias', () => {
     for (const [ruta, init] of rutas) {
       const res = await m.request(ruta, init);
       expect(res.status, ruta).toBe(403);
-      expect(((await res.json()) as { error: { code: string } }).error.code, ruta).toBe('audiencia_no_permitida');
+      expect(((await res.json()) as { codigo: string }).codigo, ruta).toBe('audiencia_no_permitida');
     }
     // Nada se escribió con su sesión en el programa SST.
     expect(m.memoria.progresos.size).toBe(0);
@@ -277,9 +277,9 @@ describe('reclasificar a Contratista exige el programa de contratistas', () => {
     const cookie = await adminDe(m, ADMIN_OTRA_EMPRESA.email);
     const res = await m.request(`/api/admin/trabajadores/${TRABAJADOR_OTRA_EMPRESA.id}`, patch(cookie, { tipo: 'Contratista' }));
     expect(res.status).toBe(409);
-    const { error } = (await res.json()) as { error: { code: string; message: string } };
-    expect(error.code).toBe('sin_programa_contratistas');
-    expect(error.message).toContain('programa de ingreso de contratistas');
+    const error = (await res.json()) as { codigo: string; mensaje: string };
+    expect(error.codigo).toBe('sin_programa_contratistas');
+    expect(error.mensaje).toContain('programa de ingreso de contratistas');
     expect(m.memoria.trabajadores.find((t) => t.id === TRABAJADOR_OTRA_EMPRESA.id)?.tipo).toBe('Trabajador');
 
     const alta = await m.request(

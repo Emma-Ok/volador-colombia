@@ -2,7 +2,7 @@ import { ESTADOS_REQUISITO, REGLAS_DOCUMENTOS, REQUISITOS_CONTRATISTA } from '@v
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { TablesUpdate } from './database.types.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type {
   ArchivoContratista,
   CambioRequisito,

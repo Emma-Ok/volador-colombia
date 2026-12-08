@@ -1,5 +1,5 @@
 import type { EnviarRespuestasPayload, IntentoActivo, ResultadoIntento, SesionTrabajador } from '@volador/shared';
-import { AppError, errores } from '../lib/errors.ts';
+import { ErrorConflicto, errores } from '../dominio/errores.ts';
 import type { EvaluacionRepository, EvaluacionVersion, Intento, PreguntaConOpciones } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cursos.ts';
 import type { ProgramaService } from './programa.ts';
@@ -157,7 +157,7 @@ async function iniciarIntento(
 
   // Otro clic lo abrió a la vez: se retoma ese.
   const abierto = resumir(await evaluacion.listIntentosVigentes(sesion.trabajadorId, curso.id)).abierto;
-  if (!abierto) throw new AppError(409, 'intento_concurrente', 'Hubo otra solicitud al mismo tiempo. Reintenta.');
+  if (!abierto) throw new ErrorConflicto('intento_concurrente', 'Hubo otra solicitud al mismo tiempo. Reintenta.');
   return aIntentoActivo(abierto, resumen.finalizados + 1, await versionPorId(abierto.versionId));
 }
 

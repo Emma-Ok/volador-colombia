@@ -51,7 +51,7 @@ async function send<T>(url: string, init: RequestInit, isT: ((value: unknown) =>
 function interpretar<T>(status: number, body: unknown, isT: ((value: unknown) => value is T) | null): ApiResult<T> {
   if (status < 200 || status >= 300) {
     return isApiError(body)
-      ? { ok: false, status, code: body.error.code, message: body.error.message }
+      ? { ok: false, status, code: body.codigo, message: body.mensaje }
       : { ok: false, status, code: 'respuesta_invalida', message: '' };
   }
   if (isT === null) return { ok: true, data: undefined as T };
@@ -229,7 +229,7 @@ export async function vistaPreviaFormato(
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     return isApiError(body)
-      ? { ok: false, status: response.status, code: body.error.code, message: body.error.message }
+      ? { ok: false, status: response.status, code: body.codigo, message: body.mensaje }
       : { ok: false, status: response.status, code: 'respuesta_invalida', message: '' };
   }
   return { ok: true, data: await response.blob() };

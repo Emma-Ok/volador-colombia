@@ -1,7 +1,7 @@
 import { CATEGORIAS_PELIGRO, NIVELES_PELIGRO } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type { IdentificacionConTrabajador, IdentificacionGuardada, PeligroCatalogo, PeligrosRepository } from '../../puertos/peligros.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 

@@ -16,7 +16,7 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
-import { AppError, errores } from '../../lib/errors.ts';
+import { ErrorValidacion, errores } from '../../dominio/errores.ts';
 import { cabecerasArchivoSubido, responderDescarga, responderPdf } from '../respuestas.ts';
 import { codigoCertificado, leerJson } from '../validacion.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
@@ -91,7 +91,7 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .get('/trabajadores', requireAdmin, async (c) => {
     const filtros = FiltrosTrabajadoresSchema.safeParse(c.req.query());
-    if (!filtros.success) throw new AppError(400, 'datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
+    if (!filtros.success) throw new ErrorValidacion('datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
     return c.json(await c.var.services.admin.listar(c.var.admin, filtros.data));
   })
 
@@ -179,7 +179,7 @@ export const adminRoutes = new Hono<AppEnv>()
   // ── Contratistas (0014) ──
   .get('/contratistas', requireAdmin, async (c) => {
     const filtros = FiltrosContratistasSchema.safeParse(c.req.query());
-    if (!filtros.success) throw new AppError(400, 'datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
+    if (!filtros.success) throw new ErrorValidacion('datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
     return c.json(await c.var.services.adminContratistas.listar(c.var.admin, filtros.data));
   })
 

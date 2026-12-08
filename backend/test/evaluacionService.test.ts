@@ -1,6 +1,6 @@
 import type { SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import { barajar, calificar, preguntaValida, validarRespuestas } from '../src/dominio/evaluacion.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
@@ -117,7 +117,7 @@ describe('evaluacionService', () => {
     const { servicio } = montar();
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
     expect(error.status).toBe(409);
-    expect(error.code).toBe('video_pendiente');
+    expect(error.codigo).toBe('video_pendiente');
   });
 
   it('intento: 10 preguntas al azar sin es_correcta; reabrir devuelve las mismas preguntas', async () => {
@@ -160,7 +160,7 @@ describe('evaluacionService', () => {
     expect(await estado(SESION, ACT.peligros)).toMatchObject({ bloqueada: false });
     // Ya aprobó: no abre otro intento.
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
-    expect([error.status, error.code]).toEqual([409, 'evaluacion_aprobada']);
+    expect([error.status, error.codigo]).toEqual([409, 'evaluacion_aprobada']);
   });
 
   it('reprobar (7/10): cuenta intentos restantes; el intento cerrado no se vuelve a calificar', async () => {
@@ -181,7 +181,7 @@ describe('evaluacionService', () => {
       debeReverVideo: false,
     });
     const repetido = await rechazo(servicio.enviarRespuestas(SESION, intento.intentoId, respuestasPara(intento, 10)));
-    expect([repetido.status, repetido.code]).toEqual([409, 'intento_cerrado']);
+    expect([repetido.status, repetido.codigo]).toEqual([409, 'intento_cerrado']);
 
     const segundo = await servicio.iniciarIntento(SESION, CURSO.id);
     expect(segundo.intentoNumero).toBe(2);
@@ -204,7 +204,7 @@ describe('evaluacionService', () => {
     await completarVideo(TRABAJADOR.id, CURSO.id);
     const intento = await servicio.iniciarIntento(SESION, CURSO.id);
     const error = await rechazo(servicio.enviarRespuestas(SESION_OTRO, intento.intentoId, respuestasPara(intento, 10)));
-    expect([error.status, error.code]).toEqual([403, 'intento_ajeno']);
+    expect([error.status, error.codigo]).toEqual([403, 'intento_ajeno']);
   });
 
   it('agotar los 3 intentos: reinicia el video, archiva los intentos y da 3 nuevos tras volver a verlo', async () => {
@@ -235,7 +235,7 @@ describe('evaluacionService', () => {
     expect(registrosActividad.get(`${OTRO_TRABAJADOR.id}:${ACT.asistenciaVideo}`)).toMatchObject({ estado: 'pendiente' });
     expect(await estado(SESION_OTRO, ACT.evaluacion)).toMatchObject({ bloqueada: true });
     const sinVideo = await rechazo(servicio.iniciarIntento(SESION_OTRO, CURSO.id));
-    expect(sinVideo.code).toBe('video_pendiente');
+    expect(sinVideo.codigo).toBe('video_pendiente');
 
     await completarVideo(OTRO_TRABAJADOR.id, CURSO.id);
     const nuevo = await servicio.iniciarIntento(SESION_OTRO, CURSO.id);
@@ -258,7 +258,7 @@ describe('evaluacionService', () => {
       await servicio.enviarRespuestas(SESION, intento.intentoId, respuestasPara(intento, 0));
     }
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
-    expect([error.status, error.code]).toEqual([403, 'intentos_agotados']);
+    expect([error.status, error.codigo]).toEqual([403, 'intentos_agotados']);
   });
 
   it('sin suficientes preguntas válidas la evaluación no se publica (404)', async () => {
@@ -267,7 +267,7 @@ describe('evaluacionService', () => {
     const { evaluacion: servicio } = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     await memoria.completarVideo(TRABAJADOR.id, CURSO.id);
     const error = await rechazo(servicio.iniciarIntento(SESION, CURSO.id));
-    expect([error.status, error.code]).toEqual([404, 'evaluacion_no_disponible']);
+    expect([error.status, error.codigo]).toEqual([404, 'evaluacion_no_disponible']);
   });
 
   it('con el programa, la evaluación respeta depende_de aunque el video del curso esté completo', async () => {
@@ -286,7 +286,7 @@ describe('evaluacionService', () => {
     const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     await memoria.completarVideo(TRABAJADOR.id, CURSO.id);
     const error = await rechazo(services.evaluacion.iniciarIntento(SESION, CURSO.id));
-    expect([error.status, error.code, error.message]).toEqual([409, 'actividad_bloqueada', 'Primero completa «Formato 1».']);
+    expect([error.status, error.codigo, error.message]).toEqual([409, 'actividad_bloqueada', 'Primero completa «Formato 1».']);
     await services.programa.completar(SESION, ACT.formato1);
     expect((await services.evaluacion.iniciarIntento(SESION, CURSO.id)).preguntas).toHaveLength(10);
   });

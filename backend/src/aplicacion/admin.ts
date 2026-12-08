@@ -13,7 +13,7 @@ import {
   type TrabajadorPayloadValidado,
 } from '@volador/shared';
 import { hmacSha256Hex } from '../lib/crypto.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import { qrSvg } from '../lib/qr.ts';
 import type {
   AdminSesionActiva,

@@ -15,7 +15,7 @@ import type {
 } from '@volador/shared';
 import { AUDIENCIAS, REGLAS_CONTENIDO } from '@volador/shared/reglas';
 import type { StreamCliente } from '../puertos/stream.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
 import type { ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';
 import type { ProgramasRepository } from '../puertos/programa.ts';

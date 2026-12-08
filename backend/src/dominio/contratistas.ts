@@ -15,7 +15,7 @@ import {
   type EstadoContratista,
   type Semaforo,
 } from '@volador/shared';
-import { errores } from '../lib/errors.ts';
+import { errores } from './errores.ts';
 import type { ArchivoContratista, RequisitoRegistro } from '../puertos/contratistas.ts';
 import type { Certificado } from '../puertos/certificados.ts';
 

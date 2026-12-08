@@ -1,6 +1,6 @@
 /** Exportaciones del panel (CSV, matriz .xlsx y consolidado de peligros): casos de uso de `AdminService`. */
 import { consolidarPeligros } from '../dominio/peligros.ts';
-import { errores } from '../lib/errors.ts';
+import { errores } from '../dominio/errores.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
 import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
 import { base64ABytes } from './formatoPdf.ts';

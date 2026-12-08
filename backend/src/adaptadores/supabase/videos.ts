@@ -1,7 +1,7 @@
 import { ESTADOS_VIDEO } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type { VideoRegistro, VideosRepository } from '../../puertos/contenido.ts';
 import { fallo, UNIQUE_VIOLATION } from './comun.ts';
 

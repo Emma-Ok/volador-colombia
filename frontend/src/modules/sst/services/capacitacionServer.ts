@@ -43,8 +43,8 @@ async function load<S extends z.ZodType>(
   if (response.status === 404) return { kind: 'not-found' };
   if (response.status === 403) {
     const cuerpo: unknown = await response.json().catch(() => null);
-    const code = typeof cuerpo === 'object' && cuerpo !== null && 'error' in cuerpo ? JSON.stringify(cuerpo.error) : '';
-    if (code.includes('"audiencia_no_permitida"')) return { kind: 'otra-audiencia' };
+    const codigo = typeof cuerpo === 'object' && cuerpo !== null && 'codigo' in cuerpo ? cuerpo.codigo : null;
+    if (codigo === 'audiencia_no_permitida') return { kind: 'otra-audiencia' };
     return { kind: 'unavailable' };
   }
   if (!response.ok) return { kind: 'unavailable' };

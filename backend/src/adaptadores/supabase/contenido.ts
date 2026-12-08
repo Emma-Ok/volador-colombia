@@ -2,7 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { AUDIENCIAS, ESTADOS_VERSION, type PreguntaPayload } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
-import { errores } from '../../lib/errors.ts';
+import { errores } from '../../dominio/errores.ts';
 import type { ContenidoRepository, VersionPrograma } from '../../puertos/contenido.ts';
 import { fallo, UNIQUE_VIOLATION, NO_ES_BORRADOR, FOREIGN_KEY_VIOLATION, aJson } from './comun.ts';
 import { VERSION_EVALUACION_COLUMNAS, toVersionEvaluacion } from './evaluacion.ts';

@@ -1,8 +1,9 @@
 import type { ApiError } from '@volador/shared';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { requestId } from 'hono/request-id';
 import type { AppEnv } from './env.ts';
-import { AppError, errores } from './lib/errors.ts';
+import { AppError, errores } from './dominio/errores.ts';
 import { adminRoutes } from './http/rutas/admin.ts';
 import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
 import { publicoRoutes } from './http/rutas/publico.ts';
@@ -16,6 +17,8 @@ import type { Services } from './aplicacion/index.ts';
 export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
+  // `X-Request-Id` (el que traiga la petición o uno nuevo): va en la respuesta y en cada log de la petición.
+  app.use('*', requestId());
   app.use('*', async (c, next) => {
     c.set('services', servicesFor(c.env));
     await next();
@@ -27,7 +30,7 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   // documentos del contratista tiene su propio límite (10 MB) en su ruta.
   const limiteGeneral = bodyLimit({
     maxSize: 2 * 1024 * 1024,
-    onError: (c) => c.json<ApiError>({ error: { code: 'cuerpo_demasiado_grande', message: 'La solicitud es demasiado grande.' } }, 413),
+    onError: (c) => c.json<ApiError>({ codigo: 'cuerpo_demasiado_grande', mensaje: 'La solicitud es demasiado grande.' }, 413),
   });
   app.use('/api/*', (c, next) => (c.req.method === 'POST' && RUTA_SUBIDA.test(c.req.path) ? next() : limiteGeneral(c, next)));
 
@@ -36,14 +39,21 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   app.route('/api/publico', publicoRoutes);
   app.route('/api/admin', adminRoutes);
 
-  app.notFound((c) => c.json<ApiError>({ error: { code: 'no_encontrado', message: 'Recurso no encontrado.' } }, 404));
-
-  app.onError((err, c) => {
-    if (err instanceof AppError) return c.json(err.toBody(), err.status);
-    console.error('[api] error no controlado', err);
-    const interno = errores.baseDeDatos();
-    return c.json(interno.toBody(), interno.status);
-  });
+  app.notFound((c) => c.json<ApiError>({ codigo: 'no_encontrado', mensaje: 'Recurso no encontrado.' }, 404));
+  app.onError(manejarError);
 
   return app;
+}
+
+/**
+ * Único punto donde un error se vuelve respuesta: `AppError` → su estado y `{ codigo, mensaje }`; cualquier otro →
+ * 500 `error_interno` (sin detalles al cliente) y una línea de log con el `requestId`.
+ */
+export function manejarError(err: Error, c: Context<AppEnv>): Response {
+  if (err instanceof AppError) return c.json<ApiError>({ codigo: err.codigo, mensaje: err.message }, err.status);
+  console.error(
+    JSON.stringify({ nivel: 'error', evento: 'error_no_controlado', requestId: c.get('requestId'), error: err.name, detalle: err.message }),
+  );
+  const interno = errores.baseDeDatos();
+  return c.json<ApiError>({ codigo: interno.codigo, mensaje: interno.message }, interno.status);
 }

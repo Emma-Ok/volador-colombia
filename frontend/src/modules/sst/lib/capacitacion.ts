@@ -261,12 +261,7 @@ export function isResultadoEnvioFormato(value: unknown): value is ResultadoEnvio
 }
 
 export function isApiError(value: unknown): value is ApiError {
-  return (
-    isRecord(value) &&
-    isRecord(value['error']) &&
-    typeof value['error']['code'] === 'string' &&
-    typeof value['error']['message'] === 'string'
-  );
+  return isRecord(value) && typeof value['codigo'] === 'string' && typeof value['mensaje'] === 'string';
 }
 
 /** Porcentaje para mostrar: entero si lo es, si no un decimal (es-CO). */

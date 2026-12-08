@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { z } from 'zod';
-import { AppError, errores } from '../lib/errors.ts';
+import { ErrorTipoNoSoportado, ErrorValidacion, errores } from '../dominio/errores.ts';
 
 /** `VC-<año>-<8 de ABCDEFGHJKLMNPQRSTUVWXYZ23456789>` (ver certificadoService). Admite minúsculas (QR tecleados). */
 const CODIGO_CERTIFICADO = /^VC-\d{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
@@ -19,18 +19,18 @@ export function codigoCertificado(raw: string): string {
 export async function leerJson<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
   const contentType = c.req.header('content-type') ?? '';
   if (!contentType.toLowerCase().startsWith('application/json')) {
-    throw new AppError(415, 'tipo_no_soportado', 'La solicitud debe enviarse como JSON.');
+    throw new ErrorTipoNoSoportado('tipo_no_soportado', 'La solicitud debe enviarse como JSON.');
   }
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    throw new AppError(400, 'json_invalido', 'La solicitud no es un JSON válido.');
+    throw new ErrorValidacion('json_invalido', 'La solicitud no es un JSON válido.');
   }
   const result = schema.safeParse(body);
   if (!result.success) {
     const mensaje = result.error.issues[0]?.message ?? 'Datos inválidos.';
-    throw new AppError(400, 'datos_invalidos', mensaje);
+    throw new ErrorValidacion('datos_invalidos', mensaje);
   }
   return result.data;
 }

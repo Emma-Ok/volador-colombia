@@ -107,10 +107,9 @@ export const CursoDetalleSchema = CursoResumenSchema.extend({
 export type CursoDetalle = z.infer<typeof CursoDetalleSchema>;
 
 /** Cuerpo de toda respuesta de error de la API. `message` está en español y se puede mostrar tal cual. */
+/** Cuerpo de toda respuesta de error de la API: `codigo` estable (para el programa) y `mensaje` en español (para la persona). */
 export const ApiErrorSchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-  }),
+  codigo: z.string(),
+  mensaje: z.string(),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;

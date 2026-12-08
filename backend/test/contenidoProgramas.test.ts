@@ -1,6 +1,6 @@
 import type { Actividad, SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
@@ -53,7 +53,7 @@ async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
     (e: unknown) => e,
   );
   if (!(error instanceof AppError)) throw new Error('se esperaba un AppError');
-  return `${error.status} ${error.code}`;
+  return `${error.status} ${error.codigo}`;
 }
 
 const actividadesDe = (secciones: readonly { readonly actividades: readonly Actividad[] }[]) => secciones.flatMap((s) => s.actividades);

@@ -1,6 +1,6 @@
 import { IdentificacionPayloadSchema, type SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ACT,
@@ -78,7 +78,7 @@ describe('identificación de peligros (paso 3)', () => {
     const { services, completarVideo, estado } = montar();
     await completarVideo(TRABAJADOR.id, CURSO.id);
     const error = await rechazo(services.peligros.registrar(SESION, CURSO.id, payload()));
-    expect([error.status, error.code]).toEqual([409, 'evaluacion_pendiente']);
+    expect([error.status, error.codigo]).toEqual([409, 'evaluacion_pendiente']);
     expect(await estado(ACT.peligros)).toMatchObject({ estado: 'pendiente', bloqueada: true });
   });
 
@@ -135,7 +135,7 @@ describe('identificación de peligros (paso 3)', () => {
     expect(certificados[0]?.datos.requiere_peligros).toBe(true);
 
     const duplicado = await rechazo(services.peligros.registrar(SESION, CURSO.id, payload([POSTURAS])));
-    expect([duplicado.status, duplicado.code]).toEqual([409, 'peligros_registrados']);
+    expect([duplicado.status, duplicado.codigo]).toEqual([409, 'peligros_registrados']);
     expect(identificaciones).toHaveLength(1);
     expect(certificados).toHaveLength(1);
   });
@@ -144,12 +144,12 @@ describe('identificación de peligros (paso 3)', () => {
     const { services, aprobarEvaluacion } = montar();
     await aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
     const inactivo = await rechazo(services.peligros.registrar(SESION, CURSO.id, payload([INACTIVO])));
-    expect([inactivo.status, inactivo.code]).toEqual([400, 'peligro_invalido']);
+    expect([inactivo.status, inactivo.codigo]).toEqual([400, 'peligro_invalido']);
 
     const sinPeligros = montar(PROGRAMA_SIN_PELIGROS);
     await sinPeligros.aprobarEvaluacion(TRABAJADOR.id, CURSO.id);
     const noAplica = await rechazo(sinPeligros.services.peligros.registrar(SESION, CURSO.id, payload()));
-    expect([noAplica.status, noAplica.code]).toEqual([409, 'peligros_no_aplica']);
+    expect([noAplica.status, noAplica.codigo]).toEqual([409, 'peligros_no_aplica']);
 
     const ajena = await rechazo(
       services.peligros.registrar({ ...SESION, empresaId: '99999999-9999-4999-8999-999999999999' }, CURSO.id, payload()),

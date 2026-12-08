@@ -2,7 +2,7 @@ import { EsquemaFormatoSchema, NO_RESPONDE, validarDatosFormato, type EsquemaFor
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '../src/lib/errors.ts';
+import { AppError } from '../src/dominio/errores.ts';
 import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import type { FormatoDefinicion } from '../src/puertos/formatos.ts';
 import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
@@ -205,7 +205,7 @@ async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
   try {
     await promesa;
   } catch (error) {
-    if (error instanceof AppError) return `${error.status} ${error.code}`;
+    if (error instanceof AppError) return `${error.status} ${error.codigo}`;
     throw error;
   }
   throw new Error('se esperaba un error');
