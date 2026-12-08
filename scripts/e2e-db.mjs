@@ -7,7 +7,8 @@
 //       avance en cero (formatos, videos, intentos, peligros, certificados, sesiones), fallos de ingreso de esa
 //       cédula borrados (límite por cédula) y, si se da, la fecha de expedición restablecida (segundo factor)
 //   node scripts/e2e-db.mjs videos 123456789      # marca completos los videos del programa (acelera la prueba)
-//   node scripts/e2e-db.mjs respuestas            # JSON {enunciado: texto de la opción correcta} del curso evaluado
+//   node scripts/e2e-db.mjs respuestas            # JSON {enunciado: {tipo, seleccionar, grupos, correctas, opciones}}
+//       de la versión publicada de cada evaluación del programa (sueltas o dentro de un módulo)
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -93,12 +94,31 @@ if (comando === 'reiniciar') {
   }
   console.log(JSON.stringify({ ok: true, videos: cursos.length }));
 } else if (comando === 'respuestas') {
-  const evaluacion = actividades.find((a) => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config?.evaluacion === true));
-  if (!evaluacion) throw new Error('El programa no tiene evaluación');
+  // Cursos evaluados del programa: evaluaciones sueltas y módulos con evaluación (0008).
+  const cursos = [
+    ...new Set(
+      actividades
+        .filter((a) => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config?.evaluacion === true))
+        .map((a) => a.curso_id),
+    ),
+  ];
+  if (!cursos.length) throw new Error('El programa no tiene evaluación');
+  // Solo la versión publicada de cada evaluación (0016): es la que sale en un intento nuevo.
+  const versiones = await rest(`evaluacion_versiones?select=id&estado=eq.publicado&curso_id=${enLista(cursos)}`);
+  if (!versiones.length) throw new Error('Ninguna evaluación del programa está publicada');
+  const campos = 'enunciado,tipo,seleccionar,grupos,opciones(texto,es_correcta,grupo,orden)';
+  const preguntas = await rest(`preguntas?select=${campos}&activa=eq.true&version_id=${enLista(versiones.map((v) => v.id))}`);
   const mapa = {};
-  for (const o of await rest(`opciones?select=texto,es_correcta,preguntas!inner(enunciado,curso_id,activa)&preguntas.curso_id=eq.${evaluacion.curso_id}&preguntas.activa=eq.true&es_correcta=eq.true`)) {
-    // Varias válidas (multiple_n, grupos, 0009): queda la primera.
-    mapa[o.preguntas.enunciado] ??= o.texto;
+  for (const q of preguntas) {
+    const opciones = [...q.opciones].sort((x, y) => (x.orden ?? 0) - (y.orden ?? 0));
+    const sinClave = ({ texto, grupo }) => ({ texto, grupo });
+    mapa[q.enunciado] = {
+      tipo: q.tipo,
+      seleccionar: q.seleccionar,
+      grupos: Array.isArray(q.grupos) ? q.grupos.map((g) => ({ id: g.id, seleccionar: g.seleccionar })) : null,
+      correctas: opciones.filter((o) => o.es_correcta).map(sinClave),
+      opciones: opciones.map(sinClave),
+    };
   }
   console.log(JSON.stringify(mapa));
 } else {

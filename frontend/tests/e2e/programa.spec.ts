@@ -31,7 +31,12 @@ import {
  *
  * Escritorio recorre el programa completo con el trabajador 123456789; móvil, el drawer y la barra de progreso con
  * 1020300777 (cada proyecto su trabajador: corren en paralelo). La BD se toca solo con `scripts/e2e-db.mjs`
- * (reinicio del trabajador y videos marcados completos para no esperar su duración).
+ * (reinicio del trabajador, videos marcados completos para no esperar su duración y la clave de la evaluación).
+ *
+ * No supone un programa fijo: lee de la API cuántas actividades hay y de qué tipo, y las recorre en orden
+ * (formatos de descarga o digitales, módulos con video, evaluación y peligros, o las actividades sueltas de antes).
+ * Los formatos digitales no se diligencian aquí: sus respuestas son inmutables y `reiniciar` no las borra, así que
+ * basta con enviarlos una vez en dev con cada trabajador de prueba; si falta alguno, la prueba se omite y lo dice.
  */
 
 // Sin movimiento: capturas estables y axe mide el contraste del estado final.
@@ -53,6 +58,93 @@ async function captura(page: Page, nombre: string, fullPage = false): Promise<vo
 const enOrden = (pt: ProgramaTrabajador): Actividad[] => pt.programa.secciones.flatMap((s) => s.actividades);
 const deTipo = <T extends Actividad['tipo']>(pt: ProgramaTrabajador, tipo: T) =>
   enOrden(pt).filter((a): a is Extract<Actividad, { tipo: T }> => a.tipo === tipo);
+const estadoDe = (pt: ProgramaTrabajador, a: Actividad) => pt.estados.find((e) => e.actividadId === a.id);
+const completada = (pt: ProgramaTrabajador, a: Actividad) => estadoDe(pt, a)?.estado === 'completada';
+
+/** Formato digital (se diligencia en la app) o de descarga ("Marcar como firmado"). */
+const esDigital = (a: Actividad): boolean => a.tipo === 'formato' && Boolean(a.formatoId);
+
+/** Formatos digitales que este trabajador aún no envió (la prueba no los diligencia; ver arriba). */
+function digitalesPendientes(pt: ProgramaTrabajador): Actividad[] {
+  return deTipo(pt, 'formato').filter((a) => esDigital(a) && !completada(pt, a));
+}
+
+/** Actividades con evaluación: la suelta o el módulo que la incluye. */
+function conEvaluacion(pt: ProgramaTrabajador): Actividad[] {
+  return enOrden(pt).filter((a) => a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config.evaluacion));
+}
+
+/** Actividades con identificación de peligros: la suelta o el módulo que la incluye. */
+function conPeligros(pt: ProgramaTrabajador): Actividad[] {
+  return enOrden(pt).filter((a) => a.tipo === 'peligros' || (a.tipo === 'modulo' && a.config.peligros));
+}
+
+interface OpcionClave {
+  readonly texto: string;
+  readonly grupo: string | null;
+}
+
+/** Clave de una pregunta (`scripts/e2e-db.mjs respuestas`): tipo, cuántas elegir y opciones válidas. */
+interface ClavePregunta {
+  readonly tipo: 'unica' | 'multiple_exacta' | 'multiple_n' | 'grupos' | 'abierta';
+  readonly seleccionar: number | null;
+  readonly grupos: readonly { readonly id: string; readonly seleccionar: number }[] | null;
+  readonly correctas: readonly OpcionClave[];
+  readonly opciones: readonly OpcionClave[];
+}
+
+/** Opciones que hay que marcar para responder bien (sin clave, p. ej. una que no califica: la primera). */
+function aMarcar(c: ClavePregunta): readonly OpcionClave[] {
+  const validas = c.correctas.length > 0 ? c.correctas : c.opciones.slice(0, 1);
+  if (c.tipo === 'unica') return validas.slice(0, 1);
+  if (c.tipo === 'multiple_n') return validas.slice(0, c.seleccionar ?? 1);
+  if (c.tipo === 'grupos') {
+    return (c.grupos ?? []).flatMap((g) => c.correctas.filter((o) => o.grupo === g.id).slice(0, g.seleccionar));
+  }
+  return validas;
+}
+
+/** Responde la evaluación abierta en pantalla (una pregunta por pantalla) y la envía; espera el aprobado. */
+async function responderEvaluacion(page: Page, claves: Readonly<Record<string, ClavePregunta>>): Promise<void> {
+  const ev = capacitacion.evaluacion;
+  await page.locator('fieldset h2').first().waitFor({ timeout: 30_000 });
+  for (let i = 0; i < 50; i++) {
+    const enunciado = (await page.locator('fieldset h2').first().innerText()).trim();
+    const clave = claves[enunciado];
+    if (!clave) throw new Error(`Pregunta sin clave conocida: ${enunciado}`);
+    if (clave.tipo === 'abierta') {
+      await page.locator('fieldset textarea').first().fill('Respuesta de la prueba automática.');
+    }
+    for (const o of aMarcar(clave)) {
+      const ambito = o.grupo ? page.locator(`[data-grupo="${o.grupo}"]`) : page.locator('fieldset');
+      await ambito.locator('label').filter({ hasText: o.texto }).first().click();
+    }
+    const revisar = page.getByRole('button', { name: ev.review });
+    if (await revisar.isVisible()) {
+      await revisar.click();
+      break;
+    }
+    await page.getByRole('button', { name: ev.next, exact: true }).click();
+  }
+  await page.getByRole('button', { name: ev.submit }).click();
+  await page.getByRole('button', { name: ev.confirmSubmit }).click();
+  await expect(page.getByRole('heading', { name: ev.passedTitle })).toBeVisible({ timeout: 20_000 });
+}
+
+/** Identificación de peligros abierta en pantalla: lugar, un peligro, su nivel y envío. */
+async function identificarPeligros(page: Page): Promise<void> {
+  const p = capacitacion.peligros;
+  await page.getByLabel(p.areaLabel).fill('Frente 2, bodega de material');
+  await page.getByLabel(p.actividadLabel).fill('Descargue y almacenamiento de cemento');
+  await page.getByRole('button', { name: p.next, exact: true }).click();
+  await page.locator('fieldset label').first().click();
+  await page.getByRole('button', { name: p.next, exact: true }).click();
+  await page.getByText(p.niveles.medio, { exact: true }).first().click();
+  await page.getByRole('button', { name: p.next, exact: true }).click();
+  await page.getByRole('button', { name: p.submit }).click();
+  await page.getByRole('button', { name: p.confirmSubmit }).click();
+  await expect(page.getByText(p.doneTitle, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+}
 
 /** "N/total" que muestra el panel (en escritorio, el encabezado del aside; en móvil, la barra fija). */
 async function expectContador(page: Page, completadas: number, total: number): Promise<void> {
@@ -97,7 +189,7 @@ test.describe('Recorrido completo (escritorio)', () => {
     await stubExternalServices(page);
   });
 
-  test('de 0/12 al certificado: formatos, videos, evaluación, peligros y asistencias', async ({ page }) => {
+  test('del inicio al certificado: formatos, módulos (video, evaluación y peligros) y asistencias', async ({ page }) => {
     test.slow();
     db('reiniciar', TRABAJADOR.cedula, TRABAJADOR.fecha);
 
@@ -106,101 +198,82 @@ test.describe('Recorrido completo (escritorio)', () => {
     await page.getByRole('link', { name: site.home.openModuleLabel }).first().click();
     await expect(page).toHaveURL(/\/sst\/ingresar/);
     await enviarIngreso(page);
-    await expect(page).toHaveURL(/\/sst\/actividad\//);
+    await expect(page).toHaveURL(/\/sst\/(actividad\/|certificado)/);
 
+    // Lo que haya en dev: cuántas actividades y cuántas ya cuentan tras el reinicio (los formatos digitales enviados).
     let pt = await leerPrograma(page);
     const total = pt.progreso.total;
-    expect(total).toBe(12);
-    await expectContador(page, 0, total);
+    expect(total).toBeGreaterThan(0);
+    const pendientes = digitalesPendientes(pt);
+    test.skip(
+      pendientes.length > 0,
+      `Formatos digitales sin enviar para ${TRABAJADOR.cedula}: ${pendientes.map((a) => a.codigo ?? a.titulo).join(', ')}. ` +
+        'Diligéncialos una vez en dev (las respuestas son inmutables y `reiniciar` no las borra).',
+    );
+    await expectContador(page, pt.progreso.completadas, total);
     await expect(page.locator('[data-account-menu]')).toContainText(/Hola, /);
 
-    // Bloqueos: la evaluación muestra el candado y el motivo.
-    const evaluacion = deTipo(pt, 'evaluacion')[0];
-    if (!evaluacion) throw new Error('El programa no tiene evaluación');
-    const filaEvaluacion = page.locator(`#actividad-${evaluacion.id}`);
-    await expect(filaEvaluacion).toHaveAttribute('aria-disabled', 'true');
+    // Bloqueos (si el programa tiene dependencias): la actividad bloqueada muestra el candado.
+    const bloqueada = pt.estados.find((e) => e.bloqueada);
+    if (bloqueada) await expect(page.locator(`#actividad-${bloqueada.actividadId}`)).toHaveAttribute('aria-disabled', 'true');
     await captura(page, 'escritorio-1-inicio');
 
-    // 2. Formatos: "Marcar como firmado" se guarda en el servidor.
-    const formatos = deTipo(pt, 'formato');
-    for (const [i, formato] of formatos.entries()) {
+    // 2. Formatos de descarga: "Marcar como firmado" se guarda en el servidor.
+    const deDescarga = deTipo(pt, 'formato').filter((a) => !esDigital(a));
+    for (const formato of deDescarga) {
       // El peso declarado en la BD es el del archivo publicado.
       expect(statSync(join(process.cwd(), 'public', formato.config.archivoUrl)).size, formato.codigo ?? '').toBe(formato.config.peso);
+      const antes = (await leerPrograma(page)).progreso.completadas;
       await page.goto(actividadHref(formato.id));
       await esperarPrograma(page);
       await page.getByRole('button', { name: labels.confirm.document, exact: true }).locator('visible=true').click();
-      await expectContador(page, i + 1, total);
+      await expectContador(page, antes + 1, total);
     }
-    await expect(page.locator(`#actividad-${formatos[0]?.id ?? ''}`)).toHaveAttribute('data-state', 'done');
+    for (const formato of deTipo(pt, 'formato')) {
+      await expect(page.locator(`#actividad-${formato.id}`)).toHaveAttribute('data-state', 'done');
+    }
     await captura(page, 'escritorio-2-formatos');
 
-    // 3. Videos (acelerados por SQL): al recargar, cada video y la asistencia de su origen se marcan solos.
+    // 3. Videos (acelerados por SQL): al recargar, cada video suelto, los módulos sin más pasos y las asistencias
+    //    de su origen se marcan solos. El contador del panel coincide con el del servidor.
     db('videos', TRABAJADOR.cedula);
-    const video = deTipo(pt, 'video')[0];
-    if (!video) throw new Error('El programa no tiene videos');
-    await page.goto(actividadHref(video.id));
-    await esperarPrograma(page);
-    pt = await leerPrograma(page);
-    const videos = deTipo(pt, 'video').length;
-    const asistenciasDeVideo = deTipo(pt, 'asistencia').filter((a) =>
-      deTipo(pt, 'video').some((v) => v.id === a.config.actividadOrigenId),
-    ).length;
-    await expectContador(page, formatos.length + videos + asistenciasDeVideo, total);
-    await expect(page.getByText(capacitacion.player.completedHint, { exact: true }).first()).toBeVisible();
-    await captura(page, 'escritorio-3-video');
-
-    // 4. Evaluación (respuestas correctas desde la BD de dev).
-    const correctas = JSON.parse(db('respuestas')) as Record<string, string>;
-    await page.goto(actividadHref(evaluacion.id));
-    await esperarPrograma(page);
-    await page.locator('fieldset h2').first().waitFor({ timeout: 30_000 });
-    for (let i = 0; i < 50; i++) {
-      const enunciado = (await page.locator('fieldset h2').first().innerText()).trim();
-      const texto = correctas[enunciado];
-      if (!texto) throw new Error(`Pregunta sin respuesta conocida: ${enunciado}`);
-      await page.locator('fieldset label').filter({ hasText: texto }).first().click();
-      const revisar = page.getByRole('button', { name: capacitacion.evaluacion.review });
-      if (await revisar.isVisible()) {
-        await revisar.click();
-        break;
-      }
-      await page.getByRole('button', { name: capacitacion.evaluacion.next, exact: true }).click();
+    const conVideo = enOrden(pt).find((a) => a.tipo === 'video' || a.tipo === 'modulo');
+    if (conVideo) {
+      await page.goto(actividadHref(conVideo.id));
+      await esperarPrograma(page);
+      pt = await leerPrograma(page);
+      await expectContador(page, pt.progreso.completadas, total);
+      const soloVideo = (x: Actividad) => x.tipo === 'video' || (x.tipo === 'modulo' && !x.config.evaluacion && !x.config.peligros);
+      for (const a of enOrden(pt).filter(soloVideo)) expect(estadoDe(pt, a)?.estado, a.titulo).toBe('completada');
+      await captura(page, 'escritorio-3-video');
     }
-    await page.getByRole('button', { name: capacitacion.evaluacion.submit }).click();
-    await page.getByRole('button', { name: capacitacion.evaluacion.confirmSubmit }).click();
-    await expect(page.getByRole('heading', { name: capacitacion.evaluacion.passedTitle })).toBeVisible({ timeout: 20_000 });
+
+    // 4. Evaluaciones (clave desde la BD de dev). En un módulo, la página retoma en el primer paso pendiente.
+    const claves = JSON.parse(db('respuestas')) as Record<string, ClavePregunta>;
+    for (const a of conEvaluacion(pt)) {
+      await page.goto(actividadHref(a.id));
+      await esperarPrograma(page);
+      await responderEvaluacion(page, claves);
+    }
     pt = await leerPrograma(page);
-    const tras = pt.progreso.completadas;
-    await expectContador(page, tras, total);
-    // "Continuar" lleva a la identificación de peligros (ya desbloqueada).
-    const peligros = deTipo(pt, 'peligros')[0];
-    if (!peligros) throw new Error('El programa no tiene identificación de peligros');
-    await expect(page.locator(`#actividad-${peligros.id}`)).not.toHaveAttribute('aria-disabled', 'true');
+    await expectContador(page, pt.progreso.completadas, total);
     await captura(page, 'escritorio-4-evaluacion');
 
-    // 5. Identificación de peligros.
-    await page.locator('[data-continue]').first().click();
-    await expect(page).toHaveURL(new RegExp(actividadHref(peligros.id)));
-    await esperarPrograma(page);
-    const p = capacitacion.peligros;
-    await page.getByLabel(p.areaLabel).fill('Frente 2, bodega de material');
-    await page.getByLabel(p.actividadLabel).fill('Descargue y almacenamiento de cemento');
-    await page.getByRole('button', { name: p.next, exact: true }).click();
-    await page.locator('fieldset label').first().click();
-    await page.getByRole('button', { name: p.next, exact: true }).click();
-    await page.getByText(p.niveles.medio, { exact: true }).first().click();
-    await page.getByRole('button', { name: p.next, exact: true }).click();
-    await page.getByRole('button', { name: p.submit }).click();
-    await page.getByRole('button', { name: p.confirmSubmit }).click();
-    await expect(page.getByText(p.doneTitle, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    // 5. Identificación de peligros (ya desbloqueada por la evaluación aprobada).
+    for (const a of conPeligros(pt)) {
+      await page.goto(actividadHref(a.id));
+      await esperarPrograma(page);
+      await identificarPeligros(page);
+    }
 
-    // 6. Todas las asistencias marcadas: 12/12 y el certificado disponible.
+    // 6. Todo completo (asistencias incluidas): total/total y el certificado disponible.
     await expectContador(page, total, total);
     await expect(page.getByText(textos.toastComplete).first()).toBeVisible();
     pt = await leerPrograma(page);
+    expect(pt.progreso.completadas).toBe(total);
     expect(pt.progreso.certificado.disponible).toBe(true);
-    for (const a of deTipo(pt, 'asistencia')) {
-      expect(pt.estados.find((e) => e.actividadId === a.id)?.estado, a.titulo).toBe('completada');
+    for (const a of enOrden(pt).filter((x) => x.obligatoria)) {
+      expect(estadoDe(pt, a)?.estado, a.titulo).toBe('completada');
     }
     await captura(page, 'escritorio-5-completo');
 
@@ -269,15 +342,22 @@ test.describe('Recorrido en el celular', () => {
     db('reiniciar', TRABAJADOR_MOVIL.cedula, TRABAJADOR_MOVIL.fecha);
     await ingresar(page, '/sst', TRABAJADOR_MOVIL);
     const pt = await leerPrograma(page);
-    await expectContador(page, 0, pt.progreso.total);
+    const total = pt.progreso.total;
+    // Tras el reinicio solo cuentan los formatos digitales ya enviados (son inmutables).
+    await expectContador(page, pt.progreso.completadas, total);
 
     const barra = page.locator('[data-mobile-progress]');
     await expect(barra).toBeVisible();
     await captura(page, 'movil-1-actividad');
 
-    // Firmar el primer formato desde el celular.
-    await page.getByRole('button', { name: labels.confirm.document, exact: true }).locator('visible=true').click();
-    await expectContador(page, 1, pt.progreso.total);
+    // Firmar desde el celular el primer formato de descarga pendiente, si el programa tiene alguno.
+    const deDescarga = deTipo(pt, 'formato').find((a) => !esDigital(a) && !completada(pt, a));
+    if (deDescarga) {
+      await page.goto(actividadHref(deDescarga.id));
+      await esperarPrograma(page);
+      await page.getByRole('button', { name: labels.confirm.document, exact: true }).locator('visible=true').click();
+      await expectContador(page, pt.progreso.completadas + 1, total);
+    }
 
     // La barra sigue a la vista al bajar.
     await page.mouse.wheel(0, 1500);
@@ -303,20 +383,22 @@ test.describe('Recorrido en el celular', () => {
     await expect(activityNav(page)).toBeInViewport({ ratio: 1 });
     await captura(page, 'movil-4-final');
 
-    // Una actividad bloqueada (título largo en el botón) no desborda la pantalla.
-    const evaluacion = deTipo(pt, 'evaluacion')[0];
-    if (!evaluacion) throw new Error('El programa no tiene evaluación');
-    await page.goto(actividadHref(evaluacion.id));
-    await esperarPrograma(page);
-    await expect(page.locator('[data-estado-card="locked"]')).toBeVisible();
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
-    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-    const boton = await page.locator('[data-estado-card="locked"] a').boundingBox();
-    expect(boton && boton.x + boton.width <= clientWidth).toBe(true);
-    await captura(page, 'movil-5-bloqueada');
+    // Una actividad bloqueada (título largo en el botón) no desborda la pantalla: solo si el programa de dev
+    // tiene dependencias (`depende_de`).
+    const bloqueada = pt.estados.find((e) => e.bloqueada);
+    if (bloqueada) {
+      await page.goto(actividadHref(bloqueada.actividadId));
+      await esperarPrograma(page);
+      await expect(page.locator('[data-estado-card="locked"]')).toBeVisible();
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      const boton = await page.locator('[data-estado-card="locked"] a').boundingBox();
+      expect(boton && boton.x + boton.width <= clientWidth).toBe(true);
+      await captura(page, 'movil-5-bloqueada');
+    }
 
     db('reiniciar', TRABAJADOR_MOVIL.cedula, TRABAJADOR_MOVIL.fecha);
   });
