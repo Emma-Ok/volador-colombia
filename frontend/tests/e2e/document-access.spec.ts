@@ -13,7 +13,10 @@ import { induccion, ingresar, labels, leerPrograma, skipSinApi, trainingResource
  * Sin stubs del visor de Office: Microsoft descarga el archivo desde el sitio publicado (`site` en
  * `astro.config.mjs`), así que la vista previa solo pasa si producción sirve exactamente el archivo del repositorio.
  *
- * Los formatos salen del programa (`GET /api/sst/programa`): las pruebas con sesión necesitan la API.
+ * Los formatos salen del programa (`GET /api/sst/programa`): las pruebas con sesión necesitan la API. No supone un
+ * programa fijo: prueba los formatos de DESCARGA que haya (archivo en `public/`). Los digitales (`formatoId`) se
+ * diligencian en la app y no tienen archivo que bajar; si el programa de dev no tiene ninguno de descarga, esas
+ * pruebas se omiten y lo dicen.
  *
  *   PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker document-access    # contra `pnpm dev`
  *   PLAYWRIGHT_BASE_URL=https://<sitio> pnpm test:e2e:docker document-access          # sitio desplegado
@@ -38,16 +41,22 @@ function officeViewerState(page: Page): OfficeViewerState {
   return 'loading';
 }
 
+/** Formatos de descarga del programa (los digitales, con `formatoId`, no tienen archivo). */
 function formatosDe(pt: ProgramaTrabajador): ActividadFormato[] {
-  return pt.programa.secciones.flatMap((s) => s.actividades).filter((a): a is ActividadFormato => a.tipo === 'formato');
+  return pt.programa.secciones.flatMap((s) => s.actividades).filter((a): a is ActividadFormato => a.tipo === 'formato' && !a.formatoId);
 }
 
-/** Sesión del trabajador de prueba y formatos de su programa. */
+/** Sesión del trabajador de prueba y formatos de descarga de su programa (se omite la prueba si no hay). */
 async function formatos(page: Page): Promise<ActividadFormato[]> {
   await skipSinApi(page);
   await ingresar(page);
-  const lista = formatosDe(await leerPrograma(page));
-  expect(lista.length).toBeGreaterThan(0);
+  const pt = await leerPrograma(page);
+  const lista = formatosDe(pt);
+  const digitales = pt.programa.secciones.flatMap((s) => s.actividades).filter((a) => a.tipo === 'formato' && a.formatoId);
+  test.skip(
+    lista.length === 0,
+    `El programa de dev no tiene formatos de descarga (${digitales.length} digitales): no hay archivo que descargar ni previsualizar.`,
+  );
   return lista;
 }
 
