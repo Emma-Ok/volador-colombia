@@ -52,8 +52,8 @@ Sin push ni deploy. Base de pruebas: **267** (backend, vitest) al empezar; nunca
   Humo temporal (no commiteado) contra dev en celular y escritorio, 4/4: pasos del formato digital, errores,
   borrador restaurado, dock oculto a medias, drawer, sin scroll horizontal, atajo →, certificado bloqueado y módulo.
 
-- Fase 6: ADR en `docs/decisiones/ADR-arquitectura-hexagonal.md` (es el único archivo de esa carpeta que se
-  commitea; los demás son del usuario). Reporte en `docs/metricas/reporte-final.md` con las líneas de antes y
+- Fase 6: ADR en `docs/decisiones/ADR-arquitectura-hexagonal.md`, solo en disco: `docs/decisiones/` está en
+  `.gitignore` (decisión 0001) y el ADR salió del índice con `git rm --cached`. Reporte en `docs/metricas/reporte-final.md` con las líneas de antes y
   después (`lineas-antes.txt` / `lineas-despues.txt`). E2E en dev: la biblioteca falla de forma intermitente por la
   hidratación lenta; contra preview pasa 16/16. Lista de excepciones de ESLint: 57 → 0; `eslint.excepciones.js` y
   `ESLINT_SIN_EXCEPCIONES` se eliminaron. Pruebas 291 → 295 (`validarCampo` y `calcularCampos`).
