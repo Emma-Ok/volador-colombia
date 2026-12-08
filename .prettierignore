@@ -1,0 +1,7 @@
+# Generado o empaquetado: no se formatea.
+backend/src/adaptadores/supabase/database.types.ts
+backend/src/assets/
+**/dist/
+**/.astro/
+**/.wrangler/
+pnpm-lock.yaml
