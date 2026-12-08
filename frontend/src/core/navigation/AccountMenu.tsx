@@ -5,6 +5,7 @@ import { focusRing } from '@core/ui/tokens';
 import { obtener, pedir } from '@core/api/cliente';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { limpiarCacheUsuario } from '@core/pwa/cacheUsuario';
+import { contarPendientesLocales, vaciarColaLocal } from '@core/pwa/cola/almacenIdb';
 
 /**
  * Estado de la cuenta que responde `endpoint` (siempre 200): la persona con sesión en el portal y, si además
@@ -29,6 +30,8 @@ export interface AccountMenuConfig {
     readonly greeting: string;
     readonly logout: string;
     readonly admin: string;
+    /** Confirmación al salir con envíos sin conexión en espera (`{n}`: cuántos). */
+    readonly logoutPendientes: string;
   };
 }
 
@@ -68,10 +71,12 @@ function AccountMenuIsla({ config }: { readonly config: AccountMenuConfig }) {
   if (!status || (!status.trabajador && !status.admin)) return null;
 
   const logout = async () => {
+    const pendientes = await contarPendientesLocales().catch(() => 0);
+    if (pendientes > 0 && !window.confirm(config.labels.logoutPendientes.replace('{n}', String(pendientes)))) return;
     setLeaving(true);
     await pedir<void>(config.logoutEndpoint, { method: 'POST' }, null);
-    // Lo guardado para usar sin conexión es de esta persona: no queda en el celular.
-    await limpiarCacheUsuario();
+    // Lo guardado para usar sin conexión (copias y envíos en espera) es de esta persona: no queda en el celular.
+    await Promise.all([limpiarCacheUsuario(), vaciarColaLocal().catch(() => undefined)]);
     window.location.assign(config.afterLogoutHref);
   };
 

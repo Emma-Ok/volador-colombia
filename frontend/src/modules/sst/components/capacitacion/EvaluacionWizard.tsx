@@ -8,6 +8,7 @@ import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
 import { useEvaluacion, type EvaluacionView } from '@modules/sst/services/useEvaluacion';
 import { LoadingSkeleton, ResultScreen, StatusScreen, type HeadingRef } from './evaluacion/Pantallas';
 import { QuestionScreen } from './evaluacion/PreguntaPantalla';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 import { SummaryScreen } from './evaluacion/ResumenPantalla';
 
 export interface EvaluacionWizardProps {
@@ -102,6 +103,9 @@ function PantallaActual({ evaluacion, headingRef, texts, hrefs, accion, accionFa
         </Button>
       </StatusScreen>
     );
+  }
+  if (view.kind === 'queued') {
+    return <StatusScreen headingRef={headingRef} icon="upload" tone="neutral" title={sinConexionContent.enColaEvaluacion} />;
   }
   if (view.kind === 'exhausted') {
     return (

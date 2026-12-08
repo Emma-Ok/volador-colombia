@@ -4,8 +4,14 @@ import { enviarRespuestas, iniciarIntento } from '@modules/sst/services/capacita
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { clearDraft, loadDraft, saveDraft } from '@modules/sst/services/evaluacionDraft';
 import { aPayload } from '@modules/sst/lib/evaluacion';
-import { reducirEvaluacion } from '@modules/sst/lib/evaluacionReducer';
+import { reducirEvaluacion, type EvaluacionView } from '@modules/sst/lib/evaluacionReducer';
 import { mensajeDeError } from '@core/api/mensajes';
+import { toast } from 'sonner';
+import type { EnviarRespuestasPayload } from '@volador/shared';
+import { isResultadoIntento } from '@modules/sst/lib/capacitacion';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
+import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 export type { EvaluacionView } from '@modules/sst/lib/evaluacionReducer';
 
@@ -16,6 +22,34 @@ export interface UseEvaluacionOptions {
   readonly hrefs: { readonly login: string; readonly video: string };
   /** Resultado calificado por el servidor (el recorrido refresca el programa). */
   readonly onResultado?: ((resultado: ResultadoIntento) => void) | undefined;
+}
+
+/** Etiqueta del envío en la cola (avisos "Se envió: …"). */
+const ETIQUETA_COLA = 'Respuestas de la evaluación';
+
+/**
+ * Respuestas enviadas sin señal: esperan en la cola (una por curso). Al entregarse llega la calificación del
+ * servidor (`alCalificarse`); si el intento ya estaba cerrado, se recarga el estado real (`recargar`).
+ */
+function useRespuestasEnCola(
+  cursoId: string,
+  alCalificarse: (resultado: ResultadoIntento, intentoId: string) => void,
+  recargar: () => void,
+) {
+  const { audiencia } = useRecorrido();
+  const ref = `respuestas:${cursoId}`;
+  const enCola = usePendienteDe(ref, (desenlace) => {
+    const { datos } = desenlace.pendiente;
+    const intentoId = datos.tipo === 'respuestas' ? datos.payload.intentoId : '';
+    if (desenlace.tipo === 'enviado' && isResultadoIntento(desenlace.data)) alCalificarse(desenlace.data, intentoId);
+    else if (desenlace.tipo === 'ya_enviado') recargar();
+  });
+  const encolar = async (payload: EnviarRespuestasPayload) => {
+    const pendiente = await encolarSst({ datos: { tipo: 'respuestas', audiencia, payload }, ref, etiqueta: ETIQUETA_COLA });
+    if (pendiente) toast(sinConexionContent.encolado, { id: ref });
+    return pendiente !== null;
+  };
+  return { enCola, encolar };
 }
 
 /**
@@ -67,20 +101,21 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
   const escribir = useCallback((preguntaId: string, texto: string) => dispatch({ tipo: 'escribir', preguntaId, texto }), []);
   const irA = useCallback((indice: number | null) => dispatch({ tipo: 'irA', indice }), []);
 
+  const alCalificarse = useCallback((resultado: ResultadoIntento, intentoId: string) => {
+    clearDraft(intentoId);
+    dispatch({ tipo: 'resultado', resultado });
+    onResultadoRef.current?.(resultado);
+  }, []);
+  const { enCola, encolar } = useRespuestasEnCola(cursoId, alCalificarse, () => void cargar());
+
   const enviar = useCallback(async () => {
     if (view.kind !== 'answering' || view.submitting) return;
     const { intento, respuestas } = view;
     dispatch({ tipo: 'enviando' });
-    const result = await enviarRespuestas(api, {
-      intentoId: intento.intentoId,
-      respuestas: intento.preguntas.map((p) => aPayload(p, respuestas[p.id])),
-    });
-    if (result.ok) {
-      clearDraft(intento.intentoId);
-      dispatch({ tipo: 'resultado', resultado: result.data });
-      onResultadoRef.current?.(result.data);
-      return;
-    }
+    const payload = { intentoId: intento.intentoId, respuestas: intento.preguntas.map((p) => aPayload(p, respuestas[p.id])) };
+    const result = await enviarRespuestas(api, payload);
+    if (result.ok) return alCalificarse(result.data, intento.intentoId);
+    if (result.codigo === 'sin_red' && (await encolar(payload))) return;
     if (result.status === 401) return redirigir(hrefs.login);
     if (result.codigo === 'intento_cerrado') {
       // Ya se calificó (p. ej. doble envío): se recarga el estado real desde el servidor.
@@ -89,7 +124,9 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
       return;
     }
     dispatch({ tipo: 'errorEnvio', message: mensajeDeError(result, { respaldo: texts.submitError }) });
-  }, [api, view, cargar, redirigir, hrefs.login, texts.submitError]);
+  }, [api, view, cargar, redirigir, hrefs.login, texts.submitError, alCalificarse, encolar]);
 
-  return { view, cargar, elegir, escribir, irA, enviar };
+  // Mientras las respuestas esperan la red, eso es lo que se ve (aunque al recargar no se pueda abrir el intento).
+  const visible: EvaluacionView = enCola && view.kind !== 'result' ? { kind: 'queued' } : view;
+  return { view: visible, cargar, elegir, escribir, irA, enviar };
 }

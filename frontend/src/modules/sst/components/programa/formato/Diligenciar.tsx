@@ -10,6 +10,7 @@ import { formatTemplate } from '@modules/sst/services/progress';
 import { useDiligenciarFormato, type DiligenciarFormato } from '@modules/sst/services/useDiligenciarFormato';
 import { FirmaCanvas } from '@modules/sst/components/programa/FirmaCanvas';
 import { Campo } from './Campo';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 
 export interface DiligenciarProps {
   readonly actividadId: string;
@@ -46,6 +47,7 @@ export function Diligenciar(props: DiligenciarProps) {
         <Progress value={((paso + 1) / f.totalPasos) * 100} aria-labelledby={`${id}-paso`} className={cn(progressTrack, progressFill)} />
       </div>
 
+      {f.enCola && <Aviso texto={sinConexionContent.enCola} />}
       <EncabezadoPaso {...parte} enFirma={enFirma} />
 
       {seccion && !enFirma && <CamposSeccion {...parte} />}
@@ -129,7 +131,7 @@ function AccionesUltimoPaso({ f, texts }: ParteProps) {
       <Button
         icon="send"
         onClick={() => void f.enviar()}
-        disabled={enviando}
+        disabled={enviando || f.enCola}
         className="order-first col-span-2 w-full sm:order-last sm:w-auto"
         data-formato-enviar
       >

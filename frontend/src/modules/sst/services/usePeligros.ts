@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { IdentificacionPayload, PeligroCatalogo, RegistroPeligrosResultado } from '@volador/shared';
 import { registrarPeligros } from '@modules/sst/services/capacitacionApi';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
@@ -12,6 +12,11 @@ import {
   type PeligrosDraft,
 } from '@modules/sst/services/peligrosDraft';
 import { mensajeDeError } from '@core/api/mensajes';
+import { toast } from 'sonner';
+import { isRegistroPeligrosResultado } from '@modules/sst/lib/capacitacion';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
+import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 export const PARTES = ['lugar', 'peligros', 'detalle', 'resumen'] as const;
 export type ParteId = (typeof PARTES)[number];
@@ -54,6 +59,71 @@ export function aPayload(cursoId: string, draft: PeligrosDraft): IdentificacionP
   };
 }
 
+/** Cambios del borrador: datos del lugar, selección de peligros, detalle de cada uno y parte en pantalla. */
+function useEdicionPeligros(
+  setDraft: Dispatch<SetStateAction<PeligrosDraft>>,
+  setSubmitError: (error: string | null) => void,
+  setRestored: (restored: boolean) => void,
+) {
+  const cambiar = useCallback((cambio: Partial<Pick<PeligrosDraft, 'area' | 'actividad' | 'observaciones'>>) => {
+    setDraft((d) => ({ ...d, ...cambio }));
+    setSubmitError(null);
+  }, []);
+
+  const alternar = useCallback((peligroId: string) => {
+    setDraft((d) => {
+      if (d.seleccion.includes(peligroId)) {
+        const { [peligroId]: _quitado, ...items } = d.items;
+        return { ...d, seleccion: d.seleccion.filter((id) => id !== peligroId), items };
+      }
+      return {
+        ...d,
+        seleccion: [...d.seleccion, peligroId],
+        items: { ...d.items, [peligroId]: d.items[peligroId] ?? { nivel: null, descripcion: '', control: '' } },
+      };
+    });
+  }, []);
+
+  const cambiarItem = useCallback((peligroId: string, cambio: Partial<PeligroDraftItem>) => {
+    setDraft((d) => {
+      const actual = d.items[peligroId];
+      return actual ? { ...d, items: { ...d.items, [peligroId]: { ...actual, ...cambio } } } : d;
+    });
+  }, []);
+
+  const irA = useCallback((parte: number) => {
+    setDraft((d) => ({ ...d, parte: Math.min(Math.max(parte, 0), PARTES.length - 1) }));
+    setRestored(false);
+  }, []);
+
+  return { cambiar, alternar, cambiarItem, irA };
+}
+
+/** Etiqueta del envío en la cola (avisos "Se envió: …"). */
+const ETIQUETA_COLA = 'Identificación de peligros';
+
+/**
+ * Sin señal, la identificación queda en la cola (el borrador se conserva hasta que llegue). `alRegistrarse` corre al
+ * entregarse; si ya estaba registrada, se recarga para mostrarla completa.
+ */
+function usePeligrosEnCola(cursoId: string, alRegistrarse: (resultado: RegistroPeligrosResultado) => void) {
+  const { audiencia } = useRecorrido();
+  const ref = `peligros:${cursoId}`;
+  const enCola = usePendienteDe(ref, (desenlace) => {
+    if (desenlace.tipo === 'enviado' && isRegistroPeligrosResultado(desenlace.data)) alRegistrarse(desenlace.data);
+    else if (desenlace.tipo === 'ya_enviado') {
+      clearPeligrosDraft(cursoId);
+      window.location.reload();
+    }
+  });
+  const encolar = async (payload: IdentificacionPayload) => {
+    const pendiente = await encolarSst({ datos: { tipo: 'peligros', audiencia, payload }, ref, etiqueta: ETIQUETA_COLA });
+    if (pendiente) toast(sinConexionContent.encolado, { id: ref });
+    return pendiente !== null;
+  };
+  return { enCola, encolar };
+}
+
 /**
  * Estado de la identificación de peligros (actividad del recorrido `/sst`): borrador en `sessionStorage`, una parte
  * por pantalla y envío único. Si con ella el programa queda completo, el servidor emite el certificado.
@@ -86,52 +156,30 @@ export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado 
     if (hydrated && !done) savePeligrosDraft(cursoId, draft);
   }, [cursoId, draft, hydrated, done]);
 
-  const cambiar = useCallback((cambio: Partial<Pick<PeligrosDraft, 'area' | 'actividad' | 'observaciones'>>) => {
-    setDraft((d) => ({ ...d, ...cambio }));
-    setSubmitError(null);
-  }, []);
+  const { cambiar, alternar, cambiarItem, irA } = useEdicionPeligros(setDraft, setSubmitError, setRestored);
 
-  const alternar = useCallback((peligroId: string) => {
-    setDraft((d) => {
-      if (d.seleccion.includes(peligroId)) {
-        const { [peligroId]: _quitado, ...items } = d.items;
-        return { ...d, seleccion: d.seleccion.filter((id) => id !== peligroId), items };
-      }
-      return {
-        ...d,
-        seleccion: [...d.seleccion, peligroId],
-        items: { ...d.items, [peligroId]: d.items[peligroId] ?? { nivel: null, descripcion: '', control: '' } },
-      };
-    });
-  }, []);
-
-  const cambiarItem = useCallback((peligroId: string, cambio: Partial<PeligroDraftItem>) => {
-    setDraft((d) => {
-      const actual = d.items[peligroId];
-      return actual ? { ...d, items: { ...d.items, [peligroId]: { ...actual, ...cambio } } } : d;
-    });
-  }, []);
-
-  const irA = useCallback((parte: number) => {
-    setDraft((d) => ({ ...d, parte: Math.min(Math.max(parte, 0), PARTES.length - 1) }));
-    setRestored(false);
-  }, []);
-
-  const enviar = useCallback(async () => {
-    if (enviando.current) return;
-    enviando.current = true;
-    setSubmitting(true);
-    setSubmitError(null);
-    const result = await registrarPeligros(api, aPayload(cursoId, draft));
-    enviando.current = false;
-    if (result.ok) {
+  const alRegistrarse = useCallback(
+    (resultado: RegistroPeligrosResultado) => {
       clearPeligrosDraft(cursoId);
       setDone(true);
       setSubmitting(false);
-      onRegistradoRef.current?.(result.data);
-      return;
-    }
+      onRegistradoRef.current?.(resultado);
+    },
+    [cursoId],
+  );
+  const { enCola, encolar } = usePeligrosEnCola(cursoId, alRegistrarse);
+
+  const enviar = useCallback(async () => {
+    if (enviando.current || enCola) return;
+    enviando.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    const payload = aPayload(cursoId, draft);
+    const result = await registrarPeligros(api, payload);
+    enviando.current = false;
+    if (result.ok) return alRegistrarse(result.data);
     setSubmitting(false);
+    if (result.codigo === 'sin_red' && (await encolar(payload))) return;
     if (result.status === 401) return window.location.assign(loginHref);
     if (result.codigo === 'peligros_registrados') {
       // Ya estaba registrada (otra pestaña): la página la muestra completa.
@@ -140,7 +188,20 @@ export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado 
     }
     // Evaluación pendiente, actividad bloqueada…: el mensaje del servidor dice qué falta.
     setSubmitError(mensajeDeError(result, { respaldo: texts.submitError }));
-  }, [api, cursoId, draft, loginHref, texts.submitError]);
+  }, [api, cursoId, draft, loginHref, texts.submitError, enCola, encolar, alRegistrarse]);
 
-  return { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar };
+  return {
+    draft,
+    restored,
+    submitting,
+    submitError,
+    done,
+    enCola,
+    bloqueado: submitting || enCola,
+    cambiar,
+    alternar,
+    cambiarItem,
+    irA,
+    enviar,
+  };
 }

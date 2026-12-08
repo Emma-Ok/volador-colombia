@@ -47,5 +47,11 @@ export const sstAccountMenu = {
   logoutEndpoint: API_SST.logout,
   afterLogoutHref: '/',
   adminHref: '/admin',
-  labels: { greeting: 'Hola, {nombre}', logout: 'Salir', admin: 'Panel SST' },
+  labels: {
+    greeting: 'Hola, {nombre}',
+    logout: 'Salir',
+    admin: 'Panel SST',
+    logoutPendientes:
+      'Tienes {n} envío(s) sin conexión esperando la señal. Si sales ahora se borran de este celular y tendrás que hacerlos de nuevo. ¿Salir de todos modos?',
+  },
 } as const satisfies AccountMenuConfig;

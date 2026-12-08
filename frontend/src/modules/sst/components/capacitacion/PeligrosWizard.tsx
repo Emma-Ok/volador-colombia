@@ -11,6 +11,7 @@ import type { CapacitacionPeligrosTexts } from '@modules/sst/domain/types';
 import type { PeligrosDraft } from '@modules/sst/services/peligrosDraft';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { faltantes, PARTES, usePeligros } from '@modules/sst/services/usePeligros';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 import { CatalogoChips, DetallePeligro, Resumen, TextField } from '@modules/sst/components/capacitacion/peligros/PeligrosPiezas';
 
 export interface PeligrosWizardProps {
@@ -26,6 +27,16 @@ export interface PeligrosWizardProps {
   readonly accion?: ReactNode;
 }
 
+/** Sin señal: la identificación espera la red en la cola. */
+function AvisoEnCola({ visible }: { readonly visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <p role="status" className="rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning" data-en-cola>
+      {sinConexionContent.enCola}
+    </p>
+  );
+}
+
 /**
  * Actividad de identificación de peligros del recorrido `/sst`: una parte por pantalla —lugar, peligros (chips por
  * categoría GTC 45), detalle de cada peligro (nivel, descripción y control) y resumen con observaciones— y envío
@@ -33,7 +44,7 @@ export interface PeligrosWizardProps {
  */
 export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistrado, accion }: PeligrosWizardProps) {
   const peligros = usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado });
-  const { draft, restored, submitting, submitError, done, cambiar, alternar, cambiarItem, irA, enviar } = peligros;
+  const { draft, restored, submitting, submitError, done, enCola, bloqueado, cambiar, alternar, cambiarItem, irA, enviar } = peligros;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const id = useId();
 
@@ -79,6 +90,8 @@ export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistra
               acciones={{ cambiar, alternar, cambiarItem, irA }}
             />
 
+            <AvisoEnCola visible={enCola} />
+
             <p id={avisoId} role="alert" className={cn('text-sm text-danger', !mostrarAviso && !submitError && 'sr-only')}>
               {submitError ?? (mostrarAviso ? aviso : '')}
             </p>
@@ -87,7 +100,7 @@ export function PeligrosWizard({ cursoId, catalogo, texts, loginHref, onRegistra
               texts={texts}
               parte={parte}
               primera={draft.parte === 0}
-              submitting={submitting}
+              submitting={bloqueado}
               avisoId={falta[parte] ? avisoId : undefined}
               onAnterior={retroceder}
               onSiguiente={avanzar}

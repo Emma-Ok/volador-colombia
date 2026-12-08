@@ -80,7 +80,7 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
       )}
       <MensajesSubida estado={estado} texts={texts} errorId={errorId} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" icon={estado.reintentable ? 'refresh' : 'upload'} disabled={enviando || preparando}>
+        <Button type="submit" icon={estado.reintentable ? 'refresh' : 'upload'} disabled={enviando || preparando || subida.enCola}>
           {etiquetaBoton(estado, texts)}
         </Button>
         {enviando && (

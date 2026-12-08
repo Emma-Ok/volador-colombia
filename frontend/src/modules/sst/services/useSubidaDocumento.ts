@@ -5,6 +5,10 @@ import type { DocumentosTexts } from '@modules/sst/domain/types';
 import { reducirFoto } from '@modules/sst/lib/comprimirImagen';
 import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { nuevaClaveSubida, subirDocumento, type ApiResult } from '@modules/sst/services/capacitacionApi';
+import { isDocumentosContratista } from '@modules/sst/lib/capacitacion';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
+import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 /** Aplica la respuesta del servidor al panel; devuelve el error a mostrar o `null` si salió bien. */
 export type Aplicar = (result: ApiResult<DocumentosContratista>, exito: string) => string | null;
@@ -44,7 +48,9 @@ export type AccionSubida =
   | { readonly tipo: 'progreso'; readonly progreso: number }
   | { readonly tipo: 'cancelada'; readonly aviso: string }
   | { readonly tipo: 'fallo'; readonly error: string; readonly reintentable: boolean }
-  | { readonly tipo: 'enviado' };
+  | { readonly tipo: 'enviado' }
+  /** Sin señal: quedó en la cola; el formulario queda limpio con el aviso. */
+  | { readonly tipo: 'encolada'; readonly aviso: string };
 
 /** Reducer puro del formulario de subida. */
 export function reducirSubida(s: EstadoSubida, a: AccionSubida): EstadoSubida {
@@ -68,6 +74,8 @@ export function reducirSubida(s: EstadoSubida, a: AccionSubida): EstadoSubida {
     case 'enviado':
       // Enviado: el formulario queda limpio para otro soporte.
       return { ...SUBIDA_INICIAL };
+    case 'encolada':
+      return { ...SUBIDA_INICIAL, aviso: a.aviso };
   }
 }
 
@@ -96,6 +104,26 @@ function accionTrasSubir(result: ApiResult<DocumentosContratista>, texts: Docume
   return { tipo: 'fallo', error: fallo, reintentable: !result.ok && result.status === 0 };
 }
 
+type Extra = ReturnType<typeof extraDe>;
+
+/**
+ * Sin señal, el archivo (y su fecha) queda en la cola con la **misma** clave de idempotencia del intento: si el
+ * servidor alcanzó a guardarlo, el reintento no crea otro. Una pendiente por requisito y dosis.
+ */
+function useSubidaEnCola({ requisito, dosis, aplicar, onEnviado }: UseSubidaOptions) {
+  const ref = `subida:${requisito}:${dosis ?? 'unica'}`;
+  const enCola = usePendienteDe(ref, (desenlace) => {
+    if (desenlace.tipo !== 'enviado' || !isDocumentosContratista(desenlace.data)) return;
+    aplicar({ ok: true, data: desenlace.data }, '');
+    onEnviado?.();
+  });
+  const encolar = async (archivo: File, extra: Extra, clave: string) => {
+    const datos = { tipo: 'subida', requisito, extra, archivo, nombre: archivo.name } as const;
+    return (await encolarSst({ datos, ref, etiqueta: archivo.name, id: clave })) !== null;
+  };
+  return { enCola, encolar };
+}
+
 interface UseSubidaOptions {
   readonly requisito: RequisitoContratista;
   /** Vacunas: número de dosis (pide la fecha de aplicación). */
@@ -110,8 +138,10 @@ interface UseSubidaOptions {
  * elegir otro archivo o cambiar la fecha, la misma en cada reintento: si el servidor ya lo guardó y la respuesta se
  * perdió, no queda duplicado).
  */
-export function useSubidaDocumento({ requisito, dosis, texts, aplicar, onEnviado }: UseSubidaOptions) {
+export function useSubidaDocumento(opciones: UseSubidaOptions) {
+  const { requisito, dosis, texts, aplicar, onEnviado } = opciones;
   const [estado, dispatch] = useReducer(reducirSubida, SUBIDA_INICIAL);
+  const cola = useSubidaEnCola(opciones);
   const cancelarRef = useRef<AbortController | null>(null);
   const eleccion = useRef(0);
   const claveRef = useRef<string | null>(null);
@@ -138,6 +168,20 @@ export function useSubidaDocumento({ requisito, dosis, texts, aplicar, onEnviado
     dispatch({ tipo: 'fecha', fecha });
   };
 
+  /** Enviado o en la cola: formulario limpio y clave nueva para el próximo archivo. */
+  const limpiarFormulario = (accion: AccionSubida) => {
+    claveRef.current = null;
+    formRef.current?.reset();
+    dispatch(accion);
+  };
+
+  /** Sin red: a la cola con la misma clave. `true` si quedó guardada. */
+  const encolarSinRed = async (result: ApiResult<DocumentosContratista>, archivo: File, extra: Extra, clave: string) => {
+    if (result.ok || result.codigo !== 'sin_red' || !(await cola.encolar(archivo, extra, clave))) return false;
+    limpiarFormulario({ tipo: 'encolada', aviso: sinConexionContent.encolado });
+    return true;
+  };
+
   const enviar = async () => {
     const { archivo, fecha } = estado;
     if (estado.enviando || estado.preparando) return;
@@ -146,23 +190,25 @@ export function useSubidaDocumento({ requisito, dosis, texts, aplicar, onEnviado
     if (problema || !archivo) return;
     const controlador = new AbortController();
     cancelarRef.current = controlador;
-    claveRef.current ??= nuevaClaveSubida();
+    const clave = (claveRef.current ??= nuevaClaveSubida());
+    const extra = extraDe(dosis, pideVigencia, fecha);
     dispatch({ tipo: 'enviando' });
-    const result = await subirDocumento(requisito, archivo, extraDe(dosis, pideVigencia, fecha), {
+    const result = await subirDocumento(requisito, archivo, extra, {
       onProgreso: (progreso) => dispatch({ tipo: 'progreso', progreso }),
       signal: controlador.signal,
-      clave: claveRef.current,
+      clave,
     });
     cancelarRef.current = null;
+    if (await encolarSinRed(result, archivo, extra, clave)) return;
     const fallo = accionTrasSubir(result, texts, aplicar);
     if (fallo) return dispatch(fallo);
-    claveRef.current = null;
-    formRef.current?.reset();
-    dispatch({ tipo: 'enviado' });
+    limpiarFormulario({ tipo: 'enviado' });
     onEnviado?.();
   };
 
   const cancelar = () => cancelarRef.current?.abort();
 
-  return { estado, formRef, pideFecha, pideVigencia, elegir, cambiarFecha, enviar, cancelar };
+  // Recargada la página con la subida en espera: el aviso sigue a la vista.
+  const visible = cola.enCola && !estado.aviso ? { ...estado, aviso: sinConexionContent.enCola } : estado;
+  return { estado: visible, enCola: cola.enCola, formRef, pideFecha, pideVigencia, elegir, cambiarFecha, enviar, cancelar };
 }

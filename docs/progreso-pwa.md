@@ -7,7 +7,7 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 | --- | --- |
 | 1 · Instalable (manifest, íconos, service worker, `/offline`) | ✅ hecha |
 | 2 · Caché de lectura | ✅ hecha |
-| 3 · Cola de escritura | pendiente |
+| 3 · Cola de escritura | ✅ hecha |
 | 4 · Video sin conexión | pendiente |
 | 5 · Pruebas | pendiente |
 
@@ -94,3 +94,38 @@ que ya se envió), olvida la copia y recarga desde la red.
   conexión.
 - No se pudo probar el service worker en un navegador real en esta sesión (Chromium no arranca en el WSL y
   Docker no estaba disponible); queda cubierto por las e2e de la fase 5 (escritas, sin correr).
+
+## Fase 3 · Cola de escritura
+
+### Piezas
+- **Motor genérico** (`frontend/src/core/pwa/cola/`): `cola.ts` (`crearCola`: encolar, procesar, iniciar y cerrar
+  sesión; almacén y ejecutor inyectados), `tipos.ts` y `almacenIdb.ts` (IndexedDB con **idb-keyval**, ~600 B:
+  solo hacía falta clave-valor; `idb` aporta cursores e índices que aquí no se usan). Los `File`/`Blob` de las
+  subidas se guardan tal cual.
+- **Recorrido** (`frontend/src/modules/sst/services/cola/`): `datos.ts` (qué se encola y cómo se envía),
+  `colaSst.ts` (instancia, `/api/sst/me` para saber de quién es la sesión, candado entre pestañas con Web Locks,
+  evento `volador:cola`), `useColaPendiente.ts` (hook del shell, con `useReducer`) y `usePendienteDe.ts` (cada
+  panel sabe si su envío espera y recibe su desenlace).
+- Indicador: `shell/EstadoConexion.tsx` sobre el detalle de la actividad: "Sin conexión…", **"N pendientes de
+  enviar"** con "Enviar ahora", o "Tu sesión venció… Ingresar".
+
+### Qué se encola (solo cuando el envío falla por `sin_red`)
+| Envío | Ref (una por) | Cómo no se duplica en el servidor |
+| --- | --- | --- |
+| Formato digital (datos + firma) | actividad | regla propia: una respuesta por persona y formato → 409 `formato_enviado` = ya enviado |
+| Identificación de peligros | curso | una por persona → 409 `peligros_registrados` = ya enviado |
+| Respuestas de la evaluación (intento ya abierto con red) | curso | el intento se cierra al calificar → 409 `intento_cerrado` = ya enviado |
+| "Marcar como firmado / leído" | actividad | idempotente en el servidor |
+| Subida de soportes del contratista | requisito + dosis | **`Idempotency-Key` existente (0022)**: la cola reusa la clave del intento que falló |
+
+### Reglas
+- **Reintentos:** al volver la red (`online`), al montar el shell y cada 20 s con red y algo pendiente. Cada
+  pendiente espera 5 s, 15 s, 30 s, 1 min, 2 min y luego 5 min entre fallos de red. La vuelta se corta en la
+  primera falla de red (lo demás tampoco saldría) o con 401 (se conserva todo y se pide ingresar).
+- **Rechazos del servidor** (validación, actividad bloqueada…): salen de la cola y se avisan con el mensaje del
+  servidor; el borrador del formulario sigue en `sessionStorage` para corregir.
+- **Duplicados locales:** una pendiente por `ref`; encolar otra vez devuelve la que ya estaba.
+- **Dueño:** cada pendiente lleva el `trabajadorId` de la sesión (lo fija el login; si la sesión es anterior a
+  esta versión, `/api/sst/me`). Al procesar, lo que no es de la sesión actual se borra sin enviarse. Al
+  **entrar** otra persona se borra lo ajeno. Al **salir** se borra la cola (con confirmación si hay pendientes).
+- Desde la cola el aviso es uno solo ("Se envió: …", del shell); el panel solo actualiza su estado.

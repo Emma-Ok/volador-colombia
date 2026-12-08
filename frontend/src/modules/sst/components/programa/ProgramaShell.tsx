@@ -20,6 +20,7 @@ import { TrabajoEnCursoContext } from '@modules/sst/lib/trabajoEnCurso';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useAtajosActividad, useEnCurso, useHidratado, useProgramaEnVivo } from '@modules/sst/services/useProgramaEnVivo';
 import { BarraProgresoMovil, DockMovil } from './shell/BarrasMovil';
+import { EstadoConexion } from './shell/EstadoConexion';
 import { DetalleVista, type DetalleProps } from './shell/DetalleVista';
 import { EncabezadoActividad, EncabezadoCertificado } from './shell/EncabezadoVista';
 import { CabeceraPrograma, ListaPrograma, PanelEscritorio, type PanelLateralProps } from './shell/PanelLateral';
@@ -158,6 +159,7 @@ function ColumnaDetalle(props: DetalleProps) {
   return (
     <div className="relative min-w-0 desk:flex desk:flex-1 desk:flex-col desk:overflow-y-auto desk:pl-10">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-5 desk:py-8">
+        <EstadoConexion onEntregado={props.onLogro} loginHref={props.loginHref} />
         <Encabezado programa={programa} vista={vista} texts={texts} tituloCertificado={capacitacion.certificado.title} />
         {!hidratado && (
           <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary" data-hidratando>

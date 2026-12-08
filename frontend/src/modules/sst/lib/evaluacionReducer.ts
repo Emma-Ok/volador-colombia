@@ -18,7 +18,9 @@ export type EvaluacionView =
     }
   | { readonly kind: 'result'; readonly resultado: ResultadoIntento }
   /** 403 `intentos_agotados` al abrir (sin reinicio aplicado): debe volver al video. */
-  | { readonly kind: 'exhausted' };
+  | { readonly kind: 'exhausted' }
+  /** Enviada sin señal: las respuestas esperan la red en la cola (vista derivada en `useEvaluacion`, no del reducer). */
+  | { readonly kind: 'queued' };
 
 type Respondiendo = Extract<EvaluacionView, { kind: 'answering' }>;
 

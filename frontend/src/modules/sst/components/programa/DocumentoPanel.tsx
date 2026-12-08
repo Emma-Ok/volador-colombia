@@ -30,7 +30,8 @@ export function DocumentoPanel({ actividad, documentos, texts, loginHref, onCamb
   const aplicar: Aplicar = (result, exito) => {
     if (result.ok) {
       setDocs(result.data);
-      toast.success(exito, { id: `documento-${actividad.id}` });
+      // Sin texto: lo envió la cola sin conexión (ella ya avisó "Se envió: …").
+      if (exito) toast.success(exito, { id: `documento-${actividad.id}` });
       onCambio();
       return null;
     }

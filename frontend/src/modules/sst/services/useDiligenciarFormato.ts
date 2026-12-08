@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, type Dispatch, type RefObject } from 'react';
-import type { FormatoEnviado, FormatoTrabajador } from '@volador/shared';
+import type { FormatoEnviado, FormatoTrabajador, ResultadoEnvioFormato } from '@volador/shared';
 import { calcularCampos, validarCampo, validarDatosFormato, type ErrorCampo, type SeccionFormato } from '@volador/shared/formatos-reglas';
 import { toast } from 'sonner';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
@@ -12,6 +12,12 @@ import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } fr
 import type { FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
 import type { ErrorApi } from '@core/api/cliente';
 import { mensajeDeError } from '@core/api/mensajes';
+import type { Desenlace } from '@core/pwa/cola/tipos';
+import { isResultadoEnvioFormato } from '@modules/sst/lib/capacitacion';
+import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
+import type { DatosSst } from '@modules/sst/services/cola/datos';
+import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 interface UseDiligenciarOptions {
   readonly actividadId: string;
@@ -71,12 +77,47 @@ interface EnvioOptions extends UseDiligenciarOptions {
   readonly validarTodo: () => boolean;
 }
 
-/** Vista previa (PDF sin guardar) y envío con la firma; 401 → login, 409 (ya enviado) → recarga. */
-function useEnvioFormato({ actividadId, formato, texts, loginHref, onEnviado, estado, dispatch, firmaRef, validarTodo }: EnvioOptions) {
-  const { api } = useRecorrido();
+/**
+ * El formato se envió (con red o desde la cola sin conexión): fuera el borrador y se muestra de solo lectura con lo
+ * que guardó el servidor.
+ */
+function useAlEnviarse({ actividadId, formato, texts, onEnviado }: UseDiligenciarOptions, valores: Valores) {
   const { esquema } = formato.formato;
-  const conFirma = esquema.firma !== undefined;
+  /** `conAviso: false` cuando lo envió la cola (ella ya avisó "Se envió: …"). */
+  return (resultado: ResultadoEnvioFormato, conAviso = true) => {
+    borrarBorradorFormato(actividadId);
+    const validados = validarDatosFormato(esquema, valores);
+    if (conAviso) toast.success(texts.sentToast, { id: `formato-enviado-${actividadId}` });
+    const datos = validados.ok ? { ...validados.datos, ...calcularCampos(esquema, validados.datos, hoyBogota()) } : {};
+    onEnviado({ enviadoAt: resultado.enviadoAt, hash: resultado.hash, datos });
+  };
+}
+
+/** Sin señal: el envío (datos y firma) queda en la cola; al llegar, `alEnviarse`. Devuelve si está en espera. */
+function useFormatoEnCola(actividadId: string, alEnviarse: (resultado: ResultadoEnvioFormato, conAviso: boolean) => void) {
+  const { audiencia } = useRecorrido();
+  const ref = `formato:${actividadId}`;
+  const enCola = usePendienteDe(ref, (desenlace: Desenlace<DatosSst>) => {
+    if (desenlace.tipo === 'enviado' && isResultadoEnvioFormato(desenlace.data)) alEnviarse(desenlace.data, false);
+    // Ya estaba enviado: la página lo muestra de solo lectura.
+    else if (desenlace.tipo === 'ya_enviado') window.location.reload();
+  });
+  const encolar = async (payload: { readonly datos: Valores; readonly firma: string | null }, etiqueta: string) => {
+    const pendiente = await encolarSst({ datos: { tipo: 'formato', audiencia, actividadId, payload }, ref, etiqueta });
+    if (pendiente) toast(sinConexionContent.encolado, { id: `formato-cola-${actividadId}` });
+    else toast.error(sinConexionContent.noEncolado);
+  };
+  return { enCola, encolar };
+}
+
+/** Vista previa (PDF sin guardar) y envío con la firma; 401 → login, 409 (ya enviado) → recarga, sin red → cola. */
+function useEnvioFormato(opciones: EnvioOptions) {
+  const { actividadId, formato, texts, loginHref, estado, dispatch, firmaRef, validarTodo } = opciones;
+  const { api } = useRecorrido();
+  const conFirma = formato.formato.esquema.firma !== undefined;
   const { valores, enviando, previsualizando } = estado;
+  const alEnviarse = useAlEnviarse(opciones, valores);
+  const { enCola, encolar } = useFormatoEnCola(actividadId, alEnviarse);
 
   const manejarFallo = (error: ErrorApi, porDefecto: string) => {
     if (error.status === 401) return window.location.assign(loginHref);
@@ -100,21 +141,18 @@ function useEnvioFormato({ actividadId, formato, texts, loginHref, onEnviado, es
   };
 
   const enviar = async () => {
-    if (enviando || !validarTodo()) return;
+    if (enviando || enCola || !validarTodo()) return;
     const firma = firmaActual();
     if (conFirma && !firma) return dispatch({ tipo: 'firmaFaltante', mensaje: texts.signatureRequired });
     dispatch({ tipo: 'enviando', activo: true });
     const result = await enviarFormato(api, actividadId, { datos: valores, firma });
     dispatch({ tipo: 'enviando', activo: false });
-    if (!result.ok) return manejarFallo(result, texts.sendError);
-    borrarBorradorFormato(actividadId);
-    const validados = validarDatosFormato(esquema, valores);
-    toast.success(texts.sentToast, { id: `formato-enviado-${actividadId}` });
-    const datos = validados.ok ? { ...validados.datos, ...calcularCampos(esquema, validados.datos, hoyBogota()) } : {};
-    onEnviado({ enviadoAt: result.data.enviadoAt, hash: result.data.hash, datos });
+    if (result.ok) return alEnviarse(result.data);
+    if (result.codigo === 'sin_red') return encolar({ datos: valores, firma }, formato.formato.codigo);
+    manejarFallo(result, texts.sendError);
   };
 
-  return { verPdf, enviar };
+  return { verPdf, enviar, enCola };
 }
 
 /** Errores de los campos editables de una sección (los bloqueados, calculados y textos legales no se validan). */
@@ -185,7 +223,7 @@ export function useDiligenciarFormato(opciones: UseDiligenciarOptions) {
     return false;
   };
 
-  const { verPdf, enviar } = useEnvioFormato({ ...opciones, estado, dispatch, firmaRef, validarTodo });
+  const { verPdf, enviar, enCola } = useEnvioFormato({ ...opciones, estado, dispatch, firmaRef, validarTodo });
 
   return {
     estado,
@@ -202,6 +240,7 @@ export function useDiligenciarFormato(opciones: UseDiligenciarOptions) {
     siguiente,
     verPdf,
     enviar,
+    enCola,
   };
 }
 

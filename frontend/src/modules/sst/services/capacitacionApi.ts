@@ -15,6 +15,7 @@ import type {
   VistaPreviaFormatoPayload,
 } from '@volador/shared';
 import { API_CONTRATISTAS, API_SST, REGLAS_DOCUMENTOS, type ApiRecorrido } from '@volador/shared/reglas';
+import { nuevoUuid } from '@core/lib/uuid';
 import { esBlob, fallo, interpretar, json, obtener, pedir, type ApiResult } from '@core/api/cliente';
 import {
   isDocumentosContratista,
@@ -99,15 +100,8 @@ export interface OpcionesSubida {
   readonly clave?: string;
 }
 
-/** UUID v4 (con `crypto.randomUUID` si existe; si no, con `getRandomValues`, p. ej. fuera de HTTPS en QA). */
-export function nuevaClaveSubida(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = ((b[6] ?? 0) & 0x0f) | 0x40;
-  b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
-  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
+/** Clave de idempotencia de una subida (UUID v4). */
+export const nuevaClaveSubida = nuevoUuid;
 
 /**
  * Sube el soporte de un requisito: el cuerpo es el archivo con su `Content-Type` (el servidor comprueba el tipo
