@@ -73,7 +73,10 @@ Pruebas al empezar: 295. Sin push.
   datos y firma del formato, datos de la subida) y casos de uso (crear/editar/importar trabajadores, subir
   documento, vista previa y envío de formato, videos, agregar actividad, peligros). Las rutas responden con
   `responderResultado`. Permisos, inexistentes e infraestructura se siguen lanzando. Pruebas: 305.
-- [ ] 3. zod para el env y en las rutas que falten.
+- [x] 3. zod: `EnvSchema` + `leerEnv` (una vez por objeto de bindings; `ErrorConfiguracion` nombra las variables,
+  nunca los valores) y en `http/validacion.ts` los ayudantes `idDe`, `parametro`, `codigoCertificado`,
+  `bandera`, `leerQuery` y `tokenEnlace` (requisito, acción, `?vista`, `?descargar`, `?t=` y tipo de subida
+  pasan por zod; se quitaron las copias por archivo). Pruebas: 313.
 - [ ] 4. Logger JSON sin datos personales.
 - [ ] 5. Frontend: cliente API único, ErrorBoundary por isla, catálogo de mensajes.
 - [ ] 6. Husky + lint-staged + commitlint.

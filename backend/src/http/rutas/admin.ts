@@ -14,28 +14,26 @@ import {
   VerificarCodigoPayloadSchema,
 } from '@volador/shared';
 import { Hono } from 'hono';
-import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
-import { ErrorValidacion, errores } from '../../dominio/errores.ts';
+import { errores } from '../../dominio/errores.ts';
 import { cabecerasArchivoSubido, responderDescarga, responderPdf, responderResultado } from '../respuestas.ts';
-import { codigoCertificado, leerJson } from '../validacion.ts';
+import {
+  AccionRequisitoSchema,
+  RequisitoSchema,
+  bandera,
+  codigoCertificado,
+  idDe,
+  leerJson,
+  leerQuery,
+  parametro,
+  tokenEnlace,
+} from '../validacion.ts';
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
 import { contenidoRoutes } from './contenido.ts';
 
-const IdSchema = z.uuid();
-
-function trabajadorId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw errores.trabajadorNoEncontrado();
-  return id.data;
-}
-
-function contratistaId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw errores.contratistaNoEncontrado();
-  return id.data;
-}
+const trabajadorId = (raw: string) => idDe(raw, errores.trabajadorNoEncontrado);
+const contratistaId = (raw: string) => idDe(raw, errores.contratistaNoEncontrado);
 
 /** Quita las claves `undefined` del PATCH (tipos con `exactOptionalPropertyTypes`). */
 function soloDefinidos(cambios: { [K in keyof DatosTrabajador]?: DatosTrabajador[K] | undefined }): Partial<DatosTrabajador> {
@@ -90,9 +88,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .get('/resumen', requireAdmin, async (c) => c.json(await c.var.services.admin.resumen(c.var.admin)))
 
   .get('/trabajadores', requireAdmin, async (c) => {
-    const filtros = FiltrosTrabajadoresSchema.safeParse(c.req.query());
-    if (!filtros.success) throw new ErrorValidacion('datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
-    return c.json(await c.var.services.admin.listar(c.var.admin, filtros.data));
+    return c.json(await c.var.services.admin.listar(c.var.admin, leerQuery(c, FiltrosTrabajadoresSchema)));
   })
 
   .post('/trabajadores', requireAdmin, async (c) => {
@@ -130,7 +126,7 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .get('/certificados/:codigo/pdf', requireAdmin, async (c) => {
     const pdf = await c.var.services.admin.pdf(c.var.admin, codigoCertificado(c.req.param('codigo')));
-    return responderPdf(c, pdf, c.req.query('vista') === '1');
+    return responderPdf(c, pdf, bandera(c, 'vista'));
   })
 
   .get('/exportar/cumplimiento.csv', requireAdmin, async (c) => {
@@ -160,47 +156,41 @@ export const adminRoutes = new Hono<AppEnv>()
   // Formatos digitales: enlace firmado de 60 s (auditado; los de salud, solo el rol SST) y su descarga.
   .post('/trabajadores/:id/formatos/:formatoId/enlace', requireAdmin, async (c) => {
     const id = trabajadorId(c.req.param('id'));
-    const formatoId = IdSchema.safeParse(c.req.param('formatoId'));
-    if (!formatoId.success) throw errores.formatoNoEnviado();
+    const formatoId = idDe(c.req.param('formatoId'), errores.formatoNoEnviado);
     await leerJson(c, SinDatosPayloadSchema);
     c.header('Cache-Control', 'no-store');
-    return c.json(await c.var.services.admin.enlaceFormato(c.var.admin, id, formatoId.data));
+    return c.json(await c.var.services.admin.enlaceFormato(c.var.admin, id, formatoId));
   })
 
   .get('/formatos/archivo', requireAdmin, async (c) => {
-    const token = c.req.query('t') ?? '';
-    if (token.length > 300) throw errores.enlaceVencido();
+    const token = tokenEnlace(c);
     const pdf = await c.var.services.admin.archivoFormato(c.var.admin, token);
     c.header('Cache-Control', 'private, no-store');
     c.header('Referrer-Policy', 'no-referrer');
-    return responderPdf(c, pdf, c.req.query('vista') === '1');
+    return responderPdf(c, pdf, bandera(c, 'vista'));
   })
 
   // ── Contratistas (0014) ──
   .get('/contratistas', requireAdmin, async (c) => {
-    const filtros = FiltrosContratistasSchema.safeParse(c.req.query());
-    if (!filtros.success) throw new ErrorValidacion('datos_invalidos', filtros.error.issues[0]?.message ?? 'Filtros inválidos.');
-    return c.json(await c.var.services.adminContratistas.listar(c.var.admin, filtros.data));
+    return c.json(await c.var.services.adminContratistas.listar(c.var.admin, leerQuery(c, FiltrosContratistasSchema)));
   })
 
   /** Antes de `/contratistas/:id` (si no, `archivo` se tomaría como id). */
   .get('/contratistas/archivo', requireAdmin, async (c) => {
-    const token = c.req.query('t') ?? '';
-    if (token.length > 300) throw errores.enlaceVencido();
+    const token = tokenEnlace(c);
     const archivo = await c.var.services.adminContratistas.archivo(c.var.admin, token);
     return c.body(
       new Uint8Array(archivo.contenido),
       200,
-      cabecerasArchivoSubido(archivo.tipo, archivo.nombreArchivo, archivo.contenido.byteLength, c.req.query('descargar') === '1'),
+      cabecerasArchivoSubido(archivo.tipo, archivo.nombreArchivo, archivo.contenido.byteLength, bandera(c, 'descargar')),
     );
   })
 
   .post('/contratistas/archivos/:archivoId/enlace', requireAdmin, async (c) => {
-    const id = IdSchema.safeParse(c.req.param('archivoId'));
-    if (!id.success) throw errores.archivoNoEncontrado();
+    const id = idDe(c.req.param('archivoId'), errores.archivoNoEncontrado);
     await leerJson(c, SinDatosPayloadSchema);
     c.header('Cache-Control', 'no-store');
-    return c.json(await c.var.services.adminContratistas.enlaceArchivo(c.var.admin, id.data));
+    return c.json(await c.var.services.adminContratistas.enlaceArchivo(c.var.admin, id));
   })
 
   .get('/contratistas/:id', requireAdmin, async (c) =>
@@ -209,9 +199,9 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .post('/contratistas/:id/requisitos/:requisito/:accion', requireAdmin, async (c) => {
     const id = contratistaId(c.req.param('id'));
-    const requisito = c.req.param('requisito');
+    const requisito = parametro(RequisitoSchema, c.req.param('requisito'), errores.requisitoNoEncontrado);
     const servicio = c.var.services.adminContratistas;
-    switch (c.req.param('accion')) {
+    switch (parametro(AccionRequisitoSchema, c.req.param('accion'), errores.requisitoNoEncontrado)) {
       case 'aprobar':
         await leerJson(c, SinDatosPayloadSchema);
         return c.json(await servicio.aprobar(c.var.admin, id, requisito));
@@ -222,8 +212,6 @@ export const adminRoutes = new Hono<AppEnv>()
         const { motivo } = await leerJson(c, RechazoPayloadSchema);
         return c.json(await servicio.rechazar(c.var.admin, id, requisito, motivo));
       }
-      default:
-        throw errores.requisitoNoEncontrado();
     }
   })
 
@@ -248,5 +236,5 @@ export const adminRoutes = new Hono<AppEnv>()
 
   .get('/qr-acceso.svg', requireAdmin, (c) => {
     const nombre = `qr-acceso-${c.var.admin.codigoEmpresa.toLowerCase()}.svg`;
-    return responderDescarga(c, c.var.services.admin.qrAcceso(c.var.admin), 'image/svg+xml', nombre, c.req.query('descargar') !== '1');
+    return responderDescarga(c, c.var.services.admin.qrAcceso(c.var.admin), 'image/svg+xml', nombre, !bandera(c, 'descargar'));
   });

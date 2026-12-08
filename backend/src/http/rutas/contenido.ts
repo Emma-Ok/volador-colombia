@@ -17,47 +17,18 @@ import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
 import { responderResultado } from '../respuestas.ts';
-import { leerJson } from '../validacion.ts';
+import { idDe, leerJson, parametro } from '../validacion.ts';
 import { requireAdmin } from '../middleware/admin.ts';
 import { erroresContenido } from '../../aplicacion/contenido.ts';
 
-const IdSchema = z.uuid();
+const AudienciaSchema = z.enum(AUDIENCIAS);
 
-function cursoId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw errores.cursoNoEncontrado();
-  return id.data;
-}
-
-function videoId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw erroresContenido.videoNoEncontrado();
-  return id.data;
-}
-
-function audiencia(raw: string) {
-  const a = z.enum(AUDIENCIAS).safeParse(raw);
-  if (!a.success) throw errores.programaNoEncontrado();
-  return a.data;
-}
-
-function actividadId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw erroresContenido.actividadNoEncontrada();
-  return id.data;
-}
-
-function formatoId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw erroresContenido.formatoNoEncontrado();
-  return id.data;
-}
-
-function preguntaId(raw: string): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw erroresContenido.preguntaNoEncontrada();
-  return id.data;
-}
+const cursoId = (raw: string) => idDe(raw, errores.cursoNoEncontrado);
+const videoId = (raw: string) => idDe(raw, erroresContenido.videoNoEncontrado);
+const audiencia = (raw: string) => parametro(AudienciaSchema, raw, errores.programaNoEncontrado);
+const actividadId = (raw: string) => idDe(raw, erroresContenido.actividadNoEncontrada);
+const formatoId = (raw: string) => idDe(raw, erroresContenido.formatoNoEncontrado);
+const preguntaId = (raw: string) => idDe(raw, erroresContenido.preguntaNoEncontrada);
 
 /**
  * Gestor de contenido del panel (`/api/admin/contenido`): todo exige la sesión de admin; las escrituras, el rol

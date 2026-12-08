@@ -1,17 +1,22 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
 import { ClaveIdempotenciaSchema, NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
 import { cabecerasArchivoSubido, responderResultado } from '../respuestas.ts';
-import { leerJson } from '../validacion.ts';
+import { RequisitoSchema, idDe, leerJson, parametro } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
-import { idValido, recorridoRoutes } from './recorrido.ts';
+import { recorridoRoutes } from './recorrido.ts';
 
 /** Ruta de la subida (fuera del límite general de 2 MB: tiene el suyo de 10 MB). */
 export const RUTA_SUBIDA = /^\/api\/contratistas\/documentos\/[a-z_]+$/;
 
 const soloContratista = requireAudiencia('contratista');
+/** Tipos de archivo que se aceptan en la subida (el real se comprueba después por la firma de bytes). */
+const TipoSubidaSchema = z.enum(REGLAS_DOCUMENTOS.tipos);
+
+const requisitoDe = (raw: string) => parametro(RequisitoSchema, raw, errores.requisitoNoEncontrado);
 
 /** Nombre original del archivo (cabecera `X-Nombre-Archivo`, codificada con `encodeURIComponent`). */
 function nombreDe(raw: string | undefined): string | null {
@@ -45,9 +50,7 @@ export const contratistasRoutes = new Hono<AppEnv>()
     }),
     async (c) => {
       const tipo = c.req.header('content-type') ?? '';
-      if (!(REGLAS_DOCUMENTOS.tipos as readonly string[]).includes(tipo.split(';')[0]?.trim().toLowerCase() ?? '')) {
-        throw errores.tipoArchivoNoPermitido();
-      }
+      if (!TipoSubidaSchema.safeParse(tipo.split(';')[0]?.trim().toLowerCase()).success) throw errores.tipoArchivoNoPermitido();
       const query = SubidaQuerySchema.safeParse(c.req.query());
       if (!query.success) throw errores.datosDocumentoInvalidos('Revisa la dosis y las fechas del documento.');
       const claveRaw = c.req.header(REGLAS_DOCUMENTOS.cabeceraIdempotencia);
@@ -56,7 +59,7 @@ export const contratistasRoutes = new Hono<AppEnv>()
       const contenido = new Uint8Array(await c.req.arrayBuffer());
       const resultado = await c.var.services.contratistas.subir(
         c.var.sesion,
-        c.req.param('requisito'),
+        requisitoDe(c.req.param('requisito')),
         { contenido, tipoDeclarado: tipo, nombre: nombreDe(c.req.header('x-nombre-archivo')), clave: clave?.data ?? null },
         query.data,
       );
@@ -65,10 +68,10 @@ export const contratistasRoutes = new Hono<AppEnv>()
   )
   .post('/documentos/:requisito/no-posee', soloContratista, async (c) => {
     const { motivo } = await leerJson(c, NoPoseePayloadSchema);
-    return c.json(await c.var.services.contratistas.noPosee(c.var.sesion, c.req.param('requisito'), motivo));
+    return c.json(await c.var.services.contratistas.noPosee(c.var.sesion, requisitoDe(c.req.param('requisito')), motivo));
   })
   .get('/archivos/:archivoId', soloContratista, async (c) => {
-    const id = idValido(c.req.param('archivoId'), errores.archivoNoEncontrado);
+    const id = idDe(c.req.param('archivoId'), errores.archivoNoEncontrado);
     const archivo = await c.var.services.contratistas.archivo(c.var.sesion, id);
     return c.body(
       new Uint8Array(archivo.contenido),

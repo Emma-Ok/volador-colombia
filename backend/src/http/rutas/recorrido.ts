@@ -12,21 +12,14 @@ import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
 import { origenDe, responderError, responderPdf, responderResultado } from '../respuestas.ts';
-import { codigoCertificado, leerJson } from '../validacion.ts';
+import { bandera, codigoCertificado, idDe, leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
 
-const IdSchema = z.uuid();
 /** Abrir un intento no lleva datos, pero se exige un cuerpo JSON (`{}`): misma defensa CSRF que el resto. */
 const SinDatosSchema = z.object({}).strict();
 
-export function idValido(raw: string | undefined, error: () => Error): string {
-  const id = IdSchema.safeParse(raw);
-  if (!id.success) throw error();
-  return id.data;
-}
-
-const actividadId = (raw: string | undefined) => idValido(raw, errores.actividadNoEncontrada);
-const cursoId = (raw: string | undefined) => idValido(raw, errores.cursoNoEncontrado);
+const actividadId = (raw: string | undefined) => idDe(raw, errores.actividadNoEncontrada);
+const cursoId = (raw: string | undefined) => idDe(raw, errores.cursoNoEncontrado);
 
 /**
  * Rutas del recorrido (programa, video, evaluación, peligros, formatos y certificado), iguales para las dos
@@ -60,7 +53,7 @@ export function recorridoRoutes(audiencia: Audiencia) {
       })
 
       .post('/intentos/:id/respuestas', sesion, async (c) => {
-        const id = idValido(c.req.param('id'), errores.intentoNoEncontrado);
+        const id = idDe(c.req.param('id'), errores.intentoNoEncontrado);
         const payload = await leerJson(c, EnviarRespuestasPayloadSchema);
         return c.json(await c.var.services.evaluacion.enviarRespuestas(c.var.sesion, id, payload));
       })
@@ -75,7 +68,7 @@ export function recorridoRoutes(audiencia: Audiencia) {
 
       .get('/certificados/:codigo/pdf', sesion, async (c) => {
         const pdf = await c.var.services.certificado.pdfDelDueno(c.var.sesion, codigoCertificado(c.req.param('codigo')));
-        return responderPdf(c, pdf, c.req.query('vista') === '1');
+        return responderPdf(c, pdf, bandera(c, 'vista'));
       })
 
       // ── Formatos digitales ──
@@ -102,7 +95,7 @@ export function recorridoRoutes(audiencia: Audiencia) {
       .get('/formatos/:actividadId/pdf', sesion, async (c) => {
         const pdf = await c.var.services.formatos.pdf(c.var.sesion, actividadId(c.req.param('actividadId')));
         c.header('Cache-Control', 'private, no-store');
-        return responderPdf(c, pdf, c.req.query('vista') === '1');
+        return responderPdf(c, pdf, bandera(c, 'vista'));
       })
   );
 }

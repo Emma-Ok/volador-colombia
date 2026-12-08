@@ -5,7 +5,7 @@ import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './adaptadores/supabase/index.ts';
 import { crearCorreoResend } from './adaptadores/resend/correo.ts';
 import { crearNotificadorCorreo } from './aplicacion/formatos.ts';
-import type { Env } from './env.ts';
+import { leerEnv, type Env } from './env.ts';
 import type { VideoProveedor } from './aplicacion/cursos.ts';
 import { createServices } from './aplicacion/index.ts';
 
@@ -25,8 +25,9 @@ function codigoClienteStream(env: Env): string | undefined {
   return /^customer-[a-z0-9]+$/.test(codigo) ? codigo : undefined;
 }
 
-const app = createApp((env) =>
-  createServices(
+const app = createApp((bindings) => {
+  const env = leerEnv(bindings);
+  return createServices(
     createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)),
     {
       publicSiteUrl: env.PUBLIC_SITE_URL,
@@ -38,7 +39,7 @@ const app = createApp((env) =>
       correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
       stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
     },
-  ),
-);
+  );
+});
 
 export default app;
