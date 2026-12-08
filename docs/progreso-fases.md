@@ -100,4 +100,9 @@ Pruebas al empezar: 295. Sin push.
     los asuntos empiezan a veces con un nombre de componente. Los 60 commits anteriores ya tenían la forma
     `tipo(alcance): asunto`; varios tienen cuerpo a 120 (no se reescriben).
   - El ESLint del proyecto solo aplica los límites de la política; `any` lo cuida tsc estricto y la revisión.
-- [ ] 7. Skill `manejo-errores` (local) y mención en CLAUDE.md.
+- [x] 7. Skill `manejo-errores` (local) y mención en CLAUDE.md.
+  - `.claude/skills/manejo-errores/SKILL.md` y `CLAUDE.md` están en `.gitignore` (copia local): formato en el cable,
+    lanzar vs. `Result`, `onError` único, try/catch solo si recupera, zod en env y entrada, logger sin datos
+    personales, cliente API, `mensajeDeError`, `conLimiteDeError`, hooks y pruebas. En `CLAUDE.md`: la mención en
+    "Políticas de código", `dominio/errores.ts` y `resultado.ts` en la estructura y `pnpm test` con los dos workspaces.
+- Pruebas: 295 → 328 (backend 317, frontend 11).
