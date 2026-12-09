@@ -63,8 +63,8 @@ const panelAdmin = defineMiddleware(async (context, next) => {
 
 /**
  * Cabeceras de seguridad (CSP, frame-ancestors, HSTS…) en todo lo que responde el Worker: páginas SSR, `/admin`
- * y `/api/*`. Las páginas estáticas las reciben de `_headers` (generado al compilar). Fuera de producción (QA),
- * además `X-Robots-Tag: noindex`.
+ * y `/api/*`, más `no-transform` en el HTML (Cloudflare no le inyecta Web Analytics). Las páginas estáticas las
+ * reciben de `_headers` (generado al compilar). Fuera de producción (QA), además `X-Robots-Tag: noindex`.
  */
 const seguridad = defineMiddleware(async (_context, next) => {
   // En producción las páginas prerenderizadas no pasan por aquí (las sirve `_headers`); en `astro dev` sí, y así

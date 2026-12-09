@@ -28,6 +28,13 @@ test('las páginas responden con las cabeceras de seguridad y la CSP no rompe la
   expect(errores).toEqual([]);
 });
 
+test('la portada (HTML) lleva no-transform: Cloudflare no le inyecta el script de Web Analytics', async ({ request }) => {
+  const res = await request.get('/', { headers: { accept: 'text/html' } });
+  expect(res.status()).toBe(200);
+  expect(res.headers()['cache-control']).toMatch(/(^|,)\s*no-transform\s*(,|$)/i);
+  expect(await res.text()).not.toContain('cloudflareinsights');
+});
+
 test('robots.txt existe y bloquea las rutas privadas', async ({ request }) => {
   const res = await request.get('/robots.txt');
   expect(res.status()).toBe(200);

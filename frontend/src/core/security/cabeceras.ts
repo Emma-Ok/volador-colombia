@@ -42,6 +42,31 @@ export const CABECERAS_SEGURIDAD: Readonly<Record<string, string>> = {
   'Cross-Origin-Opener-Policy': 'same-origin',
 };
 
+/**
+ * `no-transform` en el HTML: Cloudflare no lo modifica al servirlo. Así no inyecta el script de Web Analytics
+ * (`static.cloudflareinsights.com/beacon.min.js`, "Automatic setup" de la zona), que la CSP bloquea y ensucia la
+ * consola. Solo HTML: los assets (`/_astro/*`, `sw.js`, imágenes) conservan su política de caché.
+ */
+export const NO_TRANSFORM = 'no-transform';
+
+/**
+ * Política de caché de los estáticos HTML (la que Cloudflare pone por defecto: revalidar siempre). Al fijar
+ * `Cache-Control` en `_headers` se reemplaza la del sistema, así que se repite completa más `no-transform`.
+ */
+const CACHE_HTML_ESTATICO = 'public, max-age=0, must-revalidate';
+
+/** Suma `no-transform` a un `Cache-Control` sin cambiar el resto de la política (o lo deja solo si no había). */
+export function conNoTransform(cacheControl: string | null): string {
+  const actual = cacheControl?.trim() ?? '';
+  if (actual === '') return NO_TRANSFORM;
+  const directivas = actual.split(',').map((d) => d.trim().toLowerCase());
+  return directivas.includes(NO_TRANSFORM) ? actual : `${actual}, ${NO_TRANSFORM}`;
+}
+
+function esHtml(response: Response): boolean {
+  return (response.headers.get('Content-Type') ?? '').toLowerCase().startsWith('text/html');
+}
+
 /** QA y cualquier ambiente que no sea producción: fuera de los buscadores. */
 export const NOINDEX = 'noindex, nofollow';
 
@@ -66,13 +91,34 @@ export function aplicarCabeceras(response: Response, opciones: { readonly conCsp
     if (!destino.headers.has(nombre)) destino.headers.set(nombre, valor);
   }
   if (opciones.noindex) destino.headers.set('X-Robots-Tag', NOINDEX);
+  if (esHtml(destino)) destino.headers.set('Cache-Control', conNoTransform(destino.headers.get('Cache-Control')));
   return destino;
 }
 
-/** Contenido de `_headers` (Cloudflare) para los archivos estáticos. */
-export function archivoHeaders(opciones: { readonly noindex: boolean }): string {
+/**
+ * Rutas de las páginas prerenderizadas a partir de sus archivos (`build.format: 'directory'`): `index.html` → `/`,
+ * `privacidad/index.html` → `/privacidad` y `/privacidad/` (se sirve con y sin la barra final). Otros `.html`
+ * (p. ej. `404.html`) → su propia ruta.
+ */
+export function rutasDePaginas(archivosHtml: readonly string[]): string[] {
+  const rutas = archivosHtml.flatMap((archivo) => {
+    const limpio = archivo.replaceAll('\\', '/').replace(/^\/+/, '');
+    if (limpio === 'index.html') return ['/'];
+    if (!limpio.endsWith('/index.html')) return [`/${limpio}`];
+    const ruta = `/${limpio.slice(0, -'/index.html'.length)}`;
+    return [ruta, `${ruta}/`];
+  });
+  return [...new Set(rutas)].sort();
+}
+
+/**
+ * Contenido de `_headers` (Cloudflare) para los archivos estáticos. `paginasHtml`: rutas de las páginas
+ * prerenderizadas (`rutasDePaginas`), que llevan `no-transform`; ninguna coincide con `/_astro/*` ni `/sw.js`.
+ */
+export function archivoHeaders(opciones: { readonly noindex: boolean; readonly paginasHtml?: readonly string[] }): string {
   const lineas = Object.entries(CABECERAS_SEGURIDAD).map(([nombre, valor]) => `  ${nombre}: ${valor}`);
   if (opciones.noindex) lineas.push(`  X-Robots-Tag: ${NOINDEX}`);
+  const paginas = (opciones.paginasHtml ?? []).flatMap((ruta) => [ruta, `  Cache-Control: ${conNoTransform(CACHE_HTML_ESTATICO)}`, '']);
   return [
     '# Generado al compilar por astro.config.mjs desde src/core/security/cabeceras.ts (no editar a mano).',
     '/_astro/*',
@@ -82,6 +128,7 @@ export function archivoHeaders(opciones: { readonly noindex: boolean }): string 
     '/sw.js',
     '  Cache-Control: no-cache',
     '',
+    ...paginas,
     '/*',
     ...lineas,
     '',

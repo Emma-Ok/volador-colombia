@@ -3,9 +3,9 @@ import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
-import { writeFile } from 'node:fs/promises';
+import { readdir, writeFile } from 'node:fs/promises';
 import { unstable_readConfig } from 'wrangler';
-import { archivoHeaders, esProduccion } from './src/core/security/cabeceras.ts';
+import { archivoHeaders, esProduccion, rutasDePaginas } from './src/core/security/cabeceras.ts';
 import { serviceWorker } from './integraciones/service-worker.mjs';
 
 // Variables públicas del ambiente que se compila (`CLOUDFLARE_ENV=qa` → `env.qa` de wrangler.jsonc; sin ella,
@@ -24,13 +24,18 @@ const deployEnv = process.env['PUBLIC_DEPLOY_ENV'];
 const siteUrl = process.env['PUBLIC_SITE_URL'];
 if (!siteUrl) throw new Error('Falta PUBLIC_SITE_URL (vars de frontend/wrangler.jsonc)');
 
-/** `_headers` de los archivos estáticos con las mismas cabeceras de seguridad que el middleware. */
+/**
+ * `_headers` de los archivos estáticos con las mismas cabeceras de seguridad que el middleware, y `no-transform`
+ * en las páginas HTML prerenderizadas (no pasan por el middleware).
+ */
 const cabecerasEstaticas = {
   name: 'volador:cabeceras-estaticas',
   hooks: {
     /** @param {{ dir: URL }} options */
     'astro:build:done': async ({ dir }) => {
-      await writeFile(new URL('./_headers', dir), archivoHeaders({ noindex: !esProduccion(deployEnv) }));
+      const archivos = await readdir(dir, { recursive: true });
+      const paginasHtml = rutasDePaginas(archivos.filter((archivo) => archivo.endsWith('.html')));
+      await writeFile(new URL('./_headers', dir), archivoHeaders({ noindex: !esProduccion(deployEnv), paginasHtml }));
     },
   },
 };
