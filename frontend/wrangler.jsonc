@@ -22,7 +22,7 @@
       "name": "volador-qa",
       "services": [{ "binding": "API", "service": "volador-api-qa" }],
       "vars": {
-        "PUBLIC_SITE_URL": "https://volador-qa.emmanuel-bustamante.workers.dev",
+        "PUBLIC_SITE_URL": "https://volador-qa.emmaok.workers.dev",
         "PUBLIC_DEPLOY_ENV": "qa"
       }
     }

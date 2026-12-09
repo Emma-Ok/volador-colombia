@@ -131,22 +131,22 @@ Un segundo par de Workers, separado de producción: `volador-qa` (portal) → Se
 Se configura con `env.qa` en `frontend/wrangler.jsonc` y `backend/wrangler.jsonc`; el ambiente se elige **al
 compilar** el portal (`CLOUDFLARE_ENV=qa astro build`, que hace `pnpm deploy:qa`).
 
-- `PUBLIC_SITE_URL` = `https://volador-qa.emmanuel-bustamante.workers.dev`: el QR del certificado apunta a QA.
+- `PUBLIC_SITE_URL` = `https://volador-qa.emmaok.workers.dev`: el QR del certificado apunta a QA.
 - Fuera de los buscadores: `<meta name="robots" content="noindex">`, `X-Robots-Tag: noindex, nofollow` y
   `robots.txt` con `Disallow: /`.
-- Base de datos propia de QA (otro proyecto de Supabase) con las migraciones `0001`–`0007` y la demo
-  `supabase/seed-qa.sql`: empresa ficticia `DEMO` y trabajadores `1000000001` (2012-01-10), `1000000002`
-  (2014-05-20) y `1000000003` (2016-09-30, fecha de expedición)
-  (sin datos reales). El seed se genera desde `supabase/seed.sql` con `pnpm qa:demo sql > supabase/seed-qa.sql`.
+- Base de datos propia de QA (proyecto de Supabase `dwvnulvdssimfpcrwwyo`) con las migraciones `0001`–`0025` y la
+  demo `supabase/seed-qa.sql`: empresa ficticia `DEMO`, trabajadores `1000000001` (2012-01-10), `1000000002`
+  (2014-05-20) y `1000000003` (2016-09-30, fecha de expedición) y 2 contratistas (sin datos reales). El seed se genera
+  desde `supabase/seed.sql` con `pnpm qa:demo sql > supabase/seed-qa.sql`.
 - Scripts locales contra QA: copia `backend/.dev.vars.qa.example` como `backend/.dev.vars.qa` (ignorado por git).
   `pnpm qa:demo reiniciar` borra el avance, los certificados y los trabajadores creados por los testers, y restaura
-  los 3 de la demo. Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
+  los de la demo. Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
+
+Comandos, secretos, prueba de humo y cómo volver a desplegar: [`docs/deploy-qa.md`](docs/deploy-qa.md).
 
 ```sh
-cd backend
-pnpm exec wrangler secret put SUPABASE_URL --env qa
-pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env qa
-cd ..
+pnpm exec supabase db push --remote                      # migraciones nuevas (proyecto enlazado de QA)
+cd backend && pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY --env qa && cd ..   # una vez
 pnpm deploy:qa
 ```
 
