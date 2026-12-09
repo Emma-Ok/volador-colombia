@@ -7,10 +7,10 @@ Nada de lo que se haga aquí toca el Worker de producción `volador-colombia` ni
 
 | Pieza | Nombre | Dirección |
 | --- | --- | --- |
-| Portal (Astro) | Worker `volador-qa` | https://volador-qa.emmaok.workers.dev |
-| API (Hono) | Worker `volador-api-qa` | Sin URL pública (`workers_dev: false`): solo por el Service Binding `API` del portal, en `https://volador-qa.emmaok.workers.dev/api/*` |
+| Portal (Astro) | Worker `volador-qa` | https://qa.sstvoladorsas.com (custom domain; también https://volador-qa.emmaok.workers.dev) |
+| API (Hono) | Worker `volador-api-qa` | Sin URL pública (`workers_dev: false`): solo por el Service Binding `API` del portal, en `https://qa.sstvoladorsas.com/api/*` |
 | Base de datos | Supabase `volador-colombia-QA` (`dwvnulvdssimfpcrwwyo`) | https://dwvnulvdssimfpcrwwyo.supabase.co |
-| Verificación de certificados | página pública del portal | `https://volador-qa.emmaok.workers.dev/verificar/<codigo>` |
+| Verificación de certificados | página pública del portal | `https://qa.sstvoladorsas.com/verificar/<codigo>` |
 
 Igual que en producción, el navegador solo habla con el portal, en un **único origen**. `/api/*` pasa por el Service
 Binding a la API, **sin CORS**: la API no envía cabeceras `Access-Control-Allow-*`, así que el navegador bloquea
@@ -25,7 +25,7 @@ cualquier otro origen. El frontend no conoce la URL ni las claves de Supabase (r
 | Variable | Valor |
 | --- | --- |
 | `SUPABASE_URL` | `https://dwvnulvdssimfpcrwwyo.supabase.co` |
-| `PUBLIC_SITE_URL` | `https://volador-qa.emmaok.workers.dev` (destino del QR del certificado) |
+| `PUBLIC_SITE_URL` | `https://qa.sstvoladorsas.com` (QR del certificado y de acceso, enlace del correo del admin) |
 | `EMAIL_ENABLED` | `false` |
 | `PUBLIC_STREAM_CUSTOMER_CODE` | código de cliente de Cloudflare Stream |
 
@@ -35,7 +35,7 @@ Secretos de `volador-api-qa` (solo los nombres; los valores nunca van al reposit
 | --- | --- | --- |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret key `sb_secret_…` del proyecto de QA (Project Settings → API Keys) | Sí |
 | `CF_ACCOUNT_ID`, `CF_STREAM_API_TOKEN` | Subida de videos desde `/admin/contenido/videos` | No |
-| `RESEND_API_KEY`, `RESEND_FROM` | Envío del certificado de ingreso por correo | No |
+| `RESEND_API_KEY`, `RESEND_FROM` | Envío del certificado de ingreso por correo (desde la API, no es el SMTP de Auth: [03 · Correo y dominios](03-correo-y-dominios.md)) | No |
 
 El backend no valida JWT de Supabase: las sesiones del trabajador y del admin son tokens opacos que se guardan
 (como SHA-256) en la base, y el código del correo del admin lo verifica Supabase Auth en el servidor (`verifyOtp` /
@@ -87,7 +87,7 @@ Volver a una versión anterior: `pnpm exec wrangler deployments list --env qa` y
 ## Prueba de humo
 
 ```sh
-QA=https://volador-qa.emmaok.workers.dev
+QA=https://qa.sstvoladorsas.com
 curl -s -o /dev/null -w '%{http_code}\n' $QA/api/salud                        # 200  ({"ok":true})
 curl -s -o /dev/null -w '%{http_code}\n' $QA/api/sst/programa                 # 401  (sin sesión)
 curl -s -o /dev/null -w '%{http_code}\n' $QA/api/admin/resumen                # 401  (sin sesión de admin)
@@ -104,8 +104,11 @@ demo: `1000000001`, fecha de expedición `2012-01-10`, empresa `DEMO`.
 
 ## Supabase → Authentication → URL Configuration
 
-- **Site URL:** `https://volador-qa.emmaok.workers.dev`
-- **Redirect URLs:** `https://volador-qa.emmaok.workers.dev/admin/auth/confirmar**`
+- **Site URL:** `https://qa.sstvoladorsas.com`
+- **Redirect URLs:** `https://qa.sstvoladorsas.com/admin/auth/confirmar**` (y, mientras haya enlaces viejos en
+  correos sin abrir, `https://volador-qa.emmaok.workers.dev/admin/auth/confirmar**`)
+
+SMTP propio (Resend) y límite de envíos: checklist en [03 · Correo y dominios](03-correo-y-dominios.md).
 
 Para que el correo traiga también el código, agrega `{{ .Token }}` en Authentication → Email Templates (Magic Link y
 Confirm signup).
@@ -122,6 +125,6 @@ from public.empresas where codigo_acceso = 'DEMO'
 on conflict (email) do update set activo = true, rol = 'sst', empresa_id = excluded.empresa_id;
 ```
 
-Luego entra a `https://volador-qa.emmaok.workers.dev/admin/ingresar` con ese correo: el usuario de Supabase Auth se
+Luego entra a `https://qa.sstvoladorsas.com/admin/ingresar` con ese correo: el usuario de Supabase Auth se
 crea solo con el primer código. Alternativa desde la terminal:
 `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>` (lee `backend/.dev.vars.qa`).

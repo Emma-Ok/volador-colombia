@@ -3,6 +3,6 @@
 # allí van con `pnpm exec wrangler secret put <NOMBRE> --env qa` (desde backend/).
 SUPABASE_URL=https://<proyecto-qa>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<secret-key-de-qa>
-PUBLIC_SITE_URL=https://volador-qa.emmaok.workers.dev
+PUBLIC_SITE_URL=https://qa.sstvoladorsas.com
 # Código de cliente de Cloudflare Stream (no es secreto): el reproductor propio carga el video por HLS.
 PUBLIC_STREAM_CUSTOMER_CODE=customer-xiyndyj2b1yaqpje

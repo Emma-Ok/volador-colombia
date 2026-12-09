@@ -21,11 +21,12 @@
    | Ambiente | Site URL | Redirect URLs |
    | --- | --- | --- |
    | Dev (`wvihauylpbipsoggqueu`) | `http://localhost:4321` | `http://localhost:4321/admin/auth/confirmar**` |
-   | QA | `https://volador-qa.emmaok.workers.dev` | `https://volador-qa.emmaok.workers.dev/admin/auth/confirmar**` |
-   | Producción | `https://volador-colombia.emmanuel-bustamante.workers.dev` | `https://volador-colombia.emmanuel-bustamante.workers.dev/admin/auth/confirmar**` |
+   | QA | `https://qa.sstvoladorsas.com` | `https://qa.sstvoladorsas.com/admin/auth/confirmar**` |
+   | Producción | `https://sstvoladorsas.com` | `https://sstvoladorsas.com/admin/auth/confirmar**` |
 
    El `**` es necesario: la dirección lleva `?solicitud=…`. Si usas un túnel (sección 6), agrega también
-   `https://*.trycloudflare.com/admin/auth/confirmar**`.
+   `https://*.trycloudflare.com/admin/auth/confirmar**`. SMTP y límites de cada ambiente:
+   [03 · Correo y dominios](03-correo-y-dominios.md).
 
 ## 2. Arrancar
 
@@ -253,7 +254,7 @@ Ten en cuenta:
   dirección a las Redirect URLs de Supabase, sección 1).
 
 Para una demo estable (o para que otras personas prueben sin tu PC) está el **ambiente QA**: una dirección fija
-`https://volador-qa.emmaok.workers.dev`, con su propia base de datos y la empresa ficticia `DEMO`
+`https://qa.sstvoladorsas.com`, con su propia base de datos y la empresa ficticia `DEMO`
 (cédulas `1000000001`, `1000000002` y `1000000003`). Cómo publicarlo y reiniciarlo: README, sección "Ambiente QA".
 
 ## 7. Problemas comunes

@@ -88,12 +88,12 @@ Si el despliegue sigue conectado a Git (Workers Builds), en el panel de Cloudfla
 - La página 404 se prerenderiza (`dist/client/404.html`) y Cloudflare la sirve automáticamente.
 - Sin sesiones de Astro (`session: false`) ni binding de Cloudflare Images (`imageService: 'compile'`): el deploy no
   aprovisiona KV ni Images.
-- `astro.config.mjs` define `site` con la URL de producción
-  (`https://volador-colombia.emmanuel-bustamante.workers.dev`); la variable `PUBLIC_SITE_URL` la reemplaza si el
-  portal cambia de dominio. El visor de Office de los formatos Word/Excel siempre lee el archivo de esa URL
+- `astro.config.mjs` define `site` con `PUBLIC_SITE_URL` de `wrangler.jsonc` según el ambiente que se compila
+  (producción `https://sstvoladorsas.com`, QA `https://qa.sstvoladorsas.com`); una `PUBLIC_SITE_URL` del proceso
+  la reemplaza. El visor de Office de los formatos Word/Excel siempre lee el archivo de esa URL
   (también desde `localhost` o la red local), así que la vista previa solo funciona si producción ya tiene el
   archivo desplegado. `tests/e2e/document-access.spec.ts` lo verifica sin stubs; contra el sitio desplegado:
-  `PLAYWRIGHT_BASE_URL=https://volador-colombia.emmanuel-bustamante.workers.dev pnpm test:e2e:docker document-access` (desde la raíz).
+  `PLAYWRIGHT_BASE_URL=https://sstvoladorsas.com pnpm test:e2e:docker document-access` (desde la raíz).
 - Los formatos oficiales viven en `public/docs/sst/` (Word/Excel) y se sirven con su `Content-Type` por
   extensión; `_headers` no los bloquea (solo `nosniff`).
 

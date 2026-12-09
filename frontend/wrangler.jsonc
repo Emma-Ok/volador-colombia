@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  // Producción: el Worker que ya sirve el sitio (volador-colombia.<cuenta>.workers.dev). No cambia.
+  // Producción: https://sstvoladorsas.com (docs/03-correo-y-dominios.md). El workers.dev sigue activo.
   "name": "volador-colombia",
   "main": "@astrojs/cloudflare/entrypoints/server",
   "compatibility_date": "2026-12-01",
@@ -8,21 +8,31 @@
   // El adapter genera el directorio de assets y la config final en `dist/` al compilar.
   "assets": { "binding": "ASSETS" },
   "observability": { "enabled": true },
+  "workers_dev": true,
+  // Dominios propios (zona sstvoladorsas.com de la misma cuenta): wrangler crea el DNS y el certificado al desplegar.
+  // www → apex con 301: Redirect Rule de la zona (los estáticos no pasan por el Worker; ver docs/03).
+  "routes": [
+    { "pattern": "sstvoladorsas.com", "custom_domain": true },
+    { "pattern": "www.sstvoladorsas.com", "custom_domain": true }
+  ],
   // `/api/*` se reenvía a este Worker (llamada interna, sin pasar por internet ni CORS).
   "services": [{ "binding": "API", "service": "volador-api" }],
   // Públicas (no secretas). `astro.config.mjs` las lee al compilar según `CLOUDFLARE_ENV`: URL del sitio (`site`)
   // y ambiente (noindex, robots.txt y X-Robots-Tag fuera de producción).
   "vars": {
-    "PUBLIC_SITE_URL": "https://volador-colombia.emmanuel-bustamante.workers.dev",
+    "PUBLIC_SITE_URL": "https://sstvoladorsas.com",
     "PUBLIC_DEPLOY_ENV": "production"
   },
   "env": {
     // QA: `pnpm deploy:qa` (compila con CLOUDFLARE_ENV=qa). Worker propio y su propia API (volador-api-qa).
     "qa": {
       "name": "volador-qa",
+      // Las rutas no se heredan entre ambientes. También queda https://volador-qa.<subdominio>.workers.dev.
+      "workers_dev": true,
+      "routes": [{ "pattern": "qa.sstvoladorsas.com", "custom_domain": true }],
       "services": [{ "binding": "API", "service": "volador-api-qa" }],
       "vars": {
-        "PUBLIC_SITE_URL": "https://volador-qa.emmaok.workers.dev",
+        "PUBLIC_SITE_URL": "https://qa.sstvoladorsas.com",
         "PUBLIC_DEPLOY_ENV": "qa"
       }
     }

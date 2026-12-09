@@ -131,7 +131,9 @@ Un segundo par de Workers, separado de producción: `volador-qa` (portal) → Se
 Se configura con `env.qa` en `frontend/wrangler.jsonc` y `backend/wrangler.jsonc`; el ambiente se elige **al
 compilar** el portal (`CLOUDFLARE_ENV=qa astro build`, que hace `pnpm deploy:qa`).
 
-- `PUBLIC_SITE_URL` = `https://volador-qa.emmaok.workers.dev`: el QR del certificado apunta a QA.
+- `PUBLIC_SITE_URL` = `https://qa.sstvoladorsas.com` (dominio propio; también responde
+  `https://volador-qa.emmaok.workers.dev`): el QR del certificado apunta a QA. Producción: `https://sstvoladorsas.com`.
+  Dominios y correo: [docs/03-correo-y-dominios.md](docs/03-correo-y-dominios.md).
 - Fuera de los buscadores: `<meta name="robots" content="noindex">`, `X-Robots-Tag: noindex, nofollow` y
   `robots.txt` con `Disallow: /`.
 - Base de datos propia de QA (proyecto de Supabase `dwvnulvdssimfpcrwwyo`) con las migraciones `0001`–`0025` y la

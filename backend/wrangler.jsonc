@@ -12,7 +12,7 @@
   // Variables públicas (no secretas). En local, backend/.dev.vars las reemplaza (PUBLIC_SITE_URL=http://localhost:4321).
   "vars": {
     // Portal público: el QR del certificado apunta a `${PUBLIC_SITE_URL}/verificar/<codigo>`.
-    "PUBLIC_SITE_URL": "https://volador-colombia.emmanuel-bustamante.workers.dev",
+    "PUBLIC_SITE_URL": "https://sstvoladorsas.com",
     // Aviso por correo al responsable SST al recibir un formato: preparado y apagado (no envía nada).
     "EMAIL_ENABLED": "false"
   },
@@ -26,7 +26,7 @@
       "vars": {
         // Proyecto de Supabase de QA (la URL no es secreta; la clave sí, y va como secreto).
         "SUPABASE_URL": "https://dwvnulvdssimfpcrwwyo.supabase.co",
-        "PUBLIC_SITE_URL": "https://volador-qa.emmaok.workers.dev",
+        "PUBLIC_SITE_URL": "https://qa.sstvoladorsas.com",
         "EMAIL_ENABLED": "false",
         // Código de cliente de Cloudflare Stream (no es secreto): URL HLS de los videos de los módulos.
         "PUBLIC_STREAM_CUSTOMER_CODE": "customer-xiyndyj2b1yaqpje"
