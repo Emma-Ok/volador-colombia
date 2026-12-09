@@ -97,14 +97,15 @@ export function aplicarCabeceras(response: Response, opciones: { readonly conCsp
 
 /**
  * Rutas de las páginas prerenderizadas a partir de sus archivos (`build.format: 'directory'`): `index.html` → `/`,
- * `privacidad/index.html` → `/privacidad` y `/privacidad/` (se sirve con y sin la barra final). Otros `.html`
- * (p. ej. `404.html`) → su propia ruta.
+ * `privacidad/index.html` → `/privacidad` y `/privacidad/` (se sirve con y sin la barra final). Otros `.html`:
+ * `404.html` → `/404` (la ruta con la que lo sirven los estáticos y la que pide el adapter para cualquier página
+ * inexistente) y `/404.html`.
  */
 export function rutasDePaginas(archivosHtml: readonly string[]): string[] {
   const rutas = archivosHtml.flatMap((archivo) => {
     const limpio = archivo.replaceAll('\\', '/').replace(/^\/+/, '');
     if (limpio === 'index.html') return ['/'];
-    if (!limpio.endsWith('/index.html')) return [`/${limpio}`];
+    if (!limpio.endsWith('/index.html')) return [`/${limpio.slice(0, -'.html'.length)}`, `/${limpio}`];
     const ruta = `/${limpio.slice(0, -'/index.html'.length)}`;
     return [ruta, `${ruta}/`];
   });

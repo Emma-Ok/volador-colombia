@@ -48,8 +48,8 @@ describe('aplicarCabeceras: no-transform solo en HTML (Cloudflare no inyecta Web
 describe('_headers de los estáticos', () => {
   const paginasHtml = rutasDePaginas(['index.html', 'privacidad/index.html', 'sst/reportes/index.html', '404.html']);
 
-  it('rutasDePaginas: portada, cada página con y sin barra final, y los .html sueltos', () => {
-    expect(paginasHtml).toEqual(['/', '/404.html', '/privacidad', '/privacidad/', '/sst/reportes', '/sst/reportes/']);
+  it('rutasDePaginas: portada, cada página con y sin barra final, y el 404 sin y con .html', () => {
+    expect(paginasHtml).toEqual(['/', '/404', '/404.html', '/privacidad', '/privacidad/', '/sst/reportes', '/sst/reportes/']);
   });
 
   it('la portada y las páginas llevan no-transform con la revalidación de siempre', () => {

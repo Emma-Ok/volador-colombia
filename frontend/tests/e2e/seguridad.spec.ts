@@ -28,11 +28,16 @@ test('las páginas responden con las cabeceras de seguridad y la CSP no rompe la
   expect(errores).toEqual([]);
 });
 
-test('la portada (HTML) lleva no-transform: Cloudflare no le inyecta el script de Web Analytics', async ({ request }) => {
-  const res = await request.get('/', { headers: { accept: 'text/html' } });
-  expect(res.status()).toBe(200);
-  expect(res.headers()['cache-control']).toMatch(/(^|,)\s*no-transform\s*(,|$)/i);
-  expect(await res.text()).not.toContain('cloudflareinsights');
+test('el HTML (portada y 404) lleva no-transform: Cloudflare no le inyecta el script de Web Analytics', async ({ request }) => {
+  for (const [ruta, estado] of [
+    ['/', 200],
+    ['/no-existe-esta-pagina', 404],
+  ] as const) {
+    const res = await request.get(ruta, { headers: { accept: 'text/html' } });
+    expect(res.status(), ruta).toBe(estado);
+    expect(res.headers()['cache-control'], ruta).toMatch(/(^|,)\s*no-transform\s*(,|$)/i);
+    expect(await res.text(), ruta).not.toContain('cloudflareinsights');
+  }
 });
 
 test('robots.txt existe y bloquea las rutas privadas', async ({ request }) => {
