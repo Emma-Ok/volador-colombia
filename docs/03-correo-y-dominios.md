@@ -45,16 +45,38 @@ Cloudflare → `sstvoladorsas.com` → Rules → Redirect Rules → Create rule 
 
 Prueba: `curl -sI https://www.sstvoladorsas.com/sst?empresa=X` → `301` y `location: https://sstvoladorsas.com/sst?empresa=X`.
 
-### Web Analytics de la zona: apagar la inyección automática
+### Web Analytics de la zona: `no-transform` en el HTML
 
-Al agregar la zona, Cloudflare activa Web Analytics con **inyección automática** del script `beacon.min.js` en las
-páginas HTML del dominio propio (en workers.dev no). La CSP del portal (`script-src 'self' …`) lo bloquea, y cada
-página deja un error de CSP en la consola: lo detecta `tests/e2e/seguridad.spec.ts`.
+**Por qué.** La zona tiene activo el *Automatic setup* de Cloudflare Web Analytics, que inserta el script
+`static.cloudflareinsights.com/beacon.min.js` en el HTML del dominio propio. En workers.dev no lo hace. Solo lo
+inserta cuando la petición pide HTML (`accept: text/html`, como un navegador), así que un `curl` sin esa cabecera no
+lo muestra. La CSP del portal (`script-src 'self' …`) lo bloquea, y cada página deja un error de CSP en la consola.
+No se pudo apagar desde el dashboard ni por la API, así que lo evita el propio portal: Cloudflare no modifica una
+respuesta que lleva `Cache-Control: no-transform`.
 
-Cloudflare → Analytics & Logs → Web Analytics → `sstvoladorsas.com` → Manage site → desactivar
-**Automatic setup** (o eliminar el sitio de Web Analytics). Si algún día se quiere la analítica, es una decisión
-de privacidad (Ley 1581): se agrega el script a mano y se permite `static.cloudflareinsights.com` en `script-src` y
-`cloudflareinsights.com` en `connect-src` (`frontend/src/core/security/cabeceras.ts`).
+**Dónde se aplica.** Solo en las respuestas HTML; los assets conservan su caché:
+
+| Respuesta | Quién pone la cabecera | `Cache-Control` |
+| --- | --- | --- |
+| Páginas del Worker (SSR: `/sst/*`, `/contratistas/*`, `/verificar/*`, `/admin/*`) | `src/middleware.ts` → `aplicarCabeceras` (solo si es `text/html`) | la de la página + `no-transform` (p. ej. `private, no-store, no-transform`) |
+| Páginas prerenderizadas (portada, `/privacidad`, `/offline`, `/sst/capacitaciones`, `/sst/reportes`) y la página 404 (`/404`) | `_headers`, generado al compilar (`astro.config.mjs` → `archivoHeaders` con `rutasDePaginas`) | `public, max-age=0, must-revalidate, no-transform` (la de Cloudflare por defecto + `no-transform`) |
+| `/_astro/*`, `/sw.js`, imágenes, `/api/*` (JSON) | sin cambios | `public, max-age=31536000, immutable`, `no-cache`, … |
+
+La lógica está en `frontend/src/core/security/cabeceras.ts` (`conNoTransform` suma la directiva sin reemplazar la
+política). Una página prerenderizada nueva entra sola en `_headers` al compilar. Pruebas:
+`frontend/test/cabeceras.test.ts` y `tests/e2e/seguridad.spec.ts` (portada y 404 con `no-transform` y sin el
+script).
+
+**No se abre la CSP.** No se agrega `static.cloudflareinsights.com` a `script-src` ni `cloudflareinsights.com` a
+`connect-src`, y no se quita el `no-transform` para "arreglar" un error de CSP. Medir visitas sería una decisión de
+privacidad (Ley 1581) que hoy no está tomada.
+
+Comprobación tras un despliegue (desde una red con filtro, fija la IP con `--resolve`, ver abajo):
+
+```sh
+curl -s -H 'accept: text/html' https://qa.sstvoladorsas.com/ | grep -c cloudflareinsights            # 0
+curl -s -o /dev/null -D - -H 'accept: text/html' https://qa.sstvoladorsas.com/no-existe | grep -i cache-control  # …, no-transform
+```
 
 ### Redes con filtro DNS
 
@@ -121,3 +143,55 @@ Repetir en el proyecto de cada ambiente (Dashboard de Supabase):
    - *Rate limit for verifying OTPs/token*: dejar el valor por defecto (el panel corta tras 5 fallos por correo / 15 min).
 6. **Prueba**: `/admin/ingresar` con un admin activo → llega el correo desde el remitente del ambiente → el enlace
    vuelve a `<Site URL>/admin/auth/confirmar` y entra al panel; el código también entra.
+
+## Checklist del día del merge (producción)
+
+`main` todavía es el sitio Astro anterior al monorepo (sin `volador-api` ni migraciones): el merge cambia todo el
+sistema. En este orden.
+
+**Antes del merge**
+
+1. Pausa los despliegues automáticos (Workers Builds) de `volador-colombia`: si no, el merge dispara un build con
+   los comandos del sitio viejo.
+2. Base de producción: `pnpm exec supabase link --project-ref <prod>` y `pnpm exec supabase db push` (migraciones
+   `0001`–`0025`, sin `seed.sql`). Comprueba que existan la empresa y el programa activo.
+3. Zona `sstvoladorsas.com`: crea la Redirect Rule de www → apex (ver [www → apex](#www--apex-301)). Web Analytics
+   no requiere nada: el HTML sale con `no-transform` (ver arriba).
+
+**Día del merge**
+
+1. **Merge** del PR `deploy/qa` → `main`.
+2. **API de producción:**
+   - `git switch main && git pull && pnpm install --frozen-lockfile && pnpm -r check && pnpm -r build && pnpm test`
+   - `pnpm deploy:api`
+   - `cd backend && pnpm exec wrangler secret put SUPABASE_URL && pnpm exec wrangler secret put SUPABASE_SERVICE_ROLE_KEY && cd ..`
+     (opcionales: `CF_ACCOUNT_ID`, `CF_STREAM_API_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM`). Confirma con
+     `pnpm exec wrangler secret list`.
+3. **Web de producción:**
+   - `pnpm deploy:web` (crea los dominios `sstvoladorsas.com` y `www.sstvoladorsas.com`).
+   - Workers Builds de `volador-colombia`: build `pnpm install --frozen-lockfile && pnpm --filter frontend build`,
+     deploy `cd frontend && pnpm exec wrangler deploy`. Crea el de `volador-api`: build
+     `pnpm install --frozen-lockfile`, deploy `cd backend && pnpm exec wrangler deploy`. Reactiva los despliegues
+     automáticos.
+4. **Supabase de producción (a mano):** la [checklist de Supabase](#checklist-de-supabase-por-ambiente) con la
+   Site URL `https://sstvoladorsas.com` y el remitente `no-responder@sstvoladorsas.com`. Luego el admin:
+   `pnpm admin:crear -- --ambiente produccion --empresa <CODIGO> --email <correo>` (lee
+   `backend/.dev.vars.produccion`, ignorado por git).
+5. **Prueba de humo:**
+
+   ```sh
+   P=https://sstvoladorsas.com
+   curl -s -o /dev/null -w '%{http_code}\n' $P/                    # 200
+   curl -s $P/api/salud                                             # {"ok":true}
+   curl -s -o /dev/null -w '%{http_code}\n' $P/api/sst/programa     # 401
+   curl -s -o /dev/null -w '%{http_code}\n' $P/api/admin/resumen    # 401
+   curl -sI "https://www.sstvoladorsas.com/sst?empresa=X" | grep -iE '^HTTP|location'   # 301 → https://sstvoladorsas.com/sst?empresa=X
+   curl -s $P/robots.txt                                            # Disallow: /admin … (sin "Disallow: /")
+   curl -s -H 'accept: text/html' $P/ | grep -c cloudflareinsights  # 0
+   curl -sI -H 'accept: text/html' $P/ | grep -i cache-control      # …, no-transform
+   ```
+
+   En el navegador: login de un trabajador real; login del admin (el correo llega desde `no-responder@` y el
+   enlace vuelve al dominio); un certificado nuevo con el QR en `https://sstvoladorsas.com/verificar/…`; consola
+   sin errores de CSP. Opcional:
+   `PLAYWRIGHT_BASE_URL=https://sstvoladorsas.com pnpm test:e2e:docker seguridad hub reportes`.
