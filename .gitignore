@@ -48,3 +48,6 @@ tmp/
 
 # metadatos de Windows al copiar archivos desde descargas
 *:Zone.Identifier
+
+# estado local de la CLI de Supabase (proyecto enlazado, pooler)
+supabase/.temp/
