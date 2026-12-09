@@ -42,6 +42,8 @@ export const CEDULA_OTRO = '1020300777';
 /** Fechas de expedición (ficticias, las mismas del seed de dev). */
 export const FECHA = '2010-03-15';
 export const FECHA_OTRO = '2015-07-22';
+/** Alta de todos los trabajadores del fake (la lista del panel la muestra como fecha de registro). */
+export const REGISTRO_FALSO = '2026-01-10T15:00:00.000Z';
 export const TRABAJADOR: TrabajadorCertificado = {
   id: '22222222-2222-4222-8222-222222222222',
   empresaId: EMPRESA.id,
@@ -729,9 +731,18 @@ export function crearRepositoriosEnMemoria(
           }
         }
       },
-      async idsSinFechaExpedicion(empresaId, ids) {
-        return new Set(
-          trabajadores.filter((t) => t.empresaId === empresaId && ids.includes(t.id) && t.fechaExpedicion === null).map((t) => t.id),
+      async datosDeLista(empresaId, ids) {
+        return new Map(
+          trabajadores
+            .filter((t) => t.empresaId === empresaId && ids.includes(t.id))
+            .map((t) => [
+              t.id,
+              {
+                registradoAt: REGISTRO_FALSO,
+                empresaContratista: empresasContratistas.find((e) => e.id === empresaContratistaDe.get(t.id))?.nombre ?? null,
+                sinFechaExpedicion: t.fechaExpedicion === null,
+              },
+            ]),
         );
       },
       async contarSinFechaExpedicion(empresaId) {

@@ -168,12 +168,12 @@ describe('IDOR /api/sst: un trabajador no alcanza recursos de otro trabajador ni
     expect(await cuenta.json()).toEqual({ trabajador: { nombre: OTRO_TRABAJADOR.nombre }, admin: null });
   });
 
-  it('la cookie de admin no abre /api/sst ni la del trabajador abre /api/admin (401)', async () => {
+  it('la cookie de admin no abre /api/sst (401) ni la del trabajador abre /api/admin (403)', async () => {
     const m = montar();
     const admin = await m.loginAdmin(ADMIN.email);
     const trabajador = await m.loginTrabajador(CEDULA, CODIGO);
     expect((await m.request('/api/sst/programa', get(admin))).status).toBe(401);
-    expect((await m.request('/api/admin/resumen', get(trabajador))).status).toBe(401);
+    expect((await m.request('/api/admin/resumen', get(trabajador))).status).toBe(403);
   });
 });
 

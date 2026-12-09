@@ -29,6 +29,14 @@ export interface EmpresasRepository {
   findParaCertificado(empresaId: string): Promise<EmpresaCertificado | null>;
 }
 
+/** Lo que la lista del panel agrega a cada fila de cumplimiento (lectura directa de `trabajadores`). */
+export interface DatosListaTrabajador {
+  /** Instante ISO del alta (`trabajadores.created_at`). */
+  readonly registradoAt: string;
+  readonly empresaContratista: string | null;
+  readonly sinFechaExpedicion: boolean;
+}
+
 export interface TrabajadoresRepository {
   findByEmpresaYCedula(empresaId: string, cedula: string): Promise<Trabajador | null>;
   findParaCertificado(trabajadorId: string): Promise<TrabajadorCertificado | null>;
@@ -41,8 +49,11 @@ export interface TrabajadoresRepository {
   listCedulas(empresaId: string): Promise<ReadonlySet<string>>;
   /** Inserta o actualiza por cédula (importación CSV). Una fila sin fecha no borra la fecha guardada. */
   upsertMuchos(empresaId: string, filas: readonly FilaImportacion[]): Promise<void>;
-  /** De esos ids (de la empresa), los que no tienen fecha de expedición (marca de la lista del panel). */
-  idsSinFechaExpedicion(empresaId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Datos de registro de esos ids (de la empresa) para la lista del panel: fecha de alta, empresa contratista y si
+   * falta la fecha de expedición (solo la marca: la fecha nunca viaja en la lista).
+   */
+  datosDeLista(empresaId: string, ids: readonly string[]): Promise<ReadonlyMap<string, DatosListaTrabajador>>;
   contarSinFechaExpedicion(empresaId: string): Promise<number>;
 }
 

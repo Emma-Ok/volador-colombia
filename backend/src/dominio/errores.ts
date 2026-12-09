@@ -147,6 +147,8 @@ export const errores = {
     ),
   // ── Panel admin (F3) ──
   adminNoAutenticado: () => new ErrorNoAutenticado('admin_no_autenticado', 'Tu sesión terminó. Vuelve a ingresar con tu correo.'),
+  /** Un trabajador (sesión del portal, sin la del panel) que llama al panel: autenticado pero sin permiso. */
+  soloAdmin: () => new ErrorSinPermiso('solo_admin', 'Esta sección es solo para el responsable SST de la empresa.'),
   codigoInvalido: () => new ErrorNoAutenticado('codigo_invalido', 'El código no es válido o ya venció. Pide uno nuevo.'),
   enlaceInvalido: () => new ErrorNoAutenticado('enlace_invalido', 'El enlace venció o ya se usó. Pide un nuevo enlace para ingresar.'),
   demasiadasSolicitudes: () =>

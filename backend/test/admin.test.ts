@@ -137,7 +137,7 @@ describe('login del admin por código al correo', () => {
 });
 
 describe('API /api/admin', () => {
-  it('un trabajador (cookie sst_sesion) no entra a /api/admin/*; sin sesión → 401', async () => {
+  it('un trabajador (cookie sst_sesion) no entra a /api/admin/* (403 solo_admin); sin sesión → 401', async () => {
     const { request } = montar();
     const login = await request('/api/sst/login', json({ cedula: CEDULA, fechaExpedicion: FECHA, codigoEmpresa: 'VOLADOR' }));
     const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
@@ -152,11 +152,11 @@ describe('API /api/admin', () => {
       '/api/admin/qr-acceso.svg',
     ];
     for (const ruta of rutas) {
-      expect((await request(ruta, { headers: { cookie } })).status, ruta).toBe(401);
+      expect((await request(ruta, { headers: { cookie } })).status, ruta).toBe(403);
       expect((await request(ruta)).status, ruta).toBe(401);
     }
-    expect((await request(`/api/admin/trabajadores/${TRABAJADOR.id}/reiniciar`, json({}, cookie))).status).toBe(401);
-    expect((await request('/api/admin/trabajadores', json({ cedula: '123', nombre: 'X', tipo: 'Trabajador' }, cookie))).status).toBe(401);
+    expect((await request(`/api/admin/trabajadores/${TRABAJADOR.id}/reiniciar`, json({}, cookie))).status).toBe(403);
+    expect((await request('/api/admin/trabajadores', json({ cedula: '123', nombre: 'X', tipo: 'Trabajador' }, cookie))).status).toBe(403);
   });
 
   it('resumen y lista: solo la empresa del admin, con filtros y paginación', async () => {

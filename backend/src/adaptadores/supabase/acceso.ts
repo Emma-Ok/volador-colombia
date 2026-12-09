@@ -3,7 +3,13 @@ import type { Db } from './cliente.ts';
 import type { Tables, TablesInsert, TablesUpdate } from './database.types.ts';
 import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
 import type { TrabajadorCertificado } from '../../puertos/certificados.ts';
-import type { LoginEventosRepository, EmpresasRepository, SesionesRepository, TrabajadoresRepository } from '../../puertos/acceso.ts';
+import type {
+  DatosListaTrabajador,
+  LoginEventosRepository,
+  EmpresasRepository,
+  SesionesRepository,
+  TrabajadoresRepository,
+} from '../../puertos/acceso.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { log } from '../../lib/log.ts';
 
@@ -153,10 +159,10 @@ function trabajadoresRepositoryGrupo1(
   };
 }
 
-/** TrabajadoresRepository: listCedulas, upsertMuchos, idsSinFechaExpedicion, contarSinFechaExpedicion. */
+/** TrabajadoresRepository: listCedulas, upsertMuchos, datosDeLista, contarSinFechaExpedicion. */
 function trabajadoresRepositoryGrupo2(
   db: Db,
-): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos' | 'idsSinFechaExpedicion' | 'contarSinFechaExpedicion'> {
+): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos' | 'datosDeLista' | 'contarSinFechaExpedicion'> {
   return {
     async listCedulas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
@@ -187,16 +193,24 @@ function trabajadoresRepositoryGrupo2(
         }
       }
     },
-    async idsSinFechaExpedicion(empresaId, ids) {
-      if (ids.length === 0) return new Set<string>();
+    async datosDeLista(empresaId, ids) {
+      if (ids.length === 0) return new Map<string, DatosListaTrabajador>();
       const { data, error } = await db
         .from('trabajadores')
-        .select('id')
+        .select('id, created_at, fecha_expedicion, empresas_contratistas(nombre)')
         .eq('empresa_id', empresaId)
-        .in('id', [...ids])
-        .is('fecha_expedicion', null);
-      if (error) fallo('trabajadores.idsSinFechaExpedicion', error);
-      return new Set(data.map((f) => f.id));
+        .in('id', [...ids]);
+      if (error) fallo('trabajadores.datosDeLista', error);
+      return new Map(
+        data.map((f) => [
+          f.id,
+          {
+            registradoAt: f.created_at,
+            empresaContratista: f.empresas_contratistas?.nombre ?? null,
+            sinFechaExpedicion: f.fecha_expedicion === null,
+          },
+        ]),
+      );
     },
     async contarSinFechaExpedicion(empresaId) {
       const { count, error } = await db

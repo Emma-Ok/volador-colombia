@@ -5,7 +5,6 @@ import {
   type FiltrosTrabajadores,
   type ImportacionResultado,
   type ListaTrabajadores,
-  REGLAS_ADMIN,
   type ResumenAdmin,
   RUTA_INGRESO_TRABAJADOR,
   type TrabajadorBasico,
@@ -40,6 +39,7 @@ import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.t
 import { porcentajeCumplimiento, prepararImportacion } from '../dominio/admin.ts';
 import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
 import { detalleTrabajador } from './adminDetalle.ts';
+import { listarTrabajadores } from './adminLista.ts';
 import { consolidadoPeligros, exportarCumplimiento, exportarPeligros, matrizSociodemografica } from './adminExportes.ts';
 import { archivoFormato, enlaceFormato } from './adminFormatos.ts';
 
@@ -244,51 +244,6 @@ async function resumen(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['
   };
 }
 
-async function listar(ctx: ContextoAdmin, ...[admin, filtros]: Parameters<AdminService['listar']>): ReturnType<AdminService['listar']> {
-  const { trabajadores, consultas, programas } = ctx;
-  const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
-  const porPagina = REGLAS_ADMIN.porPagina;
-  const { filas, total } = await consultas.listar({
-    empresaId: admin.empresaId,
-    programaId: activo?.id ?? null,
-    buscar: filtros.buscar,
-    estado: filtros.estado,
-    tipo: filtros.tipo,
-    formatosPendientes: filtros.formatosPendientes,
-    limite: porPagina,
-    offset: (filtros.pagina - 1) * porPagina,
-  });
-  const sinFecha = await trabajadores.idsSinFechaExpedicion(
-    admin.empresaId,
-    filas.map((f) => f.trabajadorId),
-  );
-  return {
-    filas: filas.map((f) => ({
-      id: f.trabajadorId,
-      cedula: f.cedula,
-      nombre: f.nombre,
-      cargo: f.cargo,
-      tipo: f.tipo,
-      estado: f.estado,
-      actividadesCompletadas: f.actividadesCompletadas,
-      actividadesTotal: f.actividadesTotal,
-      porcentajeVideo: f.porcentajeVideo,
-      videoCompletado: f.videoCompletado,
-      intentosUsados: f.intentosUsados,
-      mejorPuntaje: f.mejorPuntaje,
-      totalPreguntas: f.totalPreguntas,
-      peligros: f.peligros,
-      certificadoCodigo: f.certificadoCodigo,
-      certificadoFecha: f.certificadoFecha,
-      certificadoRevocado: f.certificadoRevocado,
-      sinFechaExpedicion: sinFecha.has(f.trabajadorId),
-    })),
-    total,
-    pagina: filtros.pagina,
-    porPagina,
-  };
-}
-
 async function crear(ctx: ContextoAdmin, ...[admin, payload]: Parameters<AdminService['crear']>): ReturnType<AdminService['crear']> {
   const { trabajadores, auditar, exigirProgramaContratistas } = ctx;
   if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
@@ -411,7 +366,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
   return {
     me: (...args) => me(ctx, ...args),
     resumen: (...args) => resumen(ctx, ...args),
-    listar: (...args) => listar(ctx, ...args),
+    listar: (...args) => listarTrabajadores(ctx, ...args),
     detalle: (...args) => detalleTrabajador(ctx, ...args),
     crear: (...args) => crear(ctx, ...args),
     editar: (...args) => editar(ctx, ...args),

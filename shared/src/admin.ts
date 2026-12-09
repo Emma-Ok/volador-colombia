@@ -138,6 +138,10 @@ export const TrabajadorFilaSchema = z.object({
   nombre: z.string(),
   cargo: z.string().nullable(),
   tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+  /** Empresa contratista a la que pertenece (`null` = vinculación directa). */
+  empresaContratista: z.string().nullable(),
+  /** Fecha de alta en el portal, `aaaa-mm-dd` (Bogotá). */
+  registradoEl: z.string(),
   estado: z.enum(ESTADOS_TRABAJADOR),
   /** Actividades del programa completadas / total. */
   actividadesCompletadas: z.number().int().min(0),
