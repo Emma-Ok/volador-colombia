@@ -1617,6 +1617,36 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_estado_personas: {
+        Args: {
+          p_empresa_id: string;
+          p_programa_contratistas: string;
+          p_programa_trabajadores: string;
+        };
+        Returns: {
+          actividades_completadas: number;
+          actividades_total: number;
+          cargo: string;
+          cedula: string;
+          certificado_codigo: string;
+          certificado_fecha: string;
+          certificado_revocado: boolean;
+          empresa_contratista: string;
+          estado: string;
+          intentos_usados: number;
+          mejor_puntaje: number;
+          nombre: string;
+          peligros: boolean;
+          porcentaje_video: number;
+          programa_id: string;
+          registrado_at: string;
+          sin_fecha_expedicion: boolean;
+          tipo: string;
+          total_preguntas: number;
+          trabajador_id: string;
+          video_completado: boolean;
+        }[];
+      };
       admin_estado_trabajadores: {
         Args: { p_empresa_id: string; p_programa_id: string };
         Returns: {
@@ -1634,6 +1664,43 @@ export type Database = {
           peligros: boolean;
           porcentaje_video: number;
           tipo: string;
+          total_preguntas: number;
+          trabajador_id: string;
+          video_completado: boolean;
+        }[];
+      };
+      admin_listar_personas: {
+        Args: {
+          p_buscar?: string;
+          p_empresa_id: string;
+          p_estado?: string;
+          p_formatos_pendientes?: boolean;
+          p_limite?: number;
+          p_offset?: number;
+          p_programa_contratistas: string;
+          p_programa_trabajadores: string;
+          p_tipo?: string;
+        };
+        Returns: {
+          actividades_completadas: number;
+          actividades_total: number;
+          cargo: string;
+          cedula: string;
+          certificado_codigo: string;
+          certificado_fecha: string;
+          certificado_revocado: boolean;
+          empresa_contratista: string;
+          estado: string;
+          intentos_usados: number;
+          mejor_puntaje: number;
+          nombre: string;
+          peligros: boolean;
+          porcentaje_video: number;
+          programa_id: string;
+          registrado_at: string;
+          sin_fecha_expedicion: boolean;
+          tipo: string;
+          total: number;
           total_preguntas: number;
           trabajador_id: string;
           video_completado: boolean;
@@ -1680,6 +1747,23 @@ export type Database = {
           en_progreso: number;
           sin_iniciar: number;
           trabajadores: number;
+        }[];
+      };
+      admin_resumen_personas: {
+        Args: {
+          p_empresa_id: string;
+          p_programa_contratistas: string;
+          p_programa_trabajadores: string;
+        };
+        Returns: {
+          certificados_emitidos: number;
+          certificados_revocados: number;
+          completados: number;
+          en_progreso: number;
+          personas: number;
+          sin_fecha_expedicion: number;
+          sin_iniciar: number;
+          tipo: string;
         }[];
       };
       contenido_agregar_actividad: {

@@ -1,14 +1,18 @@
-import type { Cuenta, ListaTrabajadores } from '@volador/shared';
+import type { Cuenta, ListaTrabajadores, ResumenAdmin } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { createServices } from '../src/aplicacion/index.ts';
+import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import {
   ADMIN,
   CEDULA,
   CODIGO_OTP_VALIDO,
   CONFIG_PRUEBAS,
+  CONTRATISTA,
   FECHA,
   OTRO_TRABAJADOR,
+  PROGRAMA,
+  PROGRAMA_CONTRATISTAS,
   TRABAJADOR,
   crearRepositoriosEnMemoria,
   relojEn,
@@ -106,26 +110,58 @@ describe('acceso al panel admin', () => {
     expect(conAdmin).toEqual({ trabajador: null, admin: { nombre: ADMIN.nombre } });
   });
 
-  it('el admin lista a las personas con documento, contratista, fecha de registro y avance; busca y pagina', async () => {
+  it('lista a trabajadores y contratistas: empresa (solo del contratista), registro, avance con su programa; busca y pagina', async () => {
     const { request, loginAdmin } = montar();
     const cookie = await loginAdmin();
+    // Flujo real: el CSV asocia al contratista con su empresa (la BD solo lo permite con tipo Contratista, 0012).
+    const csv = `cedula,nombre,cargo,tipo,empresa_contratista,nit\n${CONTRATISTA.cedula},${CONTRATISTA.nombre},${CONTRATISTA.cargo},Contratista,Perforaciones del Sur SAS,900.555.111-2\n`;
+    const importacion = await request('/api/admin/trabajadores/importar', json({ csv }, cookie));
+    expect(await importacion.json()).toMatchObject({ errores: [] });
 
     const lista = (await (await request('/api/admin/trabajadores', conCookie(cookie))).json()) as ListaTrabajadores;
-    expect(lista).toMatchObject({ pagina: 1, porPagina: 20, total: 2 });
+    expect(lista).toMatchObject({ pagina: 1, porPagina: 20, total: 3 });
+    // Trabajador directo: sin empresa (el panel muestra "—").
     expect(lista.filas.find((f) => f.id === TRABAJADOR.id)).toMatchObject({
       nombre: TRABAJADOR.nombre,
       cedula: TRABAJADOR.cedula,
+      tipo: 'Trabajador',
       empresaContratista: null,
       // `REGISTRO_FALSO` (15:00 UTC) es el mismo día en Bogotá.
       registradoEl: '2026-01-10',
-      actividadesTotal: expect.any(Number) as number,
+      actividadesTotal: actividadesEnOrden(PROGRAMA).length,
+    });
+    // Contratista: su empresa y el avance medido con el programa de contratistas.
+    expect(lista.filas.find((f) => f.id === CONTRATISTA.id)).toMatchObject({
+      cedula: CONTRATISTA.cedula,
+      tipo: 'Contratista',
+      empresaContratista: 'Perforaciones del Sur SAS',
+      registradoEl: '2026-01-10',
+      actividadesCompletadas: 0,
+      actividadesTotal: actividadesEnOrden(PROGRAMA_CONTRATISTAS).length,
+      estado: 'sin_iniciar',
     });
 
     const porDocumento = (await (
-      await request(`/api/admin/trabajadores?buscar=${OTRO_TRABAJADOR.cedula}`, conCookie(cookie))
+      await request(`/api/admin/trabajadores?buscar=${CONTRATISTA.cedula}`, conCookie(cookie))
     ).json()) as ListaTrabajadores;
-    expect(porDocumento.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
+    expect(porDocumento.filas.map((f) => f.id)).toEqual([CONTRATISTA.id]);
+    const porNombre = (await (await request('/api/admin/trabajadores?buscar=laura', conCookie(cookie))).json()) as ListaTrabajadores;
+    expect(porNombre.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
+    const soloTrabajadores = (await (
+      await request('/api/admin/trabajadores?tipo=Trabajador', conCookie(cookie))
+    ).json()) as ListaTrabajadores;
+    expect(soloTrabajadores.filas.every((f) => f.empresaContratista === null)).toBe(true);
     const segunda = (await (await request('/api/admin/trabajadores?pagina=2', conCookie(cookie))).json()) as ListaTrabajadores;
-    expect(segunda).toMatchObject({ pagina: 2, total: 2, filas: [] });
+    expect(segunda).toMatchObject({ pagina: 2, total: 3, filas: [] });
+  });
+
+  it('el resumen separa por tipo y sus totales coinciden con la lista', async () => {
+    const { request, loginAdmin } = montar();
+    const cookie = await loginAdmin();
+    const resumen = (await (await request('/api/admin/resumen', conCookie(cookie))).json()) as ResumenAdmin;
+    const lista = (await (await request('/api/admin/trabajadores', conCookie(cookie))).json()) as ListaTrabajadores;
+    expect(resumen.porTipo.Trabajador.personas).toBe(lista.filas.filter((f) => f.tipo === 'Trabajador').length);
+    expect(resumen.porTipo.Contratista.personas).toBe(lista.filas.filter((f) => f.tipo === 'Contratista').length);
+    expect(resumen.personas).toBe(lista.total);
   });
 });

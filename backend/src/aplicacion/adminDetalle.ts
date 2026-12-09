@@ -3,6 +3,7 @@ import { aIdentificacionResumen } from '../dominio/peligros.ts';
 import { type Actividad, type ActividadAdmin, type FormatoAdmin, tieneDatosSensibles, type TrabajadorDetalle } from '@volador/shared';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import { estadoTrabajador } from '../dominio/admin.ts';
+import { fechaBogota } from '../dominio/certificados.ts';
 import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
 import type { ContextoAdmin } from './admin.ts';
 
@@ -30,6 +31,7 @@ export async function detalleTrabajador(ctx: ContextoAdmin, admin: AdminSesionAc
       intentos,
       identificacion: identificacion !== null,
       certificado: emitido,
+      hoy: fechaBogota(ctx.ahora()),
     }),
     progreso: registro && {
       porcentaje: registro.porcentaje,

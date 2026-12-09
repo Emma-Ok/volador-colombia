@@ -1,8 +1,10 @@
+import type { ListaTrabajadores } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { AppError } from '../src/dominio/errores.ts';
 import { aColumnasTrabajador, filaUpsertTrabajador } from '../src/adaptadores/supabase/acceso.ts';
 import { prepararImportacion } from '../src/dominio/admin.ts';
+import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ADMIN,
@@ -156,12 +158,13 @@ describe('IDOR entre audiencias', () => {
     await expect(m.services.programa.asegurarCurso(trabajador, CURSO.id)).resolves.toBeUndefined();
   });
 
-  it('la pestaña Trabajadores del panel no lista contratistas', async () => {
+  it('la lista del panel incluye al contratista, medido con el programa de su audiencia (0025)', async () => {
     const m = montar();
     await m.request('/api/admin/login/solicitar', json({ email: ADMIN.email }));
     const cookie = m.cookieDe(await m.request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: CODIGO_OTP_VALIDO })));
-    const lista = (await (await m.request('/api/admin/trabajadores', get(cookie))).json()) as { filas: { id: string }[] };
-    expect(lista.filas.map((f) => f.id)).not.toContain(CONTRATISTA.id);
+    const lista = (await (await m.request('/api/admin/trabajadores', get(cookie))).json()) as ListaTrabajadores;
+    const fila = lista.filas.find((f) => f.id === CONTRATISTA.id);
+    expect(fila).toMatchObject({ tipo: 'Contratista', actividadesTotal: actividadesEnOrden(PROGRAMA_CONTRATISTAS).length });
   });
 });
 

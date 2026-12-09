@@ -94,21 +94,33 @@ export const ProgramaAdminSchema = z.object({
 });
 export type ProgramaAdmin = z.infer<typeof ProgramaAdminSchema>;
 
-export const ResumenAdminSchema = z.object({
-  /** Programa activo de la empresa; `null` si no tiene. Completado = certificado del programa vigente. */
-  programa: ProgramaAdminSchema.nullable(),
-  /** Curso de la evaluación del programa (reglas de intentos y nota); `null` si no tiene. */
-  curso: CursoAdminSchema.nullable(),
-  trabajadores: z.number().int().min(0),
+/**
+ * Conteos del panel de un grupo de personas (todas, o las de un tipo). Cada persona se mide con el programa de su
+ * audiencia; completado = certificado de ese programa vigente (no revocado, no archivado y sin vencer).
+ */
+export const ConteosAdminSchema = z.object({
+  personas: z.number().int().min(0),
   completados: z.number().int().min(0),
   enProgreso: z.number().int().min(0),
   sinIniciar: z.number().int().min(0),
   certificadosEmitidos: z.number().int().min(0),
   certificadosRevocados: z.number().int().min(0),
-  /** Completados / trabajadores × 100 (0 si no hay trabajadores), con un decimal. */
+  /** Completados / personas × 100 (0 si no hay nadie), con un decimal. */
   porcentajeCumplimiento: z.number().min(0).max(100),
-  /** Trabajadores sin fecha de expedición registrada: no pueden ingresar hasta que se cargue. */
+  /** Sin fecha de expedición registrada: no pueden ingresar hasta que se cargue. */
   sinFechaExpedicion: z.number().int().min(0),
+});
+export type ConteosAdmin = z.infer<typeof ConteosAdminSchema>;
+
+export const ResumenAdminSchema = ConteosAdminSchema.extend({
+  /** Programa publicado de los trabajadores; `null` si no tiene. */
+  programa: ProgramaAdminSchema.nullable(),
+  /** Programa publicado de los contratistas; `null` si no tiene. */
+  programaContratistas: ProgramaAdminSchema.nullable(),
+  /** Curso de la evaluación del programa de trabajadores (reglas de intentos y nota); `null` si no tiene. */
+  curso: CursoAdminSchema.nullable(),
+  /** Los mismos conteos separados por tipo (los totales de arriba son la suma). */
+  porTipo: z.object({ Trabajador: ConteosAdminSchema, Contratista: ConteosAdminSchema }),
 });
 export type ResumenAdmin = z.infer<typeof ResumenAdminSchema>;
 
@@ -138,7 +150,7 @@ export const TrabajadorFilaSchema = z.object({
   nombre: z.string(),
   cargo: z.string().nullable(),
   tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
-  /** Empresa contratista a la que pertenece (`null` = vinculación directa). */
+  /** Empresa contratista (solo los contratistas; `null` para un trabajador). */
   empresaContratista: z.string().nullable(),
   /** Fecha de alta en el portal, `aaaa-mm-dd` (Bogotá). */
   registradoEl: z.string(),

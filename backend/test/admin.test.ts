@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { celdaCsv, leerCsv } from '../src/lib/csv.ts';
 import { prepararImportacion } from '../src/dominio/admin.ts';
+import { columnaActividad } from '../src/dominio/cumplimientoCsv.ts';
+import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   ACT,
@@ -11,10 +13,12 @@ import {
   CATALOGO,
   CEDULA,
   CODIGO_OTP_VALIDO,
+  CONTRATISTA,
   CONFIG_PRUEBAS,
   CURSO,
   CURSO_POLITICAS,
   OTRO_TRABAJADOR,
+  PROGRAMA_CONTRATISTAS,
   TRABAJADOR,
   TRABAJADOR_OTRA_EMPRESA,
   crearRepositoriosEnMemoria,
@@ -167,19 +171,24 @@ describe('API /api/admin', () => {
     const conCookie = { headers: { cookie } };
 
     const resumen = (await (await request('/api/admin/resumen', conCookie)).json()) as ResumenAdmin;
-    expect(resumen).toMatchObject({
-      trabajadores: 2,
+    // Separado por tipo; el contratista (sin iniciar) se mide con su propio programa.
+    expect(resumen.porTipo.Trabajador).toMatchObject({
+      personas: 2,
       completados: 1,
       enProgreso: 1,
       sinIniciar: 0,
       certificadosEmitidos: 1,
       porcentajeCumplimiento: 50,
     });
+    expect(resumen.porTipo.Contratista).toMatchObject({ personas: 1, completados: 0, sinIniciar: 1, porcentajeCumplimiento: 0 });
+    // Los totales son la suma (el porcentaje se recalcula: 1 de 3).
+    expect(resumen).toMatchObject({ personas: 3, completados: 1, enProgreso: 1, sinIniciar: 1, porcentajeCumplimiento: 33.3 });
+    expect(resumen.programaContratistas).toMatchObject({ id: PROGRAMA_CONTRATISTAS.id });
     expect(resumen.programa).toMatchObject({ nombre: 'Inducción SG-SST', proyecto: 'Proyecto Cobrasco' });
     expect(resumen.programa?.actividades).toBe(10);
 
     const lista = (await (await request('/api/admin/trabajadores', conCookie)).json()) as ListaTrabajadores;
-    expect(lista.total).toBe(2);
+    expect(lista.total).toBe(3);
     expect(lista.filas.map((f) => f.cedula)).not.toContain(TRABAJADOR_OTRA_EMPRESA.cedula);
     const andres = lista.filas.find((f) => f.id === TRABAJADOR.id);
     expect(andres).toMatchObject({
@@ -198,9 +207,9 @@ describe('API /api/admin', () => {
     expect(filtrada.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
     const tipo = (await (await request('/api/admin/trabajadores?tipo=Trabajador&estado=invalido', conCookie)).json()) as ListaTrabajadores;
     expect(tipo.filas.map((f) => f.id)).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id]);
-    // Los contratistas tienen su propia pestaña (0012): la de trabajadores no los lista.
+    // 0025: la lista incluye a los contratistas; el filtro Tipo los separa.
     const contratistas = (await (await request('/api/admin/trabajadores?tipo=Contratista', conCookie)).json()) as ListaTrabajadores;
-    expect(contratistas.filas).toEqual([]);
+    expect(contratistas.filas.map((f) => f.id)).toEqual([CONTRATISTA.id]);
   });
 
   it('aislamiento: el admin de otra empresa recibe 404 en todo lo de esta empresa', async () => {
@@ -218,7 +227,7 @@ describe('API /api/admin', () => {
     const lista = (await (await request('/api/admin/trabajadores', conCookie)).json()) as ListaTrabajadores;
     expect(lista.filas.map((f) => f.id)).toEqual([TRABAJADOR_OTRA_EMPRESA.id]);
     const resumen = (await (await request('/api/admin/resumen', conCookie)).json()) as ResumenAdmin;
-    expect(resumen).toMatchObject({ trabajadores: 1, completados: 0, programa: null, curso: null });
+    expect(resumen).toMatchObject({ personas: 1, completados: 0, programa: null, programaContratistas: null, curso: null });
     const cumplimiento = await (await request('/api/admin/exportar/cumplimiento.csv', conCookie)).text();
     expect(cumplimiento).not.toContain(TRABAJADOR.cedula);
     const peligros = await (await request('/api/admin/exportar/peligros.csv', conCookie)).text();
@@ -368,24 +377,29 @@ describe('API /api/admin', () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const texto = new TextDecoder().decode(bytes.slice(3));
     const [encabezado, ...lineas] = texto.trimEnd().split('\r\n');
+    // Columnas de actividades por programa: primero las del de trabajadores, luego las del de contratistas.
+    const deContratistas = actividadesEnOrden(PROGRAMA_CONTRATISTAS).map((a) => `Contratista · ${columnaActividad(a)}`);
     expect(encabezado?.split(';')).toEqual([
       'Cédula',
       'Nombre',
       'Cargo',
       'Tipo',
+      'Empresa',
+      'Fecha de registro',
       'Programa',
       'Estado',
       'Actividades completadas',
-      'SST-FOR-001 Formato 1',
-      'SST-FOR-002 Formato 2',
-      'Inducción',
-      'Socialización de políticas',
-      'Reporte de actos y condiciones inseguras',
-      'Lectura opcional',
-      'Evaluación de conocimientos SG-SST',
-      'Asistencia – Inducción',
-      'Asistencia – Políticas',
-      'Asistencia – Actos y condiciones',
+      'Trabajador · SST-FOR-001 Formato 1',
+      'Trabajador · SST-FOR-002 Formato 2',
+      'Trabajador · Inducción',
+      'Trabajador · Socialización de políticas',
+      'Trabajador · Reporte de actos y condiciones inseguras',
+      'Trabajador · Lectura opcional',
+      'Trabajador · Evaluación de conocimientos SG-SST',
+      'Trabajador · Asistencia – Inducción',
+      'Trabajador · Asistencia – Políticas',
+      'Trabajador · Asistencia – Actos y condiciones',
+      ...deContratistas,
       '% video',
       'Intentos usados',
       'Mejor puntaje',
@@ -394,13 +408,19 @@ describe('API /api/admin', () => {
       'Fecha certificado',
       'Certificado revocado',
     ]);
-    expect(lineas).toHaveLength(2);
+    // Separadas por tipo: los dos trabajadores y después el contratista.
+    expect(lineas.map((l) => l.split(';')[3])).toEqual(['Trabajador', 'Trabajador', 'Contratista']);
     const andres = lineas.find((l) => l.startsWith(CEDULA));
-    // Una columna por actividad: fecha de cumplimiento (Bogotá) o "Pendiente" (el enlace opcional).
+    // Una columna por actividad de su programa: fecha de cumplimiento (Bogotá) o "Pendiente" (el enlace opcional);
+    // las del otro programa, vacías. Empresa vacía (trabajador) y fecha de registro.
     expect(andres).toContain(
-      `;Inducción SG-SST · Proyecto Cobrasco;Completado;9/10;${'2026-12-05;'.repeat(5)}Pendiente;${'2026-12-05;'.repeat(4)}100;1;10/10;Sí;${codigo};2026-12-05;No`,
+      `;Trabajador;;2026-01-10;Inducción SG-SST · Proyecto Cobrasco;Completado;9/10;${'2026-12-05;'.repeat(5)}Pendiente;${'2026-12-05;'.repeat(4)}${';'.repeat(deContratistas.length)}100;1;10/10;Sí;${codigo};2026-12-05;No`,
     );
     expect(lineas.find((l) => l.startsWith(OTRO_TRABAJADOR.cedula))).toContain(';Sin iniciar;0/10;Pendiente;');
+    // El contratista: sus columnas son las de su programa (las del de trabajadores quedan vacías).
+    const julian = lineas.find((l) => l.startsWith(CONTRATISTA.cedula));
+    expect(julian).toContain(`;Contratista;;2026-01-10;${PROGRAMA_CONTRATISTAS.nombre}`);
+    expect(julian).toContain(`;Sin iniciar;0/${deContratistas.length};${';'.repeat(10)}Pendiente;`);
 
     // `Response.text()` descarta el BOM al decodificar: se revisan los bytes.
     const bytesPeligros = new Uint8Array(await (await request('/api/admin/exportar/peligros.csv', { headers: { cookie } })).arrayBuffer());

@@ -6,37 +6,58 @@ import { PLANTILLA_SST011_XLSX_BASE64 } from '../assets/plantillaSst011.ts';
 import { base64ABytes } from './formatoPdf.ts';
 import { filasMatriz, generarMatrizXlsx } from './matrizSociodemografica.ts';
 import { actividadesEnOrden } from '../dominio/programa.ts';
-import { csvCumplimiento, csvPeligros } from '../dominio/admin.ts';
+import { csvPeligros } from '../dominio/admin.ts';
+import { csvCumplimiento, type GrupoCumplimiento } from '../dominio/cumplimientoCsv.ts';
+import type { TipoTrabajador } from '@volador/shared';
+import type { ProgramaEmpresa } from '../puertos/programa.ts';
+import { idsDeProgramas, programasPublicados } from './adminLista.ts';
 import { aCursoAdmin } from './adminMapeos.ts';
 import type { AdminService, ContextoAdmin } from './admin.ts';
 
 export const CODIGO_MATRIZ_SOCIODEMOGRAFICA = 'SST-FOR-011';
 
-export async function exportarCumplimiento(
-  ctx: ContextoAdmin,
-  ...[admin]: Parameters<AdminService['exportarCumplimiento']>
-): ReturnType<AdminService['exportarCumplimiento']> {
-  const { consultas, programas, auditar, sufijoArchivo } = ctx;
-  const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
-  const actividades = activo ? actividadesEnOrden(activo) : [];
-  // Columnas = actividades publicadas; el avance se lee por su clave (estable entre versiones) para incluir a
-  // quienes siguen en una versión anterior.
+/**
+ * Columnas = actividades publicadas del programa de un tipo; el avance se lee por su clave (estable entre versiones)
+ * para incluir a quienes siguen en una versión anterior. Cada tipo por separado: sus claves y sus personas.
+ */
+async function grupoDe(ctx: ContextoAdmin, tipo: TipoTrabajador, programa: ProgramaEmpresa | null): Promise<GrupoCumplimiento> {
+  const actividades = programa ? actividadesEnOrden(programa) : [];
   const claves = actividades.flatMap((a) => {
-    const clave = activo?.claves[a.id];
+    const clave = programa?.claves[a.id];
     return clave ? [clave] : [];
   });
-  const idPorClave = new Map(actividades.map((a) => [activo?.claves[a.id] ?? a.id, a.id]));
-  const [{ filas }, porClave] = await Promise.all([
-    consultas.listar({ empresaId: admin.empresaId, programaId: activo?.id ?? null }),
-    claves.length > 0 ? programas.listProgresoDeClaves(claves) : Promise.resolve([]),
-  ]);
+  const idPorClave = new Map(actividades.map((a) => [programa?.claves[a.id] ?? a.id, a.id]));
+  const porClave = claves.length > 0 ? await ctx.programas.listProgresoDeClaves(claves) : [];
   const registros = porClave.flatMap(({ clave, ...r }) => {
     const actividadId = idPorClave.get(clave);
     return actividadId ? [{ ...r, actividadId }] : [];
   });
-  await auditar(admin, { accion: 'exportar_cumplimiento', entidad: 'exportacion', entidadId: null, detalle: { filas: filas.length } });
+  return { tipo, programa, actividades, registros };
+}
+
+export async function exportarCumplimiento(
+  ctx: ContextoAdmin,
+  ...[admin]: Parameters<AdminService['exportarCumplimiento']>
+): ReturnType<AdminService['exportarCumplimiento']> {
+  const { consultas, auditar, sufijoArchivo } = ctx;
+  const publicados = await programasPublicados(ctx, admin.empresaId);
+  const [{ filas }, trabajadores, contratistas] = await Promise.all([
+    consultas.listar({ empresaId: admin.empresaId, programas: idsDeProgramas(publicados) }),
+    grupoDe(ctx, 'Trabajador', publicados.trabajador),
+    grupoDe(ctx, 'Contratista', publicados.contratista),
+  ]);
+  await auditar(admin, {
+    accion: 'exportar_cumplimiento',
+    entidad: 'exportacion',
+    entidadId: null,
+    detalle: {
+      filas: filas.length,
+      trabajadores: filas.filter((f) => f.tipo === 'Trabajador').length,
+      contratistas: filas.filter((f) => f.tipo === 'Contratista').length,
+    },
+  });
   return {
-    contenido: csvCumplimiento(filas, activo, actividades, registros),
+    contenido: csvCumplimiento(filas, [trabajadores, contratistas]),
     nombreArchivo: `cumplimiento-${sufijoArchivo(admin)}.csv`,
   };
 }

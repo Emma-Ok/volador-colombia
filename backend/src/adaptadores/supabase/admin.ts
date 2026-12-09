@@ -8,9 +8,11 @@ import type {
   AuditoriaRepository,
   CodigoCorreoRepository,
   ConsultasAdminRepository,
+  ConteosCumplimiento,
   EnlacesAdminRepository,
   FilaCumplimiento,
   OtpEventosRepository,
+  ProgramasPorAudiencia,
 } from '../../puertos/admin.ts';
 import { fallo, PAGINA_DB } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
@@ -228,6 +230,10 @@ const FilaCumplimientoSchema = z.object({
   nombre: z.string(),
   cargo: z.string().nullable(),
   tipo: z.enum(TIPOS_TRABAJADOR).nullable(),
+  empresa_contratista: z.string().nullable(),
+  registrado_at: z.string(),
+  sin_fecha_expedicion: z.boolean(),
+  programa_id: z.string().nullable(),
   actividades_completadas: z.number().int(),
   actividades_total: z.number().int(),
   porcentaje_video: z.coerce.number(),
@@ -244,13 +250,25 @@ const FilaCumplimientoSchema = z.object({
 });
 
 const ResumenRowSchema = z.object({
-  trabajadores: z.coerce.number().int(),
+  tipo: z.enum(TIPOS_TRABAJADOR),
+  personas: z.coerce.number().int(),
   completados: z.coerce.number().int(),
   en_progreso: z.coerce.number().int(),
   sin_iniciar: z.coerce.number().int(),
   certificados_emitidos: z.coerce.number().int(),
   certificados_revocados: z.coerce.number().int(),
+  sin_fecha_expedicion: z.coerce.number().int(),
 });
+
+const CONTEOS_VACIOS: ConteosCumplimiento = {
+  personas: 0,
+  completados: 0,
+  enProgreso: 0,
+  sinIniciar: 0,
+  certificadosEmitidos: 0,
+  certificadosRevocados: 0,
+  sinFechaExpedicion: 0,
+};
 
 function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
   return {
@@ -259,6 +277,10 @@ function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
     nombre: row.nombre,
     cargo: row.cargo,
     tipo: row.tipo,
+    empresaContratista: row.empresa_contratista,
+    registradoAt: row.registrado_at,
+    sinFechaExpedicion: row.sin_fecha_expedicion,
+    programaId: row.programa_id,
     actividadesCompletadas: row.actividades_completadas,
     actividadesTotal: row.actividades_total,
     porcentajeVideo: row.porcentaje_video,
@@ -274,15 +296,33 @@ function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
   };
 }
 
+function toConteos(r: z.infer<typeof ResumenRowSchema>): ConteosCumplimiento {
+  return {
+    personas: r.personas,
+    completados: r.completados,
+    enProgreso: r.en_progreso,
+    sinIniciar: r.sin_iniciar,
+    certificadosEmitidos: r.certificados_emitidos,
+    certificadosRevocados: r.certificados_revocados,
+    sinFechaExpedicion: r.sin_fecha_expedicion,
+  };
+}
+
+/** Parámetros comunes de las funciones `admin_*_personas` (0025). */
+const programasRpc = (empresaId: string, programas: ProgramasPorAudiencia) => ({
+  p_empresa_id: empresaId,
+  p_programa_trabajadores: programas.trabajador ?? SIN_PROGRAMA,
+  p_programa_contratistas: programas.contratista ?? SIN_PROGRAMA,
+});
+
 export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
   async function pagina(
     consulta: Parameters<ConsultasAdminRepository['listar']>[0],
     limite: number,
     offset: number,
   ): Promise<{ filas: FilaCumplimiento[]; total: number }> {
-    const { data, error } = await db.rpc('admin_listar_trabajadores', {
-      p_empresa_id: consulta.empresaId,
-      p_programa_id: consulta.programaId ?? SIN_PROGRAMA,
+    const { data, error } = await db.rpc('admin_listar_personas', {
+      ...programasRpc(consulta.empresaId, consulta.programas),
       ...(consulta.buscar ? { p_buscar: consulta.buscar } : {}),
       ...(consulta.estado ? { p_estado: consulta.estado } : {}),
       ...(consulta.tipo ? { p_tipo: consulta.tipo } : {}),
@@ -293,33 +333,23 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
     if (error) fallo('consultasAdmin.listar', error);
     const filas = z.array(FilaCumplimientoSchema).safeParse(data);
     if (!filas.success) {
-      log.error('db_forma_inesperada', { origen: 'admin_listar_trabajadores', ...describirZod(filas.error) });
+      log.error('db_forma_inesperada', { origen: 'admin_listar_personas', ...describirZod(filas.error) });
       throw errores.baseDeDatos();
     }
     return { filas: filas.data.map(toFila), total: filas.data[0]?.total ?? 0 };
   }
 
   return {
-    async resumen(empresaId, programaId) {
-      const { data, error } = await db.rpc('admin_resumen', {
-        p_empresa_id: empresaId,
-        p_programa_id: programaId ?? SIN_PROGRAMA,
-      });
+    async resumen(empresaId, programas) {
+      const { data, error } = await db.rpc('admin_resumen_personas', programasRpc(empresaId, programas));
       if (error) fallo('consultasAdmin.resumen', error);
-      const fila = ResumenRowSchema.safeParse(data[0]);
-      if (!fila.success) {
-        log.error('db_forma_inesperada', { origen: 'admin_resumen', ...describirZod(fila.error) });
+      const filas = z.array(ResumenRowSchema).safeParse(data);
+      if (!filas.success) {
+        log.error('db_forma_inesperada', { origen: 'admin_resumen_personas', ...describirZod(filas.error) });
         throw errores.baseDeDatos();
       }
-      const r = fila.data;
-      return {
-        trabajadores: r.trabajadores,
-        completados: r.completados,
-        enProgreso: r.en_progreso,
-        sinIniciar: r.sin_iniciar,
-        certificadosEmitidos: r.certificados_emitidos,
-        certificadosRevocados: r.certificados_revocados,
-      };
+      const porTipo = new Map(filas.data.map((r) => [r.tipo, toConteos(r)]));
+      return { Trabajador: porTipo.get('Trabajador') ?? CONTEOS_VACIOS, Contratista: porTipo.get('Contratista') ?? CONTEOS_VACIOS };
     },
     async listar(consulta) {
       if (consulta.limite !== undefined) return pagina(consulta, consulta.limite, consulta.offset ?? 0);

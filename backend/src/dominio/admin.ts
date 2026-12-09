@@ -3,8 +3,6 @@ import {
   REGLAS_ADMIN,
   TIPOS_TRABAJADOR,
   TrabajadorPayloadSchema,
-  type Actividad,
-  type EstadoActividad,
   type EstadoTrabajador,
   type ImportacionResultado,
   type TipoTrabajador,
@@ -12,8 +10,7 @@ import {
 } from '@volador/shared';
 import { leerCsv, escribirCsv } from '../lib/csv.ts';
 import { ErrorValidacion } from './errores.ts';
-import type { FilaCumplimiento, FilaImportacion } from '../puertos/admin.ts';
-import type { ProgramaEmpresa, RegistroActividad } from '../puertos/programa.ts';
+import type { FilaImportacion } from '../puertos/admin.ts';
 import type { IdentificacionConTrabajador } from '../puertos/peligros.ts';
 import type { Certificado } from '../puertos/certificados.ts';
 import type { Intento } from '../puertos/evaluacion.ts';
@@ -23,7 +20,15 @@ import { err, ok, type Result } from './resultado.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Misma regla que la función SQL `admin_estado_trabajadores`: completado = certificado del programa vigente. */
+/**
+ * Certificado vigente: no revocado, no archivado (renovado) y sin vencer (`venceEl`, solo el de ingreso de
+ * contratistas; `hoy` en Bogotá, `aaaa-mm-dd`). Misma regla que la función SQL `admin_estado_personas` (0025).
+ */
+export function certificadoVigente(c: Certificado | null, hoy: string): boolean {
+  return c !== null && !c.revocado && c.archivadoAt === null && (c.venceEl === null || c.venceEl >= hoy);
+}
+
+/** Misma regla que la función SQL `admin_estado_personas`: completado = certificado del programa vigente. */
 export function estadoTrabajador(input: {
   /** Alguna actividad del programa con registro (o un video con avance). */
   readonly actividadIniciada: boolean;
@@ -31,8 +36,10 @@ export function estadoTrabajador(input: {
   readonly intentos: readonly Intento[];
   readonly identificacion: boolean;
   readonly certificado: Certificado | null;
+  /** `aaaa-mm-dd` en Bogotá. */
+  readonly hoy: string;
 }): EstadoTrabajador {
-  if (input.certificado && !input.certificado.revocado) return 'completado';
+  if (certificadoVigente(input.certificado, input.hoy)) return 'completado';
   const sinActividad =
     !input.actividadIniciada &&
     (input.progreso?.segundosVistos ?? 0) === 0 &&
@@ -263,85 +270,6 @@ export function prepararImportacion(csv: string): Result<ImportacionPreparada, E
     validas.push(fila.dato);
   }
   return ok({ validas, errores: erroresFila });
-}
-
-const ETIQUETA_ESTADO: Record<EstadoTrabajador, string> = {
-  sin_iniciar: 'Sin iniciar',
-  en_progreso: 'En progreso',
-  completado: 'Completado',
-};
-
-const ETIQUETA_ACTIVIDAD: Record<Exclude<EstadoActividad['estado'], 'completada'>, string> = {
-  pendiente: 'Pendiente',
-  en_progreso: 'En progreso',
-};
-
-/** Encabezado de la columna de una actividad: "SST-FOR-093 Formato de evaluación". */
-export function columnaActividad(actividad: Pick<Actividad, 'codigo' | 'titulo'>): string {
-  return actividad.codigo ? `${actividad.codigo} ${actividad.titulo}` : actividad.titulo;
-}
-
-/**
- * Exportación de cumplimiento: una fila por trabajador y una columna por actividad del programa (fecha de
- * completado en Bogotá, "En progreso" o "Pendiente").
- */
-export function csvCumplimiento(
-  filas: readonly FilaCumplimiento[],
-  programa: Pick<ProgramaEmpresa, 'nombre' | 'proyecto'> | null,
-  actividades: readonly Actividad[],
-  registros: readonly RegistroActividad[],
-): string {
-  const porTrabajador = new Map<string, Map<string, RegistroActividad>>();
-  for (const r of registros) {
-    const propios = porTrabajador.get(r.trabajadorId) ?? new Map<string, RegistroActividad>();
-    propios.set(r.actividadId, r);
-    porTrabajador.set(r.trabajadorId, propios);
-  }
-  const nombrePrograma = programa ? [programa.nombre, programa.proyecto].filter(Boolean).join(' · ') : '';
-  return escribirCsv(
-    [
-      'Cédula',
-      'Nombre',
-      'Cargo',
-      'Tipo',
-      'Programa',
-      'Estado',
-      'Actividades completadas',
-      ...actividades.map(columnaActividad),
-      '% video',
-      'Intentos usados',
-      'Mejor puntaje',
-      'Identificación de peligros',
-      'Código certificado',
-      'Fecha certificado',
-      'Certificado revocado',
-    ],
-    filas.map((f) => {
-      const propios = porTrabajador.get(f.trabajadorId);
-      return [
-        f.cedula,
-        f.nombre,
-        f.cargo,
-        f.tipo,
-        nombrePrograma,
-        ETIQUETA_ESTADO[f.estado],
-        `${f.actividadesCompletadas}/${f.actividadesTotal}`,
-        ...actividades.map((a) => {
-          const r = propios?.get(a.id);
-          if (r?.estado === 'completada' && r.completadaAt) return fechaBogota(new Date(r.completadaAt));
-          return ETIQUETA_ACTIVIDAD[r?.estado === 'en_progreso' ? 'en_progreso' : 'pendiente'];
-        }),
-        // Coma decimal, como lo espera Excel en español.
-        String(f.porcentajeVideo).replace('.', ','),
-        f.intentosUsados,
-        f.mejorPuntaje !== null && f.totalPreguntas !== null ? `${f.mejorPuntaje}/${f.totalPreguntas}` : '',
-        f.peligros,
-        f.certificadoCodigo,
-        f.certificadoFecha,
-        f.certificadoCodigo ? f.certificadoRevocado : '',
-      ];
-    }),
-  );
 }
 
 /** Exportación de peligros (una fila por peligro reportado): insumo para la matriz de peligros (GTC 45). */

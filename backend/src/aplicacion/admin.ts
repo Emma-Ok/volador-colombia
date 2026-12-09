@@ -36,10 +36,10 @@ import { enmascararCedula, fechaBogota } from '../dominio/certificados.ts';
 import type { PdfFormato } from './formatos.ts';
 import type { ProgramaService } from './programa.ts';
 import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
-import { porcentajeCumplimiento, prepararImportacion } from '../dominio/admin.ts';
-import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
+import { prepararImportacion } from '../dominio/admin.ts';
+import { aBasico, personaDe } from './adminMapeos.ts';
 import { detalleTrabajador } from './adminDetalle.ts';
-import { listarTrabajadores } from './adminLista.ts';
+import { listarTrabajadores, resumenPanel } from './adminLista.ts';
 import { consolidadoPeligros, exportarCumplimiento, exportarPeligros, matrizSociodemografica } from './adminExportes.ts';
 import { archivoFormato, enlaceFormato } from './adminFormatos.ts';
 
@@ -228,22 +228,6 @@ function me(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['me']>): Ret
   };
 }
 
-async function resumen(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['resumen']>): ReturnType<AdminService['resumen']> {
-  const { trabajadores, consultas, contexto } = ctx;
-  const { programa: activo, curso, version } = await contexto(admin.empresaId);
-  const [conteos, sinFechaExpedicion] = await Promise.all([
-    consultas.resumen(admin.empresaId, activo?.id ?? null),
-    trabajadores.contarSinFechaExpedicion(admin.empresaId),
-  ]);
-  return {
-    programa: aProgramaAdmin(activo),
-    curso: aCursoAdmin(curso, version),
-    ...conteos,
-    porcentajeCumplimiento: porcentajeCumplimiento(conteos.completados, conteos.trabajadores),
-    sinFechaExpedicion,
-  };
-}
-
 async function crear(ctx: ContextoAdmin, ...[admin, payload]: Parameters<AdminService['crear']>): ReturnType<AdminService['crear']> {
   const { trabajadores, auditar, exigirProgramaContratistas } = ctx;
   if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
@@ -365,7 +349,7 @@ export function createAdminService(deps: AdminServiceDeps): AdminService {
   const ctx = contextoAdmin(deps);
   return {
     me: (...args) => me(ctx, ...args),
-    resumen: (...args) => resumen(ctx, ...args),
+    resumen: (...args) => resumenPanel(ctx, ...args),
     listar: (...args) => listarTrabajadores(ctx, ...args),
     detalle: (...args) => detalleTrabajador(ctx, ...args),
     crear: (...args) => crear(ctx, ...args),

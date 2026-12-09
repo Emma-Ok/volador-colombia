@@ -213,7 +213,7 @@ describe('IDOR /api/admin: el admin de otra empresa no ve ni toca datos de VOLAD
     expect(lista.status).toBe(200);
     await sinDatosDe(lista, ...victima);
     const resumen = await m.request('/api/admin/resumen', get(otra));
-    expect(await resumen.json()).toMatchObject({ trabajadores: 1, certificadosEmitidos: 0 });
+    expect(await resumen.json()).toMatchObject({ personas: 1, certificadosEmitidos: 0 });
     for (const ruta of ['/api/admin/peligros', '/api/admin/exportar/cumplimiento.csv', '/api/admin/exportar/peligros.csv']) {
       const res = await m.request(ruta, get(otra));
       expect(res.status).toBe(200);

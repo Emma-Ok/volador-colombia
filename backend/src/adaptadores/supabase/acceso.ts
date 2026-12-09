@@ -3,13 +3,7 @@ import type { Db } from './cliente.ts';
 import type { Tables, TablesInsert, TablesUpdate } from './database.types.ts';
 import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
 import type { TrabajadorCertificado } from '../../puertos/certificados.ts';
-import type {
-  DatosListaTrabajador,
-  LoginEventosRepository,
-  EmpresasRepository,
-  SesionesRepository,
-  TrabajadoresRepository,
-} from '../../puertos/acceso.ts';
+import type { LoginEventosRepository, EmpresasRepository, SesionesRepository, TrabajadoresRepository } from '../../puertos/acceso.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { log } from '../../lib/log.ts';
 
@@ -159,10 +153,8 @@ function trabajadoresRepositoryGrupo1(
   };
 }
 
-/** TrabajadoresRepository: listCedulas, upsertMuchos, datosDeLista, contarSinFechaExpedicion. */
-function trabajadoresRepositoryGrupo2(
-  db: Db,
-): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos' | 'datosDeLista' | 'contarSinFechaExpedicion'> {
+/** TrabajadoresRepository: listCedulas, upsertMuchos. */
+function trabajadoresRepositoryGrupo2(db: Db): Pick<TrabajadoresRepository, 'listCedulas' | 'upsertMuchos'> {
   return {
     async listCedulas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
@@ -192,34 +184,6 @@ function trabajadoresRepositoryGrupo2(
           if (error) fallo('trabajadores.upsertMuchos', error);
         }
       }
-    },
-    async datosDeLista(empresaId, ids) {
-      if (ids.length === 0) return new Map<string, DatosListaTrabajador>();
-      const { data, error } = await db
-        .from('trabajadores')
-        .select('id, created_at, fecha_expedicion, empresas_contratistas(nombre)')
-        .eq('empresa_id', empresaId)
-        .in('id', [...ids]);
-      if (error) fallo('trabajadores.datosDeLista', error);
-      return new Map(
-        data.map((f) => [
-          f.id,
-          {
-            registradoAt: f.created_at,
-            empresaContratista: f.empresas_contratistas?.nombre ?? null,
-            sinFechaExpedicion: f.fecha_expedicion === null,
-          },
-        ]),
-      );
-    },
-    async contarSinFechaExpedicion(empresaId) {
-      const { count, error } = await db
-        .from('trabajadores')
-        .select('id', { count: 'exact', head: true })
-        .eq('empresa_id', empresaId)
-        .is('fecha_expedicion', null);
-      if (error) fallo('trabajadores.contarSinFechaExpedicion', error);
-      return count ?? 0;
     },
   };
 }

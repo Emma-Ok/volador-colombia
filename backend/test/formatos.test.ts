@@ -19,6 +19,7 @@ import {
   CONFIG_PRUEBAS,
   CURSO,
   CURSO_POLITICAS,
+  CONTRATISTA,
   EMPRESA,
   OTRA_EMPRESA,
   OTRO_TRABAJADOR,
@@ -509,8 +510,8 @@ describe('formatos en el panel admin', () => {
     const { services } = await conEnvio();
     const admin = adminDe('sst');
     const pendientes = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
-    // Ambos tienen algún formato sin enviar (TRABAJADOR envió solo uno).
-    expect(pendientes.filas.map((f) => f.id).sort()).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id].sort());
+    // Todos tienen algún formato sin enviar (TRABAJADOR envió solo uno; el contratista, los de su programa).
+    expect(pendientes.filas.map((f) => f.id).sort()).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id, CONTRATISTA.id].sort());
     await valor(
       services.formatos.enviar(
         SESION,
@@ -520,7 +521,7 @@ describe('formatos en el panel admin', () => {
       ),
     );
     const despues = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
-    expect(despues.filas.map((f) => f.id)).toEqual([OTRO_TRABAJADOR.id]);
+    expect(despues.filas.map((f) => f.id).sort()).toEqual([OTRO_TRABAJADOR.id, CONTRATISTA.id].sort());
 
     const csv = await services.admin.exportarCumplimiento(admin);
     expect(csv.contenido).not.toContain('metformina');

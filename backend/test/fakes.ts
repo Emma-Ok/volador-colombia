@@ -7,9 +7,10 @@ import {
   type PreguntaPayload,
   type PreguntaPublica,
   type RolAdmin,
+  type TipoTrabajador,
 } from '@volador/shared';
 import type { Repositories } from '../src/puertos/index.ts';
-import type { AdminCuenta, EntradaAuditoria, FilaCumplimiento, TipoEventoOtp } from '../src/puertos/admin.ts';
+import type { AdminCuenta, EntradaAuditoria, FilaCumplimiento, ProgramasPorAudiencia, TipoEventoOtp } from '../src/puertos/admin.ts';
 import type { ArchivoContratista, RequisitoRegistro, EmpresaContratista } from '../src/puertos/contratistas.ts';
 import type { FormatoDefinicion, RespuestaFormato, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { VideoRegistro } from '../src/puertos/contenido.ts';
@@ -22,6 +23,7 @@ import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
 import { estadoTrabajador } from '../src/dominio/admin.ts';
+import { fechaBogota } from '../src/dominio/certificados.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import type { Err, Result } from '../src/dominio/resultado.ts';
 
@@ -620,17 +622,28 @@ export function crearRepositoriosEnMemoria(
   ];
   let secuencia = 0;
 
-  /** Misma condición que `p_formatos_pendientes` de `admin_listar_trabajadores`. */
-  function formatosPendientesDe(trabajadorId: string): boolean {
-    const ids = programa ? actividadesEnOrden(programa).flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])) : [];
+  /** Programa con el que se mide a la persona: el publicado de su audiencia (como `admin_estado_personas`, 0025). */
+  function programaDePersona(t: TrabajadorCertificado, programas: ProgramasPorAudiencia): ProgramaEmpresa | null {
+    const [propio, id] = t.tipo === 'Contratista' ? [programaContratistas, programas.contratista] : [programa, programas.trabajador];
+    return propio && propio.id === id ? propio : null;
+  }
+
+  /** Misma condición que `p_formatos_pendientes` de `admin_listar_personas`: los formatos de su programa. */
+  function formatosPendientesDe(trabajadorId: string, activo: ProgramaEmpresa | null): boolean {
+    const ids = activo ? actividadesEnOrden(activo).flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])) : [];
     return ids.some((id) => !formatosRespuestas.some((r) => r.trabajadorId === trabajadorId && r.formatoId === id));
   }
 
-  /** Misma lógica que la función SQL `admin_estado_trabajadores` (para el panel en memoria). */
-  function filaCumplimiento(t: TrabajadorCertificado, programaId: string | null): FilaCumplimiento {
-    const activo = programa && programa.id === programaId ? programa : null;
+  /** Curso principal: la primera evaluación del programa (sola o dentro de un módulo). */
+  const cursoPrincipalDe = (actividades: readonly Actividad[]) =>
+    actividades.flatMap((a) => (a.tipo === 'evaluacion' || (a.tipo === 'modulo' && a.config.evaluacion) ? [a.cursoId] : []))[0] ?? null;
+
+  /** Misma lógica que la función SQL `admin_estado_personas` (para el panel en memoria). */
+  function filaCumplimiento(t: TrabajadorCertificado, programas: ProgramasPorAudiencia): FilaCumplimiento {
+    const activo = programaDePersona(t, programas);
+    const programaId = activo?.id ?? null;
     const actividades = activo ? actividadesEnOrden(activo) : [];
-    const cursoId = actividades.flatMap((a) => (a.tipo === 'evaluacion' ? [a.cursoId] : []))[0] ?? null;
+    const cursoId = cursoPrincipalDe(actividades);
     const registros = actividades.flatMap((a) => {
       const r = registrosActividad.get(`${t.id}:${a.id}`);
       return r ? [r] : [];
@@ -639,13 +652,17 @@ export function crearRepositoriosEnMemoria(
     const propios = intentos.filter((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
     const mejor = [...propios].filter((i) => i.puntaje !== null).sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0))[0];
     const identificacion = identificaciones.some((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
-    const certificado = certificados.find((c) => c.trabajadorId === t.id && c.programaId === programaId) ?? null;
+    const certificado = certificados.find((c) => c.trabajadorId === t.id && c.programaId === programaId && c.archivadoAt === null) ?? null;
     return {
       trabajadorId: t.id,
       cedula: t.cedula,
       nombre: t.nombre,
       cargo: t.cargo,
       tipo: t.tipo === 'Trabajador' || t.tipo === 'Contratista' ? t.tipo : null,
+      empresaContratista: empresasContratistas.find((e) => e.id === empresaContratistaDe.get(t.id))?.nombre ?? null,
+      registradoAt: REGISTRO_FALSO,
+      sinFechaExpedicion: t.fechaExpedicion === null,
+      programaId,
       actividadesCompletadas: registros.filter((r) => r.estado === 'completada').length,
       actividadesTotal: actividades.length,
       porcentajeVideo: progreso?.porcentaje ?? 0,
@@ -657,7 +674,14 @@ export function crearRepositoriosEnMemoria(
       certificadoCodigo: certificado?.codigo ?? null,
       certificadoFecha: certificado?.datos.fecha ?? null,
       certificadoRevocado: certificado?.revocado ?? false,
-      estado: estadoTrabajador({ actividadIniciada: registros.length > 0, progreso, intentos: propios, identificacion, certificado }),
+      estado: estadoTrabajador({
+        actividadIniciada: registros.length > 0,
+        progreso,
+        intentos: propios,
+        identificacion,
+        certificado,
+        hoy: fechaBogota(ahora()),
+      }),
     };
   }
 
@@ -730,23 +754,6 @@ export function crearRepositoriosEnMemoria(
             perfiles.set(id, { ...(perfiles.get(id) ?? PERFIL_LABORAL_VACIO), ...limpio });
           }
         }
-      },
-      async datosDeLista(empresaId, ids) {
-        return new Map(
-          trabajadores
-            .filter((t) => t.empresaId === empresaId && ids.includes(t.id))
-            .map((t) => [
-              t.id,
-              {
-                registradoAt: REGISTRO_FALSO,
-                empresaContratista: empresasContratistas.find((e) => e.id === empresaContratistaDe.get(t.id))?.nombre ?? null,
-                sinFechaExpedicion: t.fechaExpedicion === null,
-              },
-            ]),
-        );
-      },
-      async contarSinFechaExpedicion(empresaId) {
-        return trabajadores.filter((t) => t.empresaId === empresaId && t.fechaExpedicion === null).length;
       },
     },
     sesiones: {
@@ -1105,31 +1112,34 @@ export function crearRepositoriosEnMemoria(
       },
     },
     consultasAdmin: {
-      async resumen(empresaId, programaId) {
-        // Igual que `admin_estado_trabajadores` (0012): solo la audiencia trabajador.
-        const filas = trabajadores
-          .filter((t) => t.empresaId === empresaId && t.tipo === 'Trabajador')
-          .map((t) => filaCumplimiento(t, programaId));
-        return {
-          trabajadores: filas.length,
-          completados: filas.filter((f) => f.estado === 'completado').length,
-          enProgreso: filas.filter((f) => f.estado === 'en_progreso').length,
-          sinIniciar: filas.filter((f) => f.estado === 'sin_iniciar').length,
-          certificadosEmitidos: filas.filter((f) => f.certificadoCodigo !== null).length,
-          certificadosRevocados: filas.filter((f) => f.certificadoRevocado).length,
+      async resumen(empresaId, programas) {
+        // Igual que `admin_resumen_personas` (0025): una fila por tipo, también en cero.
+        const conteos = (tipo: TipoTrabajador) => {
+          const filas = trabajadores.filter((t) => t.empresaId === empresaId && t.tipo === tipo).map((t) => filaCumplimiento(t, programas));
+          return {
+            personas: filas.length,
+            completados: filas.filter((f) => f.estado === 'completado').length,
+            enProgreso: filas.filter((f) => f.estado === 'en_progreso').length,
+            sinIniciar: filas.filter((f) => f.estado === 'sin_iniciar').length,
+            certificadosEmitidos: filas.filter((f) => f.certificadoCodigo !== null).length,
+            certificadosRevocados: filas.filter((f) => f.certificadoRevocado).length,
+            sinFechaExpedicion: filas.filter((f) => f.sinFechaExpedicion).length,
+          };
         };
+        return { Trabajador: conteos('Trabajador'), Contratista: conteos('Contratista') };
       },
       async listar(consulta) {
         const filas = trabajadores
-          .filter((t) => t.empresaId === consulta.empresaId && t.tipo === 'Trabajador')
-          .map((t) => filaCumplimiento(t, consulta.programaId))
+          .filter((t) => t.empresaId === consulta.empresaId && (t.tipo === 'Trabajador' || t.tipo === 'Contratista'))
+          .map((t) => ({ t, f: filaCumplimiento(t, consulta.programas) }))
           .filter(
-            (f) =>
+            ({ t, f }) =>
               (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
               (!consulta.estado || f.estado === consulta.estado) &&
               (!consulta.tipo || f.tipo === consulta.tipo) &&
-              (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId)),
+              (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId, programaDePersona(t, consulta.programas))),
           )
+          .map(({ f }) => f)
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
         const desde = consulta.offset ?? 0;
         const pagina = consulta.limite === undefined ? filas.slice(desde) : filas.slice(desde, desde + consulta.limite);

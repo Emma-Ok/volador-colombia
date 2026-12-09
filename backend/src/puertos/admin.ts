@@ -33,13 +33,24 @@ export interface EntradaAuditoria {
   readonly detalle: Readonly<Record<string, string | number | boolean | null>>;
 }
 
-/** Fila de cumplimiento por trabajador (funciones SQL `admin_estado_trabajadores` / `admin_listar_trabajadores`). */
+/**
+ * Fila de cumplimiento por persona (funciones SQL `admin_estado_personas` / `admin_listar_personas`, 0025):
+ * trabajadores y contratistas, cada uno medido con el programa de su audiencia.
+ */
 export interface FilaCumplimiento {
   readonly trabajadorId: string;
   readonly cedula: string;
   readonly nombre: string;
   readonly cargo: string | null;
   readonly tipo: TipoTrabajador | null;
+  /** Empresa contratista (solo contratistas: la BD no la deja en un trabajador). */
+  readonly empresaContratista: string | null;
+  /** Instante ISO del alta (`trabajadores.created_at`). */
+  readonly registradoAt: string;
+  /** Sin fecha de expedición (solo la marca: la fecha nunca viaja en la lista). */
+  readonly sinFechaExpedicion: boolean;
+  /** Versión del programa con la que se mide (la inscrita o la publicada de su audiencia). */
+  readonly programaId: string | null;
   readonly actividadesCompletadas: number;
   readonly actividadesTotal: number;
   readonly porcentajeVideo: number;
@@ -55,17 +66,24 @@ export interface FilaCumplimiento {
 }
 
 export interface ConteosCumplimiento {
-  readonly trabajadores: number;
+  readonly personas: number;
   readonly completados: number;
   readonly enProgreso: number;
   readonly sinIniciar: number;
   readonly certificadosEmitidos: number;
   readonly certificadosRevocados: number;
+  readonly sinFechaExpedicion: number;
+}
+
+/** Programa publicado de cada audiencia: con él se mide a quien aún no se ha inscrito en una versión. */
+export interface ProgramasPorAudiencia {
+  readonly trabajador: string | null;
+  readonly contratista: string | null;
 }
 
 export interface ConsultaTrabajadores {
   readonly empresaId: string;
-  readonly programaId: string | null;
+  readonly programas: ProgramasPorAudiencia;
   readonly buscar?: string | undefined;
   readonly estado?: EstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
@@ -145,6 +163,7 @@ export interface AuditoriaRepository {
 
 /** Consultas agregadas del panel (funciones SQL; SOLO la service role puede ejecutarlas). */
 export interface ConsultasAdminRepository {
-  resumen(empresaId: string, programaId: string | null): Promise<ConteosCumplimiento>;
+  /** Conteos separados por tipo (siempre los dos, también en cero). */
+  resumen(empresaId: string, programas: ProgramasPorAudiencia): Promise<Readonly<Record<TipoTrabajador, ConteosCumplimiento>>>;
   listar(consulta: ConsultaTrabajadores): Promise<{ readonly filas: readonly FilaCumplimiento[]; readonly total: number }>;
 }

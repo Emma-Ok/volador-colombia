@@ -1,25 +1,76 @@
-/** Lista de trabajadores del panel (caso de uso `listar` de `AdminService`). */
-import { REGLAS_ADMIN } from '@volador/shared';
-import type { DatosListaTrabajador } from '../puertos/acceso.ts';
+/** Lista y resumen del panel (casos de uso `listar` y `resumen` de `AdminService`): trabajadores y contratistas. */
+import { REGLAS_ADMIN, TIPOS_TRABAJADOR, type ConteosAdmin, type TipoTrabajador } from '@volador/shared';
+import type { ConteosCumplimiento, ProgramasPorAudiencia } from '../puertos/admin.ts';
+import type { ProgramaEmpresa } from '../puertos/programa.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import { porcentajeCumplimiento } from '../dominio/admin.ts';
+import { aCursoAdmin, aProgramaAdmin } from './adminMapeos.ts';
 import type { AdminService, ContextoAdmin } from './admin.ts';
 
-/** Fecha de alta en Bogotá; vacía si la fila desapareció entre las dos lecturas (borrado concurrente). */
-function registradoEl(datos: DatosListaTrabajador | undefined): string {
-  return datos ? fechaBogota(new Date(datos.registradoAt)) : '';
+/** Programa publicado de cada audiencia: cada persona se mide con el de la suya (la inscrita manda, en SQL). */
+export async function programasPublicados(
+  ctx: ContextoAdmin,
+  empresaId: string,
+): Promise<{ readonly trabajador: ProgramaEmpresa | null; readonly contratista: ProgramaEmpresa | null }> {
+  const [trabajador, contratista] = await Promise.all([
+    ctx.programas.findActivoDeEmpresa(empresaId, 'trabajador'),
+    ctx.programas.findActivoDeEmpresa(empresaId, 'contratista'),
+  ]);
+  return { trabajador, contratista };
 }
 
-/** Lista paginada del panel: cumplimiento (función SQL) + datos de registro de cada fila de la página. */
+export const idsDeProgramas = (p: Awaited<ReturnType<typeof programasPublicados>>): ProgramasPorAudiencia => ({
+  trabajador: p.trabajador?.id ?? null,
+  contratista: p.contratista?.id ?? null,
+});
+
+const conPorcentaje = (c: ConteosCumplimiento): ConteosAdmin => ({
+  ...c,
+  porcentajeCumplimiento: porcentajeCumplimiento(c.completados, c.personas),
+});
+
+/** Totales = suma de los dos tipos (el porcentaje se recalcula, no se promedia). */
+function sumar(porTipo: Readonly<Record<TipoTrabajador, ConteosCumplimiento>>): ConteosCumplimiento {
+  const claves = [
+    'personas',
+    'completados',
+    'enProgreso',
+    'sinIniciar',
+    'certificadosEmitidos',
+    'certificadosRevocados',
+    'sinFechaExpedicion',
+  ] as const;
+  return Object.fromEntries(claves.map((k) => [k, TIPOS_TRABAJADOR.reduce((n, t) => n + porTipo[t][k], 0)])) as Record<
+    (typeof claves)[number],
+    number
+  >;
+}
+
+export async function resumenPanel(
+  ctx: ContextoAdmin,
+  ...[admin]: Parameters<AdminService['resumen']>
+): ReturnType<AdminService['resumen']> {
+  const [{ curso, version }, publicados] = await Promise.all([ctx.contexto(admin.empresaId), programasPublicados(ctx, admin.empresaId)]);
+  const porTipo = await ctx.consultas.resumen(admin.empresaId, idsDeProgramas(publicados));
+  return {
+    programa: aProgramaAdmin(publicados.trabajador),
+    programaContratistas: aProgramaAdmin(publicados.contratista),
+    curso: aCursoAdmin(curso, version),
+    ...conPorcentaje(sumar(porTipo)),
+    porTipo: { Trabajador: conPorcentaje(porTipo.Trabajador), Contratista: conPorcentaje(porTipo.Contratista) },
+  };
+}
+
+/** Lista paginada del panel: una sola lectura (función SQL `admin_listar_personas`, 0025). */
 export async function listarTrabajadores(
   ctx: ContextoAdmin,
   ...[admin, filtros]: Parameters<AdminService['listar']>
 ): ReturnType<AdminService['listar']> {
-  const { trabajadores, consultas, programas } = ctx;
-  const activo = await programas.findActivoDeEmpresa(admin.empresaId, 'trabajador');
+  const publicados = await programasPublicados(ctx, admin.empresaId);
   const porPagina = REGLAS_ADMIN.porPagina;
-  const { filas, total } = await consultas.listar({
+  const { filas, total } = await ctx.consultas.listar({
     empresaId: admin.empresaId,
-    programaId: activo?.id ?? null,
+    programas: idsDeProgramas(publicados),
     buscar: filtros.buscar,
     estado: filtros.estado,
     tipo: filtros.tipo,
@@ -27,10 +78,6 @@ export async function listarTrabajadores(
     limite: porPagina,
     offset: (filtros.pagina - 1) * porPagina,
   });
-  const datos = await trabajadores.datosDeLista(
-    admin.empresaId,
-    filas.map((f) => f.trabajadorId),
-  );
   return {
     filas: filas.map((f) => ({
       id: f.trabajadorId,
@@ -38,8 +85,8 @@ export async function listarTrabajadores(
       nombre: f.nombre,
       cargo: f.cargo,
       tipo: f.tipo,
-      empresaContratista: datos.get(f.trabajadorId)?.empresaContratista ?? null,
-      registradoEl: registradoEl(datos.get(f.trabajadorId)),
+      empresaContratista: f.empresaContratista,
+      registradoEl: fechaBogota(new Date(f.registradoAt)),
       estado: f.estado,
       actividadesCompletadas: f.actividadesCompletadas,
       actividadesTotal: f.actividadesTotal,
@@ -52,7 +99,7 @@ export async function listarTrabajadores(
       certificadoCodigo: f.certificadoCodigo,
       certificadoFecha: f.certificadoFecha,
       certificadoRevocado: f.certificadoRevocado,
-      sinFechaExpedicion: datos.get(f.trabajadorId)?.sinFechaExpedicion ?? false,
+      sinFechaExpedicion: f.sinFechaExpedicion,
     })),
     total,
     pagina: filtros.pagina,
