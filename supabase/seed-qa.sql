@@ -65,6 +65,13 @@ with curso as (
   join public.empresas e on e.id = c.empresa_id
   where e.codigo_acceso = 'DEMO' and c.titulo = 'Tu trabajo tiene riesgos.'
 ),
+-- Versión publicada de la evaluación del curso (creada en el bloque anterior): cada pregunta pertenece a una versión.
+version as (
+  select v.id
+  from public.evaluacion_versiones v
+  join curso on curso.id = v.curso_id
+  where v.estado = 'publicado'
+),
 datos (orden, enunciado, correcta, opciones) as (
   values
     (1, '¿Cuál de estas afirmaciones sobre los Elementos de Protección Personal (EPP) es correcta?', 4,
@@ -577,6 +584,7 @@ declare
   v_curso    uuid;
   v_listo    uuid;
   v_novedad  uuid;
+  v_version  uuid;
   v_ids      uuid[];
 begin
   select id into v_empresa from public.empresas where codigo_acceso = 'DEMO';
@@ -601,9 +609,16 @@ begin
   on conflict (trabajador_id, curso_id) do update
     set segundos_vistos = excluded.segundos_vistos, max_posicion = excluded.max_posicion,
         porcentaje = 100, completado_at = coalesce(public.progreso_video.completado_at, now());
+  -- El intento y la asignación van en la versión publicada de la evaluación (0016: `intentos.version_id`).
+  select v.id into v_version from public.evaluacion_versiones v where v.curso_id = v_curso and v.estado = 'publicado';
+  insert into public.evaluacion_asignaciones (trabajador_id, curso_id, version_id)
+  values (v_listo, v_curso, v_version)
+  on conflict do nothing;
   if not exists (select 1 from public.intentos where trabajador_id = v_listo and curso_id = v_curso and aprobado) then
-    insert into public.intentos (trabajador_id, curso_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado)
-    values (v_listo, v_curso, v_ids, now() - interval '20 minutes', now() - interval '12 minutes', 86, 100, true);
+    insert into public.intentos (trabajador_id, curso_id, version_id, preguntas_ids, iniciado_at, finalizado_at, puntaje,
+                                 total, aprobado)
+    values (v_listo, v_curso, v_version, v_ids, now() - interval '20 minutes', now() - interval '12 minutes', 86, 100,
+            true);
   end if;
 
   insert into public.contratista_requisitos
@@ -628,5 +643,3 @@ begin
         updated_at = now();
 end;
 $$;
-
-reset volador.carga_inicial;
