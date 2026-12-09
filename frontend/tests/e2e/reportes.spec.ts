@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { channel, concepts, isDesktop } from './fixtures';
+import { channel, concepts, esperarHidratacion, isDesktop } from './fixtures';
 
 const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSebiJLmvo5GncZrBAr6--4aeitWwU6f8s-VSJljEBklSJC39A/viewform';
 const QR_MAX_BYTES = 60 * 1024;
@@ -45,6 +45,7 @@ async function blockingViolations(page: Page) {
 test.describe('Canal de reportes: tarjeta de reporte', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(channel.pageHref);
+    await esperarHidratacion(page, card(page));
   });
 
   test('"Reportar ahora" abre el formulario en pestaña nueva y no queda aviso de canal pendiente', async ({ page }) => {

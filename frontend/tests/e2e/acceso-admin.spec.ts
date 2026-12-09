@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { API_ADMIN, API_SST } from '@volador/shared/reglas';
 import { sstAccountMenu } from '@modules/sst/data/navigation.data';
 import { adminContent } from '@modules/admin/data/admin.data';
-import { ingresar, isDesktop, library, skipSinApi, TRABAJADOR } from './fixtures';
+import { esperarHidratacion, ingresar, isDesktop, library, skipSinApi, TRABAJADOR } from './fixtures';
 
 /**
  * Acceso al panel desde el portal. En el mismo lugar del header y del menú del celular: "Panel SST" con sesión de
@@ -21,17 +21,19 @@ test.describe('Acceso al panel según el rol', () => {
       await page.route(`**${API_SST.cuenta}`, (route) => route.fulfill({ json: cuenta(admin) }));
       await page.goto(library.pageHref);
       await expect(page.locator('[data-account-greeting]')).toBeAttached();
+      await esperarHidratacion(page, page.locator('[data-account-menu]'));
 
       const nombre = admin ? labels.adminAria : labels.adminLoginAria;
       const href = admin ? adminHref : adminLoginHref;
       const enHeader = page.locator('[data-account-menu]').getByRole('link', { name: nombre });
       const enDrawer = page.locator('[data-nav-movil]').getByRole('link', { name: nombre });
       await expect(page.locator(`[data-account-admin="${admin ? 'ingreso' : 'panel'}"]`)).toHaveCount(0);
-      await expect(enHeader).toHaveAttribute('href', href);
-      if (isDesktop(testInfo)) {
-        await expect(enHeader).toBeVisible();
-        return;
-      }
+      // Por atributo, no por rol: en el celular el ingreso del header va oculto (`hidden sm:inline-flex`) y solo se
+      // ofrece en el menú; "Panel SST" sí queda como icono.
+      await expect(page.locator(`[data-account-menu] [data-account-admin="${admin ? 'panel' : 'ingreso'}"]`)).toHaveAttribute('href', href);
+      if (isDesktop(testInfo) || admin) await expect(enHeader).toBeVisible();
+      else await expect(enHeader).toHaveCount(0);
+      if (isDesktop(testInfo)) return;
       await page.locator('[data-nav-abrir]').click();
       await expect(enDrawer).toBeVisible();
       await enDrawer.focus();

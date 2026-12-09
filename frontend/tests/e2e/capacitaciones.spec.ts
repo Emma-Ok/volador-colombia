@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { first, library, stubExternalServices, trainingResources } from './fixtures';
+import { esperarHidratacion, first, library, stubExternalServices, trainingResources } from './fixtures';
 
 const { labels } = library;
 const canva = first(
@@ -31,6 +31,7 @@ test.describe('Biblioteca de capacitaciones', () => {
     await stubExternalServices(page);
     await page.goto(library.pageHref);
     await expect(filters(page)).toBeVisible();
+    await esperarHidratacion(page, filters(page));
   });
 
   test('la pestaña Capacitaciones del módulo queda activa', async ({ page }) => {

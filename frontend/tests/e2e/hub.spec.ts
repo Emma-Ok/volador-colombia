@@ -10,7 +10,8 @@ test.describe('Hub de módulos', () => {
   });
 
   test('muestra una tarjeta por módulo registrado', async ({ page }) => {
-    expect(modules).toHaveLength(4);
+    // Sin un número fijo: la portada pinta lo que registra `modules.config` (SST, Contratistas y los próximos).
+    expect(modules.map((m) => m.id)).toEqual(expect.arrayContaining(['sst', 'contratistas']));
     await expect(region(page).getByRole('listitem')).toHaveCount(modules.length);
   });
 

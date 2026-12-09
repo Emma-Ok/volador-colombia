@@ -70,8 +70,19 @@ export interface DatosIngreso {
   readonly empresa: string;
 }
 
+/**
+ * `E2E_TRABAJADOR=cedula,aaaa-mm-dd,EMPRESA` cambia el trabajador de las specs que solo inician sesión
+ * (`acceso-admin`, `document-access`): en QA no existen los del seed de dev, p. ej.
+ * `E2E_TRABAJADOR=1000000001,2012-01-10,DEMO` (demo de `supabase/seed-qa.sql`). `programa` y `pwa` reinician la BD
+ * de dev con `scripts/e2e-db.mjs`: solo corren contra `pnpm dev`.
+ */
+function trabajadorDelEntorno(): DatosIngreso | null {
+  const [cedula, fecha, empresa] = (process.env['E2E_TRABAJADOR'] ?? '').split(',').map((v) => v.trim());
+  return cedula && fecha && empresa ? { cedula, fecha, empresa } : null;
+}
+
 /** Trabajadores de `supabase/seed.sql` (empresa VOLADOR), con sus fechas de expedición ficticias. */
-export const TRABAJADOR = { cedula: '123456789', fecha: '2010-03-15', empresa: 'VOLADOR' } as const satisfies DatosIngreso;
+export const TRABAJADOR: DatosIngreso = trabajadorDelEntorno() ?? { cedula: '123456789', fecha: '2010-03-15', empresa: 'VOLADOR' };
 export const TRABAJADOR_MOVIL = { cedula: '1020300777', fecha: '2015-07-22', empresa: 'VOLADOR' } as const satisfies DatosIngreso;
 
 /**
@@ -126,6 +137,14 @@ export async function ingresar(page: Page, path = '/sst', datos: DatosIngreso = 
   await page.goto(path);
   await expect(page).toHaveURL(/\/sst\/ingresar/);
   await enviarIngreso(page, datos);
+}
+
+/**
+ * La isla de React que contiene `dentro` ya hidrató (Astro quita `ssr`). Contra un sitio desplegado tarda ~1 s: un
+ * clic antes de eso no hace nada.
+ */
+export async function esperarHidratacion(page: Page, dentro: Locator): Promise<void> {
+  await expect(page.locator('astro-island').filter({ has: dentro }).last()).not.toHaveAttribute('ssr', { timeout: 30_000 });
 }
 
 /** La isla del recorrido hidrató (el panel lateral pinta el estado del servidor). */
