@@ -10,7 +10,8 @@ import { completarActividad, fetchPrograma } from '@modules/sst/services/capacit
 import { formatTemplate } from '@modules/sst/services/progress';
 import { mensajeDeError } from '@core/api/mensajes';
 import { olvidarPaginaGuardada } from '@core/pwa/cacheUsuario';
-import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
+import { almacenDeSesion, liberarRecarga, reservarRecarga } from '@core/pwa/recargaUnica';
+import { buscarActividad, cambioLaActividad } from '@modules/sst/lib/programa';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 import { encolarSst } from '@modules/sst/services/cola/colaSst';
 
@@ -76,16 +77,11 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
   return { programa, saving, refrescar, confirmar };
 }
 
-/** `true` si el estado de la actividad abierta cambió (su panel trae datos del servidor de cuando se guardó). */
-function cambioLaActividad(antes: ProgramaTrabajador, ahora: ProgramaTrabajador, actividadId: string | undefined): boolean {
-  if (!actividadId) return false;
-  return JSON.stringify(estadoDe(antes, actividadId)) !== JSON.stringify(estadoDe(ahora, actividadId));
-}
-
 /**
  * La página pudo venir de la copia sin conexión (stale-while-revalidate del service worker): con red, el programa
  * se vuelve a pedir al montar y reemplaza al de la copia sin toasts (no son logros nuevos). Si cambió el estado de
- * la actividad abierta, su panel también está viejo: se olvida la copia y se recarga (ya desde la red).
+ * la actividad abierta, su panel también está viejo: se olvida la copia y se recarga (ya desde la red) **una sola
+ * vez** por ruta (`reservarRecarga`); si después sigue distinto, se queda con el programa nuevo sin recargar.
  */
 function useCopiaGuardadaAlDia(
   inicial: ProgramaTrabajador,
@@ -103,7 +99,10 @@ function useCopiaGuardadaAlDia(
     void fetchPrograma(api).then(async (result) => {
       if (!vigente) return;
       if (!result.ok) return result.status === 401 ? irAIngresar() : undefined;
-      if (cambioLaActividad(inicial, result.data, actividadId)) {
+      const ruta = window.location.pathname;
+      const almacen = almacenDeSesion();
+      if (!cambioLaActividad(inicial, result.data, actividadId)) liberarRecarga(ruta, almacen);
+      else if (reservarRecarga(ruta, almacen)) {
         await olvidarPaginaGuardada(window.location.href);
         return window.location.reload();
       }

@@ -132,3 +132,29 @@ export function fechaCorta(iso: string): string {
     new Date(iso),
   );
 }
+
+const mismoPaso = (a: EstadoPaso, b: EstadoPaso) => a.paso === b.paso && a.estado === b.estado && a.completadaAt === b.completadaAt;
+
+function mismosPasos(a: EstadoActividad['pasos'], b: EstadoActividad['pasos']): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.length === b.length &&
+    a.every((paso, i) => {
+      const otro = b[i];
+      return otro !== undefined && mismoPaso(paso, otro);
+    })
+  );
+}
+
+/**
+ * `true` si el estado de la actividad cambió entre la página (SSR o copia del service worker) y el servidor. Campo a
+ * campo: el programa del SSR pasa por zod (claves en el orden del esquema) y el de la isla es el JSON del backend
+ * (otro orden), así que `JSON.stringify` los daba siempre distintos y la página se recargaba en bucle.
+ */
+export function cambioLaActividad(antes: ProgramaTrabajador, ahora: ProgramaTrabajador, actividadId: string | undefined): boolean {
+  if (!actividadId) return false;
+  const a = estadoDe(antes, actividadId);
+  const b = estadoDe(ahora, actividadId);
+  const igual = a.estado === b.estado && a.bloqueada === b.bloqueada && a.completadaAt === b.completadaAt && mismosPasos(a.pasos, b.pasos);
+  return !igual;
+}
