@@ -19,6 +19,10 @@ export interface AdminContent {
     readonly programas: string;
     /** Destino del enlace del correo (`RUTA_CONFIRMAR_ENLACE_ADMIN`): se abre sin sesión. */
     readonly confirmar: string;
+    /** 403 del panel para quien tiene sesión de trabajador y no la del panel (el middleware reescribe aquí). */
+    readonly sinPermiso: string;
+    /** Recorrido del trabajador (salida de la página 403). */
+    readonly recorrido: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: {
@@ -54,6 +58,12 @@ export interface AdminContent {
     readonly notFoundTitle: string;
     readonly notFoundMessage: string;
     readonly back: string;
+  };
+  readonly sinPermiso: {
+    readonly title: string;
+    readonly message: string;
+    readonly ingresar: string;
+    readonly volver: string;
   };
 }
 
@@ -131,7 +141,10 @@ export interface AdminListaTexts {
   readonly limpiar: string;
   readonly columnas: {
     readonly trabajador: string;
-    readonly tipo: string;
+    /** Empresa contratista (o vinculación directa). */
+    readonly contratista: string;
+    /** Fecha de alta en el portal. */
+    readonly registro: string;
     readonly estado: string;
     readonly actividades: string;
     readonly video: string;
@@ -139,6 +152,10 @@ export interface AdminListaTexts {
     readonly peligros: string;
     readonly certificado: string;
   };
+  /** Valor de "Contratista" para quien no viene de una empresa contratista. */
+  readonly vinculacionDirecta: string;
+  /** "Registro {fecha}" (filas apiladas del celular). */
+  readonly registradoEl: string;
   readonly peligrosSi: string;
   readonly peligrosNo: string;
   readonly revocado: string;

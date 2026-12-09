@@ -1,7 +1,7 @@
 import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { aplicarCabeceras, esProduccion } from '@core/security/cabeceras';
-import { COOKIE_ADMIN } from '@volador/shared/reglas';
+import { COOKIE_ADMIN, COOKIE_SESION } from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { ingresarAdminHref, safeAdminNext } from '@modules/admin/lib/admin';
 
@@ -16,10 +16,15 @@ const enRuta = (pathname: string, ruta: string) => pathname === ruta || pathname
 type SesionPanel =
   Awaited<ReturnType<typeof import('@modules/admin/services/adminServer').loadAdminSesion>> | { readonly kind: 'unauthenticated' };
 
-/** Ingreso con sesión → al panel; otra página sin sesión → a ingresar; si no, la página (con `locals.admin`). */
+/**
+ * Ingreso con sesión → al panel; un trabajador (403 del backend) → la página "sin permiso" con estado 403; otra
+ * página sin sesión → a ingresar; si no, la página (con `locals.admin`).
+ */
 async function respuestaPanel(context: APIContext, next: MiddlewareNext, sesion: SesionPanel, ingreso: boolean): Promise<Response> {
   const { pathname } = context.url;
   if (ingreso && sesion.kind === 'ok') return context.redirect(safeAdminNext(context.url.searchParams.get('next')));
+  // `next(ruta)` reescribe sin volver a pasar por este middleware; la página fija el 403.
+  if (!ingreso && sesion.kind === 'forbidden') return next(routes.sinPermiso);
   if (!ingreso && sesion.kind === 'unauthenticated') return context.redirect(ingresarAdminHref(`${pathname}${context.url.search}`));
   if (sesion.kind === 'ok') context.locals.admin = sesion.data;
   // `unavailable`: la página muestra el aviso (sin `locals.admin`).
@@ -31,6 +36,7 @@ async function respuestaPanel(context: APIContext, next: MiddlewareNext, sesion:
  * - noindex + sin caché compartida en todas sus respuestas;
  * - exige la sesión de admin (cookie `sst_admin`, validada por el backend en `/api/admin/me`): sin ella lleva a
  *   `/admin/ingresar?next=…`; con ella deja al admin en `Astro.locals.admin` para las páginas.
+ * - un trabajador con su sesión del portal (sin la del panel) recibe 403 con la página "sin permiso";
  * - `/admin/ingresar` con sesión vigente vuelve al panel.
  * - `/admin/auth/confirmar` (destino del enlace del correo) se abre sin sesión: la crea. Sin Referer (lleva el código).
  *
@@ -43,9 +49,12 @@ const panelAdmin = defineMiddleware(async (context, next) => {
 
   const { ADMIN_NO_STORE, loadAdminSesion } = await import('@modules/admin/services/adminServer');
   const confirmar = enRuta(pathname, routes.confirmar);
-  const conCookie = context.cookies.has(COOKIE_ADMIN) && !confirmar;
+  const ingreso = enRuta(pathname, routes.ingresar);
+  // Con la cookie del trabajador (y sin la del panel) también se pregunta: el backend decide 403 (`solo_admin`) o 401.
+  const cookieTrabajador = context.cookies.has(COOKIE_SESION) && !ingreso;
+  const conCookie = (context.cookies.has(COOKIE_ADMIN) || cookieTrabajador) && !confirmar;
   const sesion: SesionPanel = conCookie ? await loadAdminSesion(context.request) : { kind: 'unauthenticated' };
-  const response = confirmar ? await next() : await respuestaPanel(context, next, sesion, enRuta(pathname, routes.ingresar));
+  const response = confirmar ? await next() : await respuestaPanel(context, next, sesion, ingreso);
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   response.headers.set('Cache-Control', ADMIN_NO_STORE);
   response.headers.set('Referrer-Policy', confirmar ? 'no-referrer' : 'same-origin');

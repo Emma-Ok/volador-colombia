@@ -26,6 +26,8 @@ const conFiltros = Boolean(filtros.buscar || filtros.estado || filtros.tipo || f
 
 // Filtros: control del sistema de diseño; en escritorio (puntero fino) baja a 36px y 14px.
 const controlClass = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
+const contratista = (f: ListaTrabajadores['filas'][number]) => f.empresaContratista ?? texts.vinculacionDirecta;
+const registro = (f: ListaTrabajadores['filas'][number]) => (f.registradoEl ? formatFecha(f.registradoEl) : '—');
 const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
   f.mejorPuntaje !== null && f.totalPreguntas !== null ? `${f.mejorPuntaje}/${f.totalPreguntas}` : '—';
 ---
@@ -84,6 +86,9 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-medium text-ink">{f.nombre}</span>
                   <span class="block font-mono text-xs text-ink-subtle tabular-nums">{f.cedula}</span>
+                  <span class="block text-xs text-ink-subtle" data-registro>
+                    {contratista(f)} · {texts.registradoEl.replace('{fecha}', registro(f))}
+                  </span>
                   <span class="mt-1 block text-xs text-ink-subtle">
                     <span class="font-mono tabular-nums">{f.actividadesCompletadas}/{f.actividadesTotal}</span> · {evaluacion(f)} ·{' '}
                     {f.peligros ? texts.peligrosSi : texts.peligrosNo}
@@ -103,7 +108,8 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
           <thead class={tableHead}>
             <tr>
               <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.trabajador}</th>
-              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.tipo}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.contratista}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.registro}</th>
               <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.estado}</th>
               <th scope="col" class="px-3 py-3 text-right font-medium">{texts.columnas.actividades}</th>
               <th scope="col" class="px-3 py-3 text-right font-medium">{texts.columnas.video}</th>
@@ -121,7 +127,8 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
                   </a>
                   <span class="block font-mono text-xs text-ink-subtle tabular-nums">{f.cedula}{f.cargo ? ` · ${f.cargo}` : ''}</span>
                 </td>
-                <td class="px-3 py-3 text-ink-secondary">{f.tipo ? tipos[f.tipo] : '—'}</td>
+                <td class={cn('px-3 py-3', f.empresaContratista ? 'text-ink' : 'text-ink-secondary')} data-contratista>{contratista(f)}</td>
+                <td class="px-3 py-3 font-mono whitespace-nowrap text-ink-secondary tabular-nums" data-registro>{registro(f)}</td>
                 <td class="px-3 py-3">
                   <span class="flex flex-wrap items-center gap-1.5">
                     <EstadoBadge estado={f.estado} labels={estados} />

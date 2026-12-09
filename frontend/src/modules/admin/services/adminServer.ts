@@ -25,6 +25,8 @@ import type { FiltrosLista } from '@modules/admin/lib/admin';
 export type AdminLoad<T> =
   | { readonly kind: 'ok'; readonly data: T }
   | { readonly kind: 'unauthenticated' }
+  /** 403: autenticado sin permiso (p. ej. `solo_admin`: un trabajador con sesión del portal). */
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'unavailable' };
 
@@ -37,6 +39,7 @@ async function load<S extends z.ZodType>(path: string, request: Request, schema:
     return { kind: 'unavailable' };
   }
   if (response.status === 401) return { kind: 'unauthenticated' };
+  if (response.status === 403) return { kind: 'forbidden' };
   if (response.status === 404) return { kind: 'not-found' };
   if (!response.ok) return { kind: 'unavailable' };
   const parsed = schema.safeParse(await response.json().catch(() => null));

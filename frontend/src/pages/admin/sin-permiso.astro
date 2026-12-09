@@ -1,0 +1,39 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Button } from '@core/ui/atoms/Button';
+import { Icon } from '@core/ui/icons/Icon';
+import { cn } from '@core/lib/cn';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+
+/**
+ * 403 del panel: el middleware reescribe aquí cuando quien entra a `/admin/*` tiene la sesión de trabajador y no la
+ * del panel (el backend respondió `solo_admin`). La protección real sigue en la API; esto es la cara amable.
+ */
+export const prerender = false;
+
+// Con sesión de admin no hay nada que negar.
+if (Astro.locals.admin) return Astro.redirect(adminContent.routes.inicio);
+Astro.response.status = 403;
+
+const { sinPermiso, meta, routes } = adminContent;
+---
+
+<BaseLayout title={`${sinPermiso.title} · ${meta.title}`} description={meta.description} navItems={[]} noindex>
+  <Container class="max-w-xl py-10 sm:py-16">
+    <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} data-sin-permiso>
+      <span class="flex size-9 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-secondary">
+        <Icon name="shield" className="size-5" />
+      </span>
+      <div>
+        <h1 class="text-lg font-semibold text-ink">{sinPermiso.title}</h1>
+        <p class="mt-1 text-sm text-pretty text-ink-secondary">{sinPermiso.message}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <Button href={routes.recorrido} icon="arrow-left">{sinPermiso.volver}</Button>
+        <Button href={routes.ingresar} variant="outline">{sinPermiso.ingresar}</Button>
+      </div>
+    </section>
+  </Container>
+</BaseLayout>

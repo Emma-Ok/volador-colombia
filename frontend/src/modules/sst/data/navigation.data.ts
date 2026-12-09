@@ -51,6 +51,7 @@ export const sstAccountMenu = {
     greeting: 'Hola, {nombre}',
     logout: 'Salir',
     admin: 'Panel SST',
+    adminAria: 'Ir al Panel SST de administración',
     logoutPendientes:
       'Tienes {n} envío(s) sin conexión esperando la señal. Si sales ahora se borran de este celular y tendrás que hacerlos de nuevo. ¿Salir de todos modos?',
   },

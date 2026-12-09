@@ -1,6 +1,6 @@
 ---
 import type { NavItem, SectionNav } from '@core/navigation/types';
-import { AccountMenu, type AccountMenuConfig } from '@core/navigation/AccountMenu';
+import { AccountDrawer, AccountMenu, type AccountMenuConfig } from '@core/navigation/AccountMenu';
 import { isActivePath } from '@core/navigation/types';
 import BrandMark from '@core/ui/brand/BrandMark.astro';
 import type { BrandIdentity } from '@core/ui/brand/types';
@@ -110,6 +110,8 @@ const linkClass = (active: boolean) => [
         }
       </ul>
     </nav>
+    {/* "Panel SST" también en el celular: solo se pinta con sesión de admin (la isla no renderiza nada si no). */}
+    {account && <AccountDrawer client:load config={account} />}
   </dialog>
   {
     section && (
