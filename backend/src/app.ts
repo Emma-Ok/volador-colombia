@@ -40,6 +40,8 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   });
   app.use('/api/*', (c, next) => (c.req.method === 'POST' && RUTA_SUBIDA.test(c.req.path) ? next() : limiteGeneral(c, next)));
 
+  // Salud (prueba de humo del despliegue): sin sesión ni BD; no revela versión ni ambiente.
+  app.get('/api/salud', (c) => c.json({ ok: true }));
   app.route('/api/sst', sstRoutes);
   app.route('/api/contratistas', contratistasRoutes);
   app.route('/api/publico', publicoRoutes);
