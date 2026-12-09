@@ -4,29 +4,43 @@ import type { BrandIdentity } from '@core/ui/brand/types';
 import Container from '@core/ui/layout/Container.astro';
 import { cn } from '@core/lib/cn';
 import { privacidad } from '@core/config/privacidad';
+import { focusRing } from '@core/ui/tokens';
 
 interface Props {
   readonly siteName: string;
   readonly legalName: string;
   readonly identity: BrandIdentity;
   readonly class?: string | undefined;
+  /** Ingreso al panel (lo inyecta la capa de composición). Con sesión de admin, `/admin/ingresar` lleva al panel. */
+  readonly adminLink?: { readonly href: string; readonly label: string; readonly aria: string } | undefined;
 }
 
-const { siteName, legalName, identity, class: className } = Astro.props;
+const { siteName, legalName, identity, class: className, adminLink } = Astro.props;
+const footerLink = cn('rounded underline-offset-2 hover:text-ink hover:underline', focusRing);
 // Año calculado al compilar (sitio estático).
 const year = new Date().getFullYear();
 ---
 
-<!-- Pie de una sola línea: marca · copyright · privacidad (la navegación vive en el header). -->
+<!-- Pie de una sola línea: marca · copyright · privacidad · ingreso administrador (la navegación vive en el header). -->
 <footer class={cn('border-t border-line bg-surface py-4 text-xs text-ink-subtle', className)}>
   <Container class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 md:justify-start">
     <BrandMark name={siteName} identity={identity} size="sm" />
     <span aria-hidden="true">·</span>
     <span>© {year} {legalName}</span>
-    <!-- Móvil: el enlace va en su propia línea, centrado (sin el separador colgando al inicio). -->
+    <!-- Móvil: los enlaces van en su propia línea, centrados (sin el separador colgando al inicio). -->
     <span aria-hidden="true" class="hidden md:inline">·</span>
-    <a href={privacidad.href} class="w-full text-center underline-offset-2 hover:text-zinc-700 hover:underline md:w-auto">
-      {privacidad.footerLink}
-    </a>
+    <span class="flex w-full flex-wrap items-center justify-center gap-x-2 md:w-auto">
+      <a href={privacidad.href} class={footerLink}>{privacidad.footerLink}</a>
+      {
+        adminLink && (
+          <>
+            <span aria-hidden="true">·</span>
+            <a href={adminLink.href} aria-label={adminLink.aria} class={footerLink} data-footer-admin>
+              {adminLink.label}
+            </a>
+          </>
+        )
+      }
+    </span>
   </Container>
 </footer>

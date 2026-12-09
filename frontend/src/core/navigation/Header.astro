@@ -15,7 +15,7 @@ interface Props {
   readonly items: readonly NavItem[];
   readonly navLabel: string;
   readonly section?: SectionNav | undefined;
-  /** Saludo y salida de la sesión (isla). Sin configurar, no se muestra. */
+  /** Saludo, salida y acceso al panel (isla). Sin configurar, no se muestra. */
   readonly account?: AccountMenuConfig | undefined;
   /** Nombre accesible del botón que cierra el menú del celular. */
   readonly closeLabel?: string;
@@ -110,7 +110,7 @@ const linkClass = (active: boolean) => [
         }
       </ul>
     </nav>
-    {/* "Panel SST" también en el celular: solo se pinta con sesión de admin (la isla no renderiza nada si no). */}
+    {/* Acceso al panel también en el celular: "Panel SST" con sesión de admin; si no, "Ingreso administrador". */}
     {account && <AccountDrawer client:load config={account} />}
   </dialog>
   {

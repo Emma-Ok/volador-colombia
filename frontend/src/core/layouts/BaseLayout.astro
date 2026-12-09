@@ -96,6 +96,7 @@ const section = module && !isApp ? sectionNavOf(module) : undefined;
       legalName={site.legalName}
       identity={site.brand}
       class={isApp ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] desk:pb-4' : undefined}
+      adminLink={account && { href: account.adminLoginHref, label: account.labels.adminLogin, aria: account.labels.adminLoginAria }}
     />
     <script>
       import { registrarServiceWorker } from '@core/pwa/registrar';

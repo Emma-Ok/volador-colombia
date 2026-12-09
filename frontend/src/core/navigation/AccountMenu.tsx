@@ -24,8 +24,9 @@ function useLogout(config: AccountMenuConfig) {
 }
 
 /**
- * Saludo del header: "Hola, {nombre} · Salir" con sesión de trabajador y "Panel SST" con sesión de admin. Se pide
- * en el navegador (las páginas de contenido son estáticas); sin sesión no muestra nada.
+ * Lado derecho del header: "Hola, {nombre} · Salir" con sesión de trabajador y, en el mismo lugar, "Panel SST" con
+ * sesión de admin o "Ingreso administrador" sin ella. Se pide en el navegador (las páginas de contenido son
+ * estáticas): el HTML del servidor trae el ingreso y cambia a "Panel SST" si `/cuenta` confirma la sesión.
  */
 function AccountMenuIsla({ config }: { readonly config: AccountMenuConfig }) {
   const status = useCuenta(config.endpoint);
@@ -33,7 +34,7 @@ function AccountMenuIsla({ config }: { readonly config: AccountMenuConfig }) {
   return <AccountMenuView status={status} config={config} leaving={leaving} onLogout={() => void logout()} />;
 }
 
-/** "Panel SST" dentro del menú del celular (comparte el pedido de la cuenta con el header). */
+/** Acceso al panel dentro del menú del celular (comparte el pedido de la cuenta con el header). */
 function AccountDrawerIsla({ config }: { readonly config: AccountMenuConfig }) {
   return <AccountDrawerView status={useCuenta(config.endpoint)} config={config} />;
 }
