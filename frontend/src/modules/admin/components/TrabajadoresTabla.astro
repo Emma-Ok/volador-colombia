@@ -9,7 +9,7 @@ import { cardSurface, fieldControl, focusRing, tableBody, tableHead, tableRoot, 
 import { adminContent } from '@modules/admin/data/admin.data';
 import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
 import { ListaAcciones } from '@modules/admin/components/ListaAcciones';
-import { formatFecha, formatPercent, formatTemplate, listaHref, trabajadorHref, type FiltrosLista } from '@modules/admin/lib/admin';
+import { contratistaHref, formatFecha, formatPercent, formatTemplate, listaHref, trabajadorHref, type FiltrosLista } from '@modules/admin/lib/admin';
 
 interface Props {
   readonly lista: ListaTrabajadores;
@@ -26,8 +26,10 @@ const conFiltros = Boolean(filtros.buscar || filtros.estado || filtros.tipo || f
 
 // Filtros: control del sistema de diseño; en escritorio (puntero fino) baja a 36px y 14px.
 const controlClass = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
-const contratista = (f: ListaTrabajadores['filas'][number]) => f.empresaContratista ?? texts.vinculacionDirecta;
-const registro = (f: ListaTrabajadores['filas'][number]) => (f.registradoEl ? formatFecha(f.registradoEl) : '—');
+type Fila = ListaTrabajadores['filas'][number];
+const registro = (f: Fila) => (f.registradoEl ? formatFecha(f.registradoEl) : '—');
+// El contratista se revisa en su propia ficha (soportes y certificado de ingreso); el trabajador, en la suya.
+const detalleHref = (f: Fila) => (f.tipo === 'Contratista' ? contratistaHref(f.id) : trabajadorHref(f.id));
 const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
   f.mejorPuntaje !== null && f.totalPreguntas !== null ? `${f.mejorPuntaje}/${f.totalPreguntas}` : '—';
 ---
@@ -82,12 +84,14 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
         <ul class="divide-y divide-line-soft md:hidden">
           {lista.filas.map((f) => (
             <li>
-              <a href={trabajadorHref(f.id)} class={cn('flex items-start justify-between gap-3 px-4 py-3 hover:bg-surface-subtle', focusRing)}>
+              <a href={detalleHref(f)} class={cn('flex items-start justify-between gap-3 px-4 py-3 hover:bg-surface-subtle', focusRing)}>
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-medium text-ink">{f.nombre}</span>
                   <span class="block font-mono text-xs text-ink-subtle tabular-nums">{f.cedula}</span>
                   <span class="block text-xs text-ink-subtle" data-registro>
-                    {contratista(f)} · {texts.registradoEl.replace('{fecha}', registro(f))}
+                    {f.tipo ? tipos[f.tipo] : '—'}
+                    {f.empresaContratista && <span data-empresa> · {f.empresaContratista}</span>} ·{' '}
+                    {texts.registradoEl.replace('{fecha}', registro(f))}
                   </span>
                   <span class="mt-1 block text-xs text-ink-subtle">
                     <span class="font-mono tabular-nums">{f.actividadesCompletadas}/{f.actividadesTotal}</span> · {evaluacion(f)} ·{' '}
@@ -108,7 +112,8 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
           <thead class={tableHead}>
             <tr>
               <th scope="col" class="px-4 py-3 font-medium">{texts.columnas.trabajador}</th>
-              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.contratista}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.tipo}</th>
+              <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.empresa}</th>
               <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.registro}</th>
               <th scope="col" class="px-3 py-3 font-medium">{texts.columnas.estado}</th>
               <th scope="col" class="px-3 py-3 text-right font-medium">{texts.columnas.actividades}</th>
@@ -122,12 +127,20 @@ const evaluacion = (f: ListaTrabajadores['filas'][number]) =>
             {lista.filas.map((f) => (
               <tr class={tableRow}>
                 <td class="px-4 py-3">
-                  <a href={trabajadorHref(f.id)} class={cn('rounded-md font-medium text-ink hover:underline', focusRing)} aria-label={`${texts.verDetalle} ${f.nombre}`}>
+                  <a href={detalleHref(f)} class={cn('rounded-md font-medium text-ink hover:underline', focusRing)} aria-label={`${texts.verDetalle} ${f.nombre}`}>
                     {f.nombre}
                   </a>
                   <span class="block font-mono text-xs text-ink-subtle tabular-nums">{f.cedula}{f.cargo ? ` · ${f.cargo}` : ''}</span>
                 </td>
-                <td class={cn('px-3 py-3', f.empresaContratista ? 'text-ink' : 'text-ink-secondary')} data-contratista>{contratista(f)}</td>
+                <td class="px-3 py-3 text-ink-secondary" data-tipo>{f.tipo ? tipos[f.tipo] : '—'}</td>
+                <td class="px-3 py-3 text-ink" data-empresa>
+                  {f.empresaContratista ?? (
+                    <>
+                      <span aria-hidden="true" class="text-ink-subtle">—</span>
+                      <span class="sr-only">{texts.sinEmpresa}</span>
+                    </>
+                  )}
+                </td>
                 <td class="px-3 py-3 font-mono whitespace-nowrap text-ink-secondary tabular-nums" data-registro>{registro(f)}</td>
                 <td class="px-3 py-3">
                   <span class="flex flex-wrap items-center gap-1.5">

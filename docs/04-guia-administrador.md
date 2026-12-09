@@ -28,22 +28,28 @@ Ten en cuenta:
 
 ## 2. Leer el resumen de cumplimiento
 
-La pantalla principal (**Trabajadores**) muestra el programa activo (hoy "Inducción SG-SST · Proyecto Cobrasco",
-12 actividades) y estas tarjetas:
+La pantalla principal (**Personas registradas**) muestra los programas activos (el de los trabajadores, hoy
+"Inducción SG-SST · Proyecto Cobrasco", 12 actividades, y el de ingreso de contratistas) y estas tarjetas, que
+cuentan a **trabajadores y contratistas**; cada persona se mide con el programa de su tipo:
 
 | Tarjeta | Qué significa |
 | --- | --- |
-| Trabajadores | Total registrados en tu empresa. |
-| Cumplimiento | % de trabajadores con la inducción completa (las 12 actividades y certificado válido). |
-| Completados | Tienen certificado válido. |
-| En progreso | Empezaron pero no han terminado (o les revocaron el certificado). |
+| Personas | Total registradas en tu empresa (trabajadores + contratistas). |
+| Cumplimiento | % de personas con su programa completo y certificado válido. |
+| Completados | Tienen certificado válido (no revocado y, en contratistas, sin vencer). |
+| En progreso | Empezaron pero no han terminado (o les revocaron el certificado, o se les venció). |
 | Sin iniciar | No han empezado. |
 | Certificados | Emitidos; si hay revocados, lo indica. |
 
+Debajo, la tabla **Por tipo** repite esos conteos separados en Trabajador y Contratista (la suma es la de las
+tarjetas).
+
 ![Resumen de cumplimiento y tabla de trabajadores](img/admin-resumen.png)
 
-En la tabla ves, por trabajador: estado, **actividades completadas (N/12)**, % del video de inducción, mejor
-puntaje, si reportó peligros y la fecha del certificado.
+En la tabla ves, por persona: nombre y cédula, **tipo**, **empresa** (la empresa contratista; "—" para un
+trabajador), **fecha de registro**, estado, **actividades completadas (N/total de su programa)**, % del video,
+mejor puntaje, si reportó peligros y la fecha del certificado. Al tocar un contratista se abre su ficha de
+contratista (soportes y certificado de ingreso).
 
 **Buscar y filtrar:** escribe nombre o cédula en **Buscar**, elige **Estado** y/o **Tipo** y toca
 **Filtrar**. **Limpiar** quita los filtros. La tabla muestra 20 por página.
@@ -179,9 +185,10 @@ Desde la ficha también puedes **Ver PDF** o **Descargar PDF** (incluso si está
 
 En la pantalla principal:
 
-- **Exportar cumplimiento:** una fila por trabajador con cédula, nombre, cargo, tipo, programa, estado,
-  actividades completadas (N/12), **una columna por actividad** (la fecha en que la completó, "En progreso" o
-  "Pendiente"; el encabezado lleva el código del formato), % de video, intentos usados, mejor puntaje,
+- **Exportar cumplimiento:** una fila por persona, primero los trabajadores y luego los contratistas, con cédula,
+  nombre, cargo, tipo, empresa, fecha de registro, programa, estado, actividades completadas (N/total),
+  **una columna por actividad** de cada programa ("Trabajador · …" y "Contratista · …": la fecha en que la
+  completó, "En progreso" o "Pendiente"; a cada persona solo se le llenan las de su programa), % de video, intentos usados, mejor puntaje,
   identificación de peligros, código y fecha del certificado, y si está revocado. No incluye la fecha de
   expedición (es solo para el ingreso).
 - **Exportar peligros** (también en la pestaña Peligros → **Exportar CSV**): una fila por peligro reportado con

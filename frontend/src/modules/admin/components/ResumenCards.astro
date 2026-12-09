@@ -1,9 +1,9 @@
 ---
-import type { ResumenAdmin } from '@volador/shared';
-import { API_ADMIN } from '@volador/shared/reglas';
+import type { ProgramaAdmin, ResumenAdmin } from '@volador/shared';
+import { API_ADMIN, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { cardSurface } from '@core/ui/tokens';
+import { cardSurface, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { formatPercent, formatTemplate } from '@modules/admin/lib/admin';
 
@@ -14,9 +14,11 @@ interface Props {
 }
 
 const { resumen, matrizSociodemografica } = Astro.props;
-const { resumen: texts } = adminContent;
+const { resumen: texts, tipos } = adminContent;
+const nombrePrograma = (p: ProgramaAdmin) =>
+  `${[p.nombre, p.proyecto].filter(Boolean).join(' · ')} · ${formatTemplate(texts.actividades, { n: p.actividades })}`;
 const cards = [
-  { id: 'trabajadores', label: texts.cards.trabajadores, value: String(resumen.trabajadores) },
+  { id: 'personas', label: texts.cards.personas, value: String(resumen.personas) },
   { id: 'cumplimiento', label: texts.cards.cumplimiento, value: `${formatPercent(resumen.porcentajeCumplimiento)}%`, highlight: true },
   { id: 'completados', label: texts.cards.completados, value: String(resumen.completados), tone: 'text-success' },
   { id: 'en-progreso', label: texts.cards.enProgreso, value: String(resumen.enProgreso), tone: 'text-amber-700' },
@@ -38,15 +40,20 @@ const cards = [
         {
           resumen.programa ? (
             <>
-              <span class="text-ink-subtle">{texts.cursoLabel}:</span>{' '}
-              {[resumen.programa.nombre, resumen.programa.proyecto].filter(Boolean).join(' · ')}
-              <span class="text-ink-subtle"> · {formatTemplate(texts.actividades, { n: resumen.programa.actividades })}</span>
+              <span class="text-ink-subtle">{texts.cursoLabel}:</span> {nombrePrograma(resumen.programa)}
             </>
           ) : (
             texts.sinCurso
           )
         }
       </p>
+      {
+        resumen.programaContratistas && (
+          <p class="text-sm text-ink-secondary" data-programa-contratistas>
+            <span class="text-ink-subtle">{texts.programaContratistasLabel}:</span> {nombrePrograma(resumen.programaContratistas)}
+          </p>
+        )
+      }
     </div>
     <div class="flex flex-wrap gap-2">
       <Button href={API_ADMIN.exportarCumplimiento} variant="outline" icon="file-spreadsheet" download>{texts.exportCumplimiento}</Button>
@@ -71,6 +78,41 @@ const cards = [
       ))
     }
   </dl>
+  <!-- Los mismos conteos por tipo: la suma de las filas es la de las tarjetas y la de la lista. -->
+  <div class={cn(cardSurface, 'overflow-x-auto')} data-resumen-por-tipo>
+    <table class={tableRoot}>
+      <caption class="sr-only">{texts.porTipo.title}</caption>
+      <thead class={tableHead}>
+        <tr>
+          <th scope="col" class="px-4 py-3 font-medium">{texts.porTipo.columnas.tipo}</th>
+          <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.personas}</th>
+          <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.cumplimiento}</th>
+          <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.completados}</th>
+          <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.enProgreso}</th>
+          <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.sinIniciar}</th>
+          <th scope="col" class="px-4 py-3 text-right font-medium">{texts.porTipo.columnas.certificados}</th>
+        </tr>
+      </thead>
+      <tbody class={tableBody}>
+        {
+          TIPOS_TRABAJADOR.map((tipo) => {
+            const c = resumen.porTipo[tipo];
+            return (
+              <tr class={tableRow} data-tipo={tipo}>
+                <th scope="row" class="px-4 py-3 text-left font-medium text-ink">{tipos[tipo]}</th>
+                <td class="px-3 py-3 text-right font-mono tabular-nums">{c.personas}</td>
+                <td class="px-3 py-3 text-right font-mono tabular-nums">{formatPercent(c.porcentajeCumplimiento)}%</td>
+                <td class="px-3 py-3 text-right font-mono text-success tabular-nums">{c.completados}</td>
+                <td class="px-3 py-3 text-right font-mono text-amber-700 tabular-nums">{c.enProgreso}</td>
+                <td class="px-3 py-3 text-right font-mono tabular-nums">{c.sinIniciar}</td>
+                <td class="px-4 py-3 text-right font-mono tabular-nums">{c.certificadosEmitidos}</td>
+              </tr>
+            );
+          })
+        }
+      </tbody>
+    </table>
+  </div>
   {
     resumen.sinFechaExpedicion > 0 && (
       <p role="status" class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-aviso-sin-fecha>

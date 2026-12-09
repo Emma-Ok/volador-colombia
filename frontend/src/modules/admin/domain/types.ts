@@ -107,8 +107,11 @@ export interface AdminResumenTexts {
   /** "{n} actividades". */
   readonly actividades: string;
   readonly sinCurso: string;
+  /** Etiqueta del programa de los contratistas (junto al de los trabajadores). */
+  readonly programaContratistasLabel: string;
   readonly cards: {
-    readonly trabajadores: string;
+    /** Total de personas (trabajadores + contratistas). */
+    readonly personas: string;
     readonly cumplimiento: string;
     readonly completados: string;
     readonly enProgreso: string;
@@ -117,6 +120,19 @@ export interface AdminResumenTexts {
   };
   /** "{n} revocados". */
   readonly revocados: string;
+  /** Tabla con los mismos conteos separados por tipo. */
+  readonly porTipo: {
+    readonly title: string;
+    readonly columnas: {
+      readonly tipo: string;
+      readonly personas: string;
+      readonly cumplimiento: string;
+      readonly completados: string;
+      readonly enProgreso: string;
+      readonly sinIniciar: string;
+      readonly certificados: string;
+    };
+  };
   readonly exportCumplimiento: string;
   readonly exportPeligros: string;
   /** SST-FOR-011 en .xlsx (solo el rol SST). */
@@ -141,8 +157,9 @@ export interface AdminListaTexts {
   readonly limpiar: string;
   readonly columnas: {
     readonly trabajador: string;
-    /** Empresa contratista (o vinculación directa). */
-    readonly contratista: string;
+    readonly tipo: string;
+    /** Empresa contratista (solo contratistas). */
+    readonly empresa: string;
     /** Fecha de alta en el portal. */
     readonly registro: string;
     readonly estado: string;
@@ -152,8 +169,8 @@ export interface AdminListaTexts {
     readonly peligros: string;
     readonly certificado: string;
   };
-  /** Valor de "Contratista" para quien no viene de una empresa contratista. */
-  readonly vinculacionDirecta: string;
+  /** Nombre accesible del "—" de la columna Empresa (un trabajador no tiene empresa contratista). */
+  readonly sinEmpresa: string;
   /** "Registro {fecha}" (filas apiladas del celular). */
   readonly registradoEl: string;
   readonly peligrosSi: string;
