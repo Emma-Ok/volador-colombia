@@ -31,6 +31,7 @@ import {
 import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
 import { contenidoRoutes } from './contenido.ts';
+import { notificacionesRoutes } from './notificaciones.ts';
 
 const trabajadorId = (raw: string) => idDe(raw, errores.trabajadorNoEncontrado);
 const contratistaId = (raw: string) => idDe(raw, errores.contratistaNoEncontrado);
@@ -233,6 +234,7 @@ export const adminRoutes = new Hono<AppEnv>()
   })
 
   .route('/contenido', contenidoRoutes)
+  .route('/notificaciones', notificacionesRoutes)
 
   .get('/qr-acceso.svg', requireAdmin, (c) => {
     const nombre = `qr-acceso-${c.var.admin.codigoEmpresa.toLowerCase()}.svg`;

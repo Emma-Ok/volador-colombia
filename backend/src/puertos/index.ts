@@ -7,6 +7,7 @@ import type { ProgramasRepository } from './programa.ts';
 import type { VideosRepository, ContenidoRepository } from './contenido.ts';
 import type { FormatosRepository } from './formatos.ts';
 import type { EmpresasContratistasRepository, ContratistasRepository } from './contratistas.ts';
+import type { NotificacionesRepository } from './notificaciones.ts';
 import type {
   AdminsRepository,
   AdminSesionesRepository,
@@ -46,4 +47,6 @@ export interface Repositories {
   readonly formatos: FormatosRepository;
   readonly empresasContratistas: EmpresasContratistasRepository;
   readonly contratistas: ContratistasRepository;
+  /** Notificaciones del panel (0028): reglas por evento y bandeja de cada admin. */
+  readonly notificaciones: NotificacionesRepository;
 }

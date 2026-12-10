@@ -13,6 +13,7 @@ import { generarPdfCertificado } from './certificadoPdf.ts';
 import { fechaBogota, generarCodigoCertificado, enmascararCedula, venceTras, rutaPdf, urlVerificacion } from '../dominio/certificados.ts';
 import { bytesSeguros } from '../lib/crypto.ts';
 import { describirError, log } from '../lib/log.ts';
+import { notificadorNulo, type Notificador } from './notificaciones.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,8 @@ export interface CertificadoServiceDeps {
   /** Descarga una imagen (logo/firmas) o `null` si falla. */
   readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
+  /** Aviso `certificado_emitido` a los admins (nunca lanza). */
+  readonly notificador?: Notificador;
 }
 
 export interface EmisionCertificado {
@@ -124,6 +127,7 @@ function snapshotCertificado(
 function contextoCertificado(deps: CertificadoServiceDeps) {
   const { empresas, trabajadores, certificados, archivos, ahora, publicSiteUrl, cargarImagen } = deps;
   const bytesAleatorios = deps.bytesAleatorios ?? bytesSeguros;
+  const notificador = deps.notificador ?? notificadorNulo;
 
   async function empresaDeTrabajador(trabajadorId: string): Promise<EmpresaCertificado> {
     const trabajador = await trabajadores.findParaCertificado(trabajadorId);
@@ -186,6 +190,7 @@ function contextoCertificado(deps: CertificadoServiceDeps) {
     publicSiteUrl,
     cargarImagen,
     bytesAleatorios,
+    notificador,
     empresaDeTrabajador,
     imagen,
     publicarPdf,
@@ -201,7 +206,7 @@ async function emitir(
   ctx: ContextoCertificado,
   ...[entrada]: Parameters<CertificadoService['emitir']>
 ): ReturnType<CertificadoService['emitir']> {
-  const { empresas, trabajadores, certificados, ahora, bytesAleatorios, publicarPdf } = ctx;
+  const { empresas, trabajadores, certificados, ahora, bytesAleatorios, publicarPdf, notificador } = ctx;
   const { trabajadorId, programa, cursoId, intento, ingreso } = entrada;
   const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
   if (existente) return existente;
@@ -233,6 +238,12 @@ async function emitir(
       if (!ganador) throw errores.baseDeDatos();
       return ganador;
     }
+    // Solo la emisión nueva avisa (la idempotente devuelve el que ya existía sin repetir el aviso).
+    await notificador.notificar('certificado_emitido', {
+      trabajadorId,
+      valores: { programa: tituloPrograma(programa) },
+      entidad: { tipo: 'certificado', id: resultado.certificado.id },
+    });
     try {
       await publicarPdf(resultado.certificado, empresa);
       return { ...resultado.certificado, pdfPath: rutaPdf(empresa.id, resultado.certificado.codigo) };

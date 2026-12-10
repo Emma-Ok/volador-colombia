@@ -25,6 +25,7 @@ import {
   nombreArchivoFormato,
 } from '../dominio/formatos.ts';
 import type { PerfilFormato, Prellenado } from '../dominio/formatos.ts';
+import { notificadorNulo, type Notificador } from './notificaciones.ts';
 import { describirError, log } from '../lib/log.ts';
 
 async function sha256Bytes(bytes: Uint8Array): Promise<string> {
@@ -119,6 +120,8 @@ export interface FormatosServiceDeps {
   /** Empresa contratista de la persona (prellenado `empresa_contratista`). */
   readonly empresasContratistas?: Pick<EmpresasContratistasRepository, 'findDeTrabajador'>;
   readonly notificador: NotificadorFormatos;
+  /** Bandeja del panel: aviso `formato_firmado` (nunca lanza; sin respuestas ni la firma). */
+  readonly notificaciones?: Notificador;
   /** Clave del HMAC de la IP (`ip_hash`). */
   readonly claveHmac: string;
   readonly ahora: () => Date;
@@ -131,6 +134,7 @@ const bytesSeguros = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 function contextoFormatos(deps: FormatosServiceDeps) {
   const { formatos, trabajadores, empresas, programa, notificador, claveHmac, ahora } = deps;
   const aleatorios = deps.bytesAleatorios ?? bytesSeguros;
+  const notificaciones = deps.notificaciones ?? notificadorNulo;
 
   async function contexto(sesion: SesionTrabajador, actividadId: string) {
     const { formatoId, programaId } = await programa.formatoDisponible(sesion, actividadId);
@@ -181,7 +185,20 @@ function contextoFormatos(deps: FormatosServiceDeps) {
     };
   }
 
-  return { deps, formatos, trabajadores, empresas, programa, notificador, claveHmac, ahora, aleatorios, contexto, aPublico };
+  return {
+    deps,
+    formatos,
+    trabajadores,
+    empresas,
+    programa,
+    notificador,
+    notificaciones,
+    claveHmac,
+    ahora,
+    aleatorios,
+    contexto,
+    aPublico,
+  };
 }
 
 type ContextoFormatos = ReturnType<typeof contextoFormatos>;
@@ -235,7 +252,7 @@ async function enviar(
   ctx: ContextoFormatos,
   ...[sesion, actividadId, payload, origen]: Parameters<FormatosService['enviar']>
 ): ReturnType<FormatosService['enviar']> {
-  const { formatos, programa, notificador, claveHmac, ahora, aleatorios, contexto } = ctx;
+  const { formatos, programa, notificador, notificaciones, claveHmac, ahora, aleatorios, contexto } = ctx;
   const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
   // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
   if (respuesta) return err(errores.formatoEnviado());
@@ -280,6 +297,13 @@ async function enviar(
   if (Object.keys(laboral).length > 0) await formatos.completarPerfilLaboral(sesion.trabajadorId, laboral);
 
   const certificadoCodigo = await programa.sincronizar(sesion);
+  if (firma) {
+    await notificaciones.notificar('formato_firmado', {
+      trabajadorId: sesion.trabajadorId,
+      valores: { formato: formato.titulo },
+      entidad: { tipo: 'formato_respuesta', id: creada.id },
+    });
+  }
   try {
     await notificador.formatoEnviado({
       empresaId: sesion.empresaId,

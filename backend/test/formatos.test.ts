@@ -315,6 +315,27 @@ describe('formatos digitales (trabajador)', () => {
     expect(f.respuesta).toBeNull();
   });
 
+  it('enviar firmado: aviso formato_firmado a los responsables SST, sin ninguna respuesta ni la firma', async () => {
+    const { services, memoria } = montar();
+    memoria.perfiles.set(TRABAJADOR.id, { ...(await memoria.repos.formatos.findPerfilLaboral(TRABAJADOR.id)), sede: 'Sede Norte' });
+    await valor(services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, { ip: '1.2.3.4', userAgent: null }));
+
+    const avisos = memoria.notificaciones.bandeja.filter((n) => n.evento === 'formato_firmado');
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({
+      adminId: ADMIN.id,
+      prioridad: 'media',
+      titulo: 'Formato firmado: Formato SST-FOR-057',
+      mensaje: `${TRABAJADOR.nombre} (Sede Norte) firmó el formato Formato SST-FOR-057.`,
+      enlace: `/admin/trabajadores/${TRABAJADOR.id}`,
+      entidadTipo: 'formato_respuesta',
+    });
+    const texto = JSON.stringify(avisos);
+    for (const privado of ['diabetes', 'Tipo 2', 'metformina', 'O+', 'contratista', TRABAJADOR.cedula, 'base64']) {
+      expect(texto).not.toContain(privado);
+    }
+  });
+
   it('enviar: PDF con hash, firma y PDF en el bucket, actividad completa y modalidad al perfil', async () => {
     const { services, memoria } = montar();
     const r = await valor(

@@ -6,6 +6,7 @@ import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
 import type { ProgramaService } from './programa.ts';
 import { aIdentificacionResumen } from '../dominio/peligros.ts';
+import { notificadorNulo, type Notificador } from './notificaciones.ts';
 
 export interface PeligrosServiceDeps {
   readonly cursos: CursosRepository;
@@ -13,6 +14,8 @@ export interface PeligrosServiceDeps {
   readonly peligros: PeligrosRepository;
   /** Programa del trabajador: la actividad de peligros debe existir y estar disponible. */
   readonly programa: Pick<ProgramaService, 'sincronizar' | 'verificarDisponible' | 'asegurarCurso'>;
+  /** Aviso `reporte_riesgo_nuevo` a los admins (nunca lanza; sin el área ni los peligros reportados). */
+  readonly notificador?: Notificador;
 }
 
 export interface PeligrosService {
@@ -31,6 +34,7 @@ export interface PeligrosService {
 
 export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosService {
   const { cursos, evaluacion, peligros, programa } = deps;
+  const notificador = deps.notificador ?? notificadorNulo;
 
   return {
     async catalogo() {
@@ -72,6 +76,11 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
       if (!guardada) return err(errores.peligrosRegistrados());
 
       const codigo = await programa.sincronizar(sesion);
+      await notificador.notificar('reporte_riesgo_nuevo', {
+        trabajadorId: sesion.trabajadorId,
+        valores: { curso: curso.titulo },
+        entidad: { tipo: 'identificacion_peligros', id: guardada.id },
+      });
       return ok({
         identificacion: aIdentificacionResumen(guardada),
         certificadoCodigo: codigo,

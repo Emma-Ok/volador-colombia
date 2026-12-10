@@ -6,7 +6,6 @@ import {
   type IntentoActivo,
   type PreguntaPayload,
   type PreguntaPublica,
-  type RolAdmin,
   type TipoTrabajador,
 } from '@volador/shared';
 import type { Repositories } from '../src/puertos/index.ts';
@@ -26,6 +25,7 @@ import { estadoTrabajador } from '../src/dominio/admin.ts';
 import { fechaBogota } from '../src/dominio/certificados.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import type { Err, Result } from '../src/dominio/resultado.ts';
+import { crearNotificacionesEnMemoria, type AdminPrueba } from './fakesNotificaciones.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -602,7 +602,7 @@ export function crearRepositoriosEnMemoria(
   const bucketContratistas = new Map<string, Uint8Array>();
   const empresasContratistas: (EmpresaContratista & { empresaId: string })[] = [];
   const identificaciones: IdentificacionGuardada[] = [];
-  const admins: (AdminCuenta & { rol?: RolAdmin })[] = [ADMIN, ADMIN_OTRA_EMPRESA];
+  const admins: AdminPrueba[] = [ADMIN, ADMIN_OTRA_EMPRESA];
   /** Formatos digitales (las pruebas agregan los suyos), respuestas, archivos del bucket y perfiles laborales. */
   const formatos: FormatoDefinicion[] = [];
   const formatosRespuestas: RespuestaFormato[] = [];
@@ -621,6 +621,8 @@ export function crearRepositoriosEnMemoria(
     { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre, codigo: OTRA_EMPRESA.codigo },
   ];
   let secuencia = 0;
+  /** Notificaciones del panel (0028): reglas por defecto de cada empresa y bandeja. */
+  const notificaciones = crearNotificacionesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles });
 
   /** Programa con el que se mide a la persona: el publicado de su audiencia (como `admin_estado_personas`, 0025). */
   function programaDePersona(t: TrabajadorCertificado, programas: ProgramasPorAudiencia): ProgramaEmpresa | null {
@@ -692,6 +694,7 @@ export function crearRepositoriosEnMemoria(
   };
 
   const repos: Repositories = {
+    notificaciones: notificaciones.repo,
     empresas: {
       async findByCodigoAcceso(codigo) {
         if (codigo === CODIGO) return { id: EMPRESA.id, nombre: EMPRESA.nombre };
@@ -1750,6 +1753,7 @@ export function crearRepositoriosEnMemoria(
     enlacesEnviados,
     enlacesAdmin,
     auditoria,
+    notificaciones,
     completarVideo,
     aprobarEvaluacion,
   };

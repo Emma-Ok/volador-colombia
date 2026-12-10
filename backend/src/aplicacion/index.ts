@@ -15,6 +15,7 @@ import { createFormatosService, crearNotificadorCorreo, type FormatosService, ty
 import { createPeligrosService, type PeligrosService } from './peligros.ts';
 import { createProgramaService, type ProgramaService } from './programa.ts';
 import { createProgresoService, type ProgresoService } from './progreso.ts';
+import { createNotificacionesService, type NotificacionesService } from './notificaciones.ts';
 
 export interface Services {
   readonly auth: AuthService;
@@ -35,6 +36,8 @@ export interface Services {
   readonly contenidoProgramas: ContenidoProgramasService;
   /** El panel muestra "Correo pendiente de configurar" si está deshabilitado. */
   readonly correo: CorreoService;
+  /** Bandeja de notificaciones del admin y reglas por evento (rol sst). */
+  readonly notificaciones: NotificacionesService;
 }
 
 export interface ServicesConfig {
@@ -69,6 +72,7 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
   const ahora = config.ahora ?? (() => new Date());
   const aleatorio = config.aleatorio ?? aleatorioSeguro;
   const correo = config.correo ?? correoDeshabilitado;
+  const notificaciones = createNotificacionesService({ notificaciones: repos.notificaciones, auditoria: repos.auditoria, ahora });
   const certificado = createCertificadoService({
     empresas: repos.empresas,
     trabajadores: repos.trabajadores,
@@ -77,6 +81,7 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
     ahora,
     publicSiteUrl: config.publicSiteUrl,
     cargarImagen: config.cargarImagen,
+    notificador: notificaciones,
     ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
   });
   const programa = createProgramaService({
@@ -91,7 +96,7 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
     ahora,
   });
   const progreso = createProgresoService({ cursos: repos.cursos, progreso: repos.progreso, programa, ahora });
-  return { ahora, aleatorio, correo, certificado, programa, progreso };
+  return { ahora, aleatorio, correo, notificaciones, certificado, programa, progreso };
 }
 
 /** Recorrido del trabajador y del contratista. */
@@ -100,7 +105,7 @@ function serviciosDelTrabajador(
   config: ServicesConfig,
   comunes: Comunes,
 ): Pick<Services, 'auth' | 'cursos' | 'progreso' | 'evaluacion' | 'certificado' | 'peligros' | 'programa' | 'contratistas' | 'formatos'> {
-  const { ahora, aleatorio, certificado, programa, progreso } = comunes;
+  const { ahora, aleatorio, certificado, programa, progreso, notificaciones } = comunes;
   return {
     auth: createAuthService({
       empresas: repos.empresas,
@@ -123,6 +128,7 @@ function serviciosDelTrabajador(
       progreso: repos.progreso,
       evaluacion: repos.evaluacion,
       programa,
+      notificador: notificaciones,
       ahora,
       aleatorio,
     }),
@@ -132,6 +138,7 @@ function serviciosDelTrabajador(
       evaluacion: repos.evaluacion,
       peligros: repos.peligros,
       programa,
+      notificador: notificaciones,
     }),
     programa,
     contratistas: createContratistasService({
@@ -147,6 +154,7 @@ function serviciosDelTrabajador(
       empresasContratistas: repos.empresasContratistas,
       programa,
       notificador: config.notificador ?? crearNotificadorCorreo(false),
+      notificaciones,
       claveHmac: config.claveHmacLogin,
       ahora,
       ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
@@ -159,8 +167,8 @@ function serviciosDelPanel(
   repos: Repositories,
   config: ServicesConfig,
   comunes: Comunes,
-): Pick<Services, 'adminAuth' | 'admin' | 'contenidoProgramas' | 'contenido' | 'adminContratistas' | 'correo'> {
-  const { ahora, aleatorio, correo, certificado, programa } = comunes;
+): Pick<Services, 'adminAuth' | 'admin' | 'contenidoProgramas' | 'contenido' | 'adminContratistas' | 'correo' | 'notificaciones'> {
+  const { ahora, aleatorio, correo, certificado, programa, notificaciones } = comunes;
   return {
     adminAuth: createAdminAuthService({
       admins: repos.admins,
@@ -224,6 +232,7 @@ function serviciosDelPanel(
       claveEnlaces: config.claveHmacLogin,
     }),
     correo,
+    notificaciones,
   };
 }
 

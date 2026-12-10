@@ -17,6 +17,7 @@ import {
   resumir,
 } from '../dominio/evaluacion.ts';
 import { log } from '../lib/log.ts';
+import { notificadorNulo, type Notificador } from './notificaciones.ts';
 
 // ── Servicio (orquesta repositorios) ─────────────────────────────────────────────────────────────────────────
 
@@ -29,6 +30,8 @@ export interface EvaluacionServiceDeps {
   readonly ahora: () => Date;
   /** Fuente de aleatoriedad en [0, 1) (criptográfica en el Worker; fija en las pruebas). */
   readonly aleatorio: () => number;
+  /** Aviso `evaluacion_reprobada_max_intentos` a los admins (nunca lanza). */
+  readonly notificador?: Notificador;
 }
 
 export interface EvaluacionService {
@@ -44,6 +47,7 @@ export interface EvaluacionService {
 /** Dependencias y ayudantes compartidos por los casos de uso de EvaluacionService. */
 function contextoEvaluacion(deps: EvaluacionServiceDeps) {
   const { cursos, progreso, evaluacion, programa, ahora, aleatorio } = deps;
+  const notificador = deps.notificador ?? notificadorNulo;
 
   async function cursoDe(sesion: SesionTrabajador, cursoId: string): Promise<Curso> {
     const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
@@ -107,6 +111,7 @@ function contextoEvaluacion(deps: EvaluacionServiceDeps) {
     programa,
     ahora,
     aleatorio,
+    notificador,
     cursoDe,
     videoCompletado,
     preguntasDelIntento,
@@ -171,7 +176,7 @@ async function enviarRespuestas(
   ctx: ContextoEvaluacion,
   ...[sesion, intentoId, payload]: Parameters<EvaluacionService['enviarRespuestas']>
 ): ReturnType<EvaluacionService['enviarRespuestas']> {
-  const { progreso, evaluacion, programa, ahora, cursoDe, preguntasDelIntento, versionPorId } = ctx;
+  const { progreso, evaluacion, programa, ahora, notificador, cursoDe, preguntasDelIntento, versionPorId } = ctx;
   if (payload.intentoId !== intentoId) throw errores.respuestasInvalidas();
   const intento = await evaluacion.findIntento(intentoId);
   if (!intento) throw errores.intentoNoEncontrado();
@@ -225,6 +230,11 @@ async function enviarRespuestas(
     await evaluacion.archivarIntentos(sesion.trabajadorId, curso.id);
     // La actividad del video vuelve a pendiente (y su registro de asistencia con ella).
     await programa.sincronizar(sesion);
+    await notificador.notificar('evaluacion_reprobada_max_intentos', {
+      trabajadorId: sesion.trabajadorId,
+      valores: { curso: curso.titulo },
+      entidad: { tipo: 'intento', id: intento.id },
+    });
     return { ...base, intentosRestantes: 0, certificadoCodigo: null, debeReverVideo: true };
   }
 
