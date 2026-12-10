@@ -15,6 +15,7 @@ import {
   TrabajadorDetalleSchema,
   ListaNotificacionesSchema,
   ReglasNotificacionSchema,
+  ConfiguracionEmpresaSchema,
   ConfiguracionReportesSchema,
   ListaReportesSchema,
   ReporteDetalleSchema,
@@ -144,3 +145,8 @@ export const loadReporte = (request: Request, id: string) => load(API_ADMIN.repo
 
 /** Categorías y canal (el rol consulta solo los ve). */
 export const loadConfiguracionReportes = (request: Request) => load(API_ADMIN.reportesConfiguracion, request, ConfiguracionReportesSchema);
+
+// ── Logo, firmas y cargos de los certificados ────────────────────────────────────────────────────────────────
+
+/** Solo rol sst (`forbidden` para consulta). */
+export const loadConfiguracionEmpresa = (request: Request) => load(API_ADMIN.empresa, request, ConfiguracionEmpresaSchema);

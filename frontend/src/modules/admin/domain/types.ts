@@ -29,6 +29,8 @@ export interface AdminContent {
     /** Reportes de actos y condiciones inseguras, y su configuración (categorías y canal). */
     readonly reportes: string;
     readonly configReportes: string;
+    /** Logo, firmas y cargos de los certificados (solo rol sst). */
+    readonly configEmpresa: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: {
@@ -38,6 +40,7 @@ export interface AdminContent {
     readonly contratistas: string;
     readonly contenido: string;
     readonly reportes: string;
+    readonly empresa: string;
   };
   readonly shell: {
     readonly logout: string;

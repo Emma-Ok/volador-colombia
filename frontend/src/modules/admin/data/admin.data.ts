@@ -25,6 +25,7 @@ export const adminContent = {
     configNotificaciones: '/admin/configuracion/notificaciones',
     reportes: '/admin/reportes',
     configReportes: '/admin/configuracion/reportes',
+    configEmpresa: '/admin/configuracion/empresa',
   },
   meta: {
     title: 'Panel SST',
@@ -37,6 +38,7 @@ export const adminContent = {
     contratistas: 'Contratistas',
     contenido: 'Contenido',
     reportes: 'Reportes',
+    empresa: 'Logo y firmas',
   },
   shell: {
     logout: 'Salir',

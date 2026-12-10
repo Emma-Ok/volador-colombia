@@ -11,6 +11,7 @@ import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacit
 import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
 import type { FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
 import type { ErrorApi } from '@core/api/cliente';
+import { abrirPdf } from '@core/lib/abrirPdf';
 import { mensajeDeError } from '@core/api/mensajes';
 import type { Desenlace } from '@core/pwa/cola/tipos';
 import { isResultadoEnvioFormato } from '@modules/sst/lib/capacitacion';
@@ -25,19 +26,6 @@ interface UseDiligenciarOptions {
   readonly texts: CapacitacionFormatoTexts;
   readonly loginHref: string;
   readonly onEnviado: (respuesta: FormatoEnviado) => void;
-}
-
-/** Abre el PDF de la vista previa en la ventana ya abierta (o lo descarga si el navegador la bloqueó). */
-function mostrarPdf(ventana: Window | null, pdf: Blob, codigo: string) {
-  const url = URL.createObjectURL(pdf);
-  if (ventana) ventana.location.href = url;
-  else {
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = `vista-previa-${codigo}.pdf`;
-    enlace.click();
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Borrador en sessionStorage (después de hidratar: el primer render es idéntico al del servidor). Lo bloqueado manda. */
@@ -135,7 +123,7 @@ function useEnvioFormato(opciones: EnvioOptions) {
     const ventana = window.open('', '_blank');
     const result = await vistaPreviaFormato(api, actividadId, { datos: valores, firma: firmaActual() });
     dispatch({ tipo: 'previsualizando', activo: false });
-    if (result.ok) return mostrarPdf(ventana, result.data, formato.formato.codigo);
+    if (result.ok) return abrirPdf(ventana, result.data, `vista-previa-${formato.formato.codigo}.pdf`);
     ventana?.close();
     manejarFallo(result, texts.previewError);
   };
