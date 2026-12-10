@@ -1,9 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { channel, concepts, esperarHidratacion, isDesktop } from './fixtures';
+import { API_REPORTES } from '@volador/shared/reglas';
+import { channel, concepts, esperarHidratacion, isDesktop, ocultarBarraDev, simularCanalReportes } from './fixtures';
 
-const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSebiJLmvo5GncZrBAr6--4aeitWwU6f8s-VSJljEBklSJC39A/viewform';
-const QR_MAX_BYTES = 60 * 1024;
+/** Canal simulado (`simularCanalReportes`): el formulario del portal, con el código de la empresa para el ingreso. */
+const FORM_HREF = '/sst/reportes/nuevo?empresa=VOLADOR';
+const URL_EXTERNA = 'https://docs.google.com/forms/d/e/ejemplo/viewform';
 
 const card = (page: Page): Locator => page.locator('[data-report-card]');
 const cardQr = (page: Page): Locator => card(page).getByRole('img', { name: channel.qrAlt });
@@ -21,13 +23,19 @@ async function openQrModal(page: Page): Promise<Locator> {
 }
 const stickyBar = (page: Page): Locator => page.locator('[data-report-sticky-bar]');
 
-/** Lleva el registro de las descargas de la copia liviana del QR. */
+/** Lleva el registro de las peticiones del QR. */
 function trackQrRequests(page: Page): string[] {
   const urls: string[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('qr-reportes-display')) urls.push(request.url());
+    if (request.url().includes(API_REPORTES.qr)) urls.push(request.url());
   });
   return urls;
+}
+
+/** Recarga y espera a que la tarjeta responda (contra `astro dev` tarda más en hidratar). */
+async function recargar(page: Page): Promise<void> {
+  await page.reload();
+  await esperarHidratacion(page, card(page));
 }
 
 async function expectLoaded(img: Locator): Promise<void> {
@@ -44,53 +52,58 @@ async function blockingViolations(page: Page) {
 
 test.describe('Canal de reportes: tarjeta de reporte', () => {
   test.beforeEach(async ({ page }) => {
+    await ocultarBarraDev(page);
+    await simularCanalReportes(page);
     await page.goto(channel.pageHref);
     await esperarHidratacion(page, card(page));
   });
 
-  test('"Reportar ahora" abre el formulario en pestaña nueva y no queda aviso de canal pendiente', async ({ page }) => {
-    expect(channel.reportUrlPending).toBe(false);
-    expect(channel.reportUrl).toBe(FORM_URL);
+  test('canal interno: "Reportar ahora" lleva al formulario del portal, en la misma pestaña', async ({ page }) => {
     const link = card(page).getByRole('link', { name: channel.ctaLabel });
     await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('href', FORM_URL);
-    await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(link).toHaveAttribute('href', FORM_HREF);
+    await expect(link).not.toHaveAttribute('target');
     // Una sola acción "Reportar ahora" en la página (la barra móvil solo aparece tras hacer scroll).
     await expect(page.getByRole('link', { name: channel.ctaLabel })).toHaveCount(1);
     await expect(page.getByRole('button', { name: channel.ctaLabel })).toHaveCount(0);
-    await expect(page.getByText('Canal en configuración')).toHaveCount(0);
   });
 
-  test('"Descargar QR" sirve el PNG oficial con nombre propio (tarjeta y modal)', async ({ page, request }, testInfo) => {
-    expect(channel.qrImageSrc).toBe('/images/sst/qr-reportes.png');
+  test('canal externo: "Reportar ahora" abre la dirección configurada en pestaña nueva', async ({ page }) => {
+    await simularCanalReportes(page, { canal: 'externo', url: URL_EXTERNA, codigoEmpresa: 'VOLADOR' });
+    await recargar(page);
+    const link = card(page).getByRole('link', { name: channel.ctaLabel });
+    await expect(link).toHaveAttribute('href', URL_EXTERNA);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  test('sin respuesta de la API, "Reportar ahora" lleva al formulario del portal y el QR avisa', async ({ page }) => {
+    await page.route('**/api/publico/reportes/**', (route) => route.abort());
+    await recargar(page);
+    await expect(card(page).getByRole('link', { name: channel.ctaLabel })).toHaveAttribute('href', '/sst/reportes/nuevo');
+    await showQr(page).click();
+    await expect(qrModal(page).getByText(channel.qrError)).toBeVisible();
+  });
+
+  test('"Descargar QR" baja un PNG con nombre propio (tarjeta y modal)', async ({ page }, testInfo) => {
     const expectDownload = async (scope: Locator) => {
-      const link = scope.getByRole('link', { name: channel.downloadQrLabel });
-      await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('href', channel.qrImageSrc);
-      await expect(link).toHaveAttribute('download', 'qr-reportes-volador.png');
+      const descarga = page.waitForEvent('download');
+      await scope.getByRole('button', { name: channel.downloadQrLabel }).click();
+      expect((await descarga).suggestedFilename()).toBe('qr-reportes-volador.png');
     };
     // Con el modal abierto el resto de la página queda inerte: primero la tarjeta (escritorio).
     if (isDesktop(testInfo)) await expectDownload(card(page));
     await openQrModal(page);
     await expectDownload(qrModal(page));
-    const response = await request.get(channel.qrImageSrc);
-    expect(response.status()).toBe(200);
-    expect(response.headers()['content-type']).toContain('image/png');
   });
 
-  test('la imagen mostrada es la copia liviana (< 60 KB), no el PNG oficial', async ({ page, request }, testInfo) => {
-    const expectLight = async (img: Locator) => {
+  test('el QR que se muestra es el de la API (siempre el vigente)', async ({ page }, testInfo) => {
+    const expectQr = async (img: Locator) => {
       await expectLoaded(img);
-      const shown = await img.evaluate((el: HTMLImageElement) => new URL(el.currentSrc).pathname);
-      expect([channel.qrDisplaySrc, channel.qrDisplayFallbackSrc]).toContain(shown);
+      await expect(img).toHaveAttribute('src', API_REPORTES.qr);
     };
-    if (isDesktop(testInfo)) await expectLight(cardQr(page));
-    await expectLight(await openQrModal(page));
-    for (const src of [channel.qrDisplaySrc, channel.qrDisplayFallbackSrc]) {
-      const body = await (await request.get(src)).body();
-      expect(body.byteLength, src).toBeLessThan(QR_MAX_BYTES);
-    }
+    if (isDesktop(testInfo)) await expectQr(cardQr(page));
+    await expectQr(await openQrModal(page));
   });
 
   test('escritorio 1280x800: QR y "Reportar ahora" en la misma tarjeta, completa y sin scroll', async ({ page }, testInfo) => {
@@ -120,7 +133,7 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
   test('móvil 360x740: "Reportar ahora" sin scroll; el QR se descarga solo al abrir el modal', async ({ page }, testInfo) => {
     test.skip(isDesktop(testInfo), 'Primera pantalla del móvil');
     const requests = trackQrRequests(page);
-    await page.reload();
+    await recargar(page);
     await page.waitForLoadState('networkidle');
     await expect(card(page).getByRole('link', { name: channel.ctaLabel })).toBeInViewport({ ratio: 1 });
     await expect(showQr(page)).toBeVisible();
@@ -143,7 +156,7 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
     // Un solo botón de cierre: la X de la cabecera ("Cerrar" es su nombre accesible). "Descargar QR" se mantiene.
     await expect(modal.getByRole('button', { name: channel.close, exact: true })).toHaveCount(1);
     await expect(modal.getByText(channel.close, { exact: true })).toHaveCount(0);
-    await expect(modal.getByRole('link', { name: channel.downloadQrLabel })).toBeVisible();
+    await expect(modal.getByRole('button', { name: channel.downloadQrLabel })).toBeVisible();
     await expect(img).toBeInViewport({ ratio: 1 });
     const box = await img.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(280);
@@ -200,7 +213,7 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
         },
       });
     });
-    await page.reload();
+    await recargar(page);
     const log = () => page.evaluate(() => [...((window as unknown as { __wakeLog: string[] }).__wakeLog ?? [])]);
     expect(await log()).toEqual([]);
     await openQrModal(page);
@@ -216,7 +229,7 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
       // Navegadores sin la API: `'wakeLock' in navigator` es falso.
       delete (Navigator.prototype as unknown as Record<string, unknown>)['wakeLock'];
     });
-    await page.reload();
+    await recargar(page);
     expect(await page.evaluate(() => 'wakeLock' in navigator)).toBe(false);
     await openQrModal(page);
     await page.keyboard.press('Escape');
@@ -231,8 +244,7 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
     const bar = stickyBar(page);
     await expect(bar).toBeVisible();
     const link = bar.getByRole('link', { name: channel.ctaLabel });
-    await expect(link).toHaveAttribute('href', FORM_URL);
-    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('href', FORM_HREF);
     // Pegada al borde inferior una vez termina la entrada (slide de 8px, 200ms).
     const viewportHeight = page.viewportSize()?.height ?? 0;
     await expect
@@ -305,6 +317,7 @@ test.describe('Canal de reportes con movimiento reducido', () => {
     test.skip(isDesktop(testInfo), 'Barra fija del móvil');
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await simularCanalReportes(page);
     await page.goto(channel.pageHref);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const bar = stickyBar(page);

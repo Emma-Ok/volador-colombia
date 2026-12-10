@@ -1,0 +1,75 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Icon } from '@core/ui/icons/Icon';
+import { focusRing } from '@core/ui/tokens';
+import { RUTAS_REPORTE } from '@volador/shared/reportes-reglas';
+import { accountMenu, navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { reporteNuevoContent } from '@modules/sst/data/reporteNuevo.data';
+import { sstManifest } from '@modules/sst/manifest';
+import { ingresarHref, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
+import {
+  loadCanalReportes,
+  loadFormularioReporte,
+  loadMisReportes,
+  loadSesion,
+  PRIVATE_NO_STORE,
+} from '@modules/sst/services/capacitacionServer';
+import { ReportePortal } from '@modules/sst/components/reportes/ReportePortal';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+/**
+ * Formulario de reportes (destino del QR, con `?empresa=CODIGO`) y "Mis reportes", para trabajadores y contratistas.
+ * Canal externo → a la dirección configurada; sin sesión → a ingresar, y de vuelta aquí.
+ */
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const empresa = normalizeCodigoEmpresa(Astro.url.searchParams.get('empresa'));
+const [canal, sesion] = await Promise.all([loadCanalReportes(Astro.request, empresa), loadSesion(Astro.request)]);
+if (canal.kind === 'ok' && canal.data.canal === 'externo' && canal.data.url) return Astro.redirect(canal.data.url);
+if (sesion.kind === 'unauthenticated') return Astro.redirect(ingresarHref({ empresa, next: RUTAS_REPORTE.nuevo }));
+
+const [formulario, mios] =
+  sesion.kind === 'ok'
+    ? await Promise.all([loadFormularioReporte(Astro.request), loadMisReportes(Astro.request)])
+    : ([undefined, undefined] as const);
+const listo = sesion.kind === 'ok' && formulario?.kind === 'ok';
+if (!listo) Astro.response.status = 503;
+const { apiUnavailable } = capacitacionContent;
+---
+
+<BaseLayout
+  title={reporteNuevoContent.title}
+  description={reporteNuevoContent.intro}
+  navItems={navItems}
+  account={accountMenu}
+  module={sstManifest}
+  noindex
+>
+  {
+    sesion.kind === 'ok' && formulario?.kind === 'ok' ? (
+      <Container class="max-w-2xl pt-4 pb-16 md:pt-6">
+        <a
+          href={RUTAS_REPORTE.pagina}
+          class:list={['-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-secondary hover:text-ink', focusRing]}
+        >
+          <Icon name="arrow-left" />
+          {reporteNuevoContent.backLabel}
+        </a>
+        <h1 class="mt-4 text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{reporteNuevoContent.title}</h1>
+        <p class="mt-2 mb-6 text-ink-secondary">{reporteNuevoContent.intro}</p>
+        <ReportePortal
+          client:load
+          personaId={sesion.data.trabajadorId}
+          formulario={formulario.data}
+          reportes={mios?.kind === 'ok' ? mios.data.reportes : null}
+          texts={reporteNuevoContent}
+        />
+      </Container>
+    ) : (
+      <CapacitacionNotice title={apiUnavailable.title} message={apiUnavailable.message} />
+    )
+  }
+</BaseLayout>

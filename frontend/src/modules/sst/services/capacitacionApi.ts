@@ -16,7 +16,8 @@ import type {
 } from '@volador/shared';
 import { API_CONTRATISTAS, API_SST, REGLAS_DOCUMENTOS, type ApiRecorrido } from '@volador/shared/reglas';
 import { nuevoUuid } from '@core/lib/uuid';
-import { esBlob, fallo, interpretar, json, obtener, pedir, type ApiResult } from '@core/api/cliente';
+import { esBlob, json, obtener, pedir, type ApiResult } from '@core/api/cliente';
+import { subirArchivo, type OpcionesSubida } from '@core/api/subida';
 import {
   isDocumentosContratista,
   isIntentoActivo,
@@ -83,94 +84,24 @@ export function enviarFormato(
 
 // ── Documentos del contratista (0013) ───────────────────────────────────────────────────────────────────────
 
-/** Sin avance de la subida durante este tiempo (señal caída): se corta y se ofrece reintentar. */
-export const SUBIDA_SIN_AVANCE_MS = 45_000;
-/** Ya subido el archivo, lo que se espera la respuesta del servidor. */
-export const SUBIDA_ESPERA_RESPUESTA_MS = 60_000;
-
-export interface OpcionesSubida {
-  /** Fracción enviada (0…1), para la barra de avance. */
-  readonly onProgreso?: (fraccion: number) => void;
-  /** "Cancelar": aborta la subida (`codigo: 'cancelado'`). */
-  readonly signal?: AbortSignal;
-  /**
-   * `Idempotency-Key` (UUID, 0022): la misma en cada reintento del mismo archivo. Si el servidor ya lo guardó (la
-   * respuesta se perdió por la señal), responde el estado actual sin crear otro archivo.
-   */
-  readonly clave?: string;
-}
-
 /** Clave de idempotencia de una subida (UUID v4). */
 export const nuevaClaveSubida = nuevoUuid;
 
 /**
- * Sube el soporte de un requisito: el cuerpo es el archivo con su `Content-Type` (el servidor comprueba el tipo
- * real por los primeros bytes). Vacunas: `dosis` y `fecha`; seguridad social: `vigencia`.
- *
- * Con XHR (no `fetch`) para informar el avance real de la subida. Sin red → `status: 0` (`sin_red`); sin avance
- * durante `SUBIDA_SIN_AVANCE_MS` o sin respuesta en `SUBIDA_ESPERA_RESPUESTA_MS` → `status: 0` (`tiempo_agotado`);
- * cancelada → `status: 0` (`cancelado`). En los tres casos se puede reintentar con el mismo archivo.
+ * Sube el soporte de un requisito. Vacunas: `dosis` y `fecha`; seguridad social: `vigencia`. Avance, cortes y
+ * cancelación: ver `subirArchivo`.
  */
 export function subirDocumento(
   requisito: string,
   archivo: File,
   extra: { readonly dosis?: number; readonly fecha?: string; readonly vigencia?: string },
-  opciones: OpcionesSubida = {},
+  { clave, ...opciones }: OpcionesSubida = {},
 ): Promise<ApiResult<DocumentosContratista>> {
-  const { onProgreso, signal, clave } = opciones;
-  return new Promise((resolve) => {
-    const xhr = new XMLHttpRequest();
-    let vigilante = 0;
-    let terminado = false;
-    const terminar = (resultado: ApiResult<DocumentosContratista>) => {
-      if (terminado) return;
-      terminado = true;
-      window.clearTimeout(vigilante);
-      signal?.removeEventListener('abort', cancelar);
-      resolve(resultado);
-    };
-    const vigilar = (ms: number) => {
-      window.clearTimeout(vigilante);
-      vigilante = window.setTimeout(() => {
-        xhr.abort();
-        terminar(fallo('tiempo_agotado'));
-      }, ms);
-    };
-    function cancelar() {
-      xhr.abort();
-      terminar(fallo('cancelado'));
-    }
-    if (signal?.aborted) return terminar(fallo('cancelado'));
-    signal?.addEventListener('abort', cancelar);
-
-    xhr.open('POST', API_CONTRATISTAS.subirDocumento(requisito, extra));
-    xhr.withCredentials = true;
-    xhr.responseType = 'text';
-    xhr.setRequestHeader('content-type', archivo.type || 'application/octet-stream');
-    xhr.setRequestHeader('x-nombre-archivo', encodeURIComponent(archivo.name));
-    if (clave) xhr.setRequestHeader(REGLAS_DOCUMENTOS.cabeceraIdempotencia, clave);
-    xhr.upload.onprogress = (event) => {
-      vigilar(SUBIDA_SIN_AVANCE_MS);
-      if (event.lengthComputable && event.total > 0) onProgreso?.(Math.min(1, event.loaded / event.total));
-    };
-    xhr.upload.onload = () => {
-      onProgreso?.(1);
-      vigilar(SUBIDA_ESPERA_RESPUESTA_MS);
-    };
-    xhr.onerror = () => terminar(fallo('sin_red'));
-    xhr.onload = () => {
-      let body: unknown = null;
-      try {
-        body = xhr.responseText ? (JSON.parse(xhr.responseText) as unknown) : null;
-      } catch {
-        body = null;
-      }
-      terminar(interpretar(xhr.status, body, isDocumentosContratista));
-    };
-    vigilar(SUBIDA_SIN_AVANCE_MS);
-    onProgreso?.(0);
-    xhr.send(archivo);
-  });
+  const cabeceras = {
+    'x-nombre-archivo': encodeURIComponent(archivo.name),
+    ...(clave ? { [REGLAS_DOCUMENTOS.cabeceraIdempotencia]: clave } : {}),
+  };
+  return subirArchivo(API_CONTRATISTAS.subirDocumento(requisito, extra), archivo, isDocumentosContratista, cabeceras, opciones);
 }
 
 /** "No poseo este documento" (novedad para el responsable SST). */

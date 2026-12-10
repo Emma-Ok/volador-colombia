@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import type { ProgramaTrabajador } from '@volador/shared';
-import { API_SST } from '@volador/shared/reglas';
+import type { CanalPublico, ProgramaTrabajador } from '@volador/shared';
+import { API_REPORTES, API_SST } from '@volador/shared/reglas';
 import type { SafetyConceptsSection, TrainingLibrary, TrainingResource, UnsafeReportChannel } from '@modules/sst/domain/types';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
@@ -44,6 +44,17 @@ export async function stubExternalServices(page: Page): Promise<void> {
     .route(EXTERNAL_SERVICES, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>stub</title>' }),
     );
+}
+
+export const CANAL_INTERNO: CanalPublico = { canal: 'interno', url: null, codigoEmpresa: 'VOLADOR' };
+
+/** QR de mentira (SVG válido y liviano) para probar la tarjeta sin la API. */
+const QR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="512" height="512"><path d="M1 1h3v3H1z"/></svg>';
+
+/** Canal de reportes y su QR simulados: `/sst/reportes` es estática y se prueba también con `astro preview` (sin API). */
+export async function simularCanalReportes(page: Page, canal: CanalPublico = CANAL_INTERNO): Promise<void> {
+  await page.route(`**${API_REPORTES.canal}*`, (route) => route.fulfill({ json: canal }));
+  await page.route(`**${API_REPORTES.qr}*`, (route) => route.fulfill({ contentType: 'image/svg+xml', body: QR_SVG }));
 }
 
 const BLOCKING = new Set(['serious', 'critical']);

@@ -32,25 +32,17 @@ export interface UnsafeReportChannel {
   readonly description: string;
   readonly examples: readonly string[];
   readonly examplesTitle: string;
-  /** QR oficial (ruta pública), servido tal cual en "Descargar QR". */
-  readonly qrImageSrc: string;
-  /** Copia liviana del QR para mostrar (WebP) y su respaldo (PNG), generadas con `pnpm qr:display`. */
-  readonly qrDisplaySrc: string;
-  readonly qrDisplayFallbackSrc: string;
-  /** Nombre del archivo al descargar el QR oficial. */
+  /** Nombre del PNG al descargar el QR. */
   readonly qrDownloadFileName: string;
   readonly qrAlt: string;
+  /** El QR lo genera la API: aviso si no carga o no se puede descargar (sin señal). */
+  readonly qrError: string;
   readonly qrHint: string;
   /** Letra del separador entre el QR y "Reportar ahora" ("o"). */
   readonly qrSeparatorLabel: string;
   /** Título de la tarjeta de reporte (QR + "Reportar ahora"). */
   readonly credentialTitle: string;
-  readonly reportUrl: string;
-  /** `true` mientras `reportUrl` sea un marcador: el botón se muestra deshabilitado. */
-  readonly reportUrlPending: boolean;
   readonly ctaLabel: string;
-  /** Explica por qué "Reportar ahora" está deshabilitado (tooltip en escritorio, línea visible en táctil). */
-  readonly ctaPendingHint: string;
   readonly howItWorksTitle: string;
   /** Pasos del reporte, en orden (`StepStrip`). */
   readonly howItWorks: readonly ReportStep[];

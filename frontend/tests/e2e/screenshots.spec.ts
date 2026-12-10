@@ -24,7 +24,8 @@ for (const route of ROUTES) {
 }
 
 test('captura del modal del QR', async ({ page }, testInfo) => {
-  const { channel } = await import('./fixtures');
+  const { channel, simularCanalReportes } = await import('./fixtures');
+  await simularCanalReportes(page);
   await page.goto(channel.pageHref);
   await page.locator('[data-report-card]').getByRole('button', { name: channel.showQrLabel }).click();
   const qr = page.getByRole('dialog', { name: channel.qrModalTitle }).getByRole('img', { name: channel.qrAlt });
@@ -34,7 +35,8 @@ test('captura del modal del QR', async ({ page }, testInfo) => {
 });
 
 test('captura de la primera pantalla de reportes (sin scroll)', async ({ page }, testInfo) => {
-  const { channel } = await import('./fixtures');
+  const { channel, simularCanalReportes } = await import('./fixtures');
+  await simularCanalReportes(page);
   await page.goto(channel.pageHref);
   if (testInfo.project.name === 'desktop') {
     const qr = page.getByRole('img', { name: channel.qrAlt });

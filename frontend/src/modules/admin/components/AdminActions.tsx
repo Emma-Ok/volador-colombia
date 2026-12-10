@@ -4,44 +4,13 @@ import { Button } from '@core/ui/atoms/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { logoutAdmin } from '@modules/admin/services/adminApi';
-import { esTexto, pedir } from '@core/api/cliente';
+import { descargarQrPng } from '@core/lib/qrPng';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface AdminActionsProps {
   readonly urlAcceso: string;
   readonly codigoEmpresa: string;
   readonly texts: Pick<AdminContent, 'shell' | 'qr' | 'routes'>;
-}
-
-/** PNG del QR (1024 px) dibujando el SVG del backend en un canvas: sin dependencias nuevas. */
-async function descargarPng(svgUrl: string, nombre: string): Promise<void> {
-  const respuesta = await pedir(svgUrl, { method: 'GET' }, esTexto, { leer: 'texto' });
-  if (!respuesta.ok) throw new Error('qr');
-  const svg = respuesta.data;
-  const blobUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  try {
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('qr'));
-      img.src = blobUrl;
-    });
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 1024;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const a = document.createElement('a');
-    a.href = canvas.toDataURL('image/png');
-    a.download = nombre;
-    a.click();
-  } finally {
-    URL.revokeObjectURL(blobUrl);
-  }
 }
 
 /** Acciones globales del panel (isla): QR de acceso de los trabajadores y salir. */
@@ -109,7 +78,7 @@ function AdminActionsIsla({ urlAcceso, codigoEmpresa, texts }: AdminActionsProps
             <Button variant="outline" size="sm" icon="download" href={`${API_ADMIN.qrAcceso}?descargar=1`} download={`${base}.svg`}>
               {texts.qr.descargarSvg}
             </Button>
-            <Button variant="outline" size="sm" icon="download" onClick={() => void descargarPng(API_ADMIN.qrAcceso, `${base}.png`)}>
+            <Button variant="outline" size="sm" icon="download" onClick={() => void descargarQrPng(API_ADMIN.qrAcceso, `${base}.png`)}>
               {texts.qr.descargarPng}
             </Button>
           </DialogFooter>

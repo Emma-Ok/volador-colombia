@@ -1,5 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { API_REPORTES } from '@volador/shared/reglas';
+import { descargarQrPng } from '@core/lib/qrPng';
+import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { IconBadge } from '@core/ui/atoms/IconBadge';
 import { useMediaQuery } from '@core/ui/hooks/useMediaQuery';
@@ -8,6 +11,8 @@ import { Container } from '@core/ui/layout/Container';
 import { MOTION } from '@core/ui/motion/MotionList';
 import { DetailSheet } from '@core/ui/molecules/DetailSheet';
 import type { UnsafeReportChannel } from '@modules/sst/domain/types';
+import type { DestinoReporte } from '@modules/sst/lib/reportes';
+import { useCanalReportes } from '@modules/sst/services/useCanalReportes';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ReportCardProps {
@@ -16,14 +21,13 @@ export interface ReportCardProps {
   readonly organization: string;
 }
 
-const HINT_ID = 'reporte-pendiente';
-
 /** Pantallas anchas (`lg`): el QR se ve en la tarjeta y el modal es un diálogo centrado. */
 const WIDE_QUERY = '(min-width: 68.75rem)';
 
 /**
- * Tarjeta de reporte: el QR oficial y "Reportar ahora" en una sola tarjeta, con una franja roja de 3px como único
- * acento.
+ * Tarjeta de reporte: el QR y "Reportar ahora" en una sola tarjeta, con una franja roja de 3px como único acento.
+ * El QR lo genera la API con el dominio del portal y el código de la empresa; "Reportar ahora" sigue el canal que
+ * configuró el responsable SST (formulario del portal o dirección externa).
  *
  * - Escritorio (`lg`): QR visible arriba, separador "o", "Reportar ahora" a todo el ancho de la tarjeta,
  *   "Mostrar QR para que otro lo escanee" (diálogo con el QR ampliado) y "Descargar QR".
@@ -41,6 +45,7 @@ function ReportCardIsla({ channel, organization }: ReportCardProps) {
   const wide = useMediaQuery(WIDE_QUERY);
   const ctaRef = useRef<HTMLDivElement>(null);
   const showBar = useStickyBar(ctaRef);
+  const destino = useCanalReportes();
   // Pantalla encendida mientras otro escanea el QR.
   useWakeLock(qrOpen);
 
@@ -64,12 +69,7 @@ function ReportCardIsla({ channel, organization }: ReportCardProps) {
         <div className="flex flex-col px-4 pt-4 pb-4 md:px-5 md:pb-5">
           {/* Acción principal: primera en móvil; en escritorio va bajo el QR y el separador. */}
           <div ref={ctaRef} data-report-cta data-full-width className="lg:order-3">
-            <ReportarAhora channel={channel} />
-            {channel.reportUrlPending && (
-              <p id={HINT_ID} className="mt-2 text-xs text-ink-subtle">
-                {channel.ctaPendingHint}
-              </p>
-            )}
+            <ReportarAhora channel={channel} destino={destino} />
           </div>
 
           {/* QR ampliado en un modal, para que otra persona lo escanee. */}
@@ -109,38 +109,56 @@ function ReportCardIsla({ channel, organization }: ReportCardProps) {
 
       {/* Móvil: barra fija con la acción cuando el botón de la tarjeta queda fuera de la vista. */}
       <StickyReportBar show={showBar}>
-        <ReportarAhora channel={channel} />
+        <ReportarAhora channel={channel} destino={destino} />
       </StickyReportBar>
     </>
   );
 }
 
-/** "Reportar ahora": abre el formulario oficial (deshabilitado con su aviso si el enlace está pendiente). */
-function ReportarAhora({ channel }: { readonly channel: UnsafeReportChannel }) {
-  return channel.reportUrlPending ? (
-    <Button variant="danger" size="md" icon="alert" disabled aria-describedby={HINT_ID} fullWidth>
-      {channel.ctaLabel}
-    </Button>
-  ) : (
-    <Button href={channel.reportUrl} external variant="danger" size="md" icon="arrow-up-right" iconPosition="end" fullWidth>
+/** "Reportar ahora": el formulario del portal o, con canal externo, su dirección en pestaña nueva. */
+function ReportarAhora({ channel, destino }: { readonly channel: UnsafeReportChannel; readonly destino: DestinoReporte }) {
+  return (
+    <Button
+      href={destino.href}
+      external={destino.externo}
+      variant="danger"
+      size="md"
+      icon={destino.externo ? 'arrow-up-right' : 'arrow-right'}
+      iconPosition="end"
+      fullWidth
+    >
       {channel.ctaLabel}
     </Button>
   );
 }
 
-/** Descarga del QR oficial. */
+/** Descarga del QR en PNG (el backend lo entrega en SVG), para imprimirlo o enviarlo. */
 function DescargarQr({ channel }: { readonly channel: UnsafeReportChannel }) {
+  const [descargando, setDescargando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+  const descargar = async () => {
+    setDescargando(true);
+    setFallo(!(await descargarQrPng(API_REPORTES.qr, channel.qrDownloadFileName)));
+    setDescargando(false);
+  };
   return (
-    <Button
-      href={channel.qrImageSrc}
-      download={channel.qrDownloadFileName}
-      variant="ghost"
-      size="sm"
-      icon="download"
-      className="text-ink-secondary"
-    >
-      {channel.downloadQrLabel}
-    </Button>
+    <div className="flex flex-col items-center gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="download"
+        className="text-ink-secondary"
+        disabled={descargando}
+        onClick={() => void descargar()}
+      >
+        {channel.downloadQrLabel}
+      </Button>
+      {fallo && (
+        <p role="alert" className="text-center text-xs text-danger">
+          {channel.qrError}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -180,7 +198,7 @@ function QrModal({ channel, organization, open, wide, download, onClose }: QrMod
   );
 }
 
-/** Copia liviana del QR (WebP + PNG de respaldo). */
+/** El QR vigente (SVG de la API); sin señal, el aviso en su lugar. */
 function QrPicture({
   channel,
   loading,
@@ -190,19 +208,25 @@ function QrPicture({
   readonly loading: 'lazy' | 'eager';
   readonly className: string;
 }) {
+  const [fallo, setFallo] = useState(false);
+  if (fallo) {
+    return (
+      <p role="alert" className={cn(className, 'flex items-center justify-center text-center text-label text-ink-secondary')}>
+        {channel.qrError}
+      </p>
+    );
+  }
   return (
-    <picture>
-      <source srcSet={channel.qrDisplaySrc} type="image/webp" />
-      <img
-        src={channel.qrDisplayFallbackSrc}
-        alt={channel.qrAlt}
-        width={800}
-        height={800}
-        loading={loading}
-        decoding="async"
-        className={className}
-      />
-    </picture>
+    <img
+      src={API_REPORTES.qr}
+      alt={channel.qrAlt}
+      width={800}
+      height={800}
+      loading={loading}
+      decoding="async"
+      onError={() => setFallo(true)}
+      className={className}
+    />
   );
 }
 

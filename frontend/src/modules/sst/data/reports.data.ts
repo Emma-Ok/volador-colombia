@@ -4,10 +4,8 @@ import type { UnsafeReportChannel } from '@modules/sst/domain/types';
  * Canal de reportes de actos y condiciones inseguras (`/sst/reportes`).
  * Los componentes no contienen textos de negocio.
  *
- * QR: PNG oficial (`public/images/sst/qr-reportes.png`, 2600px), servido tal cual en "Descargar QR". La tarjeta
- * muestra una copia liviana de 800px (`qr-reportes-display.webp` + PNG de respaldo) generada con `pnpm qr:display`.
- * IMPORTANTE: el QR apunta a `reportUrl` (verificado al decodificarlo). Si cambia el formulario, hay que reemplazar
- * el PNG oficial y volver a correr `pnpm qr:display`.
+ * El destino de "Reportar ahora" (formulario del portal o dirección externa) y el QR salen de la API
+ * (`useCanalReportes` y `API_REPORTES.qr`): se cambian desde el panel, sin tocar este archivo.
  */
 export const unsafeReportChannel = {
   title: 'Reporte de actos y condiciones inseguras',
@@ -22,18 +20,13 @@ export const unsafeReportChannel = {
     'Derrames, pisos resbalosos o zonas sin señalizar',
     'Almacenamiento inadecuado de sustancias químicas',
   ],
-  qrImageSrc: '/images/sst/qr-reportes.png',
-  qrDisplaySrc: '/images/sst/qr-reportes-display.webp',
-  qrDisplayFallbackSrc: '/images/sst/qr-reportes-display.png',
   qrDownloadFileName: 'qr-reportes-volador.png',
   qrAlt: 'Código QR para reportar actos y condiciones inseguras',
+  qrError: 'No pudimos cargar el código QR. Revisa tu señal e intenta de nuevo.',
   qrHint: 'Escanea con la cámara de tu celular',
   qrSeparatorLabel: 'o',
   credentialTitle: 'Canal de reportes SST',
-  reportUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSebiJLmvo5GncZrBAr6--4aeitWwU6f8s-VSJljEBklSJC39A/viewform',
-  reportUrlPending: false,
   ctaLabel: 'Reportar ahora',
-  ctaPendingHint: 'Canal en configuración por el área de SG-SST',
   howItWorksTitle: '¿Cómo funciona el reporte?',
   howItWorks: [
     { id: 'identificar-riesgo', title: 'Identifica el riesgo' },

@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import {
   API_PUBLICO,
+  API_REPORTES,
   API_SST,
+  CanalPublicoSchema,
   CertificadoPublicoSchema,
   CursoDetalleSchema,
   DocumentosContratistaSchema,
   API_CONTRATISTAS,
   FormatoTrabajadorSchema,
+  FormularioReporteSchema,
+  MisReportesSchema,
   PeligroCatalogoSchema,
   ProgramaTrabajadorSchema,
   SesionTrabajadorSchema,
@@ -79,6 +83,18 @@ export const loadDocumentos = (request: Request) => load(API_CONTRATISTAS.docume
 /** Verificación pública: no reenvía la cookie del visitante. */
 export const loadCertificadoPublico = (request: Request, codigo: string) =>
   load(API_PUBLICO.certificado(codigo), request, CertificadoPublicoSchema, getPublicFromApi);
+
+// ── Reportes de actos y condiciones inseguras (cualquier audiencia) ─────────────────────────────────────────
+
+/** Canal vigente: el formulario del portal o la dirección externa que configuró el responsable SST. */
+export const loadCanalReportes = (request: Request, empresa: string) =>
+  load(`${API_REPORTES.canal}${empresa ? `?empresa=${encodeURIComponent(empresa)}` : ''}`, request, CanalPublicoSchema);
+
+/** Categorías activas y sede de la persona, para el formulario. */
+export const loadFormularioReporte = (request: Request) => load(API_REPORTES.formulario, request, FormularioReporteSchema);
+
+/** Los reportes que ha hecho la persona, con su estado. */
+export const loadMisReportes = (request: Request) => load(API_REPORTES.mios, request, MisReportesSchema);
 
 /** Las pantallas con sesión muestran datos personales: nunca en caché compartida. */
 export const PRIVATE_NO_STORE = 'private, no-store';

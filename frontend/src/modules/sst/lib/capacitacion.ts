@@ -19,6 +19,7 @@ import {
   TIPOS_ACTIVIDAD,
   type Audiencia,
 } from '@volador/shared/reglas';
+import { RUTAS_REPORTE } from '@volador/shared/reportes-reglas';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 
 const { routes } = capacitacionContent;
@@ -61,9 +62,12 @@ export function ingresarHref(params: { readonly next?: string | undefined; reado
   return qs ? `${routes.ingresar}?${qs}` : routes.ingresar;
 }
 
+/** Pantallas con sesión comunes a las dos audiencias (trabajadores y contratistas). */
+const RUTAS_COMUNES: readonly string[] = [RUTAS_REPORTE.nuevo];
+
 /**
- * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`):
- * evita redirecciones abiertas a otro sitio (`//evil.com`, `https://…`, `/\evil.com`).
+ * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`, y
+ * las de contratistas) o al formulario de reportes: evita redirecciones abiertas a otro sitio (`//evil.com`, `https://…`, `/\evil.com`).
  */
 export function safeNextPath(raw: string | null | undefined): string | undefined {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return undefined;
@@ -72,10 +76,10 @@ export function safeNextPath(raw: string | null | undefined): string | undefined
     const url = new URL(raw, base);
     if (url.origin !== base) return undefined;
     const path = url.pathname;
-    const permitida = [routes, routes.contratistas].some(
+    const delRecorrido = [routes, routes.contratistas].some(
       (r) => path === r.inicio || path === r.certificado || path.startsWith(`${r.actividadBase}/`),
     );
-    if (!permitida) return undefined;
+    if (!delRecorrido && !RUTAS_COMUNES.includes(path)) return undefined;
     return `${path}${url.search}`;
   } catch {
     return undefined;
@@ -130,10 +134,11 @@ export function isSesionTrabajador(value: unknown): value is SesionTrabajador {
 }
 
 /**
- * A dónde ir después del login: el destino pedido si es del recorrido de su audiencia; si no (un contratista con
- * `?next=/sst/...` o al revés), la entrada de su recorrido.
+ * A dónde ir después del login: el destino pedido si es del recorrido de su audiencia o común a las dos (el
+ * formulario de reportes); si no (un contratista con `?next=/sst/...` o al revés), la entrada de su recorrido.
  */
 export function destinoTrasLogin(destino: string, audiencia: Audiencia): string {
+  if (RUTAS_COMUNES.includes(destino.split('?')[0] ?? '')) return destino;
   const propio = audiencia === 'contratista' ? routes.contratistas.inicio : routes.inicio;
   const ajeno = audiencia === 'contratista' ? routes.inicio : routes.contratistas.inicio;
   const esAjeno = destino === ajeno || destino.startsWith(`${ajeno}/`) || destino.startsWith(`${ajeno}?`);

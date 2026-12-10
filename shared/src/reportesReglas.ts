@@ -25,6 +25,14 @@ export const TEXTO_TIPO_REPORTE: Readonly<Record<TipoReporte, string>> = {
   condicion: 'condición insegura',
 };
 
+/** Estado como lo leen quien reportó y el panel. */
+export const TEXTO_ESTADO_REPORTE: Readonly<Record<EstadoReporte, string>> = {
+  abierto: 'Abierto',
+  en_gestion: 'En gestión',
+  cerrado: 'Cerrado',
+  descartado: 'Descartado',
+};
+
 export const LIMITES_REPORTE = {
   lugar: 200,
   sede: 120,
