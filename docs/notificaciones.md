@@ -1,7 +1,7 @@
 # Notificaciones del panel (fase 1)
 
 Avisos para los administradores cuando pasa algo en el recorrido. El responsable SST los configura desde el panel, sin
-tocar código. Migración `0028_notificaciones` (local, dev y QA desde el 2026-12-09).
+tocar código. Migración `0028_notificaciones` (dev y QA desde el 2026-12-09).
 
 ## Para el responsable SST
 

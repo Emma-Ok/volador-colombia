@@ -6,6 +6,7 @@
 | [02 · Cómo probarlo](02-como-probarlo.md) | Desarrollo / pruebas | Arrancar en local, usuarios de prueba, guion de prueba completo, demo con túnel y problemas comunes. |
 | [Despliegue QA](deploy-qa.md) | Desarrollo / pruebas | URLs del ambiente QA, secretos (solo nombres), comandos para volver a desplegar, prueba de humo y admin de prueba. |
 | [03 · Correo y dominios](03-correo-y-dominios.md) | Desarrollo / despliegue | Dominios de producción y QA, SMTP de Auth con Resend y checklist de Supabase por ambiente. |
+| [Plantillas de correo](plantillas-correo/README.md) | Desarrollo / despliegue | Textos en español de los correos del panel (Magic Link y Confirm signup), para pegar en el dashboard de Supabase. |
 | [03 · Guía del trabajador](03-guia-trabajador.md) | Trabajadores | Cómo hacer la capacitación desde el celular, paso a paso. |
 | [04 · Guía del responsable SST](04-guia-administrador.md) | Responsable SST | Uso del panel `/admin`: cumplimiento, registro, seguimiento, certificados y exportaciones. |
 | [Notificaciones del panel](notificaciones.md) | Responsable SST / desarrollo | Campana, bandeja y configuración de reglas por evento; modelo de datos, API, permisos y fase 2. |

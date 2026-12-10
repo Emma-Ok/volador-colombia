@@ -5,10 +5,6 @@ name: volador-dev
 # igual que en Cloudflare). La base de datos es el proyecto Supabase de desarrollo: sus credenciales salen de
 # backend/.dev.vars (montado con el código; ver backend/.dev.vars.example).
 #
-# Con Supabase local (`pnpm db:start` en el equipo): `VOLADOR_DB=local docker compose up -d` usa
-# backend/.dev.vars.local. Desde el contenedor, 127.0.0.1 es el propio contenedor: la API llega a Supabase por
-# http://host.docker.internal:54321 (VOLADOR_SUPABASE_URL_LOCAL, que scripts/dev.mjs aplica sobre ese archivo).
-#
 #   docker compose up -d --build     # levantar / reconstruir
 #   docker compose logs -f dev       # logs
 #   docker compose restart dev       # reiniciar
@@ -26,10 +22,6 @@ services:
     init: true
     ports:
       - "4321:4321"
-    # Supabase local publica sus puertos en el equipo (54321…): Docker Desktop ya resuelve host.docker.internal;
-    # `host-gateway` lo hace también en Docker Engine (Linux).
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - .:/app
       # node_modules de Linux, aparte de los del equipo.
@@ -42,11 +34,6 @@ services:
       CHOKIDAR_USEPOLLING: "true"
       # Registro de Workers solo del contenedor (no choca con un `pnpm dev` local en .wrangler/dev-registry).
       CLOUDFLARE_DEV_REGISTRY_PATH: /home/node/.cloudflare-dev-registry
-      # Base de la API: `dev` (backend/.dev.vars, por defecto) o `local` (backend/.dev.vars.local) → scripts/dev.mjs.
-      VOLADOR_DB: ${VOLADOR_DB:-dev}
-      # Con VOLADOR_DB=local, la API llega a Supabase local del equipo por aquí (reemplaza el 127.0.0.1 de
-      # backend/.dev.vars.local solo dentro del contenedor).
-      VOLADOR_SUPABASE_URL_LOCAL: http://host.docker.internal:54321
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:4321/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s

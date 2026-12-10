@@ -1,9 +1,9 @@
--- Arranque de Supabase LOCAL (la CLI lo ejecuta antes de las migraciones en `supabase start` y `pnpm db:reset`).
--- No es una migración: dev, QA y producción no lo usan.
+-- Requisito previo de la migración 0002 en una base que no traiga `public.rls_auto_enable()`.
+-- No es una migración y `supabase db push` no lo ejecuta: dev y QA ya tienen la función y no lo necesitan.
 --
--- Los proyectos alojados de Supabase nacen con `public.rls_auto_enable()` y el event trigger `ensure_rls` (activa
--- RLS en cada tabla nueva de `public`). La pila local no los trae y la migración 0002 los da por hechos
--- (`revoke execute on function public.rls_auto_enable() …`): sin esto, una base nueva falla en la 0002.
+-- La 0002 da por hechos `public.rls_auto_enable()` y el event trigger `ensure_rls` (activa RLS en cada tabla nueva de
+-- `public`), que dev y QA tienen desde que se crearon (`revoke execute on function public.rls_auto_enable() …`). Si un
+-- proyecto nuevo no los trae, la 0002 falla: corre antes este archivo.
 -- Copia fiel de la definición del proyecto de dev (pg_get_functiondef). Idempotente: solo crea lo que falta.
 do $arranque$
 begin

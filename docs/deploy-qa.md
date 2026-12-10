@@ -67,10 +67,9 @@ pnpm --filter frontend run deploy:qa
 
 ## Volver a desplegar
 
-1. Si hay migraciones nuevas: `pnpm exec supabase migration list --remote` y `pnpm exec supabase db push --remote`.
-   Luego regenera los tipos con
-   `pnpm exec supabase gen types typescript --remote=dwvnulvdssimfpcrwwyo --schema public`, pon la salida en
-   `backend/src/adaptadores/supabase/database.types.ts` y conserva las dos líneas de encabezado.
+1. Si hay migraciones nuevas, ya deben estar aplicadas en dev (MCP de Supabase), con los advisors revisados y los
+   tipos regenerados con `pnpm db:types` (lee el proyecto de dev). Luego, en QA, ensaya y aplica:
+   `pnpm exec supabase db push --remote --dry-run` y, si la lista es la esperada, `pnpm exec supabase db push --remote`.
 2. `pnpm -r check && pnpm -r build && pnpm test`.
 3. `pnpm deploy:qa`.
 4. Prueba de humo (abajo).

@@ -134,7 +134,8 @@ Repetir en el proyecto de cada ambiente (Dashboard de Supabase):
      `https://volador-qa.emmaok.workers.dev/admin/auth/confirmar**`.
 2. **Authentication → Emails → SMTP Settings**: custom SMTP con los datos de la tabla anterior y el remitente del ambiente.
 3. **Authentication → Emails → Templates**: en *Magic Link* y *Confirm signup*, el enlace `{{ .ConfirmationURL }}` y
-   el código `{{ .Token }}` (el panel acepta los dos). Asunto y texto en español.
+   el código `{{ .Token }}` (el panel acepta los dos). Asunto y texto en español: copia los de
+   [plantillas-correo](plantillas-correo/README.md).
 4. **Authentication → Providers → Email**: Email OTP Expiration `3600` s (coincide con
    `REGLAS_ADMIN.enlaceMinutos`, 60 min) y Email OTP Length `6` (el panel acepta 6–10 dígitos).
 5. **Authentication → Rate Limits**:
