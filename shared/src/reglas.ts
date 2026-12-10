@@ -1,4 +1,5 @@
 /** Constantes compartidas sin dependencias (seguras para el bundle del navegador). */
+import { queryNotificaciones, type FiltrosNotificacionesQuery } from './notificacionesReglas.ts';
 
 // ── Reglas del seguimiento (las comparten el reproductor y el servidor) ───────────────────────────────────────
 
@@ -431,6 +432,12 @@ export const API_ADMIN = {
   peligros: '/api/admin/peligros',
   /** SVG del QR de acceso de los trabajadores (`/sst/ingresar?empresa=CODIGO`). */
   qrAcceso: '/api/admin/qr-acceso.svg',
+  // Notificaciones del panel: bandeja (cada admin, las suyas) y reglas (solo rol `sst`).
+  notificaciones: (filtros: FiltrosNotificacionesQuery = {}) => `/api/admin/notificaciones${queryNotificaciones(filtros)}`,
+  notificacionesConteo: '/api/admin/notificaciones/conteo',
+  notificacionLeer: (id: string) => `/api/admin/notificaciones/${encodeURIComponent(id)}/leer`,
+  notificacionesLeerTodas: '/api/admin/notificaciones/leer-todas',
+  notificacionesReglas: '/api/admin/notificaciones/reglas',
   /** POST `{}`: enlace firmado de vida corta al PDF de un formato enviado (`EnlaceFormato`; auditado). */
   formatoEnlace: (trabajadorId: string, formatoId: string) =>
     `/api/admin/trabajadores/${encodeURIComponent(trabajadorId)}/formatos/${encodeURIComponent(formatoId)}/enlace`,

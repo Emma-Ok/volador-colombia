@@ -16,7 +16,9 @@
     "./contratistas": "./src/contratistas.ts",
     "./contenido": "./src/contenido.ts",
     "./contenido-reglas": "./src/contenidoReglas.ts",
-    "./formatos-reglas": "./src/formatosReglas.ts"
+    "./formatos-reglas": "./src/formatosReglas.ts",
+    "./notificaciones": "./src/notificaciones.ts",
+    "./notificaciones-reglas": "./src/notificacionesReglas.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json && eslint src"
