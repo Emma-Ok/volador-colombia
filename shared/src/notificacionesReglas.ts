@@ -2,8 +2,9 @@
  * Reglas de las notificaciones del panel, sin zod (las usan el navegador y el servidor): eventos, variables que
  * admite cada plantilla, validación y render.
  *
- * Privacidad: las variables son solo la persona (nombre), lo que hizo (curso, programa o formato), su sede y, en la
- * inscripción estancada, los días. Nunca datos de salud ni respuestas del trabajador.
+ * Privacidad: las variables son solo la persona (nombre), lo que hizo (curso, programa o formato), su sede, en la
+ * inscripción estancada los días y, en el reporte de condición, su consecutivo, tipo, categoría y lugar (nunca la
+ * descripción). Nunca datos de salud ni respuestas del trabajador.
  */
 
 export const EVENTOS_NOTIFICACION = [
@@ -12,6 +13,7 @@ export const EVENTOS_NOTIFICACION = [
   'certificado_emitido',
   'formato_firmado',
   'inscripcion_estancada',
+  'reporte_condicion_nuevo',
 ] as const;
 export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 
@@ -22,7 +24,18 @@ export type PrioridadNotificacion = (typeof PRIORIDADES_NOTIFICACION)[number];
 export const DESTINATARIOS_NOTIFICACION = ['todos_sst', 'especificos'] as const;
 export type DestinatariosNotificacion = (typeof DESTINATARIOS_NOTIFICACION)[number];
 
-export const VARIABLES_PLANTILLA = ['nombre', 'sede', 'curso', 'programa', 'formato', 'dias'] as const;
+export const VARIABLES_PLANTILLA = [
+  'nombre',
+  'sede',
+  'curso',
+  'programa',
+  'formato',
+  'dias',
+  'consecutivo',
+  'tipo',
+  'categoria',
+  'lugar',
+] as const;
 export type VariablePlantilla = (typeof VARIABLES_PLANTILLA)[number];
 
 /** Variables que puede usar cada evento (las que el servidor sabe llenar en ese momento). */
@@ -32,6 +45,7 @@ export const VARIABLES_POR_EVENTO: Readonly<Record<EventoNotificacion, readonly 
   certificado_emitido: ['nombre', 'sede', 'programa'],
   formato_firmado: ['nombre', 'sede', 'formato'],
   inscripcion_estancada: ['nombre', 'sede', 'programa', 'dias'],
+  reporte_condicion_nuevo: ['consecutivo', 'tipo', 'categoria', 'lugar', 'nombre'],
 };
 
 /** Valores de ejemplo de la vista previa del panel (ficticios). */
@@ -42,6 +56,10 @@ export const EJEMPLO_VARIABLES: Readonly<Record<VariablePlantilla, string>> = {
   programa: 'Inducción SG-SST · Proyecto Cobrasco',
   formato: 'Entrega de elementos de protección personal',
   dias: '7',
+  consecutivo: 'RCI-0042',
+  tipo: 'condición insegura',
+  categoria: 'Eléctrico',
+  lugar: 'Bodega de materiales, frente 3',
 };
 
 /** Texto de la sede cuando la persona no la tiene registrada. */

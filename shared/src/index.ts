@@ -9,3 +9,5 @@ export * from './contratistas.ts';
 export * from './contenido.ts';
 export * from './notificaciones.ts';
 export * from './notificacionesReglas.ts';
+export * from './reportes.ts';
+export * from './reportesReglas.ts';

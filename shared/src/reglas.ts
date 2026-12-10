@@ -1,5 +1,6 @@
 /** Constantes compartidas sin dependencias (seguras para el bundle del navegador). */
 import { queryNotificaciones, type FiltrosNotificacionesQuery } from './notificacionesReglas.ts';
+import { queryReportes, type FiltrosReportesQuery } from './reportesReglas.ts';
 
 // ── Reglas del seguimiento (las comparten el reproductor y el servidor) ───────────────────────────────────────
 
@@ -320,6 +321,21 @@ export const MODALIDADES_ACTIVIDAD = ['download-sign-email', 'watch-required', '
 export type ModalidadActividad = (typeof MODALIDADES_ACTIVIDAD)[number];
 
 /** Rutas públicas (sin sesión). */
+/** Reportes de actos y condiciones inseguras del portal (trabajadores y contratistas, con sesión). */
+export const API_REPORTES = {
+  /** POST: crea el reporte (cabecera `Idempotency-Key`). */
+  crear: '/api/reportes',
+  /** GET: categorías activas y la sede de la persona. */
+  formulario: '/api/reportes/formulario',
+  mios: '/api/reportes/mios',
+  /** POST: la foto (cuerpo = la imagen, con su `Content-Type`), una sola por reporte. */
+  foto: (id: string) => `/api/reportes/${encodeURIComponent(id)}/foto`,
+  /** GET público: canal configurado (interno o la URL externa) y el código de la empresa. */
+  canal: '/api/publico/reportes/canal',
+  /** GET público: QR (SVG) de `<origen>/sst/reportes/nuevo?empresa=CODIGO`. */
+  qr: '/api/publico/reportes/qr.svg',
+} as const;
+
 export const API_PUBLICO = {
   /** GET: verificación de un certificado (`CertificadoPublico`). */
   certificado: (codigo: string) => `/api/publico/certificados/${encodeURIComponent(codigo)}`,
@@ -457,6 +473,18 @@ export const API_ADMIN = {
   contratistaArchivoEnlace: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/enlace`,
   contratistaArchivo: (token: string) => `/api/admin/contratistas/archivo?t=${encodeURIComponent(token)}`,
   /** POST `{vigenciaMeses?}`: genera el certificado de ingreso. */
+  // Reportes de actos y condiciones inseguras (rol `sst` gestiona; `consulta` solo ve)
+  reportes: (filtros: FiltrosReportesQuery = {}) => `/api/admin/reportes${queryReportes(filtros)}`,
+  reporte: (id: string) => `/api/admin/reportes/${encodeURIComponent(id)}`,
+  /** POST: enlace firmado de 60 s a la foto. */
+  reporteFotoEnlace: (id: string) => `/api/admin/reportes/${encodeURIComponent(id)}/foto/enlace`,
+  reporteFoto: (token: string) => `/api/admin/reportes/foto?t=${encodeURIComponent(token)}`,
+  /** GET: categorías y canal · POST categorias: crea · PATCH categorias/:id · PUT categorias/orden · PUT canal. */
+  reportesConfiguracion: '/api/admin/reportes/configuracion',
+  reporteCategorias: '/api/admin/reportes/categorias',
+  reporteCategoria: (id: string) => `/api/admin/reportes/categorias/${encodeURIComponent(id)}`,
+  reporteCategoriasOrden: '/api/admin/reportes/categorias/orden',
+  reporteCanal: '/api/admin/reportes/canal',
   contratistaCertificado: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado`,
   /** POST `{correos}`: envía el certificado por correo (si hay proveedor configurado). */
   contratistaCertificadoEnviar: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado/enviar`,

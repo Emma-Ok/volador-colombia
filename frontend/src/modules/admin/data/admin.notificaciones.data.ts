@@ -1,4 +1,9 @@
-import type { DestinatariosNotificacion, EventoNotificacion, PrioridadNotificacion } from '@volador/shared/notificaciones-reglas';
+import type {
+  DestinatariosNotificacion,
+  EventoNotificacion,
+  PrioridadNotificacion,
+  VariablePlantilla,
+} from '@volador/shared/notificaciones-reglas';
 
 /** Textos de las notificaciones del panel: campana, bandeja (`/admin/notificaciones`) y reglas (solo rol sst). */
 export const adminNotificacionesContent = {
@@ -23,6 +28,10 @@ export const adminNotificacionesContent = {
       titulo: 'Inscripción sin avance',
       descripcion: 'Cuando alguien lleva varios días sin avanzar en su programa. Se activará en una fase siguiente.',
     },
+    reporte_condicion_nuevo: {
+      titulo: 'Reporte de acto o condición insegura',
+      descripcion: 'Cuando alguien reporta un acto o una condición insegura (nunca incluye la descripción ni la foto).',
+    },
   } satisfies Record<EventoNotificacion, { titulo: string; descripcion: string }>,
   prioridades: { alta: 'Alta', media: 'Media', baja: 'Baja' } satisfies Record<PrioridadNotificacion, string>,
   destinatarios: {
@@ -36,7 +45,11 @@ export const adminNotificacionesContent = {
     programa: 'Programa',
     formato: 'Formato',
     dias: 'Días',
-  },
+    consecutivo: 'Consecutivo',
+    tipo: 'Tipo',
+    categoria: 'Categoría',
+    lugar: 'Lugar',
+  } satisfies Record<VariablePlantilla, string>,
   campana: {
     abrir: 'Notificaciones',
     sinLeer: '{n} sin leer',
