@@ -27,10 +27,12 @@ tocar código. Migración `0028_notificaciones` (dev y QA desde el 2026-12-09).
 | Evaluación reprobada sin intentos | Reprueba el último intento permitido (debe volver a ver el video) | `{nombre}` `{sede}` `{curso}` | Alta |
 | Certificado emitido | Se emite el certificado del programa (solo la primera vez) | `{nombre}` `{sede}` `{programa}` | Baja |
 | Formato firmado | Envía un formato digital que lleva firma | `{nombre}` `{sede}` `{formato}` | Media |
+| Reporte de acto o condición insegura | Un trabajador o contratista envía un [reporte](reportes-condicion.md) (migración 0029) | `{consecutivo}` `{tipo}` `{categoria}` `{lugar}` `{nombre}` | Alta |
 | Inscripción estancada | Fase 2 (tarea programada): aún no se dispara | `{nombre}` `{sede}` `{programa}` `{dias}` | Media |
 
 Las notificaciones **nunca** incluyen datos de salud, respuestas de formatos ni de evaluaciones, cédula ni fecha de
-expedición: solo nombre, sede, curso, programa o formato y un enlace interno del panel. Si la persona no tiene sede, el
+expedición: solo nombre, sede, curso, programa o formato (en los reportes: consecutivo, tipo, categoría y lugar) y un
+enlace interno del panel. Si la persona no tiene sede, el
 texto dice "sin sede registrada".
 
 ## Modelo de datos
@@ -55,7 +57,7 @@ texto dice "sin sede registrada".
   enlace), `puertos/notificaciones.ts` y `adaptadores/supabase/notificaciones.ts`.
 - `notificar(evento, contexto)` **nunca rompe la acción original**: si algo falla, deja el log
   `notificacion_fallida` (sin datos personales) y sigue. Se llama desde peligros, evaluación (último intento
-  reprobado), certificados (solo al crear) y formatos (con firma).
+  reprobado), certificados (solo al crear), formatos (con firma) y reportes de condición (solo al crear).
 - Frontend: `modules/admin/components/notificaciones/`, `services/useCampana.ts`,
   `services/useReglaNotificacion.ts` y las páginas `pages/admin/notificaciones.astro` y
   `pages/admin/configuracion/notificaciones.astro`.

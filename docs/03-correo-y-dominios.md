@@ -28,7 +28,8 @@ el certificado; no hay que tocar DNS a mano.
   producción emitidos antes del dominio propio apuntan a `volador-colombia.emmanuel-bustamante.workers.dev`, que ya
   no responde (el subdominio de la cuenta hoy es `emmaok`).
 - El manifest de la PWA, robots.txt y los enlaces internos usan rutas relativas: no dependen del dominio. El QR
-  estático de `/sst/reportes` apunta al formulario de Google, no al portal.
+  de `/sst/reportes` se genera con el dominio de la petición: si cambia el dominio, hay que volver a imprimirlo
+  ([Reportes](reportes-condicion.md)).
 
 ### www → apex (301)
 

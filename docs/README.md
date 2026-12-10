@@ -10,6 +10,7 @@
 | [03 · Guía del trabajador](03-guia-trabajador.md) | Trabajadores | Cómo hacer la capacitación desde el celular, paso a paso. |
 | [04 · Guía del responsable SST](04-guia-administrador.md) | Responsable SST | Uso del panel `/admin`: cumplimiento, registro, seguimiento, certificados y exportaciones. |
 | [Notificaciones del panel](notificaciones.md) | Responsable SST / desarrollo | Campana, bandeja y configuración de reglas por evento; modelo de datos, API, permisos y fase 2. |
+| [Reportes de actos y condiciones inseguras](reportes-condicion.md) | Responsable SST / desarrollo | Cómo se reporta, gestión en el panel, categorías, canal y QR; modelo de datos, API y permisos. |
 
 Las capturas están en [`img/`](img/). Se regeneran con `pnpm docs:capturas` (con la app corriendo) y los enlaces
 se revisan con `pnpm docs:verificar`.
