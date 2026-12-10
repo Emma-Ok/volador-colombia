@@ -35,6 +35,9 @@ expedición: solo nombre, sede, curso, programa o formato (en los reportes: cons
 enlace interno del panel. Si la persona no tiene sede, el
 texto dice "sin sede registrada".
 
+**Certificado incompleto.** Si un certificado sale sin el logo o alguna firma, llega un aviso de prioridad alta a todos los
+responsables SST. No tiene regla: no se puede apagar ([Logo, firmas y cargos](logo-y-firmas.md)).
+
 ## Modelo de datos
 
 - `notificacion_reglas`: una por empresa y evento (`unique (empresa_id, evento)`), con `activa`, `prioridad`,

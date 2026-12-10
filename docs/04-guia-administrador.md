@@ -172,6 +172,11 @@ matriz de peligros.
 
 ![Revocar certificado con el motivo](img/admin-revocar.png)
 
+### Logo y firmas del certificado
+
+En la pestaña **Logo y firmas** subes el logo, las dos firmas y el cargo de cada firmante. Solo aplican a los
+certificados nuevos. Pasos y detalles: [Logo, firmas y cargos](logo-y-firmas.md).
+
 ### Verificar un certificado
 
 Escanea el QR del PDF o abre `/verificar/<código>` (ejemplo: `/verificar/VC-2026-Q8JWE9XK`). Cualquiera puede

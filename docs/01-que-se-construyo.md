@@ -164,8 +164,7 @@ Probar y mostrar la aplicación completa en internet sin tocar producción ni us
 | Revisión legal del aviso de privacidad | `/privacidad` es un texto base (faltan NIT, domicilio, canal de atención y plazos). | Área jurídica y responsable del tratamiento; se edita en `frontend/src/core/config/privacidad.ts`. |
 | Preguntas reales de la evaluación | Las 20 preguntas actuales son de ejemplo. | El responsable SST las redacta; se cargan en la base de datos (ver la guía del administrador). |
 | Videos reales | Los 3 videos del programa reproducen un video de muestra de 52 segundos. | Subir los videos definitivos y actualizar `video_url` y `duracion_seg` de cada curso. |
-| Firmas en el certificado | Hoy el PDF muestra solo los nombres sobre la línea de firma. | Subir las imágenes (PNG o JPG) y llenar `firma_sst_url` y `firma_representante_url` de la empresa. |
-| Logo en el certificado | Hoy el PDF muestra el nombre de la empresa en texto. | Subir el logo (PNG o JPG) y llenar `logo_url` de la empresa. |
+| Logo y firmas en el certificado | Mientras no se carguen, los certificados salen solo con los nombres (y avisan en la campana). | El responsable SST los sube en `/admin/configuracion/empresa` ([guía](logo-y-firmas.md)). |
 | Datos reales de la empresa | NIT, responsable SST y representante legal son de prueba. | Actualizarlos en la tabla `empresas`. |
 | Correo propio para los códigos | El correo de Supabase por defecto solo llega a miembros del equipo y envía pocos por hora. | Configurar un SMTP propio en Supabase (Authentication → SMTP). |
 | Cargar la nómina real | Hoy hay 2 trabajadores de prueba. | Importar el CSV de trabajadores desde el panel. |
