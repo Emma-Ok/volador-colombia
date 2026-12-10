@@ -23,6 +23,9 @@ export interface AdminContent {
     readonly sinPermiso: string;
     /** Recorrido del trabajador (salida de la página 403). */
     readonly recorrido: string;
+    /** Bandeja de notificaciones del admin y configuración de las reglas (solo rol sst). */
+    readonly notificaciones: string;
+    readonly configNotificaciones: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: {

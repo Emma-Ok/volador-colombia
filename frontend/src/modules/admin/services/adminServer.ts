@@ -13,7 +13,10 @@ import {
   ListaTrabajadoresSchema,
   ResumenAdminSchema,
   TrabajadorDetalleSchema,
+  ListaNotificacionesSchema,
+  ReglasNotificacionSchema,
   type FiltrosContratistasQuery,
+  type FiltrosNotificacionesQuery,
 } from '@volador/shared';
 import { getFromApi, postJsonToApi } from '@core/api/apiBinding';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
@@ -119,3 +122,11 @@ export async function confirmarEnlace(request: Request, solicitud: string | null
 
 /** El panel muestra datos personales: nunca en caché compartida. */
 export const ADMIN_NO_STORE = 'private, no-store';
+
+// ── Notificaciones ───────────────────────────────────────────────────────────────────────────────────────────
+
+export const loadNotificaciones = (request: Request, filtros: FiltrosNotificacionesQuery) =>
+  load(API_ADMIN.notificaciones(filtros), request, ListaNotificacionesSchema);
+
+/** Reglas por evento: solo rol sst (`forbidden` para consulta). */
+export const loadReglasNotificacion = (request: Request) => load(API_ADMIN.notificacionesReglas, request, ReglasNotificacionSchema);

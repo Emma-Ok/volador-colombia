@@ -21,6 +21,8 @@ export const adminContent = {
     confirmar: RUTA_CONFIRMAR_ENLACE_ADMIN,
     sinPermiso: '/admin/sin-permiso',
     recorrido: '/sst',
+    notificaciones: '/admin/notificaciones',
+    configNotificaciones: '/admin/configuracion/notificaciones',
   },
   meta: {
     title: 'Panel SST',
