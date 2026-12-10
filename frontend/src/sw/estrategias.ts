@@ -1,4 +1,4 @@
-import { RUTA_OFFLINE } from '../core/pwa/rutas';
+import { RUTA_OFFLINE, yaNoCorresponde } from '../core/pwa/rutas';
 
 /**
  * Estrategias de caché del service worker. Solo se guardan respuestas 200 del mismo origen que no vengan de una
@@ -42,8 +42,8 @@ export interface OpcionesSwr {
    * la persona que salió y no debe quedar).
    */
   readonly puedeGuardar?: () => boolean;
-  /** Si la red redirige (sesión vencida, otra audiencia), se borra la copia guardada. */
-  readonly olvidarSiRedirige?: boolean;
+  /** Si la página ya no es para esta sesión (`yaNoCorresponde`), se borra la copia guardada. */
+  readonly olvidarSiNoCorresponde?: boolean;
 }
 
 /** Revalida contra la red y actualiza la copia; devuelve la respuesta de la red. */
@@ -51,7 +51,7 @@ async function revalidar(request: Request, cache: Cache, clave: RequestInfo, opc
   const res = await fetch(request);
   const puede = opciones.puedeGuardar?.() ?? true;
   if (puede && esGuardable(res)) await cache.put(clave, res.clone());
-  else if (opciones.olvidarSiRedirige && (res.type === 'opaqueredirect' || res.redirected)) await cache.delete(clave);
+  else if (opciones.olvidarSiNoCorresponde && yaNoCorresponde(res)) await cache.delete(clave);
   return res;
 }
 

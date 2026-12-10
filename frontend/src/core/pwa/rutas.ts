@@ -110,3 +110,8 @@ export function esPaginaDeAudiencia(url: URL, audiencia: AudienciaRuta): boolean
   const usuario = PAGINAS_USUARIO.exec(normalizar(url.pathname));
   return usuario !== null && usuario[1] === audiencia && usuario[2] !== 'certificado';
 }
+
+/** La red dice que la página ya no es para esta sesión: redirige (sesión vencida) o responde 403 (otra audiencia). */
+export function yaNoCorresponde(res: Response): boolean {
+  return res.type === 'opaqueredirect' || res.redirected || res.status === 403;
+}

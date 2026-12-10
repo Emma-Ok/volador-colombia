@@ -30,12 +30,12 @@ async function recordarUltima(url: URL, audiencia: AudienciaRuta, puedeGuardar: 
   await cache.put(claveUltima(url.origin, audiencia), new Response(clavePagina(url)));
 }
 
-/** Página del recorrido: stale-while-revalidate; si la red redirige (sesión vencida), se olvida la copia. */
+/** Página del recorrido: stale-while-revalidate; si la red redirige (sesión vencida) o niega (otra audiencia), se olvida la copia. */
 export async function paginaUsuario(event: FetchEvent, audiencia: AudienciaRuta): Promise<Response> {
   const url = new URL(event.request.url);
   const puedeGuardar = guardiaDeGeneracion();
   try {
-    const res = await guardadaYActualizada(event, CACHE_USUARIO, { clave: clavePagina(url), puedeGuardar, olvidarSiRedirige: true });
+    const res = await guardadaYActualizada(event, CACHE_USUARIO, { clave: clavePagina(url), puedeGuardar, olvidarSiNoCorresponde: true });
     if (res.status === 200) event.waitUntil(recordarUltima(url, audiencia, puedeGuardar));
     return res;
   } catch {

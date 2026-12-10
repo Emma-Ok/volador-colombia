@@ -5,9 +5,10 @@ import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { contratistasManifest } from '@modules/sst/manifest';
 import { RECORRIDOS } from '@modules/sst/lib/recorrido';
 import { contratistasContent } from '@modules/sst/data/contratistas.data';
-import { actividadHref, certificadoHref, ingresarHref, inicioDeOtraAudiencia, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
+import { actividadHref, avisoOtraAudiencia, certificadoHref, ingresarHref, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
 import { actividadesEnOrden } from '@modules/sst/lib/programa';
 import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
 const { api, rutas } = RECORRIDOS.contratista;
@@ -24,8 +25,8 @@ if (programa.kind === 'unauthenticated') {
   const empresa = normalizeCodigoEmpresa(Astro.url.searchParams.get('empresa')) || undefined;
   return Astro.redirect(ingresarHref({ empresa, next: rutas.inicio }));
 }
-// Sesión de trabajador: su recorrido es `/sst`.
-if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('contratista'));
+// Sesión de trabajador: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = programa.kind === 'otra-audiencia' ? avisoOtraAudiencia('contratista', Astro.url.pathname) : undefined;
 if (programa.kind === 'ok') {
   const { progreso } = programa.data;
   const primera = actividadesEnOrden(programa.data)[0];
@@ -37,10 +38,16 @@ if (programa.kind === 'ok') {
   return Astro.redirect(destino);
 }
 const notice = programa.kind === 'not-found' ? capacitacionContent.noProgram : capacitacionContent.apiUnavailable;
-Astro.response.status = programa.kind === 'not-found' ? 404 : 503;
+Astro.response.status = aviso ? 403 : programa.kind === 'not-found' ? 404 : 503;
 ---
 
-<BaseLayout title={contratistasContent.title} description={contratistasContent.intro} navItems={navItems}
+<BaseLayout title={aviso?.metaTitle ?? contratistasContent.title} description={contratistasContent.intro} navItems={navItems}
   account={accountMenu} module={contratistasManifest}>
-  <CapacitacionNotice title={notice.title} message={notice.message} />
+  {
+    aviso ? (
+      <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />
+    ) : (
+      <CapacitacionNotice title={notice.title} message={notice.message} />
+    )
+  }
 </BaseLayout>

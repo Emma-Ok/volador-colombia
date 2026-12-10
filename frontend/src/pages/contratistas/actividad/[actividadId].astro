@@ -5,10 +5,11 @@ import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { contratistasManifest } from '@modules/sst/manifest';
 import { RECORRIDOS } from '@modules/sst/lib/recorrido';
 import { contratistasContent } from '@modules/sst/data/contratistas.data';
-import { actividadHref, ingresarHref, inicioDeOtraAudiencia } from '@modules/sst/lib/capacitacion';
+import { actividadHref, avisoOtraAudiencia, ingresarHref } from '@modules/sst/lib/capacitacion';
 import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
 import { loadCatalogoPeligros, loadCurso, loadDocumentos, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
 const { api, rutas } = RECORRIDOS.contratista;
@@ -24,8 +25,8 @@ const loginHref = ingresarHref({ next: actividadHref(actividadId, rutas) });
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
 
 const programa = await loadPrograma(Astro.request, api);
-// Sesión de trabajador: su recorrido es `/sst`.
-if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('contratista'));
+// Sesión de trabajador: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = programa.kind === 'otra-audiencia' ? avisoOtraAudiencia('contratista', Astro.url.pathname) : undefined;
 if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
 const actividad = programa.kind === 'ok' ? buscarActividad(programa.data, actividadId) : undefined;
 const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, actividad.id).bloqueada : true;
@@ -52,25 +53,28 @@ const fallo =
   (catalogo && catalogo.kind !== 'ok') ||
   (formato && formato.kind !== 'ok') ||
   (documentos && documentos.kind !== 'ok');
-const notice =
-  programa.kind === 'not-found'
+const notice = aviso
+  ? undefined
+  : programa.kind === 'not-found'
     ? capacitacionContent.noProgram
     : programa.kind !== 'ok' || fallo
       ? capacitacionContent.apiUnavailable
       : !actividad
         ? capacitacionContent.notFound
         : undefined;
+if (aviso) Astro.response.status = 403;
 if (notice) Astro.response.status = notice === capacitacionContent.apiUnavailable ? 503 : 404;
 ---
 
 <BaseLayout
-  title={actividad?.titulo ?? notice?.title ?? contratistasContent.title}
+  title={aviso?.metaTitle ?? actividad?.titulo ?? notice?.title ?? contratistasContent.title}
   description={contratistasContent.intro}
   navItems={navItems}
   account={accountMenu}
   module={contratistasManifest}
-  layout={notice ? 'page' : 'app'}
+  layout={notice || aviso ? 'page' : 'app'}
 >
+  {aviso && <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />}
   {
     programa.kind === 'ok' && actividad && !notice ? (
       <ProgramaShell

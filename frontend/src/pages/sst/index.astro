@@ -4,9 +4,10 @@ import { accountMenu, navItems } from '@app/modules.config';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 import { sstManifest } from '@modules/sst/manifest';
-import { actividadHref, certificadoHref, ingresarHref, inicioDeOtraAudiencia, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
+import { actividadHref, avisoOtraAudiencia, certificadoHref, ingresarHref, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
 import { actividadesEnOrden } from '@modules/sst/lib/programa';
 import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
 /**
@@ -21,8 +22,8 @@ if (programa.kind === 'unauthenticated') {
   const empresa = normalizeCodigoEmpresa(Astro.url.searchParams.get('empresa')) || undefined;
   return Astro.redirect(ingresarHref({ empresa, next: capacitacionContent.routes.inicio }));
 }
-// Sesión de contratista: su recorrido es otro.
-if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('trabajador'));
+// Sesión de contratista: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = programa.kind === 'otra-audiencia' ? avisoOtraAudiencia('trabajador', Astro.url.pathname) : undefined;
 if (programa.kind === 'ok') {
   const { progreso } = programa.data;
   const primera = actividadesEnOrden(programa.data)[0];
@@ -34,10 +35,16 @@ if (programa.kind === 'ok') {
   return Astro.redirect(destino);
 }
 const notice = programa.kind === 'not-found' ? capacitacionContent.noProgram : capacitacionContent.apiUnavailable;
-Astro.response.status = programa.kind === 'not-found' ? 404 : 503;
+Astro.response.status = aviso ? 403 : programa.kind === 'not-found' ? 404 : 503;
 ---
 
-<BaseLayout title={induccionContent.title} description={induccionContent.intro} navItems={navItems}
+<BaseLayout title={aviso?.metaTitle ?? induccionContent.title} description={induccionContent.intro} navItems={navItems}
   account={accountMenu} module={sstManifest}>
-  <CapacitacionNotice title={notice.title} message={notice.message} />
+  {
+    aviso ? (
+      <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />
+    ) : (
+      <CapacitacionNotice title={notice.title} message={notice.message} />
+    )
+  }
 </BaseLayout>

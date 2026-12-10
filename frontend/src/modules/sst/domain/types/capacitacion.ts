@@ -1,3 +1,5 @@
+import type { Audiencia } from '@volador/shared/reglas';
+
 /* ------------------------------------------------------------------ */
 /* Capacitación obligatoria (video → evaluación → peligros → certificado) */
 /* ------------------------------------------------------------------ */
@@ -76,6 +78,12 @@ export interface CapacitacionContent {
   readonly noProgram: {
     readonly title: string;
     readonly message: string;
+  };
+  /** Sección de la otra audiencia (403 `audiencia_no_permitida`), por la audiencia de la sección pedida. */
+  readonly otraAudiencia: Readonly<Record<Audiencia, { readonly metaTitle: string; readonly title: string; readonly message: string }>> & {
+    readonly volver: string;
+    readonly cambiarCuenta: string;
+    readonly saliendo: string;
   };
   readonly apiUnavailable: {
     readonly title: string;

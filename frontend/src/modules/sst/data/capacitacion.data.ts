@@ -244,6 +244,22 @@ export const capacitacionContent = {
     title: 'Tu empresa aún no tiene inducción activa',
     message: 'Cuando el responsable SST la publique podrás hacerla desde aquí.',
   },
+  otraAudiencia: {
+    /** Por sección pedida: qué ve quien entró con la otra audiencia. */
+    trabajador: {
+      metaTitle: 'Sección solo para trabajadores',
+      title: 'Esta sección es solo para trabajadores de Volador.',
+      message: 'Ingresaste como contratista.',
+    },
+    contratista: {
+      metaTitle: 'Sección solo para contratistas',
+      title: 'Esta sección es solo para contratistas.',
+      message: 'Ingresaste como trabajador de Volador.',
+    },
+    volver: 'Volver a mi inducción',
+    cambiarCuenta: 'Salir e ingresar con otra cuenta',
+    saliendo: 'Saliendo…',
+  },
   apiUnavailable: {
     title: 'No pudimos cargar tu inducción',
     message: 'El servicio no respondió. Revisa tu señal e intenta de nuevo en unos segundos.',

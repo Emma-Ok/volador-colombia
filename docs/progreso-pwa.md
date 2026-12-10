@@ -56,7 +56,7 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 ### Qué se guarda y cómo
 | Petición | Estrategia | Caché |
 | --- | --- | --- |
-| Páginas del recorrido: `/sst/actividad/:id`, `/sst/certificado` y las de `/contratistas` (formatos y documentos son paneles de la página de la actividad) | **stale-while-revalidate**; si la red redirige (sesión vencida u otra audiencia) se borra la copia; sin red ni copia → `/offline` | usuario |
+| Páginas del recorrido: `/sst/actividad/:id`, `/sst/certificado` y las de `/contratistas` (formatos y documentos son paneles de la página de la actividad) | **stale-while-revalidate**; si la red redirige (sesión vencida) o responde 403 (otra audiencia) se borra la copia; sin red ni copia → `/offline` | usuario |
 | Entrada `/sst`, `/contratistas` | red (el servidor redirige a la siguiente actividad); sin red → la última actividad guardada de esa audiencia, o `/offline` | — |
 | Datos: `GET …/programa`, `…/cursos/:id`, `…/formatos/:actividadId`, `…/peligros/catalogo`, `/api/contratistas/documentos` | **red primero**, sin red la última copia | usuario |
 | PDFs de formatos enviados (`…/formatos/:id/pdf`) y soportes subidos (`/api/contratistas/archivos/:id`) | **caché primero** (son inmutables) | usuario |

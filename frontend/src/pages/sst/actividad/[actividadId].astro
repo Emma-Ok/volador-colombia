@@ -5,10 +5,11 @@ import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 import { sstQuickLinks } from '@modules/sst/data/navigation.data';
 import { sstManifest } from '@modules/sst/manifest';
-import { actividadHref, ingresarHref, inicioDeOtraAudiencia } from '@modules/sst/lib/capacitacion';
+import { actividadHref, avisoOtraAudiencia, ingresarHref } from '@modules/sst/lib/capacitacion';
 import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
 import { loadCatalogoPeligros, loadCurso, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
 import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
 import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
 
 /**
@@ -22,8 +23,8 @@ const loginHref = ingresarHref({ next: actividadHref(actividadId) });
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
 
 const programa = await loadPrograma(Astro.request);
-// Sesión de contratista: su recorrido es otro.
-if (programa.kind === 'otra-audiencia') return Astro.redirect(inicioDeOtraAudiencia('trabajador'));
+// Sesión de contratista: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = programa.kind === 'otra-audiencia' ? avisoOtraAudiencia('trabajador', Astro.url.pathname) : undefined;
 if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
 const actividad = programa.kind === 'ok' ? buscarActividad(programa.data, actividadId) : undefined;
 const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, actividad.id).bloqueada : true;
@@ -40,25 +41,28 @@ if (curso?.kind === 'unauthenticated' || catalogo?.kind === 'unauthenticated' ||
 }
 
 const fallo = (curso && curso.kind !== 'ok') || (catalogo && catalogo.kind !== 'ok') || (formato && formato.kind !== 'ok');
-const notice =
-  programa.kind === 'not-found'
+const notice = aviso
+  ? undefined
+  : programa.kind === 'not-found'
     ? capacitacionContent.noProgram
     : programa.kind !== 'ok' || fallo
       ? capacitacionContent.apiUnavailable
       : !actividad
         ? capacitacionContent.notFound
         : undefined;
+if (aviso) Astro.response.status = 403;
 if (notice) Astro.response.status = notice === capacitacionContent.apiUnavailable ? 503 : 404;
 ---
 
 <BaseLayout
-  title={actividad?.titulo ?? notice?.title ?? induccionContent.title}
+  title={aviso?.metaTitle ?? actividad?.titulo ?? notice?.title ?? induccionContent.title}
   description={induccionContent.intro}
   navItems={navItems}
   account={accountMenu}
   module={sstManifest}
-  layout={notice ? 'page' : 'app'}
+  layout={notice || aviso ? 'page' : 'app'}
 >
+  {aviso && <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />}
   {
     programa.kind === 'ok' && actividad && !notice ? (
       <ProgramaShell

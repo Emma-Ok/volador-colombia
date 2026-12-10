@@ -96,6 +96,9 @@ function trabajadorDelEntorno(): DatosIngreso | null {
 export const TRABAJADOR: DatosIngreso = trabajadorDelEntorno() ?? { cedula: '123456789', fecha: '2010-03-15', empresa: 'VOLADOR' };
 export const TRABAJADOR_MOVIL = { cedula: '1020300777', fecha: '2015-07-22', empresa: 'VOLADOR' } as const satisfies DatosIngreso;
 
+/** Contratista de `supabase/seed.sql` (empresa VOLADOR, dev). */
+export const CONTRATISTA = { cedula: '7012345678', fecha: '2011-04-18', empresa: 'VOLADOR' } as const satisfies DatosIngreso;
+
 /**
  * El recorrido `/sst` lee la API (Service Binding → `volador-api` → Supabase). Con `astro preview` no hay binding:
  * esas pruebas se omiten. Se corren contra `pnpm dev`: `PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker programa`.

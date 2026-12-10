@@ -121,6 +121,8 @@ describe('IDOR entre audiencias', () => {
     for (const [ruta, init] of rutas) {
       const res = await m.request(ruta, init);
       expect(res.status, ruta).toBe(403);
+      // El portal muestra su aviso con este código (frontend/test/avisoAudiencia.test.ts).
+      expect(((await res.json()) as { codigo: string }).codigo, ruta).toBe('audiencia_no_permitida');
     }
     expect(m.memoria.progresos.size).toBe(0);
   });

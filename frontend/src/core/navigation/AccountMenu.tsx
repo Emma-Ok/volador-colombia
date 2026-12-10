@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { pedir } from '@core/api/cliente';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { limpiarCacheUsuario } from '@core/pwa/cacheUsuario';
-import { contarPendientesLocales, vaciarColaLocal } from '@core/pwa/cola/almacenIdb';
 import { AccountDrawerView, AccountMenuView, type AccountMenuConfig } from '@core/navigation/AccountMenuView';
+import { confirmarSalida, olvidarPersona } from '@core/navigation/cerrarSesion';
 import { useCuenta } from '@core/navigation/useCuenta';
 
 export type { AccountMenuConfig } from '@core/navigation/AccountMenuView';
@@ -12,12 +11,10 @@ export type { AccountMenuConfig } from '@core/navigation/AccountMenuView';
 function useLogout(config: AccountMenuConfig) {
   const [leaving, setLeaving] = useState(false);
   const logout = async () => {
-    const pendientes = await contarPendientesLocales().catch(() => 0);
-    if (pendientes > 0 && !window.confirm(config.labels.logoutPendientes.replace('{n}', String(pendientes)))) return;
+    if (!(await confirmarSalida(config.labels.logoutPendientes))) return;
     setLeaving(true);
     await pedir<void>(config.logoutEndpoint, { method: 'POST' }, null);
-    // Lo guardado para usar sin conexión (copias y envíos en espera) es de esta persona: no queda en el celular.
-    await Promise.all([limpiarCacheUsuario(), vaciarColaLocal().catch(() => undefined)]);
+    await olvidarPersona();
     window.location.assign(config.afterLogoutHref);
   };
   return { leaving, logout };

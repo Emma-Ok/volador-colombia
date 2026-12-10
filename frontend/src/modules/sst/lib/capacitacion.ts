@@ -48,6 +48,32 @@ export function inicioDeOtraAudiencia(audiencia: Audiencia): string {
   return audiencia === 'trabajador' ? routes.contratistas.inicio : routes.inicio;
 }
 
+/** Aviso de `AvisoOtraAudiencia`: textos ya resueltos y a dónde lleva cada botón. */
+export interface AvisoAudiencia {
+  readonly metaTitle: string;
+  readonly title: string;
+  readonly message: string;
+  readonly volver: string;
+  readonly volverHref: string;
+  readonly cambiarCuenta: string;
+  readonly saliendo: string;
+  readonly ingresarHref: string;
+}
+
+/**
+ * Aviso para quien tiene sesión y abre una sección de la otra audiencia. `seccion` es la audiencia de la página y
+ * `pagina` su ruta: si ingresa con otra cuenta, vuelve ahí.
+ */
+export function avisoOtraAudiencia(seccion: Audiencia, pagina: string): AvisoAudiencia {
+  const { trabajador, contratista, ...botones } = capacitacionContent.otraAudiencia;
+  return {
+    ...(seccion === 'trabajador' ? trabajador : contratista),
+    ...botones,
+    volverHref: inicioDeOtraAudiencia(seccion),
+    ingresarHref: ingresarHref({ next: pagina.replace(/\/+$/, '') }),
+  };
+}
+
 /** Verificación pública del certificado (misma ruta que codifica el QR del PDF). */
 export function verificarHref(codigo: string): string {
   return `${routes.verificarBase}/${encodeURIComponent(codigo)}`;
