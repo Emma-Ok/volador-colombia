@@ -5,7 +5,7 @@
 //   pnpm test:e2e:docker hub reportes        # solo esas specs (argumentos de `playwright test`)
 //   PLAYWRIGHT_BASE_URL=https://… pnpm test:e2e:docker document-access   # contra un sitio desplegado
 //   PLAYWRIGHT_BASE_URL=http://localhost:4321 pnpm test:e2e:docker programa   # contra `pnpm dev` (API + BD de dev)
-//   PLAYWRIGHT_BASE_URL=https://qa.sstvoladorsas.com E2E_TRABAJADOR=1000000001,2012-01-10,DEMO pnpm test:e2e:docker
+//   PLAYWRIGHT_BASE_URL=https://qa.sstvoladorsas.com E2E_TRABAJADOR=<cédula>,<aaaa-mm-dd>,VOLADOR pnpm test:e2e:docker
 //     # contra QA, sin programa, pwa ni screenshots (las dos primeras reinician la BD de dev; la última reescribe capturas)
 //
 // Con PLAYWRIGHT_BASE_URL el contenedor usa la red del equipo (`--network host`): así llega al dev server del

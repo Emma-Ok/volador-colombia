@@ -98,7 +98,7 @@ pnpm docs:verificar   # revisa enlaces, imágenes y diagramas Mermaid de docs/
 pnpm deploy:api       # despliega volador-api
 pnpm deploy:web       # despliega volador-colombia (después de la API)
 pnpm deploy:qa        # despliega el ambiente QA: volador-api-qa y luego volador-qa (no toca producción)
-pnpm qa:demo reiniciar  # deja la demo de QA en cero (lee backend/.dev.vars.qa)
+pnpm qa:seed          # regenera supabase/seed-qa.sql (Volador, sin personas) desde supabase/seed.sql
 ```
 
 Prueba rápida de la API (mismo origen, a través del frontend):
@@ -137,12 +137,10 @@ compilar** el portal (`CLOUDFLARE_ENV=qa astro build`, que hace `pnpm deploy:qa`
 - Fuera de los buscadores: `<meta name="robots" content="noindex">`, `X-Robots-Tag: noindex, nofollow` y
   `robots.txt` con `Disallow: /`.
 - Base de datos propia de QA (proyecto de Supabase `dwvnulvdssimfpcrwwyo`) con las migraciones `0001`–`0025` y la
-  demo `supabase/seed-qa.sql`: empresa ficticia `DEMO`, trabajadores `1000000001` (2012-01-10), `1000000002`
-  (2014-05-20) y `1000000003` (2016-09-30, fecha de expedición) y 2 contratistas (sin datos reales). El seed se genera
-  desde `supabase/seed.sql` con `pnpm qa:demo sql > supabase/seed-qa.sql`.
+  semilla `supabase/seed-qa.sql`: la empresa `VOLADOR` con su contenido y sin personas. Se genera desde
+  `supabase/seed.sql` con `pnpm qa:seed`. Desde el 2026-12-10 QA tiene **usuarios reales**: no se siembra ni se limpia.
 - Scripts locales contra QA: copia `backend/.dev.vars.qa.example` como `backend/.dev.vars.qa` (ignorado por git).
-  `pnpm qa:demo reiniciar` borra el avance, los certificados y los trabajadores creados por los testers, y restaura
-  los de la demo. Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
+  Admin de QA: `pnpm admin:crear -- --ambiente qa --email <correo>`.
 
 Comandos, secretos, prueba de humo y cómo volver a desplegar: [`docs/deploy-qa.md`](docs/deploy-qa.md).
 

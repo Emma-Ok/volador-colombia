@@ -1,7 +1,16 @@
--- Seed de la DEMO de QA (generado con `pnpm qa:demo sql > supabase/seed-qa.sql` desde supabase/seed.sql).
--- Empresa DEMO, 3 trabajadores y 2 contratistas ficticios; sin datos reales. Idempotente. Se aplica en la BD de QA después de
--- las migraciones (SQL Editor de Supabase). Admin de QA: `pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>`.
--- No editar a mano: cambia supabase/seed.sql o scripts/qa-demo.mjs y regenera.
+-- Semilla de QA: Volador Colombia con su contenido y SIN personas. Generada con `pnpm qa:seed` desde supabase/seed.sql.
+-- No editar a mano: cambia supabase/seed.sql o scripts/qa/seed-qa.mjs y regenera.
+-- Para una base nueva, después de las migraciones. Las personas las registra el responsable SST en el panel; los admins,
+-- `pnpm admin:crear -- --ambiente qa --email <correo>`.
+
+-- En una base en uso se detiene sin cambiar nada.
+do $$
+begin
+  if exists (select 1 from public.trabajadores) then
+    raise exception 'seed-qa: ya hay personas registradas; esta semilla es solo para una base nueva.';
+  end if;
+end;
+$$;
 
 -- Carga inicial: el trigger de 0023 (solo se editan borradores) no aplica a los datos de ejemplo, que crean preguntas
 -- en versiones publicadas. Solo para esta sesión.
@@ -9,7 +18,7 @@ set volador.carga_inicial = 'on';
 
 with empresa as (
   insert into public.empresas (nombre, nit, codigo_acceso, responsable_sst, representante_legal)
-  values ('Constructora Demo SAS', '000.000.000-0', 'DEMO', 'Responsable SST Demo', 'Representante Legal Demo')
+  values ('Volador Colombia S.A.S.', '900.495.326-4', 'VOLADOR', 'Eliana Bustamante Aguilar · Lic. SST 2022060030600', 'Wilson Escobar Castañeda')
   on conflict (codigo_acceso) do update
     set nombre = excluded.nombre,
         nit = excluded.nit,
@@ -40,20 +49,7 @@ version as (
   from curso
   returning id
 )
--- Trabajadores ficticios de la demo.
--- Fechas de expedición FICTICIAS (segundo factor del login, migración 0007; documentadas en docs/02-como-probarlo.md).
-insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo, fecha_expedicion)
-select empresa.id, t.cedula, t.nombre, t.cargo, t.tipo, t.fecha_expedicion::date
-from empresa
-cross join (
-  values
-    ('1000000001', 'Ana Demo Pérez', 'Auxiliar de obra', 'Trabajador', '2012-01-10'),
-    ('1000000002', 'Bruno Demo Gómez', 'Oficial de construcción', 'Trabajador', '2014-05-20'),
-    ('1000000003', 'Carla Demo Ruiz', 'Electricista', 'Trabajador', '2016-09-30')
-) as t (cedula, nombre, cargo, tipo, fecha_expedicion)
-on conflict (empresa_id, cedula) do update
-  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
-      fecha_expedicion = excluded.fecha_expedicion;
+select count(*) as evaluaciones_creadas from version;
 
 -- ── Evaluación (paso 2): 20 preguntas DE EJEMPLO (`es_prueba`) y luego las 12 reales del SST-FOR-093 ─────────
 -- Las de ejemplo (opción única; `correcta` = número 1–4 de la opción correcta) se insertan solo si el curso aún no
@@ -63,7 +59,7 @@ with curso as (
   select c.id
   from public.cursos c
   join public.empresas e on e.id = c.empresa_id
-  where e.codigo_acceso = 'DEMO' and c.titulo = 'Tu trabajo tiene riesgos.'
+  where e.codigo_acceso = 'VOLADOR' and c.titulo = 'Tu trabajo tiene riesgos.'
 ),
 -- Versión publicada de la evaluación del curso (creada en el bloque anterior): cada pregunta pertenece a una versión.
 version as (
@@ -212,7 +208,7 @@ declare
  {"tipo": "multiple_n", "seleccionar": 2, "enunciado": "Seleccione dos actos inseguros que no se deben realizar en el trabajo.", "ayuda": "Marque dos situaciones donde la persona actúa de forma insegura.", "opciones": [{"texto": "Caminar distraído con celular", "correcta": true}, {"texto": "Fumar cerca de combustible", "correcta": true}, {"texto": "Trabajar sin casco", "correcta": true}, {"texto": "Pararse bajo una carga suspendida", "correcta": true}], "orden": 12}
 ]$json$::jsonb;
 begin
-  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   select c.id into v_curso from public.cursos c where c.empresa_id = v_empresa and c.titulo = 'Tu trabajo tiene riesgos.';
   if v_curso is null then return; end if;
@@ -252,11 +248,11 @@ $$;
 update public.cursos c
 set requiere_peligros = true
 from public.empresas e
-where e.id = c.empresa_id and e.codigo_acceso = 'DEMO' and c.titulo = 'Tu trabajo tiene riesgos.';
+where e.id = c.empresa_id and e.codigo_acceso = 'VOLADOR' and c.titulo = 'Tu trabajo tiene riesgos.';
 
 -- ── Programa de inducción (recorrido /sst, migraciones 0005 y 0008) ─────────────────────────────────────────
 -- 3 formatos y 3 módulos (video + evaluación + peligros + asistencia automática). La migración 0008 lo crea
--- si la empresa ya existía; en una BD nueva las migraciones corren antes que este seed, así que se repite aquí
+-- si la empresa VOLADOR ya existía; en una BD nueva las migraciones corren antes que este seed, así que se repite aquí
 -- (mismo bloque; deja inactivo un programa anterior y no hace nada si el activo ya tiene módulos).
 do $$
 declare
@@ -270,7 +266,7 @@ declare
   -- Video público de prueba (tráiler de Sintel, W3C): el mismo del curso principal.
   c_video      constant text := 'https://media.w3.org/2010/05/sintel/trailer.mp4';
 begin
-  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   select c.id into v_curso from public.cursos c where c.empresa_id = v_empresa and c.titulo = 'Tu trabajo tiene riesgos.';
   if v_curso is null then return; end if;
@@ -304,7 +300,7 @@ begin
 
   insert into public.programas (empresa_id, nombre, proyecto, estado, version, publicado_at)
   values (
-    v_empresa, 'Inducción SG-SST', 'Proyecto Demo', 'publicado',
+    v_empresa, 'Inducción SG-SST', 'Proyecto Cobrasco', 'publicado',
     coalesce((select max(p.version) from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'trabajador'), 0) + 1,
     now()
   )
@@ -341,7 +337,7 @@ begin
      'Los peligros del proyecto y los controles existentes.',
      'modulo', 2, v_peligros_c, jsonb_build_object('evaluacion', false, 'peligros', false)),
     (v_modulos, 'Socialización de políticas',
-     'Las políticas del SG-SST de Constructora Demo SAS.',
+     'Las políticas del SG-SST de Volador Colombia.',
      'modulo', 3, v_politicas, jsonb_build_object('evaluacion', false, 'peligros', false));
 end;
 $$;
@@ -354,7 +350,7 @@ declare
   v_th011   uuid;
   v_sst057  uuid;
 begin
-  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   if exists (select 1 from public.formatos f where f.empresa_id = v_empresa) then return; end if;
 
@@ -381,7 +377,7 @@ declare
   v_empresa uuid;
   v_sst011  uuid;
 begin
-  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   if exists (select 1 from public.formatos f where f.empresa_id = v_empresa and f.codigo = 'SST-FOR-011') then return; end if;
 
@@ -406,45 +402,20 @@ begin
 end;
 $$;
 
--- Perfil laboral de ejemplo: el primer trabajador lo tiene (la encuesta lo bloquea); el segundo lo diligencia.
-update public.trabajadores t
-set tipo_documento = 'Cedula ciudadanía', area = 'Gestión SST', sede = 'Quibdó', fecha_ingreso = '2024-06-10',
-    relacion_laboral = 'Volador (empleado directo de Volador)', forma_vinculacion = 'Indefinido'
-from public.empresas e
-where e.id = t.empresa_id and e.codigo_acceso = 'DEMO' and t.cedula = '123456789' and t.tipo_documento is null;
-
 -- ── Contratistas (0012) ─────────────────────────────────────────────────────────────────────────────────────
--- Programa propio ("Ingreso de contratistas"; sus actividades las agrega 0013), una empresa contratista y dos
--- contratistas de prueba con fechas de expedición FICTICIAS: Julián (recorrido completo) y Marcela (con novedades).
+-- Programa propio ("Ingreso de contratistas"; sus actividades las agrega 0013).
 do $$
 declare
   v_empresa uuid;
 begin
-  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   if not exists (select 1 from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'contratista') then
     insert into public.programas (empresa_id, nombre, proyecto, audiencia, estado, version, publicado_at)
-    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Demo', 'contratista', 'publicado', 1, now());
+    values (v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista', 'publicado', 1, now());
   end if;
-  insert into public.empresas_contratistas (empresa_id, nombre, nit)
-  values (v_empresa, 'Contratista Demo SAS', '000.000.001-0')
-  on conflict (empresa_id, nit) do nothing;
 end;
 $$;
-
-insert into public.trabajadores (empresa_id, cedula, nombre, cargo, tipo, fecha_expedicion, empresa_contratista_id)
-select e.id, t.cedula, t.nombre, t.cargo, 'Contratista', t.fecha_expedicion::date, ec.id
-from public.empresas e
-join public.empresas_contratistas ec on ec.empresa_id = e.id and ec.nit = '000.000.001-0'
-cross join (
-  values
-    ('1000000004', 'Diego Demo Mena', 'Perforador', '2011-04-18'),
-    ('1000000005', 'Elena Demo Lozano', 'Ayudante de sondeo', '2013-09-02')
-) as t (cedula, nombre, cargo, fecha_expedicion)
-where e.codigo_acceso = 'DEMO'
-on conflict (empresa_id, cedula) do update
-  set nombre = excluded.nombre, cargo = excluded.cargo, tipo = excluded.tipo,
-      fecha_expedicion = excluded.fecha_expedicion, empresa_contratista_id = excluded.empresa_contratista_id;
 
 -- Programa de contratistas (mismo bloque que la migración 0015, idempotente): módulo de inducción para
 -- visitantes, formatos y documentos.
@@ -465,14 +436,14 @@ declare
   v_id       uuid;
   q          jsonb;
 begin
-  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'DEMO';
+  select e.id into v_empresa from public.empresas e where e.codigo_acceso = 'VOLADOR';
   if v_empresa is null then return; end if;
   select p.id into v_programa from public.programas p
   where p.empresa_id = v_empresa and p.audiencia = 'contratista' and p.activo;
   if v_programa is null then
     insert into public.programas (empresa_id, nombre, proyecto, audiencia, estado, version, publicado_at)
     values (
-      v_empresa, 'Ingreso de contratistas', 'Proyecto Demo', 'contratista', 'publicado',
+      v_empresa, 'Ingreso de contratistas', 'Proyecto Cobrasco', 'contratista', 'publicado',
       coalesce((select max(p.version) from public.programas p where p.empresa_id = v_empresa and p.audiencia = 'contratista'), 0) + 1,
       now()
     )
@@ -486,7 +457,7 @@ begin
   if v_curso is null then
     insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo,
                                requiere_peligros)
-    values (v_empresa, 'Inducción de seguridad para visitantes', 'Proyecto Demo', c_video, 52, 95, true, false)
+    values (v_empresa, 'Inducción de seguridad para visitantes', 'Proyecto Cobrasco', c_video, 52, 95, true, false)
     returning id into v_curso;
   end if;
   -- Su evaluación, versión 1 publicada (0016): las 7 en orden, aprueba con 80 de 100 puntos, 3 intentos.
@@ -569,78 +540,6 @@ begin
     (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 5, true, '{"requisito": "vacunas"}'::jsonb)
   ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
   where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
-end;
-$$;
-
--- ── Estado de los contratistas de prueba (0014) ─────────────────────────────────────────────────────────────
--- El primero (Perforador) tiene la inducción aprobada y los documentos aprobados (la seguridad social vence en 10
--- días: aparece en las alertas); le faltan solo los 4 formatos digitales, que se firman en la app (un seed no puede
--- generar su PDF firmado) y con ellos queda LISTO PARA CERTIFICAR. El segundo (Ayudante de sondeo) tiene NOVEDADES: dos "No poseo
--- este documento" y la seguridad social rechazada. Sin archivos en Storage (un seed SQL no puede subirlos): los
--- soportes se suben desde la app. Idempotente: vuelve a dejar ese estado.
-do $$
-declare
-  v_empresa  uuid;
-  v_curso    uuid;
-  v_listo    uuid;
-  v_novedad  uuid;
-  v_version  uuid;
-  v_ids      uuid[];
-begin
-  select id into v_empresa from public.empresas where codigo_acceso = 'DEMO';
-  select a.curso_id into v_curso
-  from public.programas p
-  join public.secciones s on s.programa_id = p.id
-  join public.actividades a on a.seccion_id = s.id
-  where p.empresa_id = v_empresa and p.audiencia = 'contratista' and p.activo and a.tipo = 'modulo'
-  limit 1;
-  select id into v_listo from public.trabajadores
-  where empresa_id = v_empresa and tipo = 'Contratista' and cargo = 'Perforador' and fecha_expedicion = '2011-04-18';
-  select id into v_novedad from public.trabajadores
-  where empresa_id = v_empresa and tipo = 'Contratista' and cargo = 'Ayudante de sondeo' and fecha_expedicion = '2013-09-02';
-  if v_curso is null or v_listo is null or v_novedad is null then
-    return;
-  end if;
-  select array_agg(id order by orden) into v_ids from public.preguntas where curso_id = v_curso and activa;
-
-  -- Inducción del primero: video completo y evaluación aprobada (86/100).
-  insert into public.progreso_video (trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at)
-  select v_listo, c.id, c.duracion_seg, c.duracion_seg, 100, now() from public.cursos c where c.id = v_curso
-  on conflict (trabajador_id, curso_id) do update
-    set segundos_vistos = excluded.segundos_vistos, max_posicion = excluded.max_posicion,
-        porcentaje = 100, completado_at = coalesce(public.progreso_video.completado_at, now());
-  -- El intento y la asignación van en la versión publicada de la evaluación (0016: `intentos.version_id`).
-  select v.id into v_version from public.evaluacion_versiones v where v.curso_id = v_curso and v.estado = 'publicado';
-  insert into public.evaluacion_asignaciones (trabajador_id, curso_id, version_id)
-  values (v_listo, v_curso, v_version)
-  on conflict do nothing;
-  if not exists (select 1 from public.intentos where trabajador_id = v_listo and curso_id = v_curso and aprobado) then
-    insert into public.intentos (trabajador_id, curso_id, version_id, preguntas_ids, iniciado_at, finalizado_at, puntaje,
-                                 total, aprobado)
-    values (v_listo, v_curso, v_version, v_ids, now() - interval '20 minutes', now() - interval '12 minutes', 86, 100,
-            true);
-  end if;
-
-  insert into public.contratista_requisitos
-    (trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at,
-     rechazo_motivo, enviado_at, revisado_at)
-  values
-    (v_listo, 'cedula',                 'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'seguridad_social',       'aprobado', current_date + 10, null, null, null, null, now(), now()),
-    (v_listo, 'entrega_epp',            'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'induccion_empresa',      'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'vacuna_tetano',          'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'vacuna_hepatitis_b',     'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'vacuna_fiebre_amarilla', 'no_posee', null, 'No he viajado a zonas que la exijan.', now(), now(), null, null, now()),
-    (v_novedad, 'seguridad_social',     'rechazado', current_date + 5, null, null, null,
-       'El certificado no muestra la fecha de vigencia de la afiliación.', now(), now()),
-    (v_novedad, 'induccion_empresa',    'no_posee', null, 'Mi empresa no hizo una inducción propia.', now(), null, null, null, null),
-    (v_novedad, 'vacuna_hepatitis_b',   'no_posee', null, 'Perdí el carné de vacunación.', now(), null, null, null, null)
-  on conflict (trabajador_id, requisito) do update
-    set estado = excluded.estado, fecha_vigencia = excluded.fecha_vigencia, no_posee_motivo = excluded.no_posee_motivo,
-        novedad_at = excluded.novedad_at, novedad_aceptada_at = excluded.novedad_aceptada_at,
-        rechazo_motivo = excluded.rechazo_motivo, enviado_at = excluded.enviado_at, revisado_at = excluded.revisado_at,
-        updated_at = now();
 end;
 $$;
 
@@ -728,7 +627,7 @@ begin
     select c.id into v_curso from public.cursos c where c.empresa_id = v_empresa and c.titulo = c_titulo;
     if v_curso is null then
       insert into public.cursos (empresa_id, titulo, subtitulo, video_url, duracion_seg, porcentaje_minimo, activo, requiere_peligros)
-      values (v_empresa, c_titulo, 'Proyecto Demo', null, null, 95, true, false)
+      values (v_empresa, c_titulo, 'Proyecto Cobrasco', null, null, 95, true, false)
       returning id into v_curso;
     end if;
 

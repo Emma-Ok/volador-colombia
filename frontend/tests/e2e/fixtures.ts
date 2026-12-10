@@ -84,7 +84,7 @@ export interface DatosIngreso {
 /**
  * `E2E_TRABAJADOR=cedula,aaaa-mm-dd,EMPRESA` cambia el trabajador de las specs que solo inician sesión
  * (`acceso-admin`, `document-access`): en QA no existen los del seed de dev, p. ej.
- * `E2E_TRABAJADOR=1000000001,2012-01-10,DEMO` (demo de `supabase/seed-qa.sql`). `programa` y `pwa` reinician la BD
+ * `E2E_TRABAJADOR=<cédula>,<aaaa-mm-dd>,VOLADOR` (una persona registrada para pruebas). `programa` y `pwa` reinician la BD
  * de dev con `scripts/e2e-db.mjs`: solo corren contra `pnpm dev`.
  */
 function trabajadorDelEntorno(): DatosIngreso | null {

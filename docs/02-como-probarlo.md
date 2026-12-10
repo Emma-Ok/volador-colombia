@@ -65,8 +65,8 @@ Datos actuales de la base de desarrollo:
 | Trabajador | cédula `1020300777` | **22 de julio de 2015** (`2015-07-22`) | Laura Peña Ruiz (Contratista) |
 | Responsable SST | el correo de `ADMIN_SEED_EMAIL` | | admin de la empresa `VOLADOR` |
 
-Las fechas son ficticias (`supabase/seed.sql`). En QA (empresa `DEMO`, `supabase/seed-qa.sql`):
-`1000000001` → 10 de enero de 2012, `1000000002` → 20 de mayo de 2014 y `1000000003` → 30 de septiembre de 2016.
+Las fechas son ficticias (`supabase/seed.sql`) y solo existen en dev. QA no tiene personas de prueba: las registra el
+responsable SST en el panel.
 
 El programa activo es "Inducción SG-SST · Proyecto Cobrasco": 12 actividades (4 formatos, 3 videos de 52 s con
 mínimo 95 %, evaluación de 10 preguntas con nota 8 y 3 intentos, identificación de peligros y 3 registros de
@@ -253,9 +253,8 @@ Ten en cuenta:
 - El correo del enlace del admin lo recibes tú: haz el login del panel antes de la reunión (con el túnel, agrega su
   dirección a las Redirect URLs de Supabase, sección 1).
 
-Para una demo estable (o para que otras personas prueben sin tu PC) está el **ambiente QA**: una dirección fija
-`https://qa.sstvoladorsas.com`, con su propia base de datos y la empresa ficticia `DEMO`
-(cédulas `1000000001`, `1000000002` y `1000000003`). Cómo publicarlo y reiniciarlo: README, sección "Ambiente QA".
+Para que otras personas prueben sin tu PC está el **ambiente QA**: `https://qa.sstvoladorsas.com`, con su propia base de
+datos, la empresa `VOLADOR` y usuarios reales. No lo uses para demos. Cómo publicarlo: README, sección "Ambiente QA".
 
 ## 7. Problemas comunes
 

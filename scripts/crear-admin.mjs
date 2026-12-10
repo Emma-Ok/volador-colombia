@@ -3,7 +3,7 @@
 //
 //   pnpm admin:crear                                   # ADMIN_SEED_EMAIL de backend/.dev.vars, empresa VOLADOR
 //   pnpm admin:crear -- --email sst@empresa.co --empresa ACME --nombre "Laura Gómez"
-//   pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>   # BD de QA (backend/.dev.vars.qa)
+//   pnpm admin:crear -- --ambiente qa --email <correo>   # BD de QA (backend/.dev.vars.qa)
 //
 // Lee SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY de backend/.dev.vars (o del entorno) y escribe en `public.admins`
 // por la API REST con la service role (la tabla no tiene grants para anon/authenticated). Idempotente: si el

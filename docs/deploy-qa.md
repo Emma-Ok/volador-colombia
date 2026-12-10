@@ -52,10 +52,10 @@ pnpm exec supabase login
 pnpm exec supabase link --project-ref dwvnulvdssimfpcrwwyo      # pide la contraseña de la BD
 cd backend && pnpm exec wrangler login && cd ..                  # cuenta de Cloudflare del subdominio emmaok
 
-# 2. Base de datos: las 25 migraciones y la demo ficticia (empresa DEMO)
+# 2. Base de datos nueva: las migraciones y la semilla (empresa VOLADOR, sin personas)
 pnpm exec supabase migration list --remote                       # qué falta
 pnpm exec supabase db push --remote
-pnpm exec supabase db query --remote -f supabase/seed-qa.sql     # idempotente
+pnpm exec supabase db query --remote -f supabase/seed-qa.sql     # se detiene si ya hay personas
 
 # 3. API y luego el portal (siempre después del db push)
 pnpm --filter backend run deploy:qa
@@ -77,8 +77,9 @@ pnpm --filter frontend run deploy:qa
 Los secretos se conservan entre despliegues; solo hay que volver a cargarlos si cambian
 (`pnpm exec wrangler secret list --env qa` desde `backend/` muestra los nombres).
 
-Reiniciar la demo (borra el avance de los testers y restaura las 5 personas ficticias): copia
-`backend/.dev.vars.qa.example` como `backend/.dev.vars.qa`, pon la secret key y ejecuta `pnpm qa:demo reiniciar`.
+**QA tiene usuarios reales desde el 2026-12-10.** Ese día `scripts/qa/limpiar-qa.sql` convirtió la empresa `DEMO` en
+`VOLADOR` y borró las personas ficticias. El script ya no hace nada si se repite, y la semilla se detiene si hay
+personas. Ya no existe un comando para reiniciar QA.
 
 Volver a una versión anterior: `pnpm exec wrangler deployments list --env qa` y
 `pnpm exec wrangler rollback <version-id> --env qa` (en `backend/` o `frontend/`, según el Worker).
@@ -95,11 +96,11 @@ curl -s -D - -o /dev/null -X OPTIONS -H 'Origin: https://otro-sitio.example' \
   -H 'Access-Control-Request-Method: POST' $QA/api/sst/login | grep -i access-control       # nada (preflight sin permiso)
 curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Origin: https://otro-sitio.example' \
   -H 'Content-Type: text/plain' --data '{}' $QA/api/sst/login                  # 403 (chequeo de origen de Astro)
-curl -s -o /dev/null -w '%{http_code}\n' $QA/sst/ingresar?empresa=DEMO         # 200
+curl -s -o /dev/null -w '%{http_code}\n' $QA/sst/ingresar?empresa=VOLADOR      # 200
 ```
 
-`/api/salud` no toca la base de datos. Para confirmar que la API llega a Supabase, prueba el login de un trabajador de la
-demo: `1000000001`, fecha de expedición `2012-01-10`, empresa `DEMO`.
+`/api/salud` no toca la base de datos. Para confirmar que la API llega a Supabase, ingresa con una persona
+registrada en el panel y la empresa `VOLADOR`.
 
 ## Supabase → Authentication → URL Configuration
 
@@ -120,10 +121,10 @@ de QA:
 ```sql
 insert into public.admins (empresa_id, email, nombre, rol, activo)
 select id, lower('<correo-que-puedas-leer>'), 'Responsable SST QA', 'sst', true
-from public.empresas where codigo_acceso = 'DEMO'
+from public.empresas where codigo_acceso = 'VOLADOR'
 on conflict (email) do update set activo = true, rol = 'sst', empresa_id = excluded.empresa_id;
 ```
 
 Luego entra a `https://qa.sstvoladorsas.com/admin/ingresar` con ese correo: el usuario de Supabase Auth se
 crea solo con el primer código. Alternativa desde la terminal:
-`pnpm admin:crear -- --ambiente qa --empresa DEMO --email <correo>` (lee `backend/.dev.vars.qa`).
+`pnpm admin:crear -- --ambiente qa --email <correo>` (lee `backend/.dev.vars.qa`).

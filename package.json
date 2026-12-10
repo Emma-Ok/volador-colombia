@@ -21,7 +21,7 @@
     "deploy:api": "pnpm --filter backend run deploy",
     "deploy:web": "pnpm --filter frontend run deploy",
     "deploy:qa": "pnpm --filter backend run deploy:qa && pnpm --filter frontend run deploy:qa",
-    "qa:demo": "node scripts/qa-demo.mjs"
+    "qa:seed": "node scripts/qa/seed-qa.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
