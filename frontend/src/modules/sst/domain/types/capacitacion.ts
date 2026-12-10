@@ -113,7 +113,7 @@ export interface CapacitacionEvaluacionTexts {
   /** "Obtuviste {puntaje} de {total}". */
   readonly score: string;
   readonly failedTitle: string;
-  /** "Necesitas {minima} de {total} para aprobar." */
+  /** "Necesitas {minima} de {total} para aprobar. Revisa el video…" (todas las evaluaciones van después de un video). */
   readonly failedMessage: string;
   /** "Te quedan {n} intentos." / "Te queda 1 intento." */
   readonly attemptsLeft: string;

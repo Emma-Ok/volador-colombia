@@ -79,7 +79,7 @@ export const capacitacionContent = {
     passedMessage: 'La evaluación quedó registrada. Sigue con la siguiente actividad de tu inducción.',
     score: 'Obtuviste {puntaje} de {total}',
     failedTitle: 'No alcanzaste la nota mínima',
-    failedMessage: 'Necesitas {minima} de {total} para aprobar.',
+    failedMessage: 'Necesitas {minima} de {total} para aprobar. Revisa el video y refuerza los temas antes de repetir la evaluación.',
     attemptsLeft: 'Te quedan {n} intentos.',
     attemptsLeftOne: 'Te queda 1 intento.',
     retry: 'Reintentar',
