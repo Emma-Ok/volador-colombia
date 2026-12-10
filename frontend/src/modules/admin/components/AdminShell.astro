@@ -10,7 +10,7 @@ import { adminNotificacionesContent } from '@modules/admin/data/admin.notificaci
 interface Props {
   readonly admin: AdminSesion;
   /** Pestaña activa; sin ella (notificaciones, configuración) ninguna se marca. */
-  readonly active?: 'resumen' | 'peligros' | 'contratistas' | 'contenido' | undefined;
+  readonly active?: 'resumen' | 'peligros' | 'reportes' | 'contratistas' | 'contenido' | undefined;
 }
 
 const { admin, active } = Astro.props;
@@ -20,6 +20,7 @@ const tabs = [
   { id: 'resumen', label: nav.resumen, href: routes.inicio },
   { id: 'contratistas', label: nav.contratistas, href: routes.contratistas },
   { id: 'peligros', label: nav.peligros, href: routes.peligros },
+  { id: 'reportes', label: nav.reportes, href: routes.reportes },
   { id: 'contenido', label: nav.contenido, href: routes.contenido },
 ] as const;
 ---
@@ -32,8 +33,9 @@ const tabs = [
         <span class="font-semibold text-ink">{admin.empresaNombre}</span>
         <span class="ml-1 rounded-md border border-line bg-surface-muted px-2 py-0.5 font-mono text-xs text-zinc-700">{admin.codigoEmpresa}</span>
       </p>
-      <nav aria-label={nav.label}>
-        <ul class="-mb-px flex">
+      <!-- Celular: las pestañas no caben todas y se desplazan de lado. -->
+      <nav aria-label={nav.label} data-admin-tabs class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <ul class="flex w-max">
           {
             tabs.map((tab) => (
               <li>
@@ -61,3 +63,8 @@ const tabs = [
     </div>
   </Container>
 </div>
+
+<script>
+  // Celular: deja a la vista la pestaña activa (las últimas no caben sin desplazar).
+  document.querySelector('[data-admin-tabs] [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+</script>

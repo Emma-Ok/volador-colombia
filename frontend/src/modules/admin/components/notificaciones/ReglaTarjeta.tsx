@@ -6,7 +6,8 @@ import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
 import type { NotificacionesTexts } from '@modules/admin/data/admin.notificaciones.data';
 import { useReglaNotificacion, type EditorRegla } from '@modules/admin/services/useReglaNotificacion';
-import { CampoDestinatarios, CampoDias, CampoPlantilla, Interruptor } from './ReglaCampos';
+import { Interruptor } from '@modules/admin/components/Interruptor';
+import { CampoDestinatarios, CampoDias, CampoPlantilla } from './ReglaCampos';
 
 export interface ReglaTarjetaProps {
   readonly regla: ReglaNotificacion;
@@ -66,7 +67,7 @@ export function ReglaTarjeta({ regla, admins, texts }: ReglaTarjetaProps) {
           </h2>
           <p className="text-label text-ink-secondary">{texts.eventos[evento].descripcion}</p>
         </div>
-        <Interruptor id={`${idBase}-activa`} activo={activa} onCambiar={editor.activar} textos={textos} />
+        <Interruptor id={`${idBase}-activa`} activo={activa} onCambiar={editor.activar} textos={texts.reglas} />
       </header>
 
       <div className="flex flex-col gap-1.5">

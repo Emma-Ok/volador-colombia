@@ -1,0 +1,36 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { adminReportesContent } from '@modules/admin/data/admin.reportes.data';
+import { ingresarAdminHref } from '@modules/admin/lib/admin';
+import { filtrosReportesDesdeUrl } from '@modules/admin/lib/reportes';
+import { loadReportes } from '@modules/admin/services/adminServer';
+import AdminShell from '@modules/admin/components/AdminShell.astro';
+import AdminNotice from '@modules/admin/components/AdminNotice.astro';
+import ReportesPanel from '@modules/admin/components/reportes/ReportesPanel.astro';
+
+/** Pestaña Reportes: contadores, filtros y tabla de los actos y condiciones inseguras reportados. */
+export const prerender = false;
+
+const admin = Astro.locals.admin;
+const filtros = filtrosReportesDesdeUrl(Astro.url);
+const datos = admin ? await loadReportes(Astro.request, filtros) : ({ kind: 'unavailable' } as const);
+if (datos.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
+if (datos.kind !== 'ok') Astro.response.status = 503;
+
+const { meta, errores } = adminContent;
+---
+
+<BaseLayout title={`${adminReportesContent.lista.title} · ${meta.title}`} navItems={[]} noindex>
+  {admin && <AdminShell admin={admin} active="reportes" />}
+  {
+    datos.kind === 'ok' ? (
+      <Container class="py-6 sm:py-8">
+        <ReportesPanel datos={datos.data} filtros={filtros} />
+      </Container>
+    ) : (
+      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back />
+    )
+  }
+</BaseLayout>

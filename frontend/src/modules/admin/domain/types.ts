@@ -26,6 +26,9 @@ export interface AdminContent {
     /** Bandeja de notificaciones del admin y configuración de las reglas (solo rol sst). */
     readonly notificaciones: string;
     readonly configNotificaciones: string;
+    /** Reportes de actos y condiciones inseguras, y su configuración (categorías y canal). */
+    readonly reportes: string;
+    readonly configReportes: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: {
@@ -34,6 +37,7 @@ export interface AdminContent {
     readonly peligros: string;
     readonly contratistas: string;
     readonly contenido: string;
+    readonly reportes: string;
   };
   readonly shell: {
     readonly logout: string;

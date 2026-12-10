@@ -23,6 +23,8 @@ export const adminContent = {
     recorrido: '/sst',
     notificaciones: '/admin/notificaciones',
     configNotificaciones: '/admin/configuracion/notificaciones',
+    reportes: '/admin/reportes',
+    configReportes: '/admin/configuracion/reportes',
   },
   meta: {
     title: 'Panel SST',
@@ -34,6 +36,7 @@ export const adminContent = {
     peligros: 'Peligros',
     contratistas: 'Contratistas',
     contenido: 'Contenido',
+    reportes: 'Reportes',
   },
   shell: {
     logout: 'Salir',

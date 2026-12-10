@@ -1,0 +1,87 @@
+---
+import type { ListaReportes } from '@volador/shared';
+import {
+  ESTADOS_REPORTE,
+  TEXTO_ESTADO_REPORTE,
+  TIPOS_REPORTE,
+  type FiltrosReportesQuery,
+} from '@volador/shared/reportes-reglas';
+import { cn } from '@core/lib/cn';
+import { Button } from '@core/ui/atoms/Button';
+import { cardSurface, fieldControl } from '@core/ui/tokens';
+import { adminReportesContent } from '@modules/admin/data/admin.reportes.data';
+import { formatTemplate } from '@modules/admin/lib/admin';
+import { reportesHref } from '@modules/admin/lib/reportes';
+
+interface Props {
+  readonly filtros: FiltrosReportesQuery;
+  readonly categorias: ListaReportes['categorias'];
+  readonly sedes: ListaReportes['sedes'];
+  readonly conFiltros: boolean;
+}
+
+const { filtros, categorias, sedes, conFiltros } = Astro.props;
+const { tipos, lista } = adminReportesContent;
+const t = lista.filtros;
+const control = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
+const selects = [
+  { id: 'estado', label: t.estado, vacio: t.todos, valor: filtros.estado, opciones: ESTADOS_REPORTE.map((e) => ({ valor: e, texto: TEXTO_ESTADO_REPORTE[e] })) },
+  { id: 'tipo', label: t.tipo, vacio: t.todos, valor: filtros.tipo, opciones: TIPOS_REPORTE.map((e) => ({ valor: e, texto: tipos[e] })) },
+  {
+    id: 'categoriaId',
+    label: t.categoria,
+    vacio: t.todas,
+    valor: filtros.categoriaId,
+    opciones: categorias.map((c) => ({ valor: c.id, texto: c.activa ? c.nombre : formatTemplate(t.inactiva, { nombre: c.nombre }) })),
+  },
+  { id: 'sede', label: t.sede, vacio: t.todas, valor: filtros.sede, opciones: sedes.map((s) => ({ valor: s, texto: s })) },
+];
+const fechas = [
+  { id: 'desde', label: t.desde, valor: filtros.desde },
+  { id: 'hasta', label: t.hasta, valor: filtros.hasta },
+];
+---
+
+<!-- Filtros por GET: funcionan sin JavaScript y la URL se puede compartir. -->
+<form
+  method="get"
+  action={reportesHref()}
+  aria-label={t.label}
+  class={cn(cardSurface, 'grid grid-cols-2 gap-3 p-3 md:grid-cols-3 lg:grid-cols-6 lg:items-end')}
+>
+  {
+    selects.map((s) => (
+      <div class="flex min-w-0 flex-col gap-1">
+        <label for={`r-${s.id}`} class="text-xs font-medium text-ink-secondary">
+          {s.label}
+        </label>
+        <select id={`r-${s.id}`} name={s.id} class={control}>
+          <option value="">{s.vacio}</option>
+          {s.opciones.map((o) => (
+            <option value={o.valor} selected={s.valor === o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
+      </div>
+    ))
+  }
+  {
+    fechas.map((f) => (
+      <div class="flex min-w-0 flex-col gap-1">
+        <label for={`r-${f.id}`} class="text-xs font-medium text-ink-secondary">
+          {f.label}
+        </label>
+        <input id={`r-${f.id}`} name={f.id} type="date" value={f.valor} class={control} />
+      </div>
+    ))
+  }
+  <div class="col-span-2 flex flex-wrap items-center gap-3 md:col-span-3 lg:col-span-6">
+    <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink desk:min-h-9">
+      <input type="checkbox" name="vencidos" value="1" checked={filtros.vencidos} class="size-4 accent-zinc-900" />
+      {t.vencidos}
+    </label>
+    <Button type="submit" icon="search">{t.filtrar}</Button>
+    {conFiltros && <Button href={reportesHref()} variant="ghost">{t.limpiar}</Button>}
+  </div>
+</form>

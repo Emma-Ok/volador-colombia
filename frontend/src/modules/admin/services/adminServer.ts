@@ -15,8 +15,12 @@ import {
   TrabajadorDetalleSchema,
   ListaNotificacionesSchema,
   ReglasNotificacionSchema,
+  ConfiguracionReportesSchema,
+  ListaReportesSchema,
+  ReporteDetalleSchema,
   type FiltrosContratistasQuery,
   type FiltrosNotificacionesQuery,
+  type FiltrosReportesQuery,
 } from '@volador/shared';
 import { getFromApi, postJsonToApi } from '@core/api/apiBinding';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
@@ -130,3 +134,13 @@ export const loadNotificaciones = (request: Request, filtros: FiltrosNotificacio
 
 /** Reglas por evento: solo rol sst (`forbidden` para consulta). */
 export const loadReglasNotificacion = (request: Request) => load(API_ADMIN.notificacionesReglas, request, ReglasNotificacionSchema);
+
+// ── Reportes de actos y condiciones inseguras ────────────────────────────────────────────────────────────────
+
+export const loadReportes = (request: Request, filtros: FiltrosReportesQuery) =>
+  load(API_ADMIN.reportes(filtros), request, ListaReportesSchema);
+
+export const loadReporte = (request: Request, id: string) => load(API_ADMIN.reporte(id), request, ReporteDetalleSchema);
+
+/** Categorías y canal (el rol consulta solo los ve). */
+export const loadConfiguracionReportes = (request: Request) => load(API_ADMIN.reportesConfiguracion, request, ConfiguracionReportesSchema);

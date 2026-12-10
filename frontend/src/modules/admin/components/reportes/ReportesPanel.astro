@@ -1,0 +1,102 @@
+---
+import type { ListaReportes } from '@volador/shared';
+import type { FiltrosReportesQuery } from '@volador/shared/reportes-reglas';
+import { cn } from '@core/lib/cn';
+import { Button } from '@core/ui/atoms/Button';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { adminReportesContent } from '@modules/admin/data/admin.reportes.data';
+import { formatTemplate } from '@modules/admin/lib/admin';
+import { reportesHref } from '@modules/admin/lib/reportes';
+import ReportesFiltros from '@modules/admin/components/reportes/ReportesFiltros.astro';
+import ReportesTabla from '@modules/admin/components/reportes/ReportesTabla.astro';
+
+interface Props {
+  readonly datos: ListaReportes;
+  readonly filtros: FiltrosReportesQuery;
+}
+
+const { datos, filtros } = Astro.props;
+const { lista: texts } = adminReportesContent;
+const { contadores, pagina } = datos;
+const t = texts.contadores;
+/** Cada contador es un enlace a la lista ya filtrada. */
+const kpis = [
+  { id: 'abiertos', label: t.abiertos, valor: contadores.abiertos, href: reportesHref({ estado: 'abierto' }) },
+  { id: 'en-gestion', label: t.enGestion, valor: contadores.enGestion, href: reportesHref({ estado: 'en_gestion' }) },
+  {
+    id: 'vencidos',
+    label: t.vencidos,
+    valor: contadores.vencidos,
+    href: reportesHref({ vencidos: true }),
+    tono: contadores.vencidos > 0 ? 'text-danger' : undefined,
+  },
+  { id: 'cerrados', label: t.cerrados, valor: contadores.cerrados, href: reportesHref({ estado: 'cerrado' }) },
+  { id: 'descartados', label: t.descartados, valor: contadores.descartados, href: reportesHref({ estado: 'descartado' }) },
+];
+const conFiltros = reportesHref({ ...filtros, pagina: undefined }) !== reportesHref();
+const paginas = Math.max(1, Math.ceil(datos.total / datos.porPagina));
+const paginaTexto = formatTemplate(texts.pagina, { pagina, paginas });
+---
+
+<section aria-labelledby="reportes-titulo" class="flex flex-col gap-5">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 id="reportes-titulo" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
+      <p class="mt-1 max-w-2xl text-sm text-pretty text-ink-secondary">{texts.intro}</p>
+    </div>
+    <div>
+      <Button href={adminContent.routes.configReportes} variant="outline" icon="cog">{texts.configurar}</Button>
+    </div>
+  </div>
+
+  <ul aria-label={t.label} class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-reportes-contadores>
+    {
+      kpis.map((k) => (
+        <li>
+          <a href={k.href} class={cn(cardSurface, 'flex flex-col gap-1 p-4 hover:bg-surface-subtle', focusRing)} data-contador={k.id}>
+            <span class="text-xs text-ink-secondary">{k.label}</span>
+            <span class={cn('font-mono text-2xl font-semibold tabular-nums', k.tono ?? 'text-ink')}>{k.valor}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <ReportesFiltros filtros={filtros} categorias={datos.categorias} sedes={datos.sedes} conFiltros={conFiltros} />
+
+  {
+    datos.items.length === 0 ? (
+      <p class={cn(cardSurface, 'p-6 text-center text-sm text-ink-secondary')}>{conFiltros ? texts.vacioFiltros : texts.vacio}</p>
+    ) : (
+      <>
+        <p class="text-label text-ink-secondary" data-reportes-total>
+          {datos.total === 1 ? texts.totalUno : formatTemplate(texts.total, { n: datos.total })}
+        </p>
+        <ReportesTabla items={datos.items} />
+      </>
+    )
+  }
+
+  {
+    paginas > 1 && (
+      <nav class="flex items-center justify-between gap-3" aria-label={paginaTexto}>
+        {pagina > 1 ? (
+          <Button variant="outline" size="sm" icon="arrow-left" href={reportesHref({ ...filtros, pagina: pagina - 1 })}>
+            {texts.anterior}
+          </Button>
+        ) : (
+          <span />
+        )}
+        <p class="text-label text-ink-secondary">{paginaTexto}</p>
+        {pagina < paginas ? (
+          <Button variant="outline" size="sm" icon="arrow-right" iconPosition="end" href={reportesHref({ ...filtros, pagina: pagina + 1 })}>
+            {texts.siguiente}
+          </Button>
+        ) : (
+          <span />
+        )}
+      </nav>
+    )
+  }
+</section>

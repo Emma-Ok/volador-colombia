@@ -1,0 +1,103 @@
+---
+import type { ReporteFila } from '@volador/shared';
+import { TEXTO_ESTADO_REPORTE } from '@volador/shared/reportes-reglas';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Icon } from '@core/ui/icons/Icon';
+import { cardSurface, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { adminReportesContent } from '@modules/admin/data/admin.reportes.data';
+import { formatDiaBogota, formatFecha } from '@modules/admin/lib/admin';
+import { reporteHref, VARIANTE_ESTADO_REPORTE } from '@modules/admin/lib/reportes';
+
+interface Props {
+  readonly items: readonly ReporteFila[];
+}
+
+const { items } = Astro.props;
+const { lista, tipos, vencido, sinSede, sinResponsable } = adminReportesContent;
+const { columnas } = lista;
+const responsableDe = (r: ReporteFila) => (r.responsable ? (r.responsable.nombre ?? r.responsable.email) : sinResponsable);
+---
+
+<div class={cn(cardSurface, 'overflow-hidden')}>
+  <!-- Celular: una fila tocable por reporte. -->
+  <ul class="divide-y divide-line-soft lg:hidden">
+    {
+      items.map((r) => (
+        <li>
+          <a href={reporteHref(r.id)} class={cn('flex flex-col gap-1.5 px-4 py-3 hover:bg-surface-subtle', focusRing)}>
+            <span class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-label font-medium text-ink">{r.consecutivo}</span>
+              <Badge variant={VARIANTE_ESTADO_REPORTE[r.estado]}>{TEXTO_ESTADO_REPORTE[r.estado]}</Badge>
+              {r.vencido && <Badge variant="danger">{vencido}</Badge>}
+              <span class="ml-auto font-mono text-xs text-ink-subtle tabular-nums">{formatDiaBogota(r.creadoEn)}</span>
+            </span>
+            <span class="text-label text-ink">{tipos[r.tipo]} · {r.categoria}</span>
+            <span class="text-label break-words text-ink-secondary">{r.lugar} · {r.sede ?? sinSede}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+  <!-- Escritorio: tabla. -->
+  <div class="hidden overflow-x-auto lg:block">
+    <table class={tableRoot} data-reportes>
+      <thead class={tableHead}>
+        <tr>
+          <th scope="col" class="px-4 py-3 font-medium">{columnas.reporte}</th>
+          <th scope="col" class="px-3 py-3 font-medium">{columnas.riesgo}</th>
+          <th scope="col" class="px-3 py-3 font-medium">{columnas.lugar}</th>
+          <th scope="col" class="px-3 py-3 font-medium">{columnas.persona}</th>
+          <th scope="col" class="px-3 py-3 font-medium">{columnas.responsable}</th>
+          <th scope="col" class="px-3 py-3 font-medium">{columnas.compromiso}</th>
+          <th scope="col" class="px-4 py-3 font-medium">{columnas.estado}</th>
+        </tr>
+      </thead>
+      <tbody class={tableBody}>
+        {
+          items.map((r) => (
+            <tr class={cn(tableRow, 'align-top')} data-reporte={r.consecutivo}>
+              <td class="px-4 py-3">
+                <a href={reporteHref(r.id)} class={cn('rounded-md font-mono font-medium text-ink hover:underline', focusRing)}>
+                  {r.consecutivo}
+                </a>
+                <span class="flex items-center gap-1.5 font-mono text-xs whitespace-nowrap text-ink-subtle tabular-nums">
+                  {formatDiaBogota(r.creadoEn)}
+                  {r.tieneFoto && (
+                    <span title={lista.conFoto}>
+                      <Icon name="image" className="size-3.5" />
+                      <span class="sr-only">{lista.conFoto}</span>
+                    </span>
+                  )}
+                </span>
+              </td>
+              <td class="px-3 py-3 text-ink">
+                {r.categoria}
+                <span class="block text-xs text-ink-subtle">{tipos[r.tipo]}</span>
+              </td>
+              <td class="max-w-64 px-3 py-3 break-words text-ink">
+                {r.lugar}
+                <span class="block text-xs text-ink-subtle">{r.sede ?? sinSede}</span>
+              </td>
+              <td class="px-3 py-3 text-ink">
+                {r.persona.nombre}
+                <span class="block text-xs text-ink-subtle">{adminContent.tipos[r.persona.tipo]}</span>
+              </td>
+              <td class={cn('px-3 py-3', r.responsable ? 'text-ink' : 'text-ink-subtle')}>{responsableDe(r)}</td>
+              <td class={cn('px-3 py-3 font-mono whitespace-nowrap tabular-nums', r.vencido ? 'text-danger' : 'text-ink-secondary')}>
+                {r.fechaCompromiso ? formatFecha(r.fechaCompromiso) : '—'}
+              </td>
+              <td class="px-4 py-3">
+                <span class="flex flex-wrap gap-1.5">
+                  <Badge variant={VARIANTE_ESTADO_REPORTE[r.estado]}>{TEXTO_ESTADO_REPORTE[r.estado]}</Badge>
+                  {r.vencido && <Badge variant="danger">{vencido}</Badge>}
+                </span>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
