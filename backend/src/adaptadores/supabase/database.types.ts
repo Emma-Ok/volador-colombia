@@ -1024,6 +1024,131 @@ export type Database = {
         }
         Relationships: []
       }
+      notificacion_reglas: {
+        Row: {
+          activa: boolean
+          admins_destino: string[]
+          created_at: string
+          destinatarios: string
+          empresa_id: string
+          evento: string
+          id: string
+          mensaje_plantilla: string
+          parametros: NonNullable<Json>
+          prioridad: string
+          titulo_plantilla: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activa?: boolean
+          admins_destino?: string[]
+          created_at?: string
+          destinatarios?: string
+          empresa_id: string
+          evento: string
+          id?: string
+          mensaje_plantilla: string
+          parametros?: NonNullable<Json>
+          prioridad?: string
+          titulo_plantilla: string
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          admins_destino?: string[]
+          created_at?: string
+          destinatarios?: string
+          empresa_id?: string
+          evento?: string
+          id?: string
+          mensaje_plantilla?: string
+          parametros?: NonNullable<Json>
+          prioridad?: string
+          titulo_plantilla?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificacion_reglas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notificaciones: {
+        Row: {
+          admin_id: string
+          creada_en: string
+          empresa_id: string
+          enlace: string | null
+          entidad_id: string | null
+          entidad_tipo: string | null
+          evento: string
+          id: string
+          leida_en: string | null
+          mensaje: string
+          prioridad: string
+          regla_id: string | null
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          creada_en?: string
+          empresa_id: string
+          enlace?: string | null
+          entidad_id?: string | null
+          entidad_tipo?: string | null
+          evento: string
+          id?: string
+          leida_en?: string | null
+          mensaje: string
+          prioridad: string
+          regla_id?: string | null
+          titulo: string
+        }
+        Update: {
+          admin_id?: string
+          creada_en?: string
+          empresa_id?: string
+          enlace?: string | null
+          entidad_id?: string | null
+          entidad_tipo?: string | null
+          evento?: string
+          id?: string
+          leida_en?: string | null
+          mensaje?: string
+          prioridad?: string
+          regla_id?: string | null
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificaciones_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificaciones_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificaciones_regla_id_fkey"
+            columns: ["regla_id"]
+            isOneToOne: false
+            referencedRelation: "notificacion_reglas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       opciones: {
         Row: {
           es_correcta: boolean
@@ -1863,6 +1988,10 @@ export type Database = {
         Args: { p_pregunta_id: string; p_version_id: string }
         Returns: undefined
       }
+      notificacion_reglas_por_defecto: {
+        Args: { p_empresa_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -1908,8 +2037,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1933,8 +2061,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1958,8 +2085,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
