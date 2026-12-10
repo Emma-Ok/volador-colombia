@@ -320,7 +320,6 @@ export type FormatoArchivo = (typeof FORMATOS_ARCHIVO)[number];
 export const MODALIDADES_ACTIVIDAD = ['download-sign-email', 'watch-required', 'fill-online', 'read'] as const;
 export type ModalidadActividad = (typeof MODALIDADES_ACTIVIDAD)[number];
 
-/** Rutas públicas (sin sesión). */
 /** Reportes de actos y condiciones inseguras del portal (trabajadores y contratistas, con sesión). */
 export const API_REPORTES = {
   /** POST: crea el reporte (cabecera `Idempotency-Key`). */
@@ -336,6 +335,7 @@ export const API_REPORTES = {
   qr: '/api/publico/reportes/qr.svg',
 } as const;
 
+/** Rutas públicas (sin sesión). */
 export const API_PUBLICO = {
   /** GET: verificación de un certificado (`CertificadoPublico`). */
   certificado: (codigo: string) => `/api/publico/certificados/${encodeURIComponent(codigo)}`,
@@ -472,7 +472,6 @@ export const API_ADMIN = {
   /** POST `{}`: enlace firmado de vida corta a un archivo adjunto (auditado). */
   contratistaArchivoEnlace: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/enlace`,
   contratistaArchivo: (token: string) => `/api/admin/contratistas/archivo?t=${encodeURIComponent(token)}`,
-  /** POST `{vigenciaMeses?}`: genera el certificado de ingreso. */
   // Reportes de actos y condiciones inseguras (rol `sst` gestiona; `consulta` solo ve)
   reportes: (filtros: FiltrosReportesQuery = {}) => `/api/admin/reportes${queryReportes(filtros)}`,
   reporte: (id: string) => `/api/admin/reportes/${encodeURIComponent(id)}`,
@@ -485,6 +484,7 @@ export const API_ADMIN = {
   reporteCategoria: (id: string) => `/api/admin/reportes/categorias/${encodeURIComponent(id)}`,
   reporteCategoriasOrden: '/api/admin/reportes/categorias/orden',
   reporteCanal: '/api/admin/reportes/canal',
+  /** POST `{vigenciaMeses?}`: genera el certificado de ingreso. */
   contratistaCertificado: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado`,
   /** POST `{correos}`: envía el certificado por correo (si hay proveedor configurado). */
   contratistaCertificadoEnviar: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado/enviar`,

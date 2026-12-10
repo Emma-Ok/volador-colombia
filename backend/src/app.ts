@@ -10,6 +10,7 @@ import { responderError } from './http/respuestas.ts';
 import { adminRoutes } from './http/rutas/admin.ts';
 import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
 import { publicoRoutes } from './http/rutas/publico.ts';
+import { reportesRoutes, RUTA_FOTO_REPORTE } from './http/rutas/reportes.ts';
 import { sstRoutes } from './http/rutas/sst.ts';
 import type { Services } from './aplicacion/index.ts';
 
@@ -33,17 +34,19 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   });
 
   // Cuerpos de más de 2 MB (la importación CSV admite 1 MB de texto) se rechazan antes de leerlos. La subida de
-  // documentos del contratista tiene su propio límite (10 MB) en su ruta.
+  // documentos del contratista (10 MB) y la foto de un reporte (5 MB) tienen su propio límite en su ruta.
   const limiteGeneral = bodyLimit({
     maxSize: 2 * 1024 * 1024,
     onError: (c) => c.json<ApiError>({ codigo: 'cuerpo_demasiado_grande', mensaje: 'La solicitud es demasiado grande.' }, 413),
   });
-  app.use('/api/*', (c, next) => (c.req.method === 'POST' && RUTA_SUBIDA.test(c.req.path) ? next() : limiteGeneral(c, next)));
+  const tieneLimitePropio = (ruta: string) => RUTA_SUBIDA.test(ruta) || RUTA_FOTO_REPORTE.test(ruta);
+  app.use('/api/*', (c, next) => (c.req.method === 'POST' && tieneLimitePropio(c.req.path) ? next() : limiteGeneral(c, next)));
 
   // Salud (prueba de humo del despliegue): sin sesión ni BD; no revela versión ni ambiente.
   app.get('/api/salud', (c) => c.json({ ok: true }));
   app.route('/api/sst', sstRoutes);
   app.route('/api/contratistas', contratistasRoutes);
+  app.route('/api/reportes', reportesRoutes);
   app.route('/api/publico', publicoRoutes);
   app.route('/api/admin', adminRoutes);
 
