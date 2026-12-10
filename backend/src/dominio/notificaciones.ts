@@ -25,6 +25,9 @@ export function enlaceDePersona(trabajadorId: string, tipo: string | null): stri
   return tipo === 'Contratista' ? `/admin/contratistas/${trabajadorId}` : `/admin/trabajadores/${trabajadorId}`;
 }
 
+/** Sin espacios ni puntos finales: la plantilla pone su propia puntuación ("Tu trabajo tiene riesgos." + "." ≠ ".."). */
+const sinPuntoFinal = (texto: string) => texto.trim().replace(/[.\s]+$/u, '');
+
 /** Variables de la plantilla para esta persona y este evento. */
 export function valoresPlantilla(
   persona: Pick<PersonaNotificable, 'nombre' | 'sede'>,
@@ -32,8 +35,9 @@ export function valoresPlantilla(
   parametros: ReglaRegistro['parametros'],
 ): Partial<Record<VariablePlantilla, string>> {
   const sede = persona.sede?.trim();
+  const limpios = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, sinPuntoFinal(v)]));
   return {
-    ...valores,
+    ...limpios,
     nombre: persona.nombre,
     sede: sede ? sede : SEDE_SIN_REGISTRAR,
     dias: String(diasEstancada(parametros)),

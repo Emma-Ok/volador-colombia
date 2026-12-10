@@ -14,7 +14,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { createServices } from '../src/aplicacion/index.ts';
-import { destinatariosDe } from '../src/dominio/notificaciones.ts';
+import { destinatariosDe, valoresPlantilla } from '../src/dominio/notificaciones.ts';
 import {
   ADMIN,
   ADMIN_OTRA_EMPRESA,
@@ -169,6 +169,12 @@ describe('plantillas de notificación', () => {
     ] as const;
     expect(destinatariosDe({ destinatarios: 'todos_sst', adminsDestino: [] }, admins)).toEqual(['a']);
     expect(destinatariosDe({ destinatarios: 'especificos', adminsDestino: ['b', 'zz', 'b'] }, admins)).toEqual(['b']);
+  });
+
+  it('valores: sede por defecto, días del parámetro y sin punto final doble ("riesgos.." → "riesgos.")', () => {
+    const valores = valoresPlantilla({ nombre: 'Ana', sede: '  ' }, { curso: 'Tu trabajo tiene riesgos. ' }, { dias: 5 });
+    expect(valores).toEqual({ curso: 'Tu trabajo tiene riesgos', nombre: 'Ana', sede: SEDE_SIN_REGISTRAR, dias: '5' });
+    expect(renderizarPlantilla('{nombre} en {curso}.', valores, 300)).toBe('Ana en Tu trabajo tiene riesgos.');
   });
 });
 
