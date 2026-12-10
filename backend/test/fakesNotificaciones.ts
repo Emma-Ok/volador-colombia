@@ -4,7 +4,7 @@ import type { TrabajadorCertificado } from '../src/puertos/certificados.ts';
 import type { PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { NotificacionNueva, NotificacionesRepository, ReglaRegistro } from '../src/puertos/notificaciones.ts';
 
-/** Reglas por defecto: las mismas de `notificacion_reglas_por_defecto` (migración 0028). */
+/** Reglas por defecto: las mismas de `notificacion_reglas_por_defecto` (la versión vigente es la de la migración 0029). */
 export const REGLAS_POR_DEFECTO: readonly Omit<ReglaRegistro, 'id' | 'empresaId' | 'updatedAt'>[] = [
   {
     evento: 'reporte_riesgo_nuevo',
@@ -54,6 +54,16 @@ export const REGLAS_POR_DEFECTO: readonly Omit<ReglaRegistro, 'id' | 'empresaId'
     tituloPlantilla: '{nombre} lleva {dias} días sin avanzar',
     mensajePlantilla: '{nombre} ({sede}) no registra avance en {programa} desde hace {dias} días o más.',
     parametros: { dias: 7 },
+    destinatarios: 'todos_sst',
+    adminsDestino: [],
+  },
+  {
+    evento: 'reporte_condicion_nuevo',
+    activa: true,
+    prioridad: 'alta',
+    tituloPlantilla: 'Nuevo reporte {consecutivo}: {tipo}',
+    mensajePlantilla: '{nombre} reportó {tipo} en {lugar} (categoría: {categoria}). Revísalo y asigna un responsable.',
+    parametros: {},
     destinatarios: 'todos_sst',
     adminsDestino: [],
   },

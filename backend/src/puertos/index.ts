@@ -8,6 +8,7 @@ import type { VideosRepository, ContenidoRepository } from './contenido.ts';
 import type { FormatosRepository } from './formatos.ts';
 import type { EmpresasContratistasRepository, ContratistasRepository } from './contratistas.ts';
 import type { NotificacionesRepository } from './notificaciones.ts';
+import type { ReportesRepository } from './reportes.ts';
 import type {
   AdminsRepository,
   AdminSesionesRepository,
@@ -49,4 +50,6 @@ export interface Repositories {
   readonly contratistas: ContratistasRepository;
   /** Notificaciones del panel (0028): reglas por evento y bandeja de cada admin. */
   readonly notificaciones: NotificacionesRepository;
+  /** Reportes de actos y condiciones inseguras (0029): categorías, canal, reportes, historial y fotos. */
+  readonly reportes: ReportesRepository;
 }

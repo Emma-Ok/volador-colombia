@@ -1,8 +1,13 @@
 import { LIMITES_NOTIFICACION, SEDE_SIN_REGISTRAR, diasEstancada, renderizarPlantilla, type VariablePlantilla } from '@volador/shared';
 import type { AdminActivo, NotificacionNueva, PersonaNotificable, ReglaRegistro } from '../puertos/notificaciones.ts';
 
-/** Lo que el evento aporta, además de la persona: curso, programa o formato (nunca respuestas ni datos de salud). */
-export type ValoresEvento = Partial<Pick<Record<VariablePlantilla, string>, 'curso' | 'programa' | 'formato'>>;
+/**
+ * Lo que el evento aporta, además de la persona: curso, programa o formato, o los datos del reporte de condición
+ * (consecutivo, tipo, categoría y lugar). Nunca respuestas, descripciones ni datos de salud.
+ */
+export type ValoresEvento = Partial<
+  Pick<Record<VariablePlantilla, string>, 'curso' | 'programa' | 'formato' | 'consecutivo' | 'tipo' | 'categoria' | 'lugar'>
+>;
 
 /** Registro al que se refiere la notificación (p. ej. `certificado` + su id). */
 export interface EntidadNotificacion {

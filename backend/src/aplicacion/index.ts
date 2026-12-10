@@ -16,6 +16,8 @@ import { createPeligrosService, type PeligrosService } from './peligros.ts';
 import { createProgramaService, type ProgramaService } from './programa.ts';
 import { createProgresoService, type ProgresoService } from './progreso.ts';
 import { createNotificacionesService, type NotificacionesService } from './notificaciones.ts';
+import { createReportesService, type ReportesService } from './reportes.ts';
+import { createAdminReportesService, type AdminReportesService } from './adminReportes.ts';
 
 export interface Services {
   readonly auth: AuthService;
@@ -38,6 +40,10 @@ export interface Services {
   readonly correo: CorreoService;
   /** Bandeja de notificaciones del admin y reglas por evento (rol sst). */
   readonly notificaciones: NotificacionesService;
+  /** Reportes de actos y condiciones inseguras: portal (crear, foto, mis reportes) y canal público. */
+  readonly reportes: ReportesService;
+  /** Gestión de los reportes en el panel (consulta lee; sst gestiona y configura). */
+  readonly adminReportes: AdminReportesService;
 }
 
 export interface ServicesConfig {
@@ -236,8 +242,34 @@ function serviciosDelPanel(
   };
 }
 
+/** Reportes de actos y condiciones inseguras: portal y panel. */
+function serviciosDeReportes(
+  repos: Repositories,
+  config: ServicesConfig,
+  { ahora, notificaciones }: Comunes,
+): Pick<Services, 'reportes' | 'adminReportes'> {
+  return {
+    reportes: createReportesService({
+      reportes: repos.reportes,
+      notificador: notificaciones,
+      ahora,
+      ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
+    }),
+    adminReportes: createAdminReportesService({
+      reportes: repos.reportes,
+      auditoria: repos.auditoria,
+      ahora,
+      claveEnlaces: config.claveHmacLogin,
+    }),
+  };
+}
+
 /** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
 export function createServices(repos: Repositories, config: ServicesConfig): Services {
   const comunes = serviciosComunes(repos, config);
-  return { ...serviciosDelTrabajador(repos, config, comunes), ...serviciosDelPanel(repos, config, comunes) };
+  return {
+    ...serviciosDelTrabajador(repos, config, comunes),
+    ...serviciosDelPanel(repos, config, comunes),
+    ...serviciosDeReportes(repos, config, comunes),
+  };
 }

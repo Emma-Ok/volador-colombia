@@ -37,6 +37,8 @@ export interface ContextoNotificacion {
   readonly trabajadorId: string;
   readonly valores: ValoresEvento;
   readonly entidad: EntidadNotificacion | null;
+  /** Ruta del panel a la que lleva la notificación; sin ella, la ficha de la persona. */
+  readonly enlace?: string;
 }
 
 /** Puerto de entrada que usan los demás casos de uso. Nunca lanza: si algo falla, lo registra y sigue. */
@@ -130,7 +132,7 @@ async function notificar(ctx: ContextoNotificaciones, evento: EventoNotificacion
     await notificaciones.crear(
       construirNotificaciones(regla, destinatarios, {
         valores: valoresPlantilla(persona, contexto.valores, regla.parametros),
-        enlace: enlaceDePersona(contexto.trabajadorId, persona.tipo),
+        enlace: contexto.enlace ?? enlaceDePersona(contexto.trabajadorId, persona.tipo),
         entidad: contexto.entidad,
       }),
     );
