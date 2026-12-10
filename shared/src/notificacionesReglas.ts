@@ -17,6 +17,13 @@ export const EVENTOS_NOTIFICACION = [
 ] as const;
 export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 
+/**
+ * Avisos del sistema: no tienen regla, así que no se pueden apagar ni bajar de prioridad.
+ * `certificado_sin_imagen`: un certificado salió sin el logo o sin alguna firma.
+ */
+export const EVENTOS_SISTEMA = ['certificado_sin_imagen'] as const;
+export type EventoSistema = (typeof EVENTOS_SISTEMA)[number];
+
 export const PRIORIDADES_NOTIFICACION = ['alta', 'media', 'baja'] as const;
 export type PrioridadNotificacion = (typeof PRIORIDADES_NOTIFICACION)[number];
 

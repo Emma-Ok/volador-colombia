@@ -1,5 +1,6 @@
 /** Constantes compartidas sin dependencias (seguras para el bundle del navegador). */
 import { queryNotificaciones, type FiltrosNotificacionesQuery } from './notificacionesReglas.ts';
+import type { ImagenEmpresa } from './empresaReglas.ts';
 import { queryReportes, type FiltrosReportesQuery } from './reportesReglas.ts';
 
 // ── Reglas del seguimiento (las comparten el reproductor y el servidor) ───────────────────────────────────────
@@ -484,6 +485,12 @@ export const API_ADMIN = {
   reporteCategoria: (id: string) => `/api/admin/reportes/categorias/${encodeURIComponent(id)}`,
   reporteCategoriasOrden: '/api/admin/reportes/categorias/orden',
   reporteCanal: '/api/admin/reportes/canal',
+  // Logo, firmas y cargos de los certificados (solo rol `sst`)
+  /** GET: configuración · PUT: guarda lo que cambia. */
+  empresa: '/api/admin/empresa',
+  /** POST: PDF de muestra con los cambios sin guardar. */
+  empresaVistaPrevia: '/api/admin/empresa/vista-previa',
+  empresaImagen: (tipo: ImagenEmpresa, version: string) => `/api/admin/empresa/imagenes/${tipo}?v=${encodeURIComponent(version)}`,
   /** POST `{vigenciaMeses?}`: genera el certificado de ingreso. */
   contratistaCertificado: (id: string) => `/api/admin/contratistas/${encodeURIComponent(id)}/certificado`,
   /** POST `{correos}`: envía el certificado por correo (si hay proveedor configurado). */

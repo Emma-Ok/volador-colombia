@@ -20,7 +20,9 @@
     "./notificaciones": "./src/notificaciones.ts",
     "./notificaciones-reglas": "./src/notificacionesReglas.ts",
     "./reportes": "./src/reportes.ts",
-    "./reportes-reglas": "./src/reportesReglas.ts"
+    "./reportes-reglas": "./src/reportesReglas.ts",
+    "./empresa": "./src/empresa.ts",
+    "./empresa-reglas": "./src/empresaReglas.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json && eslint src"

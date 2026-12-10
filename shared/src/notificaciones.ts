@@ -3,6 +3,7 @@ import { ROLES_ADMIN } from './reglas.ts';
 import {
   DESTINATARIOS_NOTIFICACION,
   EVENTOS_NOTIFICACION,
+  EVENTOS_SISTEMA,
   LIMITES_NOTIFICACION,
   PRIORIDADES_NOTIFICACION,
   erroresPlantilla,
@@ -22,7 +23,7 @@ export const DestinatariosNotificacionSchema = z.enum(DESTINATARIOS_NOTIFICACION
 
 export const NotificacionSchema = z.object({
   id: z.uuid(),
-  evento: EventoNotificacionSchema,
+  evento: z.enum([...EVENTOS_NOTIFICACION, ...EVENTOS_SISTEMA]),
   prioridad: PrioridadNotificacionSchema,
   titulo: z.string(),
   mensaje: z.string(),

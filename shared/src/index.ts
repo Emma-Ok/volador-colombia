@@ -11,3 +11,5 @@ export * from './notificaciones.ts';
 export * from './notificacionesReglas.ts';
 export * from './reportes.ts';
 export * from './reportesReglas.ts';
+export * from './empresa.ts';
+export * from './empresaReglas.ts';
