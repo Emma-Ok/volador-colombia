@@ -43,6 +43,25 @@
 
 No uses las dos a la vez: ambas ocupan el puerto 4321.
 
+**Base de datos local (Supabase en Docker)**
+
+Por defecto la API usa el proyecto Supabase de desarrollo. Para probar todo en tu PC, con una base que puedes
+borrar y recrear (migraciones y datos de prueba incluidos):
+
+1. `pnpm db:start`: levanta Supabase local (la primera vez descarga varios GB). Puertos: API `54321`, Postgres
+   `54322`, Studio <http://localhost:54323> y Mailpit <http://localhost:54324> (los correos del panel llegan ahí).
+2. `pnpm db:reset`: base nueva con todas las migraciones y `supabase/seed.sql`. Úsalo también para probar una
+   migración nueva antes de llevarla a dev y QA.
+3. Copia `backend/.dev.vars.local.example` como `backend/.dev.vars.local` y pon la `SECRET_KEY` que muestra
+   `pnpm exec supabase status -o env`.
+4. Arranca contra la base local:
+   - en el contenedor: `VOLADOR_DB=local docker compose up -d` (la API llega a Supabase por
+     `host.docker.internal:54321`; vuelve a la base de dev con `docker compose up -d`);
+   - sin Docker para el portal: `pnpm dev:local`.
+5. Admin del panel: `pnpm admin:crear --ambiente local --email admin@volador.local`; el código llega a Mailpit.
+
+`pnpm db:types` regenera los tipos del backend desde la base local y `pnpm db:stop` la detiene.
+
 **Direcciones**
 
 | Qué | URL |

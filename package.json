@@ -8,6 +8,11 @@
   "scripts": {
     "prepare": "husky",
     "dev": "node scripts/dev.mjs",
+    "dev:local": "node scripts/dev.mjs --db=local",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset --local",
+    "db:types": "node scripts/db-tipos.mjs",
     "build": "pnpm -r build",
     "check": "pnpm -r check",
     "format": "prettier --write \"{backend,frontend,shared}/{src,test,tests}/**/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"*.js\"",
