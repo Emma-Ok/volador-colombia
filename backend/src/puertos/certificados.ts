@@ -1,3 +1,5 @@
+import type { RutasMarca } from './marca.ts';
+
 /** Datos de la empresa que van en el certificado. */
 export interface EmpresaCertificado {
   readonly id: string;
@@ -5,9 +7,10 @@ export interface EmpresaCertificado {
   readonly nit: string | null;
   readonly responsableSst: string | null;
   readonly representanteLegal: string | null;
-  readonly logoUrl: string | null;
-  readonly firmaSstUrl: string | null;
-  readonly firmaRepresentanteUrl: string | null;
+  readonly responsableSstCargo: string | null;
+  readonly representanteLegalCargo: string | null;
+  /** Rutas actuales en el bucket `empresa-marca` (0030). */
+  readonly imagenes: RutasMarca;
 }
 
 export interface TrabajadorCertificado {
@@ -39,6 +42,10 @@ export interface DatosCertificado {
   readonly fecha: string;
   readonly responsable_sst: string | null;
   readonly representante_legal: string | null;
+  /** Cargos de los firmantes y rutas de sus imágenes al emitir (0030); no están en los certificados anteriores. */
+  readonly responsable_sst_cargo?: string | null | undefined;
+  readonly representante_legal_cargo?: string | null | undefined;
+  readonly imagenes?: RutasMarca | undefined;
   /** Cambia el texto del certificado ("y participó en la identificación de peligros…"). */
   readonly requiere_peligros: boolean;
   /** Certificado de ingreso de contratistas (0014): cambia el título y el texto del PDF. */

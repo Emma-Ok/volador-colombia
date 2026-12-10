@@ -9,7 +9,9 @@ import type {
   TrabajadorCertificado,
 } from '../puertos/certificados.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
+import type { MarcaRepository } from '../puertos/marca.ts';
 import { generarPdfCertificado } from './certificadoPdf.ts';
+import { cargarMarca, sinCargar, type MarcaCargada } from './marca.ts';
 import { fechaBogota, generarCodigoCertificado, enmascararCedula, venceTras, rutaPdf, urlVerificacion } from '../dominio/certificados.ts';
 import { bytesSeguros } from '../lib/crypto.ts';
 import { describirError, log } from '../lib/log.ts';
@@ -25,8 +27,8 @@ export interface CertificadoServiceDeps {
   readonly ahora: () => Date;
   /** URL pública del portal (QR de verificación). */
   readonly publicSiteUrl: string;
-  /** Descarga una imagen (logo/firmas) o `null` si falla. */
-  readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
+  /** Logo y firmas (bucket privado `empresa-marca`). */
+  readonly marca: Pick<MarcaRepository, 'descargarImagen'>;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
   /** Aviso `certificado_emitido` a los admins (nunca lanza). */
   readonly notificador?: Notificador;
@@ -65,6 +67,9 @@ export interface PdfCertificado {
   readonly contenido: Uint8Array;
   readonly nombreArchivo: string;
 }
+
+/** PDF generado; `ruta: null` si no se guardó porque no se pudo leer alguna imagen. */
+type PdfPublicado = { readonly contenido: Uint8Array; readonly ruta: string | null } & Pick<MarcaCargada, 'noDisponibles'>;
 
 export interface CertificadoService {
   /** Idempotente: si ya existe uno para el trabajador y el programa, lo devuelve. */
@@ -108,6 +113,9 @@ function snapshotCertificado(
     fecha,
     responsable_sst: empresa.responsableSst,
     representante_legal: empresa.representanteLegal,
+    responsable_sst_cargo: empresa.responsableSstCargo,
+    representante_legal_cargo: empresa.representanteLegalCargo,
+    imagenes: empresa.imagenes,
     requiere_peligros: requierePeligros,
     ...(programa.version !== undefined ? { programa_version: programa.version } : {}),
     ...(evaluacionVersion !== undefined ? { evaluacion_version: evaluacionVersion } : {}),
@@ -125,7 +133,7 @@ function snapshotCertificado(
 
 /** Dependencias y ayudantes compartidos por los casos de uso de CertificadoService. */
 function contextoCertificado(deps: CertificadoServiceDeps) {
-  const { empresas, trabajadores, certificados, archivos, ahora, publicSiteUrl, cargarImagen } = deps;
+  const { empresas, trabajadores, certificados, archivos, ahora, publicSiteUrl, marca } = deps;
   const bytesAleatorios = deps.bytesAleatorios ?? bytesSeguros;
   const notificador = deps.notificador ?? notificadorNulo;
 
@@ -136,27 +144,26 @@ function contextoCertificado(deps: CertificadoServiceDeps) {
     return empresa;
   }
 
-  async function imagen(url: string | null): Promise<Uint8Array | null> {
-    return url ? cargarImagen(url) : null;
-  }
-
-  /** Genera el PDF desde el snapshot, lo sube a Storage y guarda la ruta. */
-  async function publicarPdf(certificado: Certificado, empresa: EmpresaCertificado): Promise<Uint8Array> {
-    const [logo, firmaSst, firmaRepresentante] = await Promise.all([
-      imagen(empresa.logoUrl),
-      imagen(empresa.firmaSstUrl),
-      imagen(empresa.firmaRepresentanteUrl),
-    ]);
+  /**
+   * Genera el PDF desde el snapshot, con las imágenes que tenía la empresa al emitirlo, y lo guarda en Storage. Si
+   * alguna no se pudo leer, el PDF no se guarda: así la próxima descarga lo arma completo.
+   */
+  async function publicarPdf(certificado: Certificado, empresaId: string): Promise<PdfPublicado> {
+    const { imagenes, noDisponibles } = await cargarMarca(marca, certificado.datos.imagenes);
     const contenido = await generarPdfCertificado({
       codigo: certificado.codigo,
       datos: certificado.datos,
       urlVerificacion: urlVerificacion(publicSiteUrl, certificado.codigo),
-      imagenes: { logo, firmaSst, firmaRepresentante },
+      imagenes,
     });
-    const ruta = rutaPdf(empresa.id, certificado.codigo);
+    if (noDisponibles.length > 0) {
+      log.error('certificado_imagen_no_disponible', { certificadoId: certificado.id, imagenes: noDisponibles.join(',') });
+      return { contenido, ruta: null, noDisponibles };
+    }
+    const ruta = rutaPdf(empresaId, certificado.codigo);
     await archivos.subirPdf(ruta, contenido);
     if (certificado.pdfPath !== ruta) await certificados.setPdfPath(certificado.id, ruta);
-    return contenido;
+    return { contenido, ruta, noDisponibles };
   }
 
   async function buscarPorCodigo(codigo: string): Promise<Certificado> {
@@ -176,7 +183,7 @@ function contextoCertificado(deps: CertificadoServiceDeps) {
 
   async function pdfDe(certificado: Certificado): Promise<PdfCertificado> {
     const guardado = certificado.pdfPath ? await archivos.descargarPdf(certificado.pdfPath) : null;
-    const contenido = guardado ?? (await publicarPdf(certificado, await empresaDeTrabajador(certificado.trabajadorId)));
+    const contenido = guardado ?? (await publicarPdf(certificado, (await empresaDeTrabajador(certificado.trabajadorId)).id)).contenido;
     return { contenido, nombreArchivo: `certificado-${certificado.datos.cedula}.pdf` };
   }
 
@@ -188,11 +195,10 @@ function contextoCertificado(deps: CertificadoServiceDeps) {
     archivos,
     ahora,
     publicSiteUrl,
-    cargarImagen,
+    marca,
     bytesAleatorios,
     notificador,
     empresaDeTrabajador,
-    imagen,
     publicarPdf,
     buscarPorCodigo,
     deEmpresa,
@@ -202,11 +208,30 @@ function contextoCertificado(deps: CertificadoServiceDeps) {
 
 type ContextoCertificado = ReturnType<typeof contextoCertificado>;
 
+/** PDF del certificado recién emitido y, si salió sin el logo o alguna firma, el aviso a los responsables SST. */
+async function publicarEmitido(ctx: ContextoCertificado, certificado: Certificado, empresaId: string): Promise<Certificado> {
+  let publicado: Pick<PdfPublicado, 'ruta' | 'noDisponibles'> = { ruta: null, noDisponibles: [] };
+  try {
+    publicado = await ctx.publicarPdf(certificado, empresaId);
+  } catch (error) {
+    // El certificado ya está emitido (es la evidencia); el PDF se regenera al descargarlo.
+    // Sin el código en el log: identifica el certificado por su id interno.
+    log.error('certificado_pdf_no_publicado', { certificadoId: certificado.id, ...describirError(error) });
+  }
+  await ctx.notificador.avisarSinImagen({
+    trabajadorId: certificado.trabajadorId,
+    certificadoId: certificado.id,
+    sinCargar: sinCargar(certificado.datos.imagenes),
+    noDisponibles: publicado.noDisponibles,
+  });
+  return { ...certificado, pdfPath: publicado.ruta };
+}
+
 async function emitir(
   ctx: ContextoCertificado,
   ...[entrada]: Parameters<CertificadoService['emitir']>
 ): ReturnType<CertificadoService['emitir']> {
-  const { empresas, trabajadores, certificados, ahora, bytesAleatorios, publicarPdf, notificador } = ctx;
+  const { empresas, trabajadores, certificados, ahora, bytesAleatorios, notificador } = ctx;
   const { trabajadorId, programa, cursoId, intento, ingreso } = entrada;
   const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
   if (existente) return existente;
@@ -244,15 +269,7 @@ async function emitir(
       valores: { programa: tituloPrograma(programa) },
       entidad: { tipo: 'certificado', id: resultado.certificado.id },
     });
-    try {
-      await publicarPdf(resultado.certificado, empresa);
-      return { ...resultado.certificado, pdfPath: rutaPdf(empresa.id, resultado.certificado.codigo) };
-    } catch (error) {
-      // El certificado ya está emitido (es la evidencia); el PDF se regenera al descargarlo.
-      // Sin el código en el log: identifica el certificado por su id interno.
-      log.error('certificado_pdf_no_publicado', { certificadoId: resultado.certificado.id, ...describirError(error) });
-      return resultado.certificado;
-    }
+    return publicarEmitido(ctx, resultado.certificado, empresa.id);
   }
   log.error('certificado_sin_codigo_libre');
   throw errores.baseDeDatos();

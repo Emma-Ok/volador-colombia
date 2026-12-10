@@ -69,7 +69,9 @@ export function empresasRepository(db: Db): EmpresasRepository {
     async findParaCertificado(empresaId) {
       const { data, error } = await db
         .from('empresas')
-        .select('id, nombre, nit, responsable_sst, representante_legal, logo_url, firma_sst_url, firma_representante_url')
+        .select(
+          'id, nombre, nit, responsable_sst, representante_legal, responsable_sst_cargo, representante_legal_cargo, logo_path, firma_sst_path, firma_representante_path',
+        )
         .eq('id', empresaId)
         .maybeSingle();
       if (error) fallo('empresas.findParaCertificado', error);
@@ -80,9 +82,9 @@ export function empresasRepository(db: Db): EmpresasRepository {
           nit: data.nit,
           responsableSst: data.responsable_sst,
           representanteLegal: data.representante_legal,
-          logoUrl: data.logo_url,
-          firmaSstUrl: data.firma_sst_url,
-          firmaRepresentanteUrl: data.firma_representante_url,
+          responsableSstCargo: data.responsable_sst_cargo,
+          representanteLegalCargo: data.representante_legal_cargo,
+          imagenes: { logo: data.logo_path, firma_sst: data.firma_sst_path, firma_representante: data.firma_representante_path },
         }
       );
     },

@@ -1,7 +1,7 @@
 import { camposConValor, textoValor, type CampoFormato, type DatosFormato, type EsquemaFormato } from '@volador/shared';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import { LOGO_FORMATOS_PNG_BASE64 } from '../assets/logoFormatos.ts';
-import { fechaDDMMAAAA, formatearCedula } from './certificadoPdf.ts';
+import { fechaDDMMAAAA, formatearCedula, incrustar } from './certificadoPdf.ts';
 import { describirError, log } from '../lib/log.ts';
 
 /**
@@ -63,6 +63,8 @@ export interface EntradaPdfFormato {
   readonly datos: DatosFormato;
   readonly firmante: { readonly nombre: string; readonly cedula: string };
   readonly empresa: string;
+  /** Logo de la empresa (PNG o JPEG); sin él, o si no se puede usar, el del formato original. */
+  readonly logo?: Uint8Array | null;
   /** PNG de la firma (`null` en una vista previa sin firmar). */
   readonly firma: Uint8Array | null;
   readonly envio: EnvioPdf | null;
@@ -352,7 +354,8 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
   pdf.setProducer('Volador Colombia');
 
   const [regular, negrita] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold)]);
-  const [logo, imagenFirma] = await Promise.all([incrustarPng(pdf, base64ABytes(LOGO_FORMATOS_PNG_BASE64)), incrustarPng(pdf, firma)]);
+  const [logoEmpresa, imagenFirma] = await Promise.all([incrustar(pdf, entrada.logo ?? null), incrustarPng(pdf, firma)]);
+  const logo = logoEmpresa ?? (await incrustarPng(pdf, base64ABytes(LOGO_FORMATOS_PNG_BASE64)));
   const lienzo = new Lienzo(pdf, regular, negrita, logo, formato);
 
   const cuerpo = { font: regular, size: 8.5, color: COLOR.zinc900 };

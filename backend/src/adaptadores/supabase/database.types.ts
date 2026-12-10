@@ -576,39 +576,54 @@ export type Database = {
         Row: {
           codigo_acceso: string
           created_at: string
+          firma_representante_path: string | null
           firma_representante_url: string | null
+          firma_sst_path: string | null
           firma_sst_url: string | null
           id: string
+          logo_path: string | null
           logo_url: string | null
           nit: string | null
           nombre: string
           representante_legal: string | null
+          representante_legal_cargo: string | null
           responsable_sst: string | null
+          responsable_sst_cargo: string | null
         }
         ComputedFields: never
         Insert: {
           codigo_acceso: string
           created_at?: string
+          firma_representante_path?: string | null
           firma_representante_url?: string | null
+          firma_sst_path?: string | null
           firma_sst_url?: string | null
           id?: string
+          logo_path?: string | null
           logo_url?: string | null
           nit?: string | null
           nombre: string
           representante_legal?: string | null
+          representante_legal_cargo?: string | null
           responsable_sst?: string | null
+          responsable_sst_cargo?: string | null
         }
         Update: {
           codigo_acceso?: string
           created_at?: string
+          firma_representante_path?: string | null
           firma_representante_url?: string | null
+          firma_sst_path?: string | null
           firma_sst_url?: string | null
           id?: string
+          logo_path?: string | null
           logo_url?: string | null
           nit?: string | null
           nombre?: string
           representante_legal?: string | null
+          representante_legal_cargo?: string | null
           responsable_sst?: string | null
+          responsable_sst_cargo?: string | null
         }
         Relationships: []
       }

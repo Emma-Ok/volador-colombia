@@ -3,7 +3,7 @@ import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { ArchivosRepository, Certificado, CertificadosRepository, DatosCertificado } from '../../puertos/certificados.ts';
-import { fallo, UNIQUE_VIOLATION } from './comun.ts';
+import { aJson, fallo, UNIQUE_VIOLATION } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
 /** Valida el jsonb `datos` al leerlo (la base solo garantiza que es un objeto). */
@@ -20,6 +20,11 @@ const DatosCertificadoSchema = z.object({
   fecha: z.iso.date(),
   responsable_sst: z.string().nullable(),
   representante_legal: z.string().nullable(),
+  responsable_sst_cargo: z.string().nullable().optional(),
+  representante_legal_cargo: z.string().nullable().optional(),
+  imagenes: z
+    .object({ logo: z.string().nullable(), firma_sst: z.string().nullable(), firma_representante: z.string().nullable() })
+    .optional(),
   requiere_peligros: z.boolean().default(false),
   clase: z.literal('ingreso_contratista').optional(),
   empresa_contratista: z.string().nullable().optional(),
@@ -103,7 +108,7 @@ export function certificadosRepository(db: Db): CertificadosRepository {
           intento_id: nuevo.intentoId,
           emitido_at: nuevo.emitidoAt,
           vence_el: nuevo.venceEl ?? null,
-          datos: { ...nuevo.datos },
+          datos: aJson(nuevo.datos),
         })
         .select(CERTIFICADO_COLUMNAS)
         .single();

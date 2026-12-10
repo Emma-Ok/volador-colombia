@@ -2,6 +2,7 @@ import type {
   AdminDestino,
   DestinatariosNotificacion,
   EventoNotificacion,
+  EventoSistema,
   FiltrosNotificaciones,
   Notificacion,
   ParametrosNotificacion,
@@ -33,8 +34,9 @@ export type CambiosRegla = Pick<
 export interface NotificacionNueva {
   readonly empresaId: string;
   readonly adminId: string;
-  readonly reglaId: string;
-  readonly evento: EventoNotificacion;
+  /** `null` en los avisos del sistema (no tienen regla). */
+  readonly reglaId: string | null;
+  readonly evento: EventoNotificacion | EventoSistema;
   readonly prioridad: PrioridadNotificacion;
   readonly titulo: string;
   readonly mensaje: string;

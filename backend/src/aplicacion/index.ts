@@ -18,6 +18,7 @@ import { createProgresoService, type ProgresoService } from './progreso.ts';
 import { createNotificacionesService, type NotificacionesService } from './notificaciones.ts';
 import { createReportesService, type ReportesService } from './reportes.ts';
 import { createAdminReportesService, type AdminReportesService } from './adminReportes.ts';
+import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
 export interface Services {
   readonly auth: AuthService;
@@ -44,6 +45,8 @@ export interface Services {
   readonly reportes: ReportesService;
   /** Gestión de los reportes en el panel (consulta lee; sst gestiona y configura). */
   readonly adminReportes: AdminReportesService;
+  /** Logo, firmas y cargos de los certificados (solo rol sst). */
+  readonly adminEmpresa: AdminEmpresaService;
 }
 
 export interface ServicesConfig {
@@ -54,8 +57,6 @@ export interface ServicesConfig {
    * service role: secreta y ya configurada en cada ambiente (si rota, los contadores de 15 min empiezan de cero).
    */
   readonly claveHmacLogin: string;
-  /** Descarga de imágenes del certificado (logo y firmas). */
-  readonly cargarImagen: (url: string) => Promise<Uint8Array | null>;
   /** Video del recorrido de contratistas en Cloudflare Stream (`VIDEO_PROVIDER=stream` + `CF_STREAM_VIDEO_ID`). */
   readonly videoContratistas?: VideoProveedor | undefined;
   /** `PUBLIC_STREAM_CUSTOMER_CODE`: con él, los videos de Stream se reproducen por HLS en el reproductor propio. */
@@ -86,7 +87,7 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
     archivos: repos.archivos,
     ahora,
     publicSiteUrl: config.publicSiteUrl,
-    cargarImagen: config.cargarImagen,
+    marca: repos.marca,
     notificador: notificaciones,
     ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
   });
@@ -158,6 +159,7 @@ function serviciosDelTrabajador(
       trabajadores: repos.trabajadores,
       empresas: repos.empresas,
       empresasContratistas: repos.empresasContratistas,
+      marca: repos.marca,
       programa,
       notificador: config.notificador ?? crearNotificadorCorreo(false),
       notificaciones,
@@ -271,5 +273,13 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     ...serviciosDelTrabajador(repos, config, comunes),
     ...serviciosDelPanel(repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
+    adminEmpresa: createAdminEmpresaService({
+      empresas: repos.empresas,
+      marca: repos.marca,
+      auditoria: repos.auditoria,
+      ahora: comunes.ahora,
+      publicSiteUrl: config.publicSiteUrl,
+      ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
+    }),
   };
 }

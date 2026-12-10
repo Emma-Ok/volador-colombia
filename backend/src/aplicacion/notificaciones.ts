@@ -11,10 +11,12 @@ import {
 } from '@volador/shared';
 import { ErrorNoEncontrado, ErrorSinPermiso, ErrorValidacion } from '../dominio/errores.ts';
 import {
+  construirAvisoSinImagen,
   construirNotificaciones,
   destinatariosDe,
   enlaceDePersona,
   valoresPlantilla,
+  type AvisoSinImagen,
   type EntidadNotificacion,
   type ValoresEvento,
 } from '../dominio/notificaciones.ts';
@@ -44,10 +46,15 @@ export interface ContextoNotificacion {
 /** Puerto de entrada que usan los demás casos de uso. Nunca lanza: si algo falla, lo registra y sigue. */
 export interface Notificador {
   notificar(evento: EventoNotificacion, contexto: ContextoNotificacion): Promise<void>;
+  /**
+   * Un certificado salió sin el logo o sin alguna firma: prioridad alta, a todos los responsables SST activos. No
+   * depende de las reglas (no se puede apagar). Nunca lanza.
+   */
+  avisarSinImagen(aviso: AvisoSinImagen): Promise<void>;
 }
 
 /** Sin notificaciones (servicios que se arman sin la bandeja, p. ej. en pruebas aisladas). */
-export const notificadorNulo: Notificador = { notificar: async () => undefined };
+export const notificadorNulo: Notificador = { notificar: async () => undefined, avisarSinImagen: async () => undefined };
 
 export interface NotificacionesService extends Notificador {
   /** Bandeja del admin (solo las suyas). */
@@ -142,6 +149,23 @@ async function notificar(ctx: ContextoNotificaciones, evento: EventoNotificacion
   }
 }
 
+async function avisarSinImagen(ctx: ContextoNotificaciones, aviso: AvisoSinImagen): Promise<void> {
+  const { notificaciones } = ctx;
+  if (aviso.sinCargar.length + aviso.noDisponibles.length === 0) return;
+  try {
+    const persona = await notificaciones.findPersona(aviso.trabajadorId);
+    if (!persona) {
+      log.warn('notificacion_sin_persona', { notificacion: 'certificado_sin_imagen' });
+      return;
+    }
+    const admins = await notificaciones.listAdminsActivos(persona.empresaId);
+    await notificaciones.crear(construirAvisoSinImagen(persona, admins, aviso));
+  } catch (error) {
+    // El certificado ya está emitido; la página de la empresa sigue mostrando qué falta.
+    log.error('notificacion_fallida', { notificacion: 'certificado_sin_imagen', ...describirError(error) });
+  }
+}
+
 /** Valida todas las reglas antes de escribir: los destinatarios específicos deben ser admins activos de la empresa. */
 async function validarDestinos(
   ctx: ContextoNotificaciones,
@@ -186,6 +210,7 @@ export function createNotificacionesService(deps: NotificacionesServiceDeps): No
 
   return {
     notificar: (evento, contexto) => notificar(ctx, evento, contexto),
+    avisarSinImagen: (aviso) => avisarSinImagen(ctx, aviso),
 
     async listar(admin, filtros) {
       const [{ items, total }, noLeidas] = await Promise.all([

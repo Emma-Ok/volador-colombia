@@ -1,4 +1,12 @@
-import { LIMITES_NOTIFICACION, SEDE_SIN_REGISTRAR, diasEstancada, renderizarPlantilla, type VariablePlantilla } from '@volador/shared';
+import {
+  LIMITES_NOTIFICACION,
+  SEDE_SIN_REGISTRAR,
+  diasEstancada,
+  listaImagenes,
+  renderizarPlantilla,
+  type ImagenEmpresa,
+  type VariablePlantilla,
+} from '@volador/shared';
 import type { AdminActivo, NotificacionNueva, PersonaNotificable, ReglaRegistro } from '../puertos/notificaciones.ts';
 
 /**
@@ -73,4 +81,42 @@ export function construirNotificaciones(
     entidadTipo: contexto.entidad?.tipo ?? null,
     entidadId: contexto.entidad?.id ?? null,
   }));
+}
+
+/** Certificado que salió sin alguna imagen, y por qué. */
+export interface AvisoSinImagen {
+  readonly trabajadorId: string;
+  readonly certificadoId: string;
+  /** No estaban cargadas al emitirlo: ese certificado queda sin ellas. */
+  readonly sinCargar: readonly ImagenEmpresa[];
+  /** Estaban cargadas, pero el archivo no se pudo leer: el PDF se vuelve a intentar en cada descarga. */
+  readonly noDisponibles: readonly ImagenEmpresa[];
+}
+
+export const RUTA_CONFIG_EMPRESA = '/admin/configuracion/empresa';
+
+/** Una fila de prioridad alta por cada responsable SST activo. */
+export function construirAvisoSinImagen(
+  persona: Pick<PersonaNotificable, 'empresaId' | 'nombre'>,
+  admins: readonly AdminActivo[],
+  { certificadoId, sinCargar, noDisponibles }: AvisoSinImagen,
+): NotificacionNueva[] {
+  const partes = [
+    sinCargar.length > 0 ? `Falta cargar: ${listaImagenes(sinCargar)}. Este certificado queda así; los siguientes saldrán completos.` : '',
+    noDisponibles.length > 0 ? `No se pudo leer: ${listaImagenes(noDisponibles)}. Se intentará de nuevo al descargarlo.` : '',
+  ];
+  return admins
+    .filter((a) => a.rol === 'sst')
+    .map((a) => ({
+      empresaId: persona.empresaId,
+      adminId: a.id,
+      reglaId: null,
+      evento: 'certificado_sin_imagen',
+      prioridad: 'alta',
+      titulo: `Certificado incompleto: ${persona.nombre}`.slice(0, LIMITES_NOTIFICACION.tituloRenderizado),
+      mensaje: partes.filter(Boolean).join(' '),
+      enlace: RUTA_CONFIG_EMPRESA,
+      entidadTipo: 'certificado',
+      entidadId: certificadoId,
+    }));
 }

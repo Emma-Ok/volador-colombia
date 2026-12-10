@@ -1,7 +1,6 @@
 import { createApp } from './app.ts';
 import { crearClienteAuth, getSupabase } from './adaptadores/supabase/cliente.ts';
 import { crearStreamCloudflare } from './adaptadores/stream/cloudflareStream.ts';
-import { cargarImagenRemota } from './lib/imagenes.ts';
 import { createSupabaseRepositories } from './adaptadores/supabase/index.ts';
 import { crearCorreoResend } from './adaptadores/resend/correo.ts';
 import { crearNotificadorCorreo } from './aplicacion/formatos.ts';
@@ -32,7 +31,6 @@ const app = createApp((bindings) => {
     {
       publicSiteUrl: env.PUBLIC_SITE_URL,
       claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
-      cargarImagen: cargarImagenRemota,
       notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
       videoContratistas: videoContratistas(env),
       streamCustomerCode: codigoClienteStream(env),

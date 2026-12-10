@@ -14,6 +14,7 @@ import type { EmpresasContratistasRepository } from '../puertos/contratistas.ts'
 import type { FormatoDefinicion, FormatosRepository, RespuestaFormato } from '../puertos/formatos.ts';
 import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acceso.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import type { MarcaRepository } from '../puertos/marca.ts';
 import { enmascararIp, generarPdfFormato } from './formatoPdf.ts';
 import type { ProgramaService } from './programa.ts';
 import {
@@ -119,6 +120,8 @@ export interface FormatosServiceDeps {
   readonly programa: ProgramaService;
   /** Empresa contratista de la persona (prellenado `empresa_contratista`). */
   readonly empresasContratistas?: Pick<EmpresasContratistasRepository, 'findDeTrabajador'>;
+  /** Logo de la empresa para el encabezado del PDF. */
+  readonly marca: Pick<MarcaRepository, 'descargarImagen'>;
   readonly notificador: NotificadorFormatos;
   /** Bandeja del panel: aviso `formato_firmado` (nunca lanza; sin respuestas ni la firma). */
   readonly notificaciones?: Notificador;
@@ -132,7 +135,7 @@ const bytesSeguros = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 
 /** Dependencias y ayudantes compartidos por los casos de uso de FormatosService. */
 function contextoFormatos(deps: FormatosServiceDeps) {
-  const { formatos, trabajadores, empresas, programa, notificador, claveHmac, ahora } = deps;
+  const { formatos, trabajadores, empresas, programa, marca, notificador, claveHmac, ahora } = deps;
   const aleatorios = deps.bytesAleatorios ?? bytesSeguros;
   const notificaciones = deps.notificaciones ?? notificadorNulo;
 
@@ -159,7 +162,9 @@ function contextoFormatos(deps: FormatosServiceDeps) {
       cargo: trabajador.cargo,
       hoy: fechaBogota(ahora()),
     };
-    return { formato, perfil, prellenado: calcularPrellenado(formato.esquema, perfil, otras), respuesta, programaId };
+    /** Logo de la empresa; `null` (no tiene o no se pudo leer) deja el del formato original. Solo se lee al armar un PDF. */
+    const logo = async () => (empresa.imagenes.logo ? marca.descargarImagen(empresa.imagenes.logo) : null);
+    return { logo, formato, perfil, prellenado: calcularPrellenado(formato.esquema, perfil, otras), respuesta, programaId };
   }
 
   function aPublico(
@@ -217,7 +222,7 @@ async function vistaPrevia(
   ...[sesion, actividadId, payload]: Parameters<FormatosService['vistaPrevia']>
 ): ReturnType<FormatosService['vistaPrevia']> {
   const { contexto } = ctx;
-  const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
+  const { logo, formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
   if (respuesta) return err(errores.formatoEnviado());
   const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
   if (!datos.ok) return datos;
@@ -228,6 +233,7 @@ async function vistaPrevia(
     datos: datos.valor,
     firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
     empresa: perfil.empresa,
+    logo: await logo(),
     firma: firma.valor,
     envio: null,
   });
@@ -253,7 +259,7 @@ async function enviar(
   ...[sesion, actividadId, payload, origen]: Parameters<FormatosService['enviar']>
 ): ReturnType<FormatosService['enviar']> {
   const { formatos, programa, notificador, notificaciones, claveHmac, ahora, aleatorios, contexto } = ctx;
-  const { formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
+  const { logo, formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
   // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
   if (respuesta) return err(errores.formatoEnviado());
   const validado = validarEnvio(formato.esquema, payload, prellenado, perfil.hoy);
@@ -267,6 +273,7 @@ async function enviar(
     datos,
     firmante: { nombre: perfil.nombre, cedula: perfil.cedula },
     empresa: perfil.empresa,
+    logo: await logo(),
     firma,
     envio: { enviadoAt, ipEnmascarada: enmascararIp(origen.ip), huella },
   });

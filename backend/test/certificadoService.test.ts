@@ -103,6 +103,9 @@ describe('certificadoService', () => {
       fecha: '2026-12-31',
       responsable_sst: EMPRESA.responsableSst,
       representante_legal: EMPRESA.representanteLegal,
+      responsable_sst_cargo: null,
+      representante_legal_cargo: null,
+      imagenes: { logo: null, firma_sst: null, firma_representante: null },
       requiere_peligros: false,
     });
     const ruta = `${EMPRESA.id}/${primero.codigo}.pdf`;

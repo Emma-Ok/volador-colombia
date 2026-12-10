@@ -26,6 +26,7 @@ import { fechaBogota } from '../src/dominio/certificados.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import type { Err, Result } from '../src/dominio/resultado.ts';
 import { crearNotificacionesEnMemoria, type AdminPrueba } from './fakesNotificaciones.ts';
+import { crearMarcaEnMemoria } from './fakesMarca.ts';
 import { crearReportesEnMemoria } from './fakesReportes.ts';
 
 export const EMPRESA: EmpresaCertificado = {
@@ -34,9 +35,9 @@ export const EMPRESA: EmpresaCertificado = {
   nit: '900.123.456-7',
   responsableSst: 'Carolina Muñoz Peña',
   representanteLegal: 'Jorge Iván Rodríguez',
-  logoUrl: null,
-  firmaSstUrl: null,
-  firmaRepresentanteUrl: null,
+  responsableSstCargo: null,
+  representanteLegalCargo: null,
+  imagenes: { logo: null, firma_sst: null, firma_representante: null },
 };
 export const OTRA_EMPRESA_ID = '99999999-9999-4999-8999-999999999999';
 export const CODIGO = 'VOLADOR';
@@ -625,6 +626,7 @@ export function crearRepositoriosEnMemoria(
   /** Notificaciones del panel (0028): reglas por defecto de cada empresa y bandeja. */
   const notificaciones = crearNotificacionesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles });
   /** Reportes de actos y condiciones inseguras (0029): categorías y canal por defecto, reportes, historial y fotos. */
+  const marca = crearMarcaEnMemoria(EMPRESA);
   const reportes = crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles });
 
   /** Programa con el que se mide a la persona: el publicado de su audiencia (como `admin_estado_personas`, 0025). */
@@ -699,6 +701,7 @@ export function crearRepositoriosEnMemoria(
   const repos: Repositories = {
     notificaciones: notificaciones.repo,
     reportes: reportes.repo,
+    marca: marca.repo,
     empresas: {
       async findByCodigoAcceso(codigo) {
         if (codigo === CODIGO) return { id: EMPRESA.id, nombre: EMPRESA.nombre };
@@ -706,7 +709,7 @@ export function crearRepositoriosEnMemoria(
         return codigo === OTRA_EMPRESA.codigo ? { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre } : null;
       },
       async findParaCertificado(empresaId) {
-        return empresaId === EMPRESA.id ? EMPRESA : null;
+        return empresaId === EMPRESA.id ? marca.empresa : null;
       },
     },
     trabajadores: {
@@ -1759,6 +1762,7 @@ export function crearRepositoriosEnMemoria(
     auditoria,
     notificaciones,
     reportes,
+    marca,
     completarVideo,
     aprobarEvaluacion,
   };
@@ -1768,7 +1772,6 @@ export function crearRepositoriosEnMemoria(
 export const CONFIG_PRUEBAS = {
   publicSiteUrl: 'http://localhost:4321',
   claveHmacLogin: 'clave-de-pruebas',
-  cargarImagen: async () => null,
 } as const;
 
 // ── Evaluación SST-FOR-093 (0009): un ejemplo de cada tipo de pregunta, en el orden del formato ────────────────

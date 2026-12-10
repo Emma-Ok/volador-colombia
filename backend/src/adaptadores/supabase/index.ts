@@ -12,6 +12,7 @@ import { formatosRepository } from './formatos.ts';
 import { empresasContratistasRepository, contratistasRepository } from './contratistas.ts';
 import { notificacionesRepository } from './notificaciones.ts';
 import { reportesRepository } from './reportes.ts';
+import { marcaRepository } from './marca.ts';
 import {
   adminsRepository,
   adminSesionesRepository,
@@ -50,5 +51,6 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     contratistas: contratistasRepository(db),
     notificaciones: notificacionesRepository(db),
     reportes: reportesRepository(db),
+    marca: marcaRepository(db),
   };
 }

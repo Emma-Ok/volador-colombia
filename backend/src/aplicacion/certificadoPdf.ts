@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import qrcode from 'qrcode-generator';
 import type { DatosCertificado } from '../puertos/certificados.ts';
 import { describirError, log } from '../lib/log.ts';
@@ -44,6 +44,8 @@ export interface EntradaPdf {
   /** URL completa que codifica el QR: `${PUBLIC_SITE_URL}/verificar/<codigo>`. */
   readonly urlVerificacion: string;
   readonly imagenes: ImagenesCertificado;
+  /** Vista previa del panel: marca de agua y sin validez. */
+  readonly muestra?: boolean;
 }
 
 export const TEXTO_CERTIFICA =
@@ -141,7 +143,8 @@ function ajustar(value: string, anchoMax: number, estilo: Estilo, minimo: number
   return { ...estilo, size };
 }
 
-async function incrustar(pdf: PDFDocument, bytes: Uint8Array | null): Promise<PDFImage | null> {
+/** PNG o JPEG listo para dibujar; `null` si no hay imagen o no se puede usar. */
+export async function incrustar(pdf: PDFDocument, bytes: Uint8Array | null): Promise<PDFImage | null> {
   if (!bytes || bytes.length < 4) return null;
   try {
     if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return await pdf.embedPng(bytes);
@@ -203,7 +206,13 @@ function textoCertificaDe(datos: EntradaPdf['datos']): string {
   return datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
 }
 
-export async function generarPdfCertificado({ codigo, datos, urlVerificacion, imagenes }: EntradaPdf): Promise<Uint8Array> {
+export async function generarPdfCertificado({
+  codigo,
+  datos,
+  urlVerificacion,
+  imagenes,
+  muestra = false,
+}: EntradaPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   // Metadatos en UTF-16 (sin límite de la codificación WinAnsi de la fuente).
   pdf.setTitle(`Certificado ${codigo} · ${datos.nombre}`);
@@ -263,10 +272,17 @@ export async function generarPdfCertificado({ codigo, datos, urlVerificacion, im
   lineas(textoCertificaDe(datos), 600, parrafo).forEach((linea, i) => centrado(page, linea, CENTRO, 266 - i * 15.5, parrafo));
 
   dibujarFirmas(page, { regular, negrita }, [
-    { cx: CENTRO - 175, imagen: firmaSst, nombre: datos.responsable_sst, rol: 'RESPONSABLE SST' },
-    { cx: CENTRO + 175, imagen: firmaRepresentante, nombre: datos.representante_legal, rol: 'REPRESENTANTE LEGAL' },
+    { cx: CENTRO - 175, imagen: firmaSst, nombre: datos.responsable_sst, cargo: datos.responsable_sst_cargo, rol: 'RESPONSABLE SST' },
+    {
+      cx: CENTRO + 175,
+      imagen: firmaRepresentante,
+      nombre: datos.representante_legal,
+      cargo: datos.representante_legal_cargo,
+      rol: 'REPRESENTANTE LEGAL',
+    },
   ]);
   dibujarPie(page, { regular, negrita }, { codigo, datos, urlVerificacion });
+  if (muestra) dibujarMarcaDeAgua(page, negrita);
 
   return pdf.save();
 }
@@ -280,23 +296,37 @@ interface Firma {
   readonly cx: number;
   readonly imagen: PDFImage | null;
   readonly nombre: string | null | undefined;
+  readonly cargo: string | null | undefined;
   readonly rol: string;
 }
 
-/** Firmas: imagen (si hay), línea, nombre y rol, centradas en `cx`. */
+/** "VISTA PREVIA" en diagonal sobre toda la página. */
+function dibujarMarcaDeAgua(page: PDFPage, font: PDFFont): void {
+  page.drawText('VISTA PREVIA', { x: 190, y: 120, font, size: 84, color: COLOR.zinc500, opacity: 0.16, rotate: degrees(32) });
+}
+
+/** Firmas: imagen (si hay), línea, nombre, cargo (si hay, con la letra que haga falta para que quepa) y rol, centradas en `cx`. */
 function dibujarFirmas(page: PDFPage, { regular, negrita }: Fuentes, firmas: readonly Firma[]): void {
   for (const firma of firmas) {
     if (firma.imagen) imagenEnCaja(page, firma.imagen, firma.cx, 154, 150, 44);
     page.drawLine({ start: { x: firma.cx - 100, y: 150 }, end: { x: firma.cx + 100, y: 150 }, thickness: 0.75, color: COLOR.zinc500 });
     if (firma.nombre) {
-      centrado(page, firma.nombre, firma.cx, 137, ajustar(firma.nombre, 220, { font: negrita, size: 10, color: COLOR.zinc900 }, 7));
+      const y = firma.cargo ? 139 : 137;
+      centrado(page, firma.nombre, firma.cx, y, ajustar(firma.nombre, 220, { font: negrita, size: 10, color: COLOR.zinc900 }, 7));
     }
-    centrado(page, firma.rol, firma.cx, 124, { font: regular, size: 7.5, color: COLOR.zinc500, tracking: 1.2 });
+    if (firma.cargo) {
+      centrado(page, firma.cargo, firma.cx, 128.5, ajustar(firma.cargo, 220, { font: regular, size: 8.5, color: COLOR.zinc700 }, 4));
+    }
+    centrado(page, firma.rol, firma.cx, firma.cargo ? 117.5 : 124, { font: regular, size: 7.5, color: COLOR.zinc500, tracking: 1.2 });
   }
 }
 
 /** Pie: capacitación, puntaje, fechas, código y el QR de verificación con su URL. */
-function dibujarPie(page: PDFPage, { regular, negrita }: Fuentes, { codigo, datos, urlVerificacion }: Omit<EntradaPdf, 'imagenes'>): void {
+function dibujarPie(
+  page: PDFPage,
+  { regular, negrita }: Fuentes,
+  { codigo, datos, urlVerificacion }: Omit<EntradaPdf, 'imagenes' | 'muestra'>,
+): void {
   page.drawLine({ start: { x: 48, y: 106 }, end: { x: ANCHO - 48, y: 106 }, thickness: 0.5, color: COLOR.zinc200 });
   const pie: Estilo = { font: regular, size: 8.5, color: COLOR.zinc600 };
   const curso = lineas(`Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
