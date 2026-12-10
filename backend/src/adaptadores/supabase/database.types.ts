@@ -532,6 +532,46 @@ export type Database = {
           },
         ]
       }
+      empresa_ajustes: {
+        Row: {
+          canal_reporte: string
+          canal_reporte_url: string | null
+          empresa_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          canal_reporte?: string
+          canal_reporte_url?: string | null
+          empresa_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          canal_reporte?: string
+          canal_reporte_url?: string | null
+          empresa_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "empresa_ajustes_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: true
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "empresa_ajustes_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       empresas: {
         Row: {
           codigo_acceso: string
@@ -1493,6 +1533,209 @@ export type Database = {
           },
         ]
       }
+      reporte_categorias: {
+        Row: {
+          activa: boolean
+          created_at: string
+          descripcion: string | null
+          empresa_id: string
+          id: string
+          nombre: string
+          orden: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activa?: boolean
+          created_at?: string
+          descripcion?: string | null
+          empresa_id: string
+          id?: string
+          nombre: string
+          orden?: number
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          created_at?: string
+          descripcion?: string | null
+          empresa_id?: string
+          id?: string
+          nombre?: string
+          orden?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reporte_categorias_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reporte_eventos: {
+        Row: {
+          admin_id: string | null
+          antes: Json | null
+          comentario: string | null
+          created_at: string
+          despues: Json | null
+          empresa_id: string
+          id: string
+          reporte_id: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id?: string | null
+          antes?: Json | null
+          comentario?: string | null
+          created_at?: string
+          despues?: Json | null
+          empresa_id: string
+          id?: string
+          reporte_id: string
+          tipo: string
+        }
+        Update: {
+          admin_id?: string | null
+          antes?: Json | null
+          comentario?: string | null
+          created_at?: string
+          despues?: Json | null
+          empresa_id?: string
+          id?: string
+          reporte_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reporte_eventos_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reporte_eventos_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reporte_eventos_reporte_id_fkey"
+            columns: ["reporte_id"]
+            isOneToOne: false
+            referencedRelation: "reportes_condicion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reportes_condicion: {
+        Row: {
+          accion_correctiva: string | null
+          categoria_id: string
+          cerrado_en: string | null
+          clave_idempotencia: string | null
+          consecutivo: string
+          created_at: string
+          descripcion: string
+          empresa_id: string
+          estado: string
+          fecha_compromiso: string | null
+          foto_bytes: number | null
+          foto_clave: string | null
+          foto_mime: string | null
+          foto_path: string | null
+          id: string
+          lugar: string
+          responsable_admin_id: string | null
+          sede: string | null
+          tipo: string
+          trabajador_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accion_correctiva?: string | null
+          categoria_id: string
+          cerrado_en?: string | null
+          clave_idempotencia?: string | null
+          consecutivo?: string
+          created_at?: string
+          descripcion: string
+          empresa_id: string
+          estado?: string
+          fecha_compromiso?: string | null
+          foto_bytes?: number | null
+          foto_clave?: string | null
+          foto_mime?: string | null
+          foto_path?: string | null
+          id?: string
+          lugar: string
+          responsable_admin_id?: string | null
+          sede?: string | null
+          tipo: string
+          trabajador_id: string
+          updated_at?: string
+        }
+        Update: {
+          accion_correctiva?: string | null
+          categoria_id?: string
+          cerrado_en?: string | null
+          clave_idempotencia?: string | null
+          consecutivo?: string
+          created_at?: string
+          descripcion?: string
+          empresa_id?: string
+          estado?: string
+          fecha_compromiso?: string | null
+          foto_bytes?: number | null
+          foto_clave?: string | null
+          foto_mime?: string | null
+          foto_path?: string | null
+          id?: string
+          lugar?: string
+          responsable_admin_id?: string | null
+          sede?: string | null
+          tipo?: string
+          trabajador_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reportes_condicion_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "reporte_categorias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reportes_condicion_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reportes_condicion_responsable_admin_id_fkey"
+            columns: ["responsable_admin_id"]
+            isOneToOne: false
+            referencedRelation: "admins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reportes_condicion_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       respuestas: {
         Row: {
           correcta: boolean | null
@@ -1989,6 +2232,28 @@ export type Database = {
         Returns: undefined
       }
       notificacion_reglas_por_defecto: {
+        Args: { p_empresa_id: string }
+        Returns: undefined
+      }
+      reporte_consecutivo: { Args: Record<PropertyKey, never>; Returns: string }
+      reporte_contadores: {
+        Args: { p_empresa_id: string; p_hoy: string }
+        Returns: {
+          abiertos: number
+          cerrados: number
+          descartados: number
+          en_gestion: number
+          total: number
+          vencidos: number
+        }[]
+      }
+      reporte_sedes: {
+        Args: { p_empresa_id: string }
+        Returns: {
+          sede: string
+        }[]
+      }
+      reportes_por_defecto: {
         Args: { p_empresa_id: string }
         Returns: undefined
       }
