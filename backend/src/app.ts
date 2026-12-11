@@ -1,3 +1,4 @@
+import { routePath } from 'hono/route';
 import type { ApiError } from '@volador/shared';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -67,7 +68,7 @@ export function manejarError(err: Error, c: Context<AppEnv>): Response {
     ...describirError(err),
     requestId: c.get('requestId'),
     metodo: c.req.method,
-    ruta: c.req.routePath,
+    ruta: routePath(c),
   });
   return responderError(c, errores.baseDeDatos());
 }

@@ -18,7 +18,7 @@ export const induccionContent = {
     'Completa las actividades de la inducción del SG-SST antes de iniciar labores. Tu avance se guarda en el servidor: puedes seguir desde cualquier celular.',
   shortTitle: 'Inducción SG-SST',
   // Ficha técnica: valores por defecto. Cada actividad solo declara `meta` si su valor real difiere.
-  // TODO(datos): confirmar con el área de SG-SST las duraciones de presentación, videos y formularios.
+  // Pendiente 2 de `docs/pendientes-contenido.md`: confirmar con SG-SST las duraciones de presentación, videos y formularios.
   metaDefaults: {
     documentMinutes: 3,
     owner: 'SG-SST · Proyecto Cobrasco',

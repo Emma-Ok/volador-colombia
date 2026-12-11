@@ -3,6 +3,7 @@
 // tipos: el parser usa el project service (el tsconfig.json más cercano a cada archivo).
 // Sin excepciones por archivo: la lista temporal de la fase 3 (57 archivos) se vació en la fase 6.
 import { builtinRules } from 'eslint/use-at-your-own-risk';
+import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 
 /** Límites de la política. `max-lines` avisa desde 400 y falla desde 600. */
@@ -56,8 +57,9 @@ export default [
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
-    plugins: { politicas, '@typescript-eslint': tseslint.plugin },
+    plugins: { politicas, sonarjs, '@typescript-eslint': tseslint.plugin },
     rules: {
+      ...sonarjs.configs.recommended.rules,
       ...reglas,
       ...reglasTs,
       'max-lines': ['warn', { max: POLITICAS.maxLineasAviso, ...sinVaciosNiComentarios }],

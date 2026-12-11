@@ -1,3 +1,5 @@
+import { sinBarraFinal } from '@volador/shared/utilidades';
+
 export interface NavItem {
   readonly label: string;
   readonly href: string;
@@ -16,7 +18,7 @@ export interface SectionNav {
 
 /** `true` si `pathname` corresponde a `href` o (si no es `exact`) a una subruta suya. */
 export function isActivePath(pathname: string, href: string, exact = false): boolean {
-  const normalize = (p: string) => (p.length > 1 ? p.replace(/\/+$/, '') : p);
+  const normalize = (p: string) => (p.length > 1 ? sinBarraFinal(p) : p);
   const path = normalize(pathname);
   const target = normalize(href);
   if (target === '/' || exact) return path === target;

@@ -1,3 +1,4 @@
+import { sinBarraFinal } from '@volador/shared/utilidades';
 import type {
   DocumentosContratista,
   IntentoActivo,
@@ -70,7 +71,7 @@ export function avisoOtraAudiencia(seccion: Audiencia, pagina: string): AvisoAud
     ...(seccion === 'trabajador' ? trabajador : contratista),
     ...botones,
     volverHref: inicioDeOtraAudiencia(seccion),
-    ingresarHref: ingresarHref({ next: pagina.replace(/\/+$/, '') }),
+    ingresarHref: ingresarHref({ next: sinBarraFinal(pagina) }),
   };
 }
 
@@ -123,7 +124,7 @@ export function normalizeCodigoEmpresa(raw: string | null | undefined): string {
  * (`?empresa=` de los QR impresos).
  */
 export function legacyRedirect(url: URL): string {
-  const rest = url.pathname.slice(routes.legacyBase.length).replace(/\/+$/, '');
+  const rest = sinBarraFinal(url.pathname.slice(routes.legacyBase.length));
   return `${destinoLegacy(rest)}${url.search}`;
 }
 

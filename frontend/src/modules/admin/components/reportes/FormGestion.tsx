@@ -13,7 +13,7 @@ export interface FormGestionProps {
   readonly texts: AdminReportesTexts;
 }
 
-function Campo({ id, label, hint, children }: { id: string; label: string; hint?: string; children: ReactNode }) {
+function Campo({ id, label, hint, children }: Readonly<{ id: string; label: string; hint?: string; children: ReactNode }>) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={fieldLabel}>

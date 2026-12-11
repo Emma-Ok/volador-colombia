@@ -1,9 +1,9 @@
+import { pareceCorreo } from '@volador/shared/utilidades';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { solicitarCodigo, verificarCodigo } from '@modules/admin/services/adminApi';
 import { mensajeDeError } from '@core/api/mensajes';
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODIGO = /^\d{6,10}$/;
 
 /** Estado del ingreso del admin: paso (correo → código), foco al cambiar de paso, pedir y verificar el código. */
@@ -28,7 +28,7 @@ export function useAdminLogin(next: string, texts: AdminContent['login'], networ
   const pedir = async (event?: SubmitEvent<HTMLFormElement>) => {
     event?.preventDefault();
     const limpio = email.trim().toLowerCase();
-    if (!EMAIL.test(limpio)) return setError(texts.invalidEmail);
+    if (!pareceCorreo(limpio)) return setError(texts.invalidEmail);
     setEnviando(true);
     setError(null);
     const result = await solicitarCodigo(limpio);

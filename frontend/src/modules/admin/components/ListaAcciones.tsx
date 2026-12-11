@@ -28,7 +28,8 @@ function ListaAccionesIsla({ nuevoHref, texts }: ListaAccionesProps) {
   const [resultado, setResultado] = useState<ImportacionResultado | null>(null);
 
   // Plantilla con BOM (Excel en español la abre con tildes) y `;`.
-  const plantillaHref = `data:text/csv;charset=utf-8,${encodeURIComponent(`﻿${t.plantillaCsv}`)}`;
+  const plantillaCsv = `﻿${t.plantillaCsv}`;
+  const plantillaHref = `data:text/csv;charset=utf-8,${encodeURIComponent(plantillaCsv)}`;
 
   const cerrar = (abierto: boolean) => {
     setOpen(abierto);

@@ -127,7 +127,8 @@ export const API_CONTRATISTAS = {
     if (extra.dosis !== undefined) pares.push(`dosis=${extra.dosis}`);
     if (extra.fecha) pares.push(`fecha=${encodeURIComponent(extra.fecha)}`);
     if (extra.vigencia) pares.push(`vigencia=${encodeURIComponent(extra.vigencia)}`);
-    return `/api/contratistas/documentos/${encodeURIComponent(requisito)}${pares.length ? `?${pares.join('&')}` : ''}`;
+    const query = pares.length ? `?${pares.join('&')}` : '';
+    return `/api/contratistas/documentos/${encodeURIComponent(requisito)}${query}`;
   },
   /** POST `{motivo}`: "No poseo este documento" (crea una novedad para el responsable SST). */
   noPosee: (requisito: string) => `/api/contratistas/documentos/${encodeURIComponent(requisito)}/no-posee`,

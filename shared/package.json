@@ -12,6 +12,7 @@
     "./admin": "./src/admin.ts",
     "./programa": "./src/programa.ts",
     "./reglas": "./src/reglas.ts",
+    "./utilidades": "./src/utilidades.ts",
     "./formatos": "./src/formatos.ts",
     "./contratistas": "./src/contratistas.ts",
     "./contenido": "./src/contenido.ts",

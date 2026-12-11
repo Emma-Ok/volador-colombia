@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import {
   type ActividadCambios,
   type AgregarActividadPayload,
@@ -364,7 +365,7 @@ async function editarAyudas(
         if (ayuda === undefined || ayuda === (c.ayuda ?? '')) return c;
         antes[c.id] = c.ayuda ?? null;
         despues[c.id] = ayuda || null;
-        const { ayuda: _anterior, ...resto } = c;
+        const resto = omitir(c, 'ayuda');
         return ayuda ? { ...resto, ayuda } : resto;
       }),
     })),

@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import type { CrearReportePayload, ReporteCreado } from '@volador/shared';
 import { LIMITES_REPORTE, TIPOS_FOTO_REPORTE, type TipoReporte } from '@volador/shared/reportes-reglas';
 import type { ReporteNuevoTexts } from '@modules/sst/data/reporteNuevo.data';
@@ -107,7 +108,7 @@ export function reducirReporte(s: EstadoReporteNuevo, a: AccionReporte): EstadoR
   if (esAccionFoto(a)) return reducirFoto(s, a);
   switch (a.tipo) {
     case 'campo': {
-      const { [a.campo]: _corregido, ...errores } = s.errores;
+      const errores = omitir(s.errores, a.campo);
       return { ...s, campos: { ...s.campos, [a.campo]: a.valor }, errores, clave: null, tocado: true, error: null };
     }
     case 'restaurar':

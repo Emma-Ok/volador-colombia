@@ -1,3 +1,4 @@
+import { pareceCorreo } from '@volador/shared/utilidades';
 import { useId, useState, type ReactNode } from 'react';
 import type { ContratistaDetalle } from '@volador/shared';
 import { API_ADMIN, REGLAS_CONTRATISTAS } from '@volador/shared/reglas';
@@ -25,7 +26,7 @@ function correosDe(texto: string): string[] | null {
     .map((c) => c.trim())
     .filter(Boolean);
   if (lista.length === 0 || lista.length > REGLAS_CONTRATISTAS.maxCorreos) return null;
-  return lista.some((c) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) ? null : lista;
+  return lista.some((c) => !pareceCorreo(c)) ? null : lista;
 }
 
 interface CertificadoIngresoCardProps {

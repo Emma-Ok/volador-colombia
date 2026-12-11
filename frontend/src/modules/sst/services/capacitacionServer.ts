@@ -91,8 +91,10 @@ export const loadCertificadoPublico = (request: Request, codigo: string) =>
 // ── Reportes de actos y condiciones inseguras (cualquier audiencia) ─────────────────────────────────────────
 
 /** Canal vigente: el formulario del portal o la dirección externa que configuró el responsable SST. */
-export const loadCanalReportes = (request: Request, empresa: string) =>
-  load(`${API_REPORTES.canal}${empresa ? `?empresa=${encodeURIComponent(empresa)}` : ''}`, request, CanalPublicoSchema);
+export const loadCanalReportes = (request: Request, empresa: string) => {
+  const query = empresa ? `?empresa=${encodeURIComponent(empresa)}` : '';
+  return load(`${API_REPORTES.canal}${query}`, request, CanalPublicoSchema);
+};
 
 /** Categorías activas y sede de la persona, para el formulario. */
 export const loadFormularioReporte = (request: Request) => load(API_REPORTES.formulario, request, FormularioReporteSchema);

@@ -110,7 +110,21 @@ interface Estilo {
   readonly color: RGB;
 }
 
-function partir(raw: string, anchoMax: number, { font, size }: Estilo): string[] {
+/** Corta por caracteres una "palabra" más ancha que la caja (p. ej. una URL): las líneas llenas y lo que sobra. */
+function cortarPalabra(palabra: string, anchoMax: number, { font, size }: Estilo): { readonly lineas: string[]; readonly resto: string } {
+  const lineas: string[] = [];
+  let resto = palabra;
+  while (font.widthOfTextAtSize(resto, size) > anchoMax && resto.length > 1) {
+    let corte = resto.length - 1;
+    while (corte > 1 && font.widthOfTextAtSize(resto.slice(0, corte), size) > anchoMax) corte--;
+    lineas.push(resto.slice(0, corte));
+    resto = resto.slice(corte);
+  }
+  return { lineas, resto };
+}
+
+function partir(raw: string, anchoMax: number, estilo: Estilo): string[] {
+  const { font, size } = estilo;
   const resultado: string[] = [];
   let actual = '';
   for (const palabra of limpio(font, raw).split(' ')) {
@@ -122,13 +136,9 @@ function partir(raw: string, anchoMax: number, { font, size }: Estilo): string[]
     } else {
       actual = tentativa;
     }
-    // Una "palabra" más ancha que la caja (p. ej. una URL) se corta por caracteres.
-    while (font.widthOfTextAtSize(actual, size) > anchoMax && actual.length > 1) {
-      let corte = actual.length - 1;
-      while (corte > 1 && font.widthOfTextAtSize(actual.slice(0, corte), size) > anchoMax) corte--;
-      resultado.push(actual.slice(0, corte));
-      actual = actual.slice(corte);
-    }
+    const { lineas, resto } = cortarPalabra(actual, anchoMax, estilo);
+    resultado.push(...lineas);
+    actual = resto;
   }
   if (actual) resultado.push(actual);
   return resultado.length > 0 ? resultado : [''];
@@ -332,7 +342,6 @@ async function incrustarPng(pdf: PDFDocument, bytes: Uint8Array | null): Promise
   }
 }
 
-/** Respuesta de un campo como texto del PDF. */
 /** Una línea del texto legal: subtítulo (`## `), viñeta (`- `) o párrafo; las vacías no se dibujan. */
 function lineaLegal(lienzo: Lienzo, linea: string, legal: Estilo, negrita: PDFFont): void {
   if (linea.startsWith('## ')) lienzo.parrafo(linea.slice(3), { ...legal, font: negrita, color: COLOR.zinc900 }, { despues: 1 });
@@ -340,8 +349,34 @@ function lineaLegal(lienzo: Lienzo, linea: string, legal: Estilo, negrita: PDFFo
   else if (linea.trim() !== '') lienzo.parrafo(linea, legal, { despues: 2 });
 }
 
+/** Respuesta de un campo como texto del PDF. */
 function respuesta(campo: CampoFormato, datos: DatosFormato): string {
   return textoValor(campo, datos[campo.id], TEXTOS_PDF);
+}
+
+interface EstilosCuerpo {
+  readonly cuerpo: Estilo;
+  readonly etiqueta: Estilo;
+  readonly legal: Estilo;
+}
+
+/** Texto legal, o etiqueta y respuesta de un campo con valor (los demás no se dibujan). */
+function dibujarCampo(
+  lienzo: Lienzo,
+  campo: CampoFormato,
+  datos: DatosFormato,
+  conValor: ReadonlySet<string>,
+  estilos: EstilosCuerpo,
+): void {
+  const { cuerpo, etiqueta, legal } = estilos;
+  if (campo.tipo === 'texto_legal') {
+    for (const linea of (campo.texto ?? '').split('\n')) lineaLegal(lienzo, linea, legal, etiqueta.font);
+    return;
+  }
+  if (!conValor.has(campo.id)) return;
+  lienzo.parrafo(campo.etiqueta, etiqueta);
+  lienzo.parrafo(respuesta(campo, datos), cuerpo, { sangria: 8, despues: 2 });
+  lienzo.separador();
 }
 
 export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uint8Array> {
@@ -366,16 +401,7 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
   for (const seccion of formato.esquema.secciones) {
     lienzo.titulo(seccion.titulo);
     if (seccion.descripcion) lienzo.parrafo(seccion.descripcion, { ...cuerpo, color: COLOR.zinc500 }, { despues: 4 });
-    for (const campo of seccion.campos) {
-      if (campo.tipo === 'texto_legal') {
-        for (const linea of (campo.texto ?? '').split('\n')) lineaLegal(lienzo, linea, legal, negrita);
-        continue;
-      }
-      if (!conValor.has(campo.id)) continue;
-      lienzo.parrafo(campo.etiqueta, etiqueta);
-      lienzo.parrafo(respuesta(campo, datos), cuerpo, { sangria: 8, despues: 2 });
-      lienzo.separador();
-    }
+    for (const campo of seccion.campos) dibujarCampo(lienzo, campo, datos, conValor, { cuerpo, etiqueta, legal });
   }
 
   if (formato.esquema.firma) {

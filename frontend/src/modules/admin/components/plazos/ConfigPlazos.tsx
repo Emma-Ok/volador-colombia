@@ -112,6 +112,7 @@ function CampoNumero({ campo, control, texts }: CampoNumeroProps) {
   const { label, ayuda, unidad } = texts.campos[campo];
   const { min, max } = LIMITES_PLAZOS[campo];
   const error = control.errores[campo];
+  const idError = error ? ` ${id}-error` : '';
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={fieldLabel}>
@@ -126,7 +127,7 @@ function CampoNumero({ campo, control, texts }: CampoNumeroProps) {
         max={max}
         value={control.borrador[campo]}
         aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-ayuda${error ? ` ${id}-error` : ''}`}
+        aria-describedby={`${id}-ayuda${idError}`}
         onChange={(e) => control.cambiar({ [campo]: e.target.value })}
         className={cn(fieldControl, 'h-11 w-32')}
       />

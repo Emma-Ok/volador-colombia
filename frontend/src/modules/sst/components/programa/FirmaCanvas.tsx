@@ -30,6 +30,7 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
   ref,
 ) {
   const id = useId();
+  const idError = error ? ` ${id}-error` : '';
   const { canvasRef, firmado, perdida, onPointerDown, onPointerMove, terminar, borrar } = useTrazoFirma(disabled, onChange);
 
   useImperativeHandle(ref, () => ({ png: () => (firmado && canvasRef.current ? canvasRef.current.toDataURL('image/png') : null) }), [
@@ -55,7 +56,7 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
         ref={canvasRef}
         role="img"
         aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}
+        aria-describedby={`${id}-hint${idError}`}
         tabIndex={0}
         data-firma={firmado ? 'firmada' : 'vacia'}
         style={{ height: ALTO, touchAction: 'none' }}

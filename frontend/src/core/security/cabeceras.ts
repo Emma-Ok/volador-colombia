@@ -109,7 +109,8 @@ export function rutasDePaginas(archivosHtml: readonly string[]): string[] {
     const ruta = `/${limpio.slice(0, -'/index.html'.length)}`;
     return [ruta, `${ruta}/`];
   });
-  return [...new Set(rutas)].sort();
+  // Por código de carácter (no `localeCompare`): el orden de `_headers` no depende del idioma del equipo que compila.
+  return [...new Set(rutas)].sort((a, b) => (a < b ? -1 : 1));
 }
 
 /**

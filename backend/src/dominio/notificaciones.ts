@@ -1,3 +1,4 @@
+import { recortarFinal } from '@volador/shared/utilidades';
 import {
   LIMITES_NOTIFICACION,
   SEDE_SIN_REGISTRAR,
@@ -42,7 +43,7 @@ export function enlaceDePersona(trabajadorId: string, tipo: string | null): stri
 }
 
 /** Sin espacios ni puntos finales: la plantilla pone su propia puntuación ("Tu trabajo tiene riesgos." + "." ≠ ".."). */
-const sinPuntoFinal = (texto: string) => texto.trim().replace(/[.\s]+$/u, '');
+const sinPuntoFinal = (texto: string) => recortarFinal(texto.trim(), (c) => /[.\s]/.test(c));
 
 /** Variables de la plantilla para esta persona y este evento. */
 export function valoresPlantilla(
