@@ -8,7 +8,6 @@ import { crearTrabajador, editarTrabajador } from '@modules/admin/services/admin
 import { mensajeDeError } from '@core/api/mensajes';
 
 export type CampoTrabajador = 'cedula' | 'nombre' | 'tipo' | 'fecha';
-type Campo = CampoTrabajador;
 
 const CEDULA = /^\d{5,15}$/;
 
@@ -22,8 +21,8 @@ function hoyIso(): string {
 export function validarTrabajador(
   datos: { readonly cedula: string; readonly nombre: string; readonly tipo: TipoTrabajador | ''; readonly fecha: string },
   texts: AdminContent['form'],
-): { malos: Set<Campo>; mensajeFecha: string | null } {
-  const malos = new Set<Campo>();
+): { malos: Set<CampoTrabajador>; mensajeFecha: string | null } {
+  const malos = new Set<CampoTrabajador>();
   if (!CEDULA.test(datos.cedula)) malos.add('cedula');
   if (datos.nombre.trim() === '') malos.add('nombre');
   if (datos.tipo === '') malos.add('tipo');
@@ -51,7 +50,7 @@ export function useTrabajadorForm(
   // Obligatoria: sin ella el trabajador no puede ingresar (segundo factor del login).
   const [fecha, setFecha] = useState(inicial?.fechaExpedicion ?? '');
   const [fechaMensaje, setFechaMensaje] = useState(texts.fechaIncompleta);
-  const [invalidos, setInvalidos] = useState<ReadonlySet<Campo>>(new Set());
+  const [invalidos, setInvalidos] = useState<ReadonlySet<CampoTrabajador>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -61,7 +60,7 @@ export function useTrabajadorForm(
     onSaved(trabajador);
   };
 
-  const quitarInvalido = (campo: Campo) => {
+  const quitarInvalido = (campo: CampoTrabajador) => {
     if (invalidos.has(campo)) setInvalidos(new Set([...invalidos].filter((c) => c !== campo)));
   };
 

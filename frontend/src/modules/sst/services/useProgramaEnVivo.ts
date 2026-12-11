@@ -67,7 +67,10 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
           ref: `completar:${actividadId}`,
           etiqueta,
         });
-        if (pendiente) return void toast(sinConexionContent.encolado, { id: `completar-${actividadId}` });
+        if (pendiente) {
+          toast(sinConexionContent.encolado, { id: `completar-${actividadId}` });
+          return;
+        }
       }
       toast.error(mensajeDeError(result, { respaldo: texts.saveError }));
     },

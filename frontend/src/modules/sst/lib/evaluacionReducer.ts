@@ -60,7 +60,7 @@ function abrir(intento: IntentoActivo, borrador: BorradorEvaluacion | null): Res
     kind: 'answering',
     intento,
     respuestas,
-    indice: indice !== null && indice < intento.preguntas.length ? indice : null,
+    indice: indice < intento.preguntas.length ? indice : null,
     restored: Object.keys(respuestas).length > 0,
     submitting: false,
     submitError: null,

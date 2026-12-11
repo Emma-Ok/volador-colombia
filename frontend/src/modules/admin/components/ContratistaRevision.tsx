@@ -234,7 +234,7 @@ interface ArchivosRequisitoProps extends PiezaRequisitoProps {
 /** Soportes subidos; el rol SST los abre con un enlace firmado de 60 s. */
 function ArchivosRequisito({ r, texts, revisa, abriendo, onAbrir }: ArchivosRequisitoProps) {
   if (r.archivos.length === 0) {
-    return r.estado !== 'no_posee' && <p className="text-xs text-ink-subtle">{texts.sinArchivos}</p>;
+    return r.estado === 'no_posee' ? null : <p className="text-xs text-ink-subtle">{texts.sinArchivos}</p>;
   }
   return (
     <ul className="flex flex-col gap-1">
