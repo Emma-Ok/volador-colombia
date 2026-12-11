@@ -1,3 +1,4 @@
+import { sinBarraFinal } from '@volador/shared/utilidades';
 import {
   FechaExpedicionSchema,
   REGLAS_ADMIN,
@@ -160,7 +161,7 @@ export type FilaImportacionPreparada = FilaImportacion & {
 /** NIT con dígitos, puntos y guion ("900.123.456-7"); los espacios se quitan. */
 export function normalizarNit(valor: string): string | null {
   const nit = valor.replace(/\s+/g, '');
-  return /^[0-9][0-9.-]{4,19}$/.test(nit) ? nit : null;
+  return /^\d[\d.-]{4,19}$/.test(nit) ? nit : null;
 }
 
 export interface ImportacionPreparada {
@@ -343,5 +344,5 @@ export function csvPeligros(identificaciones: readonly IdentificacionConTrabajad
  * cliente entra aquí (sin redirecciones abiertas); el destino final tras ingresar también es fijo (`/admin`).
  */
 export function urlRetornoEnlace(publicSiteUrl: string, solicitud: string): string {
-  return `${publicSiteUrl.replace(/\/+$/, '')}${RUTA_CONFIRMAR_ENLACE_ADMIN}?solicitud=${encodeURIComponent(solicitud)}`;
+  return `${sinBarraFinal(publicSiteUrl)}${RUTA_CONFIRMAR_ENLACE_ADMIN}?solicitud=${encodeURIComponent(solicitud)}`;
 }

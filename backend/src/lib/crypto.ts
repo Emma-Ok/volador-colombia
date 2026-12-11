@@ -1,10 +1,12 @@
+import { recortarFinal } from '@volador/shared/utilidades';
+
 /** Token de sesión opaco: 32 bytes aleatorios (Web Crypto) en base64url. */
 export function generarToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  return recortarFinal(btoa(binary).replaceAll('+', '-').replaceAll('/', '_'), (c) => c === '=');
 }
 
 /** SHA-256 en hexadecimal (64 caracteres). Es lo único que se guarda del token. */

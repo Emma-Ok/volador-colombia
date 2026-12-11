@@ -1,3 +1,4 @@
+import { sinBarraFinal } from '@volador/shared/utilidades';
 import {
   type AdminSesion,
   type ConsolidadoPeligros,
@@ -168,7 +169,7 @@ function contextoAdmin(deps: AdminServiceDeps) {
   }
 
   function urlAcceso(admin: AdminSesionActiva): string {
-    return `${deps.publicSiteUrl.replace(/\/+$/, '')}${RUTA_INGRESO_TRABAJADOR}?empresa=${encodeURIComponent(admin.codigoEmpresa)}`;
+    return `${sinBarraFinal(deps.publicSiteUrl)}${RUTA_INGRESO_TRABAJADOR}?empresa=${encodeURIComponent(admin.codigoEmpresa)}`;
   }
 
   /** Enlace firmado: `<trabajador>.<formato>.<vence (s)>.<HMAC>`; el HMAC incluye al admin (no sirve a otro). */
