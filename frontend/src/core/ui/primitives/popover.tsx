@@ -3,7 +3,7 @@ import { Popover as PopoverPrimitive } from 'radix-ui';
 import { cn } from '@core/lib/cn';
 
 /** Popover de radix-ui (mismo paquete que dialog, tooltip y collapsible): foco, Escape y clic fuera ya resueltos. */
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+function Popover({ ...props }: Readonly<React.ComponentProps<typeof PopoverPrimitive.Root>>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 

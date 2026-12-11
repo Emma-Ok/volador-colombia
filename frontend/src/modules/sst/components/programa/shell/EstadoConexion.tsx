@@ -18,7 +18,7 @@ function textoPendientes(total: number): string {
 
 type Cola = ReturnType<typeof useColaPendiente>;
 
-function Mensaje({ total, enLinea, sinSesion, enviando }: Cola) {
+function Mensaje({ total, enLinea, sinSesion, enviando }: Readonly<Cola>) {
   return (
     <p className="min-w-0 flex-1">
       {!enLinea && <span className="block">{textos.sinRed}</span>}
