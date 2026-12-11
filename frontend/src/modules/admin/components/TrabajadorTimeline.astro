@@ -3,10 +3,11 @@ import type { TrabajadorDetalle } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
-import { cardSurface } from '@core/ui/tokens';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import { API_ADMIN } from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { NivelBadge } from '@modules/admin/components/EstadoBadge';
-import { formatDiaBogota, formatFecha, formatFechaHora, formatPercent, formatTemplate } from '@modules/admin/lib/admin';
+import { formatDiaBogota, formatFecha, formatFechaHora, formatPercent, formatTemplate, yaVencio } from '@modules/admin/lib/admin';
 
 interface Props {
   readonly detalle: TrabajadorDetalle;
@@ -15,7 +16,9 @@ interface Props {
 const { detalle } = Astro.props;
 const { detalle: texts, niveles } = adminContent;
 const t = texts.timeline;
-const { progreso, intentos, identificacion, certificado, curso } = detalle;
+const { progreso, intentos, identificacion, certificado, certificadosAnteriores, curso } = detalle;
+const vencido = certificado?.venceEl ? yaVencio(certificado.venceEl) : false;
+const vence = (dia: string) => formatTemplate(yaVencio(dia) ? t.vencioEl : t.venceEl, { fecha: formatFecha(dia) });
 
 type Tono = 'done' | 'progress' | 'pending' | 'danger' | 'skipped';
 const marker: Record<Tono, string> = {
@@ -35,7 +38,7 @@ const video: { tono: Tono; icon: IconName; texto: string; fecha?: string | undef
 const aprobado = intentos.some((i) => i.aprobado === true);
 const evaluacionTono: Tono = aprobado ? 'done' : intentos.length > 0 ? 'progress' : 'pending';
 const peligrosTono: Tono = !curso?.requierePeligros && !identificacion ? 'skipped' : identificacion ? 'done' : 'pending';
-const certificadoTono: Tono = certificado ? (certificado.revocado ? 'danger' : 'done') : 'pending';
+const certificadoTono: Tono = certificado ? (certificado.revocado || vencido ? 'danger' : 'done') : 'pending';
 ---
 
 <section aria-labelledby="timeline-titulo" class={cn(cardSurface, 'p-4 sm:p-5')}>
@@ -127,6 +130,9 @@ const certificadoTono: Tono = certificado ? (certificado.revocado ? 'danger' : '
                 <span class="font-mono text-xs tabular-nums">{formatFecha(certificado.fecha)}</span>
                 <span class="font-mono text-xs tabular-nums">{certificado.puntaje}/{certificado.total}</span>
               </p>
+              {certificado.venceEl && !certificado.revocado && (
+                <p class={cn('mt-1 text-sm', vencido ? 'text-danger' : 'text-ink-secondary')} data-vence>{vence(certificado.venceEl)}</p>
+              )}
               {certificado.revocado && (
                 <p class="mt-1 text-sm text-pretty text-danger">
                   {formatTemplate(t.revocadoEl, { fecha: certificado.revocadoAt ? formatDiaBogota(certificado.revocadoAt) : '', motivo: certificado.revocadoMotivo ?? '' })}
@@ -135,6 +141,30 @@ const certificadoTono: Tono = certificado ? (certificado.revocado ? 'danger' : '
             </>
           ) : (
             <p class="text-sm text-ink-secondary">{t.certificadoPendiente}</p>
+          )
+        }
+        {
+          certificadosAnteriores.length > 0 && (
+            <div class="mt-3" data-certificados-anteriores>
+              <p class="text-xs font-medium text-ink-subtle">{t.anteriores}</p>
+              <ul class="mt-1 flex flex-col gap-1">
+                {certificadosAnteriores.map((c) => (
+                  <li class="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
+                    <a
+                      href={API_ADMIN.certificadoPdf(c.codigo, true)}
+                      target="_blank"
+                      rel="noopener"
+                      aria-label={formatTemplate(t.verAnterior, { codigo: c.codigo })}
+                      class={cn('inline-flex min-h-11 items-center rounded-md font-mono text-xs text-ink underline underline-offset-4 sm:min-h-6', focusRing)}
+                    >
+                      {c.codigo}
+                    </a>
+                    <span class="font-mono text-xs tabular-nums">{formatFecha(c.fecha)}</span>
+                    {c.revocado ? <Badge variant="danger">{adminContent.lista.revocado}</Badge> : c.venceEl && <span class="text-xs">{vence(c.venceEl)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )
         }
       </div>

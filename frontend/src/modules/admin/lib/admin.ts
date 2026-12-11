@@ -17,11 +17,11 @@ import type {
 } from '@volador/shared';
 import {
   ESTADOS_CONTRATISTA,
-  ESTADOS_TRABAJADOR,
+  FILTROS_ESTADO_TRABAJADOR,
   FILTROS_SITUACION,
   SITUACIONES_PERSONA,
   TIPOS_TRABAJADOR,
-  type EstadoTrabajador,
+  type FiltroEstadoTrabajador,
   type FiltroSituacion,
   type FiltrosContratistasQuery,
   type TipoTrabajador,
@@ -92,7 +92,7 @@ export function safeAdminNext(raw: string | null | undefined): string {
 
 export interface FiltrosLista {
   readonly buscar: string;
-  readonly estado: EstadoTrabajador | undefined;
+  readonly estado: FiltroEstadoTrabajador | undefined;
   readonly tipo: TipoTrabajador | undefined;
   readonly pagina: number;
   /** Solo quienes tienen algún formato digital sin enviar. */
@@ -113,7 +113,7 @@ export function filtrosDesdeUrl(url: URL): FiltrosLista {
   const situacion = url.searchParams.get('situacion');
   return {
     buscar: (url.searchParams.get('buscar') ?? '').trim().slice(0, 100),
-    estado: isOneOf(estado, ESTADOS_TRABAJADOR) ? estado : undefined,
+    estado: isOneOf(estado, FILTROS_ESTADO_TRABAJADOR) ? estado : undefined,
     tipo: isOneOf(tipo, TIPOS_TRABAJADOR) ? tipo : undefined,
     formatosPendientes: url.searchParams.get('formatosPendientes') === '1',
     situacion: isOneOf(situacion, FILTROS_SITUACION) ? situacion : undefined,
@@ -173,6 +173,11 @@ const FECHA_BOGOTA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogot
 export function formatDiaBogota(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : formatFecha(FECHA_BOGOTA.format(date));
+}
+
+/** `true` si un día `aaaa-mm-dd` ya pasó en Bogotá (el último día de vigencia todavía vale). */
+export function yaVencio(dia: string, ahora: Date = new Date()): boolean {
+  return dia < FECHA_BOGOTA.format(ahora);
 }
 
 export function formatPercent(value: number): string {

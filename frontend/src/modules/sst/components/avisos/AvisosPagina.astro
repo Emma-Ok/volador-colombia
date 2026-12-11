@@ -1,0 +1,30 @@
+---
+import type { BandejaAvisos } from '@volador/shared';
+import type { Audiencia } from '@volador/shared/reglas';
+import Container from '@core/ui/layout/Container.astro';
+import { Icon } from '@core/ui/icons/Icon';
+import { focusRing } from '@core/ui/tokens';
+import { avisosContent } from '@modules/sst/data/avisos.data';
+import { RECORRIDOS } from '@modules/sst/lib/recorrido';
+import { AvisosBandeja } from '@modules/sst/components/avisos/AvisosBandeja';
+
+/** Contenido de `/sst/avisos` y `/contratistas/avisos`. */
+interface Props {
+  readonly bandeja: BandejaAvisos;
+  readonly audiencia: Audiencia;
+}
+const { bandeja, audiencia } = Astro.props;
+---
+
+<Container class="max-w-2xl pt-4 pb-16 md:pt-6">
+  <a
+    href={RECORRIDOS[audiencia].rutas.inicio}
+    class:list={['-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-secondary hover:text-ink', focusRing]}
+  >
+    <Icon name="arrow-left" />
+    {avisosContent.volver}
+  </a>
+  <h1 class="mt-4 text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{avisosContent.title}</h1>
+  <p class="mt-2 mb-6 text-ink-secondary">{avisosContent.intro}</p>
+  <AvisosBandeja client:load bandeja={bandeja} audiencia={audiencia} texts={avisosContent} />
+</Container>

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { ESTADOS_TRABAJADOR, FILTROS_SITUACION, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
+import { FILTROS_ESTADO_TRABAJADOR, FILTROS_SITUACION, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Icon } from '@core/ui/icons/Icon';
 import { fieldControl, filterControl } from '@core/ui/tokens';
@@ -68,7 +68,7 @@ export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar }: 
           name="estado"
           label={texts.estadoLabel}
           valor={filtros.estado}
-          opciones={ESTADOS_TRABAJADOR}
+          opciones={FILTROS_ESTADO_TRABAJADOR}
           nombres={estados}
           onCambiar={(estado) => onFiltrar({ estado })}
         />

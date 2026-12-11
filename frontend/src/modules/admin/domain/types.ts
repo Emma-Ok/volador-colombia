@@ -1,4 +1,4 @@
-import type { EstadoTrabajador, NivelPeligro, TipoTrabajador } from '@volador/shared/reglas';
+import type { FiltroEstadoTrabajador, NivelPeligro, TipoTrabajador } from '@volador/shared/reglas';
 import type { AdminContenidoTexts } from './types/contenido';
 import type { AdminContratistasTexts } from './types/contratistas';
 export type * from './types/contenido';
@@ -31,6 +31,8 @@ export interface AdminContent {
     readonly configReportes: string;
     /** Logo, firmas y cargos de los certificados (solo rol sst). */
     readonly configEmpresa: string;
+    /** Recordatorios, vigencia de los certificados y reinducción (solo rol sst). */
+    readonly configPlazos: string;
   };
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: {
@@ -41,6 +43,7 @@ export interface AdminContent {
     readonly contenido: string;
     readonly reportes: string;
     readonly empresa: string;
+    readonly plazos: string;
   };
   readonly shell: {
     readonly logout: string;
@@ -51,7 +54,7 @@ export interface AdminContent {
   readonly confirmar: AdminConfirmarTexts;
   readonly resumen: AdminResumenTexts;
   readonly lista: AdminListaTexts;
-  readonly estados: Readonly<Record<EstadoTrabajador, string>>;
+  readonly estados: Readonly<Record<FiltroEstadoTrabajador, string>>;
   readonly tipos: Readonly<Record<TipoTrabajador, string>>;
   readonly niveles: Readonly<Record<NivelPeligro, string>>;
   readonly detalle: AdminDetalleTexts;
@@ -126,8 +129,12 @@ export interface AdminResumenTexts {
     readonly completados: string;
     readonly enProgreso: string;
     readonly sinIniciar: string;
+    readonly porVencer: string;
+    readonly vencidos: string;
     readonly certificados: string;
   };
+  /** Enlace de una tarjeta a la lista filtrada: "Ver {estado}". */
+  readonly verEnLista: string;
   /** "{n} revocados". */
   readonly revocados: string;
   /** Tabla con los mismos conteos separados por tipo. */
@@ -140,6 +147,7 @@ export interface AdminResumenTexts {
       readonly completados: string;
       readonly enProgreso: string;
       readonly sinIniciar: string;
+      readonly vencidos: string;
       readonly certificados: string;
     };
   };
@@ -192,6 +200,11 @@ export interface AdminListaTexts {
   readonly peligrosSi: string;
   readonly peligrosNo: string;
   readonly revocado: string;
+  /** "Vence {fecha}" / "Venció {fecha}". */
+  readonly venceEl: string;
+  readonly vencioEl: string;
+  /** Desde el segundo ciclo. */
+  readonly reinduccion: string;
   /** Marca de quien no tiene fecha de expedición (no puede ingresar). */
   readonly sinFecha: string;
   readonly sinFechaTitulo: string;
@@ -267,6 +280,11 @@ export interface AdminDetalleTexts {
     readonly certificado: string;
     readonly certificadoPendiente: string;
     readonly revocadoEl: string;
+    readonly venceEl: string;
+    readonly vencioEl: string;
+    readonly anteriores: string;
+    /** "Ver PDF de {codigo}". */
+    readonly verAnterior: string;
   };
   readonly acciones: {
     readonly title: string;

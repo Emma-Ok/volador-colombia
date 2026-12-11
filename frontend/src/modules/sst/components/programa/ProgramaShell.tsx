@@ -12,6 +12,7 @@ import { Toaster } from '@core/ui/molecules/Toaster';
 import { TooltipProvider } from '@core/ui/primitives/tooltip';
 import type { CapacitacionContent, DocumentosTexts, InduccionContent, QuickLink } from '@modules/sst/domain/types';
 import { ActivityNav } from '@modules/sst/components/ActivityNav';
+import { AvisosEnRecorrido } from '@modules/sst/components/avisos/AvisosEnRecorrido';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
 import { adyacentes, buscarActividad, resumenDe } from '@modules/sst/lib/programa';
 import { atajosDe, continuarDe, type ProgramaVista } from '@modules/sst/lib/programaVista';
@@ -160,6 +161,7 @@ function ColumnaDetalle(props: DetalleProps) {
     <div className="relative min-w-0 desk:flex desk:flex-1 desk:flex-col desk:overflow-y-auto desk:pl-10">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-5 desk:py-8">
         <EstadoConexion onEntregado={props.onLogro} loginHref={props.loginHref} />
+        <AvisosEnRecorrido />
         <Encabezado programa={programa} vista={vista} texts={texts} tituloCertificado={capacitacion.certificado.title} />
         {!hidratado && (
           <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary" data-hidratando>

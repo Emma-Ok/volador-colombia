@@ -3,9 +3,10 @@ import type { ProgramaAdmin, ResumenAdmin } from '@volador/shared';
 import { API_ADMIN, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { cardSurface, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
+import { cardSurface, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
-import { formatPercent, formatTemplate } from '@modules/admin/lib/admin';
+import { formatPercent, formatTemplate, listaHref } from '@modules/admin/lib/admin';
+import { SIN_FILTROS } from '@modules/admin/services/usePersonasLista';
 
 interface Props {
   readonly resumen: ResumenAdmin;
@@ -15,6 +16,8 @@ interface Props {
 
 const { resumen, matrizSociodemografica } = Astro.props;
 const { resumen: texts, tipos } = adminContent;
+/** Las tarjetas del vencimiento abren la lista ya filtrada. */
+const enLista = (estado: 'por_vencer' | 'vencido') => `${listaHref({ ...SIN_FILTROS, estado }, 1)}#lista-titulo`;
 const nombrePrograma = (p: ProgramaAdmin) =>
   `${[p.nombre, p.proyecto].filter(Boolean).join(' · ')} · ${formatTemplate(texts.actividades, { n: p.actividades })}`;
 const cards = [
@@ -23,6 +26,20 @@ const cards = [
   { id: 'completados', label: texts.cards.completados, value: String(resumen.completados), tone: 'text-success' },
   { id: 'en-progreso', label: texts.cards.enProgreso, value: String(resumen.enProgreso), tone: 'text-amber-700' },
   { id: 'sin-iniciar', label: texts.cards.sinIniciar, value: String(resumen.sinIniciar) },
+  {
+    id: 'por-vencer',
+    label: texts.cards.porVencer,
+    value: String(resumen.porVencer),
+    tone: resumen.porVencer > 0 ? 'text-amber-700' : undefined,
+    href: enLista('por_vencer'),
+  },
+  {
+    id: 'vencidos',
+    label: texts.cards.vencidos,
+    value: String(resumen.vencidos),
+    tone: resumen.vencidos > 0 ? 'text-danger' : undefined,
+    href: enLista('vencido'),
+  },
   {
     id: 'certificados',
     label: texts.cards.certificados,
@@ -67,11 +84,23 @@ const cards = [
       }
     </div>
   </div>
-  <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+  <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
     {
       cards.map((card) => (
-        <div class={cn(cardSurface, 'flex flex-col gap-1 p-4', card.highlight && 'border-line-strong')}>
-          <dt class="text-xs font-medium text-ink-subtle">{card.label}</dt>
+        <div class={cn(cardSurface, 'relative flex flex-col gap-1 p-4', card.highlight && 'border-line-strong')} data-tarjeta={card.id}>
+          <dt class="text-xs font-medium text-ink-subtle">
+            {card.href ? (
+              <a
+                href={card.href}
+                aria-label={formatTemplate(texts.verEnLista, { estado: card.label })}
+                class={cn('rounded-xl underline decoration-line-strong underline-offset-4 after:absolute after:inset-0 hover:decoration-ink', focusRing)}
+              >
+                {card.label}
+              </a>
+            ) : (
+              card.label
+            )}
+          </dt>
           <dd class={cn('font-mono text-2xl font-semibold tabular-nums', card.tone ?? 'text-ink')}>{card.value}</dd>
           {card.note && <dd class="text-xs text-danger">{card.note}</dd>}
         </div>
@@ -90,6 +119,7 @@ const cards = [
           <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.completados}</th>
           <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.enProgreso}</th>
           <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.sinIniciar}</th>
+          <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.vencidos}</th>
           <th scope="col" class="px-4 py-3 text-right font-medium">{texts.porTipo.columnas.certificados}</th>
         </tr>
       </thead>
@@ -105,6 +135,7 @@ const cards = [
                 <td class="px-3 py-3 text-right font-mono text-success tabular-nums">{c.completados}</td>
                 <td class="px-3 py-3 text-right font-mono text-amber-700 tabular-nums">{c.enProgreso}</td>
                 <td class="px-3 py-3 text-right font-mono tabular-nums">{c.sinIniciar}</td>
+                <td class={cn('px-3 py-3 text-right font-mono tabular-nums', c.vencidos > 0 && 'text-danger')}>{c.vencidos}</td>
                 <td class="px-4 py-3 text-right font-mono tabular-nums">{c.certificadosEmitidos}</td>
               </tr>
             );

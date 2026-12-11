@@ -16,6 +16,7 @@ import {
   ListaNotificacionesSchema,
   ReglasNotificacionSchema,
   ConfiguracionEmpresaSchema,
+  PlazosEmpresaSchema,
   ConfiguracionReportesSchema,
   ListaReportesSchema,
   ReporteDetalleSchema,
@@ -151,3 +152,6 @@ export const loadConfiguracionReportes = (request: Request) => load(API_ADMIN.re
 
 /** Solo rol sst (`forbidden` para consulta). */
 export const loadConfiguracionEmpresa = (request: Request) => load(API_ADMIN.empresa, request, ConfiguracionEmpresaSchema);
+
+/** Recordatorios, vigencia y reinducción: solo rol sst (`forbidden` para consulta). */
+export const loadPlazos = (request: Request) => load(API_ADMIN.plazos, request, PlazosEmpresaSchema);

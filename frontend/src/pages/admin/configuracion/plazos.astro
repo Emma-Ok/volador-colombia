@@ -1,0 +1,48 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import Container from '@core/ui/layout/Container.astro';
+import { Button } from '@core/ui/atoms/Button';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { adminPlazosContent } from '@modules/admin/data/admin.plazos.data';
+import { ingresarAdminHref } from '@modules/admin/lib/admin';
+import { loadPlazos } from '@modules/admin/services/adminServer';
+import AdminShell from '@modules/admin/components/AdminShell.astro';
+import AdminNotice from '@modules/admin/components/AdminNotice.astro';
+import { ConfigPlazos } from '@modules/admin/components/plazos/ConfigPlazos';
+
+/** Recordatorios, vigencia de los certificados y reinducción (solo rol sst: el backend responde 403 al de consulta). */
+export const prerender = false;
+
+const admin = Astro.locals.admin;
+const datos = admin ? await loadPlazos(Astro.request) : ({ kind: 'unavailable' } as const);
+if (datos.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
+if (datos.kind === 'forbidden') Astro.response.status = 403;
+else if (datos.kind !== 'ok') Astro.response.status = 503;
+
+const { meta, errores, routes } = adminContent;
+const texts = adminPlazosContent;
+---
+
+<BaseLayout title={`${texts.title} · ${meta.title}`} navItems={[]} noindex>
+  {admin && <AdminShell admin={admin} active="plazos" />}
+  {
+    datos.kind === 'ok' && (
+      <Container class="flex max-w-3xl flex-col gap-5 py-6 sm:py-8">
+        <header class="flex flex-col gap-2">
+          <Button variant="ghost" size="sm" icon="arrow-left" href={routes.inicio} className="self-start">
+            {texts.volver}
+          </Button>
+          <h1 class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
+          <p class="text-body text-ink-secondary">{texts.intro}</p>
+        </header>
+        <ConfigPlazos client:load datos={datos.data} texts={texts} />
+      </Container>
+    )
+  }
+  {datos.kind === 'forbidden' && <AdminNotice title={texts.title} message={texts.soloSst} back />}
+  {
+    datos.kind !== 'ok' && datos.kind !== 'forbidden' && (
+      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back />
+    )
+  }
+</BaseLayout>

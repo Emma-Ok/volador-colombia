@@ -14,6 +14,7 @@ import {
   formatTemplate,
   listaHref,
   trabajadorHref,
+  yaVencio,
   type FiltrosLista,
 } from '@modules/admin/lib/admin';
 
@@ -65,6 +66,23 @@ function SinFecha() {
   );
 }
 
+/** "Vence 05/12/2027" / "Venció …" y "Por vencer" dentro del plazo de aviso (no aplica a uno revocado). */
+function Vencimiento({ f }: { readonly f: Fila }) {
+  if (!f.certificadoVenceEl || f.certificadoRevocado) return null;
+  const plantilla = yaVencio(f.certificadoVenceEl) ? texts.vencioEl : texts.venceEl;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary" data-vence>
+      <span className="whitespace-nowrap tabular-nums">{formatTemplate(plantilla, { fecha: formatFecha(f.certificadoVenceEl) })}</span>
+      {f.porVencer && <Badge variant="warning">{estados.por_vencer}</Badge>}
+    </span>
+  );
+}
+
+/** "Reinducción" desde el segundo ciclo. */
+function Reinduccion({ f }: { readonly f: Fila }) {
+  return f.ciclo > 1 ? <Badge>{texts.reinduccion}</Badge> : null;
+}
+
 /** "Retiro 05/12/2026 · Terminó el contrato" (solo una persona retirada). */
 function Retiro({ f }: { readonly f: Fila }) {
   if (!f.fechaRetiro) return null;
@@ -96,11 +114,13 @@ function FilaMovil({ f }: { readonly f: Fila }) {
             </span>{' '}
             · {evaluacion(f)} · {f.peligros ? texts.peligrosSi : texts.peligrosNo}
           </span>
+          <Vencimiento f={f} />
           <Retiro f={f} />
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           <SituacionBadges situacion={f.situacion} esPrueba={f.esPrueba} />
           <EstadoBadge estado={f.estado} labels={estados} />
+          <Reinduccion f={f} />
           {f.sinFechaExpedicion && <SinFecha />}
           {f.certificadoRevocado && <Badge variant="danger">{texts.revocado}</Badge>}
         </span>
@@ -176,6 +196,7 @@ function FilaTabla({ f }: { readonly f: Fila }) {
         <span className="flex flex-wrap items-center gap-1.5">
           <SituacionBadges situacion={f.situacion} esPrueba={f.esPrueba} />
           <EstadoBadge estado={f.estado} labels={estados} />
+          <Reinduccion f={f} />
           {f.sinFechaExpedicion && <SinFecha />}
         </span>
       </td>
@@ -202,6 +223,7 @@ function Certificado({ f }: { readonly f: Fila }) {
     <span className="flex flex-wrap items-center gap-1.5">
       <span className="font-mono text-xs text-zinc-700">{f.certificadoFecha ? formatFecha(f.certificadoFecha) : ''}</span>
       {f.certificadoRevocado && <Badge variant="danger">{texts.revocado}</Badge>}
+      <Vencimiento f={f} />
     </span>
   );
 }

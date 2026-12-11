@@ -5,6 +5,7 @@ const ESTADO_VARIANT: Record<EstadoTrabajador, BadgeVariant> = {
   completado: 'success',
   en_progreso: 'warning',
   sin_iniciar: 'default',
+  vencido: 'danger',
 };
 
 export interface EstadoBadgeProps {
@@ -12,7 +13,7 @@ export interface EstadoBadgeProps {
   readonly labels: Readonly<Record<EstadoTrabajador, string>>;
 }
 
-/** Estado del trabajador en la capacitación (completado = certificado vigente). */
+/** Estado del trabajador en la capacitación (completado = certificado vigente; vencido = le falta la reinducción). */
 export function EstadoBadge({ estado, labels }: EstadoBadgeProps) {
   return <Badge variant={ESTADO_VARIANT[estado]}>{labels[estado]}</Badge>;
 }

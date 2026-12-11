@@ -53,6 +53,8 @@ export interface CapacitacionContent {
     /** Prefijo de `/sst/actividad/<actividadId>`. */
     readonly actividadBase: string;
     readonly certificado: string;
+    /** Bandeja de la persona: recordatorios y vencimiento del certificado. */
+    readonly avisos: string;
     /** Prefijo de la verificación pública `/verificar/<codigo>`. */
     readonly verificarBase: string;
     /** Rutas de la capacitación por curso (F1–F3), redirigidas con 301 al recorrido. */
@@ -62,6 +64,7 @@ export interface CapacitacionContent {
       readonly inicio: string;
       readonly actividadBase: string;
       readonly certificado: string;
+      readonly avisos: string;
     };
   };
   readonly login: CapacitacionLoginTexts;

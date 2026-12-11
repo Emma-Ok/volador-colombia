@@ -11,6 +11,7 @@ export interface RutasRecorrido {
   readonly inicio: string;
   readonly actividadBase: string;
   readonly certificado: string;
+  readonly avisos: string;
 }
 
 export interface Recorrido {
@@ -25,7 +26,7 @@ export const RECORRIDOS: Readonly<Record<Audiencia, Recorrido>> = {
   trabajador: {
     audiencia: 'trabajador',
     api: API_SST,
-    rutas: { inicio: routes.inicio, actividadBase: routes.actividadBase, certificado: routes.certificado },
+    rutas: { inicio: routes.inicio, actividadBase: routes.actividadBase, certificado: routes.certificado, avisos: routes.avisos },
   },
   contratista: { audiencia: 'contratista', api: API_CONTRATISTAS, rutas: routes.contratistas },
 };

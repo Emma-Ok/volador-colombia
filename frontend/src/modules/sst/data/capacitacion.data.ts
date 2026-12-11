@@ -12,6 +12,7 @@ export const capacitacionContent = {
     inicio: '/sst',
     actividadBase: '/sst/actividad',
     certificado: '/sst/certificado',
+    avisos: '/sst/avisos',
     verificarBase: '/verificar',
     legacyBase: '/sst/capacitacion',
     /** Recorrido de los contratistas (0012): mismo shell, otra API y otras rutas. */
@@ -19,6 +20,7 @@ export const capacitacionContent = {
       inicio: '/contratistas',
       actividadBase: '/contratistas/actividad',
       certificado: '/contratistas/certificado',
+      avisos: '/contratistas/avisos',
     },
   },
   login: {

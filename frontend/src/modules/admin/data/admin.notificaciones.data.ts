@@ -26,11 +26,19 @@ export const adminNotificacionesContent = {
     },
     inscripcion_estancada: {
       titulo: 'Inscripción sin avance',
-      descripcion: 'Cuando alguien lleva varios días sin avanzar en su programa. Se activará en una fase siguiente.',
+      descripcion: 'Cuando alguien lleva varios días sin avanzar en su programa. Cada cuánto se repite se define en Plazos.',
     },
     reporte_condicion_nuevo: {
       titulo: 'Reporte de acto o condición insegura',
       descripcion: 'Cuando alguien reporta un acto o una condición insegura (nunca incluye la descripción ni la foto).',
+    },
+    certificado_por_vencer: {
+      titulo: 'Certificado por vencer',
+      descripcion: 'Con la anticipación definida en Plazos, una vez por certificado.',
+    },
+    certificado_vencido: {
+      titulo: 'Certificado vencido',
+      descripcion: 'Cuando un certificado vence. A los trabajadores se les abre la reinducción; a los contratistas, no.',
     },
   } satisfies Record<EventoNotificacion, { titulo: string; descripcion: string }>,
   prioridades: { alta: 'Alta', media: 'Media', baja: 'Baja' } satisfies Record<PrioridadNotificacion, string>,
@@ -49,6 +57,7 @@ export const adminNotificacionesContent = {
     tipo: 'Tipo',
     categoria: 'Categoría',
     lugar: 'Lugar',
+    vence: 'Vence',
   } satisfies Record<VariablePlantilla, string>,
   campana: {
     abrir: 'Notificaciones',

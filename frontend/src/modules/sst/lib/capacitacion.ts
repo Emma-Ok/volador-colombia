@@ -92,7 +92,7 @@ export function ingresarHref(params: { readonly next?: string | undefined; reado
 const RUTAS_COMUNES: readonly string[] = [RUTAS_REPORTE.nuevo];
 
 /**
- * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`, y
+ * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`, `/sst/avisos`, y
  * las de contratistas) o al formulario de reportes: evita redirecciones abiertas a otro sitio (`//evil.com`, `https://…`, `/\evil.com`).
  */
 export function safeNextPath(raw: string | null | undefined): string | undefined {
@@ -103,7 +103,7 @@ export function safeNextPath(raw: string | null | undefined): string | undefined
     if (url.origin !== base) return undefined;
     const path = url.pathname;
     const delRecorrido = [routes, routes.contratistas].some(
-      (r) => path === r.inicio || path === r.certificado || path.startsWith(`${r.actividadBase}/`),
+      (r) => path === r.inicio || path === r.certificado || path === r.avisos || path.startsWith(`${r.actividadBase}/`),
     );
     if (!delRecorrido && !RUTAS_COMUNES.includes(path)) return undefined;
     return `${path}${url.search}`;

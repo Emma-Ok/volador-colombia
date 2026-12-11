@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  BandejaAvisosSchema,
   API_PUBLICO,
   API_REPORTES,
   API_SST,
@@ -79,6 +80,9 @@ export const loadFormato = (request: Request, actividadId: string, api: ApiRecor
 
 /** Documentos y vacunas del contratista (actividades `documento`). */
 export const loadDocumentos = (request: Request) => load(API_CONTRATISTAS.documentos, request, DocumentosContratistaSchema);
+
+/** Avisos de la persona: recordatorios y vencimiento del certificado. */
+export const loadAvisos = (request: Request, api: ApiRecorrido = API_SST) => load(api.avisos, request, BandejaAvisosSchema);
 
 /** Verificación pública: no reenvía la cookie del visitante. */
 export const loadCertificadoPublico = (request: Request, codigo: string) =>
