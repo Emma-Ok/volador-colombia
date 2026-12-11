@@ -51,8 +51,9 @@ trabajador), **fecha de registro**, estado, **actividades completadas (N/total d
 mejor puntaje, si reportó peligros y la fecha del certificado. Al tocar un contratista se abre su ficha de
 contratista (soportes y certificado de ingreso).
 
-**Buscar y filtrar:** escribe nombre o cédula en **Buscar**, elige **Estado** y/o **Tipo** y toca
-**Filtrar**. **Limpiar** quita los filtros. La tabla muestra 20 por página.
+**Buscar y filtrar:** escribe nombre o cédula en el buscador, elige **Estado** y/o **Tipo** o marca **Formatos
+pendientes**: la lista se actualiza sola y debajo ves cuántas personas hay. **Limpiar filtros** los quita. Los filtros
+quedan en la dirección de la página: puedes copiarla y compartirla con otro administrador. La tabla muestra 20 por página.
 
 ![Búsqueda por apellido](img/admin-buscar.png)
 

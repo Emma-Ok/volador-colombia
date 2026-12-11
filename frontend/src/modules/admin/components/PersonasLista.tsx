@@ -1,0 +1,75 @@
+import { useRef } from 'react';
+import type { ListaTrabajadores } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { Button } from '@core/ui/atoms/Button';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
+import { focusRing } from '@core/ui/tokens';
+import { PersonasFiltros } from '@modules/admin/components/PersonasFiltros';
+import { PersonasPaginacion, PersonasResultados } from '@modules/admin/components/PersonasResultados';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatTemplate, hayFiltros, type FiltrosLista } from '@modules/admin/lib/admin';
+import { usePersonasLista } from '@modules/admin/services/usePersonasLista';
+
+export interface PersonasListaProps {
+  readonly inicial: ListaTrabajadores;
+  readonly filtrosIniciales: FiltrosLista;
+}
+
+const { lista: texts } = adminContent;
+
+/** Lista de personas (isla): barra de filtros, contador y resultados. El primer dibujo llega del servidor. */
+function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
+  const p = usePersonasLista(inicial, filtrosIniciales);
+  const buscador = useRef<HTMLInputElement>(null);
+  const conFiltros = hayFiltros(p.filtros);
+  const { total } = p.lista;
+
+  const limpiar = () => {
+    p.limpiar();
+    // El enlace desaparece: el foco pasa al buscador en vez de perderse.
+    buscador.current?.focus();
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <PersonasFiltros ref={buscador} texto={p.texto} filtros={p.filtros} onEscribir={p.escribir} onFiltrar={p.filtrar} />
+
+      <div className="flex min-h-11 items-center gap-3 text-label desk:min-h-6">
+        <p role="status" className="text-ink-secondary tabular-nums" data-contador>
+          {total === 1 ? texts.contadorUno : formatTemplate(texts.contadorVarios, { n: total })}
+        </p>
+        {(conFiltros || p.texto !== '') && (
+          <button
+            type="button"
+            onClick={limpiar}
+            className={cn(
+              'min-h-11 cursor-pointer rounded-md font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink desk:min-h-6',
+              focusRing,
+            )}
+          >
+            {texts.limpiar}
+          </button>
+        )}
+      </div>
+
+      {p.error && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-soft p-3 text-label">
+          <p className="text-danger">{p.error}</p>
+          <Button variant="outline" size="sm" icon="refresh" onClick={p.reintentar}>
+            {texts.reintentar}
+          </Button>
+        </div>
+      )}
+
+      <div
+        aria-busy={p.cargando}
+        className={cn('flex flex-col gap-4 transition-opacity duration-150 motion-reduce:transition-none', p.cargando && 'opacity-60')}
+      >
+        <PersonasResultados filas={p.lista.filas} conFiltros={conFiltros} />
+        <PersonasPaginacion lista={p.lista} filtros={p.filtros} />
+      </div>
+    </div>
+  );
+}
+
+export const PersonasLista = conLimiteDeError(PersonasListaIsla, 'PersonasLista');

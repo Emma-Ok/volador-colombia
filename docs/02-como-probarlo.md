@@ -198,8 +198,9 @@ reiniciados.
 - [ ] **Resumen.** Deberías ver: "Programa: Inducción SG-SST · Proyecto Cobrasco · 12 actividades", tarjetas de
   Trabajadores, Cumplimiento, Completados, En progreso, Sin iniciar y Certificados, y la tabla de trabajadores con
   la columna "Actividades" (N/12).
-- [ ] **Buscar.** Escribe "Peña" en Buscar y pulsa Filtrar. Prueba también los filtros Estado y Tipo.
-  Deberías ver: solo los que coinciden.
+- [ ] **Buscar.** Escribe "Peña" en el buscador. Prueba también Estado, Tipo y Formatos pendientes, y recarga la página.
+  Deberías ver: solo los que coinciden (sin pulsar ningún botón), el contador, "Limpiar filtros" y los mismos filtros
+  después de recargar.
 - [ ] **Detalle.** Pulsa el nombre de Laura.
   Deberías ver: "Actividades de la inducción" (cada una con su estado y fecha), la línea de tiempo (video,
   intentos, peligros con su nivel, certificado) y las acciones.

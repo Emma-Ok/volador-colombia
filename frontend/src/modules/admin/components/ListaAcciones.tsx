@@ -56,10 +56,10 @@ function ListaAccionesIsla({ nuevoHref, texts }: ListaAccionesProps) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" icon="upload" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="lg" icon="upload" onClick={() => setOpen(true)}>
         {texts.lista.importar}
       </Button>
-      <Button href={nuevoHref} icon="plus">
+      <Button href={nuevoHref} size="lg" icon="plus">
         {texts.lista.nuevo}
       </Button>
 

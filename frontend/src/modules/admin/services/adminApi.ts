@@ -18,13 +18,14 @@ import type {
   VideosContenido,
   VistaPreviaEvaluacion,
   ImportacionResultado,
+  ListaTrabajadores,
   RevocarPayload,
   TrabajadorBasico,
   TrabajadorCambios,
   TrabajadorPayload,
 } from '@volador/shared';
 import { API_ADMIN, type AccionRequisito, type Direccion } from '@volador/shared/reglas';
-import { json, pedir, type ApiResult } from '@core/api/cliente';
+import { json, obtener, pedir, type ApiResult } from '@core/api/cliente';
 import {
   isAdminSesion,
   isContratistaDetalle,
@@ -32,6 +33,7 @@ import {
   isEnvioCertificado,
   isEvaluacionContenido,
   isImportacionResultado,
+  isListaTrabajadores,
   isResumenCambios,
   isFormatoAyudas,
   isProgramaContenido,
@@ -41,6 +43,7 @@ import {
   isObjetoConTrabajador,
   isSolicitudCodigo,
   isTrabajadorBasico,
+  type FiltrosLista,
 } from '@modules/admin/lib/admin';
 
 /**
@@ -59,6 +62,11 @@ export function verificarCodigo(email: string, codigo: string): Promise<AdminRes
 
 export function logoutAdmin(): Promise<AdminResult<void>> {
   return pedir<void>(API_ADMIN.logout, { method: 'POST' }, null);
+}
+
+/** Lista de personas con los filtros de la barra (`signal`: un filtro nuevo cancela el pedido anterior). */
+export function listarPersonas(filtros: FiltrosLista, signal: AbortSignal): Promise<AdminResult<ListaTrabajadores>> {
+  return obtener(API_ADMIN.trabajadores(filtros), isListaTrabajadores, { signal });
 }
 
 export function crearTrabajador(payload: TrabajadorPayload): Promise<AdminResult<TrabajadorBasico>> {

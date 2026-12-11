@@ -590,7 +590,7 @@ try {
     await go('/admin');
     await shot('admin-resumen');
     await page.getByLabel('Buscar').fill('Peña');
-    await page.getByRole('button', { name: 'Filtrar' }).click();
+    await page.waitForURL(/buscar=/); // filtra solo, 300 ms después de escribir
     await page.waitForLoadState('networkidle');
     await shot('admin-buscar', { full: false });
 

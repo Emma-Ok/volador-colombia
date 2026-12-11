@@ -26,6 +26,17 @@ export const fieldControl = [
   focusRing,
 ].join(' ');
 
+/**
+ * Ficha de una barra de filtros (select con la etiqueta adentro, casilla): borde y radio de `fieldControl`, ancho
+ * natural y el anillo de foco del control nativo que contiene (que la cubre sin verse). La altura la pone cada uso.
+ */
+export const filterControl = [
+  'relative inline-flex shrink-0 items-center gap-2 rounded-lg border border-line-control bg-surface px-3',
+  'text-label font-medium whitespace-nowrap text-ink hover:border-zinc-500',
+  'transition-colors duration-150 motion-reduce:transition-none',
+  'has-focus-visible:ring-2 has-focus-visible:ring-focus has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-white',
+].join(' ');
+
 /** Etiqueta de un campo: 14px, peso 500, `ink`. */
 export const fieldLabel = 'text-label font-medium text-ink';
 

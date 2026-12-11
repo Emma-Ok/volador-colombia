@@ -156,15 +156,21 @@ export interface AdminListaTexts {
   readonly title: string;
   readonly nuevo: string;
   readonly importar: string;
+  /** Nombre accesible de la barra de filtros. */
+  readonly filtrosLabel: string;
+  /** Nombre accesible y texto de ejemplo del buscador. */
   readonly buscarLabel: string;
-  readonly buscarPlaceholder: string;
   readonly estadoLabel: string;
   readonly tipoLabel: string;
   /** Filtro: algún formato digital (TH-FOR-011, SST-FOR-057) sin enviar. */
   readonly formatosPendientes: string;
   readonly todos: string;
-  readonly filtrar: string;
   readonly limpiar: string;
+  readonly contadorUno: string;
+  /** "{n} personas". */
+  readonly contadorVarios: string;
+  readonly errorLista: string;
+  readonly reintentar: string;
   readonly columnas: {
     readonly trabajador: string;
     readonly tipo: string;

@@ -192,6 +192,12 @@ porcentajes, contadores, cifras de tablas con `tabular-nums`).
 **Selects**: mismo `fieldControl`, nativos (en el celular abren la rueda del sistema). Fechas: `DateSelects`
 (día / mes / año).
 
+**Barra de filtros** (`filterControl`, ejemplo: `PersonasFiltros`): única excepción a "etiqueta arriba". Una fila sin
+tarjeta; todo a 44px (40px en `desk`) y `rounded-lg`. El buscador (máx. 360px) usa el placeholder más `aria-label`; los
+selects llevan la etiqueta adentro ("Estado: Todos") sobre el control nativo; activo = borde `ink` de 2px. Filtra al
+cambiar (buscador: 300ms), sin botón, y deja los filtros en la URL. Debajo, contador y "Limpiar filtros" si hay
+alguno. En móvil, buscador a lo ancho y filtros en una fila que se desliza.
+
 **Opciones** (radios y casillas en tarjeta): `rounded-lg`, ≥ 44px, borde `line-control` (`choiceIdle`); elegida =
 borde `ink` 2px sobre `surface-subtle` (`choiceChecked`), con el control nativo visible o un check.
 
@@ -280,9 +286,9 @@ Nada de sombras grandes en tarjetas, ni brillos, ni gradientes.
 
 - **Objetivos táctiles:** ≥ 44 × 44px en táctil; en `desk` las listas densas pueden bajar a 32–36px.
 - **Plegado:** la navegación pasa a menú; las secciones completas del recorrido empiezan plegadas; los filtros del
-  admin pasan a 1–2 columnas.
+  admin pasan a 1–2 columnas (o a una fila que se desliza, ver Barra de filtros).
 - **Imágenes y video:** mantienen su proporción, sin recortes; el video puede ir a pantalla completa.
-- **Pantallas:** a 360px no hay scroll horizontal (salvo carruseles con scroll-snap).
+- **Pantallas:** a 360px no hay scroll horizontal (salvo carruseles con scroll-snap y la fila de filtros).
 
 ## 9. Agent Prompt Guide
 

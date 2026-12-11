@@ -1,6 +1,7 @@
 import type {
   AdminSesion,
   ImportacionResultado,
+  ListaTrabajadores,
   TrabajadorBasico,
   EnlaceFormato,
   ContratistaDetalle,
@@ -112,7 +113,12 @@ export function filtrosDesdeUrl(url: URL): FiltrosLista {
   };
 }
 
-/** URL de `/admin` con filtros (para la paginación). */
+/** `true` si algo filtra la lista (la página no cuenta). */
+export function hayFiltros({ buscar, estado, tipo, formatosPendientes }: FiltrosLista): boolean {
+  return Boolean(buscar || estado || tipo || formatosPendientes);
+}
+
+/** URL de `/admin` con filtros (barra de filtros y paginación). */
 export function listaHref(filtros: FiltrosLista, pagina: number): string {
   const query = new URLSearchParams();
   if (filtros.buscar) query.set('buscar', filtros.buscar);
@@ -205,6 +211,16 @@ export function isTrabajadorBasico(value: unknown): value is TrabajadorBasico {
     (value['cargo'] === null || typeof value['cargo'] === 'string') &&
     (value['tipo'] === null || isOneOf(value['tipo'], TIPOS_TRABAJADOR)) &&
     (value['fechaExpedicion'] === null || typeof value['fechaExpedicion'] === 'string')
+  );
+}
+
+/** Lista de personas (forma mínima; el backend la arma con el esquema compartido). */
+export function isListaTrabajadores(value: unknown): value is ListaTrabajadores {
+  return (
+    isRecord(value) &&
+    ['total', 'pagina', 'porPagina'].every((k) => typeof value[k] === 'number') &&
+    Array.isArray(value['filas']) &&
+    value['filas'].every((f: unknown) => isRecord(f) && typeof f['id'] === 'string' && typeof f['nombre'] === 'string')
   );
 }
 
