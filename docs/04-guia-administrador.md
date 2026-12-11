@@ -54,6 +54,7 @@ contratista (soportes y certificado de ingreso).
 **Buscar y filtrar:** escribe nombre o cédula en el buscador, elige **Estado** y/o **Tipo** o marca **Formatos
 pendientes**: la lista se actualiza sola y debajo ves cuántas personas hay. **Limpiar filtros** los quita. Los filtros
 quedan en la dirección de la página: puedes copiarla y compartirla con otro administrador. La tabla muestra 20 por página.
+La lista trae a las personas activas; con **Mostrar** ves a las **Retiradas** o las cuentas **De prueba**.
 
 ![Búsqueda por apellido](img/admin-buscar.png)
 
@@ -103,6 +104,7 @@ fecha vacía no borra la que ya estaba registrada.
 | "Cédula repetida (ya está en la fila N)." | La misma cédula aparece dos veces en el archivo. | Deja una sola fila por persona. |
 | "Fecha de expedición inválida (usa aaaa-mm-dd o dd/mm/aaaa)…" | La fecha no existe, es futura o tiene otro formato. | Escríbela como `14/02/2009`. En Excel, formatea la columna como texto. |
 | "La primera fila debe ser el encabezado cedula,nombre,cargo,tipo…" | Falta o cambió la fila de títulos. | Usa la plantilla. |
+| "Está retirada; reactívala desde su ficha." | La cédula es de una persona retirada. | Reactívala primero, o quita la fila. |
 | "El archivo supera 1 MB." | Archivo muy grande. | Divide el archivo. Máximo 2000 filas por carga. |
 | Tildes raras (Ã³) | El archivo no se guardó en UTF-8. | Guarda como "CSV UTF-8". |
 
@@ -162,6 +164,12 @@ matriz de peligros.
 3. Sus **formatos firmados, su identificación de peligros y su certificado se conservan**.
 
 ![Confirmación de reinicio](img/admin-reiniciar.png)
+
+### Retirar y reactivar a una persona
+
+Cuando alguien ya no hace parte de la nómina, en su ficha toca **Retirar** y escribe el motivo. Deja de ingresar y de
+contar en el panel, pero no se borra nada. Para deshacerlo, **Reactivar**. Qué cambia en cada pantalla y cómo marcar
+cuentas de prueba: [Retirar personas](retirar-personas.md).
 
 ### Revocar un certificado
 

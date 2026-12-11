@@ -12,6 +12,7 @@
 | [Notificaciones del panel](notificaciones.md) | Responsable SST / desarrollo | Campana, bandeja y configuración de reglas por evento; modelo de datos, API, permisos y fase 2. |
 | [Reportes de actos y condiciones inseguras](reportes-condicion.md) | Responsable SST / desarrollo | Cómo se reporta, gestión en el panel, categorías, canal y QR; modelo de datos, API y permisos. |
 | [Logo, firmas y cargos](logo-y-firmas.md) | Responsable SST / desarrollo | Qué llevan los certificados nuevos, vista previa, avisos cuando falta una imagen, datos y API. |
+| [Retirar personas](retirar-personas.md) | Responsable SST / desarrollo | Retirar, reactivar y marcar cuentas de prueba: qué deja de contar, datos y API. |
 
 Las capturas están en [`img/`](img/). Se regeneran con `pnpm docs:capturas` (con la app corriendo) y los enlaces
 se revisan con `pnpm docs:verificar`.
