@@ -103,12 +103,13 @@ function AccesoAdminHeader({ status, config }: Pick<ViewProps, 'status' | 'confi
  */
 export function AccountMenuView({ status, config, leaving, onLogout }: ViewProps) {
   const { labels } = config;
+  const trabajador = status?.trabajador;
   return (
     <div className="flex items-center gap-1" data-account-menu>
-      {status?.trabajador && (
+      {trabajador && (
         <>
           <span className="hidden max-w-48 truncate text-sm text-ink-secondary md:inline" data-account-greeting>
-            {labels.greeting.replace('{nombre}', status.trabajador.nombre)}
+            {labels.greeting.replace('{nombre}', () => trabajador.nombre)}
           </span>
           <span aria-hidden="true" className="hidden text-zinc-300 md:inline">
             ·

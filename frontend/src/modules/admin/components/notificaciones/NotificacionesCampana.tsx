@@ -53,7 +53,8 @@ function ListaCampana({
 /** Campana del encabezado del panel (isla): contador de no leídas y desplegable con las últimas 10. */
 function NotificacionesCampanaIsla({ texts, verTodasHref }: NotificacionesCampanaProps) {
   const { noLeidas, abierta, estado, items, cambiarAbierta, abrir, leerTodas } = useCampana();
-  const etiqueta = noLeidas > 0 ? `${texts.campana.abrir}, ${texts.campana.sinLeer.replace('{n}', String(noLeidas))}` : texts.campana.abrir;
+  const etiqueta =
+    noLeidas > 0 ? `${texts.campana.abrir}, ${texts.campana.sinLeer.replace('{n}', () => String(noLeidas))}` : texts.campana.abrir;
 
   return (
     <Popover open={abierta} onOpenChange={cambiarAbierta}>

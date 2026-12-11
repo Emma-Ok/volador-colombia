@@ -51,8 +51,8 @@ export function avisosDeFaltantes(config: ConfiguracionEmpresa, texts: AdminEmpr
   const sinCargar = con('sin_cargar');
   const noDisponible = con('no_disponible');
   return [
-    ...(sinCargar ? [texts.sinCargar.replace('{lista}', sinCargar)] : []),
-    ...(noDisponible ? [texts.noDisponible.replace('{lista}', noDisponible)] : []),
+    ...(sinCargar ? [texts.sinCargar.replace('{lista}', () => sinCargar)] : []),
+    ...(noDisponible ? [texts.noDisponible.replace('{lista}', () => noDisponible)] : []),
   ];
 }
 

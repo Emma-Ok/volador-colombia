@@ -106,7 +106,7 @@ function FilaMovil({ f }: { readonly f: Fila }) {
           <span className="block text-xs text-ink-subtle" data-registro>
             {tipoDe(f)}
             {f.empresaContratista && <span data-empresa> · {f.empresaContratista}</span>} ·{' '}
-            {texts.registradoEl.replace('{fecha}', registro(f))}
+            {texts.registradoEl.replace('{fecha}', () => registro(f))}
           </span>
           <span className="mt-1 block text-xs text-ink-subtle">
             <span className="font-mono tabular-nums">
