@@ -284,6 +284,8 @@ describe('encuesta sociodemográfica: cálculos', () => {
     expect(calcularImc(70.5, 1.75)).toBe(23.02);
     expect(imcRedondeado(23.02)).toBe(23);
     expect(calcularImc(0, 1.7)).toBeNull();
+    expect(calcularImc(Number.NaN, 1.7)).toBeNull();
+    expect(calcularImc(70, Number.NaN)).toBeNull();
     // Clasifica con el redondeado, como la matriz (formato condicional sobre la columna S).
     expect(clasificacionOms(18.44)).toBe('Bajo peso');
     expect(clasificacionOms(18.46)).toBe('Normal');

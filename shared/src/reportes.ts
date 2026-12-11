@@ -28,7 +28,7 @@ const opcional = (max: number) =>
     .string()
     .trim()
     .max(max, `Máximo ${max} caracteres.`)
-    .transform((v) => (v ? v : null))
+    .transform((v) => v || null)
     .nullable()
     .optional();
 
@@ -97,7 +97,7 @@ export const ActualizarCanalPayloadSchema = z
       .string()
       .trim()
       .nullable()
-      .transform((v) => (v ? v : null)),
+      .transform((v) => v || null),
   })
   .strict()
   .superRefine((p, ctx) => {

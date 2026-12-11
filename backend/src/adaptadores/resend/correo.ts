@@ -3,7 +3,7 @@ import type { CorreoService } from '../../puertos/correo.ts';
 /** Base64 sin `Buffer` (Workers): por bloques para no desbordar `String.fromCharCode`. */
 export function aBase64(bytes: Uint8Array): string {
   let binario = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCodePoint(...bytes.subarray(i, i + 0x8000));
   return btoa(binario);
 }
 

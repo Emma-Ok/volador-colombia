@@ -184,15 +184,23 @@ function trabajadoresRepositoryGrupo2(db: Db): Pick<TrabajadoresRepository, 'lis
       const grupos = new Map<string, TablesInsert<'trabajadores'>[]>();
       for (const f of filas) {
         const fila = filaUpsertTrabajador(empresaId, f);
-        const forma = Object.keys(fila).sort().join(',');
+        const forma = Object.keys(fila)
+          .sort((a, b) => a.localeCompare(b))
+          .join(',');
         grupos.set(forma, [...(grupos.get(forma) ?? []), fila]);
       }
+      let operacion = Promise.resolve();
       for (const grupo of grupos.values()) {
         for (let i = 0; i < grupo.length; i += 500) {
-          const { error } = await db.from('trabajadores').upsert(grupo.slice(i, i + 500), { onConflict: 'empresa_id,cedula' });
-          if (error) fallo('trabajadores.upsertMuchos', error);
+          const lote = grupo.slice(i, i + 500);
+          operacion = operacion
+            .then(() => db.from('trabajadores').upsert(lote, { onConflict: 'empresa_id,cedula' }))
+            .then(({ error }) => {
+              if (error) fallo('trabajadores.upsertMuchos', error);
+            });
         }
       }
+      await operacion;
     },
   };
 }

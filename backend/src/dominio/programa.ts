@@ -42,7 +42,7 @@ export interface FuentesLogros {
 }
 
 /** El contratista ya hizo su parte: lo subió, declaró que no lo tiene o ya está aprobado. */
-const REQUISITO_HECHO: readonly EstadoRequisito[] = ['enviado', 'no_posee', 'aprobado'];
+const REQUISITO_HECHO: ReadonlySet<EstadoRequisito> = new Set(['enviado', 'no_posee', 'aprobado']);
 
 /** Formato que se diligencia y firma en la app: se completa solo al enviarlo (no se marca a mano). */
 export function esFormatoDigital(actividad: Actividad): boolean {
@@ -84,7 +84,7 @@ function estadoEvaluacion(cursoId: string, fuentes: FuentesLogros): Estado {
  */
 function estadoDocumento(actividad: ActividadDocumento, fuentes: FuentesLogros): Estado {
   const registros = requisitosDeActividad(actividad.config).map((r) => fuentes.requisitos?.get(r));
-  if (registros.every((r) => r !== undefined && REQUISITO_HECHO.includes(r.estado))) {
+  if (registros.every((r) => r !== undefined && REQUISITO_HECHO.has(r.estado))) {
     return { estado: 'completada', completadaAt: masReciente(registros.map((r) => r?.updatedAt ?? null)) };
   }
   return registros.some((r) => r !== undefined) ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;

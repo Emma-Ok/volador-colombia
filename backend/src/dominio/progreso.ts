@@ -43,7 +43,7 @@ export function calcularHeartbeat(
   const { delta } = heartbeat;
   const { deltaMaximoSeg, toleranciaSeg, toleranciaTiempoPct } = REGLAS_PROGRESO;
 
-  if (!(delta > 0)) return { ok: false, motivo: 'delta_no_positivo' };
+  if (Number.isNaN(delta) || delta <= 0) return { ok: false, motivo: 'delta_no_positivo' };
   if (delta > deltaMaximoSeg) return { ok: false, motivo: 'delta_excede_maximo' };
 
   const transcurridoSeg = (ahora.getTime() - Date.parse(estado.updatedAt)) / 1000;

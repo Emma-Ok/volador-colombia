@@ -15,7 +15,7 @@ function textoOpcional(max: number, mensaje: string) {
     .trim()
     .max(max, mensaje)
     .optional()
-    .transform((value) => (value ? value : undefined));
+    .transform((value) => value || undefined);
 }
 
 export const PeligroCatalogoSchema = z.object({

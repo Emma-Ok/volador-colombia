@@ -35,7 +35,7 @@ function crc32(bytes: Uint8Array): number {
  */
 export function medidasPng(bytes: Uint8Array): { readonly ancho: number; readonly alto: number } | null {
   const vista = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const tipoEn = (i: number) => String.fromCharCode(...bytes.subarray(i + 4, i + 8));
+  const tipoEn = (i: number) => String.fromCodePoint(...bytes.subarray(i + 4, i + 8));
   let i: number = PNG.length;
   if (bytes.byteLength < i + 25 || tipoEn(i) !== 'IHDR') return null;
   // Cada bloque: largo (4), tipo (4), datos y CRC (4) del tipo y los datos.

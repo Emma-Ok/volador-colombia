@@ -45,5 +45,7 @@ export function rutaPdf(empresaId: string, codigo: string): string {
 }
 
 export function urlVerificacion(publicSiteUrl: string, codigo: string): string {
-  return `${publicSiteUrl.replace(/\/+$/, '')}/verificar/${encodeURIComponent(codigo)}`;
+  let base = publicSiteUrl;
+  while (base.endsWith('/')) base = base.slice(0, -1);
+  return `${base}/verificar/${encodeURIComponent(codigo)}`;
 }

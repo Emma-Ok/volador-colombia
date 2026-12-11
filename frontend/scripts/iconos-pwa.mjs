@@ -24,10 +24,12 @@ const iconos = [
   ['icon-maskable-512.png', 512, { redondeado: false, escala: 0.7 }],
   ['apple-touch-icon.png', 180, { redondeado: false, escala: 0.8 }],
 ];
-for (const [nombre, lado, forma] of iconos) {
-  await sharp(svg(forma), { density: 72 * (lado / 32) })
-    .resize(lado, lado)
-    .png()
-    .toFile(new URL(nombre, salida).pathname);
-}
+await Promise.all(
+  iconos.map(([nombre, lado, forma]) =>
+    sharp(svg(forma), { density: 72 * (lado / 32) })
+      .resize(lado, lado)
+      .png()
+      .toFile(new URL(nombre, salida).pathname),
+  ),
+);
 console.log(`Íconos en ${salida.pathname}`);

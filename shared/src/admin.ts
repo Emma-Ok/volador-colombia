@@ -133,7 +133,7 @@ export const FiltrosTrabajadoresSchema = z.object({
     .trim()
     .max(80)
     .optional()
-    .transform((value) => (value ? value : undefined)),
+    .transform((value) => value || undefined),
   estado: z.enum(ESTADOS_TRABAJADOR).optional().catch(undefined),
   tipo: z.enum(TIPOS_TRABAJADOR).optional().catch(undefined),
   /** Solo los que tienen algún formato digital sin enviar. */
@@ -293,7 +293,7 @@ const CargoSchema = z
   .trim()
   .max(120, 'El cargo es muy largo.')
   .optional()
-  .transform((value) => (value ? value : null));
+  .transform((value) => value || null);
 const TipoSchema = z.enum(TIPOS_TRABAJADOR, 'El tipo debe ser Trabajador o Contratista.');
 
 export const TrabajadorPayloadSchema = z.object({

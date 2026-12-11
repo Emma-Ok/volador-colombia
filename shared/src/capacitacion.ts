@@ -50,7 +50,7 @@ export type LoginPayload = z.infer<typeof LoginPayloadSchema>;
 export const HeartbeatPayloadSchema = z.object({
   cursoId: z.uuid(),
   /** Posición actual del video (s). */
-  posicion: z.number().finite().min(0),
+  posicion: z.number().min(0),
   /** Segundos de reproducción real desde el último heartbeat aceptado (entero; el resto lo acumula el cliente). */
   delta: z.number().int(),
 });
