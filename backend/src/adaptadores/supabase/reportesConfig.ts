@@ -61,14 +61,16 @@ function categoriasRepository(db: Db): Categorias {
       return data;
     },
     async ordenarCategorias(empresaId, ids, updatedAt) {
-      for (const [i, id] of ids.entries()) {
-        const { error } = await db
-          .from('reporte_categorias')
-          .update({ orden: i + 1, updated_at: updatedAt })
-          .eq('empresa_id', empresaId)
-          .eq('id', id);
-        if (error) fallo('reportes.ordenarCategorias', error);
-      }
+      await Promise.all(
+        ids.map(async (id, i) => {
+          const { error } = await db
+            .from('reporte_categorias')
+            .update({ orden: i + 1, updated_at: updatedAt })
+            .eq('empresa_id', empresaId)
+            .eq('id', id);
+          if (error) fallo('reportes.ordenarCategorias', error);
+        }),
+      );
     },
   };
 }

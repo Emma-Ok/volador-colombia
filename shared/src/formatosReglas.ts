@@ -316,7 +316,7 @@ const redondear = (n: number, decimales: number) => Math.round(n * 10 ** decimal
 
 /** IMC = peso (kg) / talla² (m), con dos decimales. */
 export function calcularImc(peso: number, talla: number): number | null {
-  if (!(peso > 0) || !(talla > 0)) return null;
+  if (Number.isNaN(peso) || Number.isNaN(talla) || peso <= 0 || talla <= 0) return null;
   return redondear(peso / (talla * talla), 2);
 }
 

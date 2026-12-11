@@ -142,7 +142,7 @@ export function reporteVencido(reporte: { readonly estado: EstadoReporte; readon
 
 /** URL del canal externo: https, sin espacios y de longitud acotada. */
 export function urlCanalValida(url: string): boolean {
-  return url.length <= LIMITES_REPORTE.urlCanal && /^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/.test(url);
+  return url.length <= LIMITES_REPORTE.urlCanal && /^https:\/\/[^.\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/.test(url);
 }
 
 /** Filtros del listado del panel en la URL (todo opcional; ver `FiltrosReportesSchema`). */

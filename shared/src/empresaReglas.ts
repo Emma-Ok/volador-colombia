@@ -35,5 +35,5 @@ export const LIMITES_EMPRESA = {
 /** "logo, firma del responsable SST y firma del representante legal". */
 export function listaImagenes(tipos: readonly ImagenEmpresa[]): string {
   const nombres = tipos.map((t) => NOMBRE_IMAGEN_EMPRESA[t]);
-  return nombres.length < 2 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1] ?? ''}`;
+  return nombres.length < 2 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1) ?? ''}`;
 }
