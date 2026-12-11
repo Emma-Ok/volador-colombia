@@ -179,9 +179,13 @@ export function generarMatrizXlsx(
     const nuevas = [...celdasPorFila.entries()]
       .sort(([a], [b]) => a - b)
       .map(([numero, celdas]) => reescribirFila(numero, '', new Map(), estilosBase, celdas));
-    xml = xml.replace('</sheetData>', `${nuevas.join('')}</sheetData>`);
+    // Con función: en un texto de reemplazo, un `$&` o `$$` escrito en una respuesta se interpretaría y dañaría la hoja.
+    xml = xml.replace('</sheetData>', () => `${nuevas.join('')}</sheetData>`);
     const ultimaFila = Math.max(ultima, ...celdasPorFila.keys());
-    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, `<dimension ref="$1:$2${ultimaFila}"/>`);
+    xml = xml.replace(
+      /<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/,
+      (_, desde: string, columna: string) => `<dimension ref="${desde}:${columna}${ultimaFila}"/>`,
+    );
   }
 
   archivos[HOJA_MATRIZ] = strToU8(xml);
