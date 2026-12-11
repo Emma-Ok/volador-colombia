@@ -4,6 +4,7 @@
 // Sin excepciones por archivo: la lista temporal de la fase 3 (57 archivos) se vació en la fase 6.
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import sonarjs from 'eslint-plugin-sonarjs';
+import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 
 /** Límites de la política. `max-lines` avisa desde 400 y falla desde 600. */
@@ -37,6 +38,21 @@ const reglasTs = {
   ],
 };
 
+/**
+ * eslint-plugin-unicorn: solo estas ocho. La configuración recomendada completa choca con las convenciones del repo
+ * (nombres en español, `null` de la base de datos, comentarios `/** … *\/` de una línea).
+ */
+const reglasUnicorn = {
+  'unicorn/no-unsafe-string-replacement': 'error',
+  'unicorn/no-useless-undefined': 'error',
+  'unicorn/prefer-array-find': 'error',
+  'unicorn/prefer-array-some': 'error',
+  'unicorn/prefer-at': 'error',
+  'unicorn/prefer-code-point': 'error',
+  'unicorn/prefer-set-has': 'error',
+  'unicorn/prefer-string-replace-all': 'error',
+};
+
 export default [
   {
     ignores: [
@@ -57,9 +73,10 @@ export default [
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
-    plugins: { politicas, sonarjs, '@typescript-eslint': tseslint.plugin },
+    plugins: { politicas, sonarjs, unicorn, '@typescript-eslint': tseslint.plugin },
     rules: {
       ...sonarjs.configs.recommended.rules,
+      ...reglasUnicorn,
       ...reglas,
       ...reglasTs,
       'max-lines': ['warn', { max: POLITICAS.maxLineasAviso, ...sinVaciosNiComentarios }],

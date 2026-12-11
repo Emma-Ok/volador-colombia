@@ -5,7 +5,7 @@ export function generarToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
+  for (const byte of bytes) binary += String.fromCodePoint(byte);
   return recortarFinal(btoa(binary).replaceAll('+', '-').replaceAll('/', '_'), (c) => c === '=');
 }
 
@@ -33,6 +33,7 @@ export function bytesSeguros(n: number): Uint8Array {
 export function igualesHex(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diferencia = 0;
+  // eslint-disable-next-line unicorn/prefer-code-point -- comparación de tiempo constante: unidad por unidad, sin ramas por sustitutos.
   for (let i = 0; i < a.length; i++) diferencia |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diferencia === 0;
 }
