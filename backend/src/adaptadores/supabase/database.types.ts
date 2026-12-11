@@ -1875,16 +1875,22 @@ export type Database = {
           created_at: string
           empresa_contratista_id: string | null
           empresa_id: string
+          es_prueba: boolean
+          estado: string
           fecha_expedicion: string | null
           fecha_ingreso: string | null
+          fecha_retiro: string | null
           forma_vinculacion: string | null
           id: string
           modalidad_vinculacion: string | null
+          motivo_retiro: string | null
           nombre: string
           relacion_laboral: string | null
+          retirado_por: string | null
           sede: string | null
           tipo: string
           tipo_documento: string | null
+          vigente: boolean | null
         }
         ComputedFields: never
         Insert: {
@@ -1894,16 +1900,22 @@ export type Database = {
           created_at?: string
           empresa_contratista_id?: string | null
           empresa_id: string
+          es_prueba?: boolean
+          estado?: string
           fecha_expedicion?: string | null
           fecha_ingreso?: string | null
+          fecha_retiro?: string | null
           forma_vinculacion?: string | null
           id?: string
           modalidad_vinculacion?: string | null
+          motivo_retiro?: string | null
           nombre: string
           relacion_laboral?: string | null
+          retirado_por?: string | null
           sede?: string | null
           tipo?: string
           tipo_documento?: string | null
+          vigente?: never
         }
         Update: {
           area?: string | null
@@ -1912,16 +1924,22 @@ export type Database = {
           created_at?: string
           empresa_contratista_id?: string | null
           empresa_id?: string
+          es_prueba?: boolean
+          estado?: string
           fecha_expedicion?: string | null
           fecha_ingreso?: string | null
+          fecha_retiro?: string | null
           forma_vinculacion?: string | null
           id?: string
           modalidad_vinculacion?: string | null
+          motivo_retiro?: string | null
           nombre?: string
           relacion_laboral?: string | null
+          retirado_por?: string | null
           sede?: string | null
           tipo?: string
           tipo_documento?: string | null
+          vigente?: never
         }
         Relationships: [
           {
@@ -1936,6 +1954,13 @@ export type Database = {
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trabajadores_retirado_por_fkey"
+            columns: ["retirado_por"]
+            isOneToOne: false
+            referencedRelation: "admins"
             referencedColumns: ["id"]
           },
         ]
@@ -2088,6 +2113,48 @@ export type Database = {
           programa_id: string
           registrado_at: string
           sin_fecha_expedicion: boolean
+          tipo: string
+          total: number
+          total_preguntas: number
+          trabajador_id: string
+          video_completado: boolean
+        }[]
+      }
+      admin_listar_personas_situacion: {
+        Args: {
+          p_buscar?: string
+          p_empresa_id: string
+          p_estado?: string
+          p_formatos_pendientes?: boolean
+          p_limite?: number
+          p_offset?: number
+          p_programa_contratistas: string
+          p_programa_trabajadores: string
+          p_situacion?: string
+          p_tipo?: string
+        }
+        Returns: {
+          actividades_completadas: number
+          actividades_total: number
+          cargo: string
+          cedula: string
+          certificado_codigo: string
+          certificado_fecha: string
+          certificado_revocado: boolean
+          empresa_contratista: string
+          es_prueba: boolean
+          estado: string
+          fecha_retiro: string
+          intentos_usados: number
+          mejor_puntaje: number
+          motivo_retiro: string
+          nombre: string
+          peligros: boolean
+          porcentaje_video: number
+          programa_id: string
+          registrado_at: string
+          sin_fecha_expedicion: boolean
+          situacion: string
           tipo: string
           total: number
           total_preguntas: number
