@@ -604,7 +604,7 @@ begin
   -- Inducción del primero: video completo y evaluación aprobada (86/100).
   insert into public.progreso_video (trabajador_id, curso_id, segundos_vistos, max_posicion, porcentaje, completado_at)
   select v_listo, c.id, c.duracion_seg, c.duracion_seg, 100, now() from public.cursos c where c.id = v_curso
-  on conflict (trabajador_id, curso_id) do update
+  on conflict (trabajador_id, curso_id, ciclo) do update
     set segundos_vistos = excluded.segundos_vistos, max_posicion = excluded.max_posicion,
         porcentaje = 100, completado_at = coalesce(public.progreso_video.completado_at, now());
   -- El intento y la asignación van en la versión publicada de la evaluación (0016: `intentos.version_id`).

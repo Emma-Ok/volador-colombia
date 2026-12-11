@@ -200,7 +200,7 @@ for (const o of await rest(`opciones?select=texto,es_correcta,preguntas!inner(en
 
 async function marcarVideoCompleto(trabajadorId, porcentaje = 100, c = curso) {
   const segundos = Math.round((c.duracion_seg * porcentaje) / 100);
-  await rest('progreso_video?on_conflict=trabajador_id,curso_id', {
+  await rest('progreso_video?on_conflict=trabajador_id,curso_id,ciclo', {
     method: 'POST',
     prefer: 'resolution=merge-duplicates',
     body: {

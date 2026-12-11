@@ -88,7 +88,7 @@ if (comando === 'reiniciar') {
   const cursos = [...new Set(actividades.filter((a) => a.tipo === 'video' || a.tipo === 'modulo').map((a) => a.curso_id))];
   const ahora = new Date().toISOString();
   for (const c of await rest(`cursos?select=id,duracion_seg&id=${enLista(cursos)}`)) {
-    await rest('progreso_video?on_conflict=trabajador_id,curso_id', {
+    await rest('progreso_video?on_conflict=trabajador_id,curso_id,ciclo', {
       method: 'POST',
       prefer: 'resolution=merge-duplicates',
       body: {
