@@ -8,16 +8,18 @@ import type { FiltrosLista } from '@modules/admin/lib/admin';
 interface Props {
   readonly lista: ListaTrabajadores;
   readonly filtros: FiltrosLista;
+  /** Registrar e importar personas: solo el rol SST (el servidor responde 403 al rol consulta). */
+  readonly editable: boolean;
 }
 
-const { lista, filtros } = Astro.props;
+const { lista, filtros, editable } = Astro.props;
 const { lista: texts, importar, routes } = adminContent;
 ---
 
 <section aria-labelledby="lista-titulo" class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h2 id="lista-titulo" class="text-lg font-semibold text-ink">{texts.title}</h2>
-    <ListaAcciones client:load nuevoHref={routes.nuevo} texts={{ lista: texts, importar }} />
+    {editable && <ListaAcciones client:load nuevoHref={routes.nuevo} texts={{ lista: texts, importar }} />}
   </div>
   <PersonasLista client:load inicial={lista} filtrosIniciales={filtros} />
 </section>

@@ -17,7 +17,7 @@ export interface TrabajadorAccionesProps {
   readonly certificado: CertificadoAdmin | null;
   /** Sin curso activo no hay nada que reiniciar. */
   readonly puedeReiniciar: boolean;
-  /** Persona retirada: solo queda ver y descargar el certificado. */
+  /** Persona retirada o rol consulta: solo queda ver y descargar el certificado. */
   readonly soloLectura: boolean;
   readonly texts: Pick<AdminContent, 'detalle' | 'form' | 'tipos'>;
   readonly networkError: string;

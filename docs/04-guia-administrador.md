@@ -26,6 +26,10 @@ Ten en cuenta:
 - La sesión dura **8 horas**. Para salir, toca **Salir**.
 - ¿Tu correo no está autorizado? Lo da de alta el equipo técnico con `pnpm admin:crear` (ver el README).
 
+> **Rol de consulta.** Quien entra con ese rol ve el panel y descarga los certificados y los CSV, pero no cambia nada:
+> no le aparecen los botones de registrar, importar, editar, reiniciar, retirar ni revocar, y el servidor rechaza esas
+> acciones. Los datos de salud y los soportes de los contratistas son solo del responsable SST.
+
 ## 2. Leer el resumen de cumplimiento
 
 La pantalla principal (**Personas registradas**) muestra los programas activos (el de los trabajadores, hoy

@@ -259,6 +259,7 @@ export const adminContent = {
   },
   form: {
     nuevoTitle: 'Nuevo trabajador',
+    soloSst: 'Tu rol es de consulta: solo el responsable SST puede registrar personas.',
     nuevoIntro: 'Con su cédula, la fecha de expedición y el código de la empresa podrá ingresar a la capacitación.',
     cedulaLabel: 'Cédula',
     cedulaHint: 'Solo números, sin puntos.',

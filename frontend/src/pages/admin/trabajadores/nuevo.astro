@@ -8,11 +8,13 @@ import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
 import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
 
-/** Alta de un trabajador (cédula única por empresa). */
+/** Alta de un trabajador (cédula única por empresa). Solo rol sst: al de consulta le responde 403. */
 export const prerender = false;
 
 const admin = Astro.locals.admin;
+const edita = admin?.rol === 'sst';
 if (!admin) Astro.response.status = 503;
+else if (!edita) Astro.response.status = 403;
 const { meta, form, tipos, errores, routes } = adminContent;
 ---
 
@@ -21,15 +23,19 @@ const { meta, form, tipos, errores, routes } = adminContent;
     admin ? (
       <>
         <AdminShell admin={admin} active="resumen" />
-        <Container class="max-w-xl py-6 sm:py-8">
-          <section class={cn(cardSurface, 'flex flex-col gap-5 p-5 sm:p-6')}>
-            <header class="flex flex-col gap-1.5">
-              <h1 class="text-2xl font-semibold tracking-tight text-ink">{form.nuevoTitle}</h1>
-              <p class="text-sm text-pretty text-ink-secondary">{form.nuevoIntro}</p>
-            </header>
-            <TrabajadorForm client:load texts={form} tipos={tipos} networkError={errores.network} cancelHref={routes.inicio} />
-          </section>
-        </Container>
+        {edita ? (
+          <Container class="max-w-xl py-6 sm:py-8">
+            <section class={cn(cardSurface, 'flex flex-col gap-5 p-5 sm:p-6')}>
+              <header class="flex flex-col gap-1.5">
+                <h1 class="text-2xl font-semibold tracking-tight text-ink">{form.nuevoTitle}</h1>
+                <p class="text-sm text-pretty text-ink-secondary">{form.nuevoIntro}</p>
+              </header>
+              <TrabajadorForm client:load texts={form} tipos={tipos} networkError={errores.network} cancelHref={routes.inicio} />
+            </section>
+          </Container>
+        ) : (
+          <AdminNotice title={form.nuevoTitle} message={form.soloSst} back />
+        )}
       </>
     ) : (
       <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} />

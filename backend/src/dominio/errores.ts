@@ -157,6 +157,12 @@ export const errores = {
     new ErrorDemasiadosIntentos('demasiadas_solicitudes', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   trabajadorNoEncontrado: () => new ErrorNoEncontrado('trabajador_no_encontrado', 'Este trabajador no existe en tu empresa.'),
   cedulaDuplicada: () => new ErrorConflicto('cedula_duplicada', 'Ya existe un trabajador con esa cédula en tu empresa.'),
+  /** Crear, importar, editar, reiniciar y revocar: solo el rol SST (403, auditado). */
+  soloSstPersonas: () =>
+    new ErrorSinPermiso(
+      'solo_responsable_sst',
+      'Tu rol es de consulta: solo el responsable SST puede registrar personas, cambiar sus datos, reiniciarlas o revocar certificados.',
+    ),
   // Situación de la persona (0031)
   soloSstSituacion: () =>
     new ErrorSinPermiso(

@@ -4,6 +4,7 @@ import { ok } from '../dominio/resultado.ts';
 import { prepararImportacion } from '../dominio/admin.ts';
 import type { FilaImportacion } from '../puertos/admin.ts';
 import type { AdminService, ContextoAdmin } from './admin.ts';
+import { exigirSst } from './adminPermisos.ts';
 
 type Preparacion = Extract<ReturnType<typeof prepararImportacion>, { ok: true }>['valor'];
 
@@ -34,6 +35,7 @@ export async function importar(
   ...[admin, csv]: Parameters<AdminService['importar']>
 ): ReturnType<AdminService['importar']> {
   const { trabajadores, empresasContratistas, auditar } = ctx;
+  await exigirSst(ctx, admin, 'importar');
   const preparada = prepararImportacion(csv);
   if (!preparada.ok) return preparada;
   const { aceptadas: preparadas, errores: erroresFila } = await filtrarFilas(ctx, admin.empresaId, preparada.valor);

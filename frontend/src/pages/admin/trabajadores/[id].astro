@@ -29,6 +29,8 @@ else if (detalle.kind !== 'ok') Astro.response.status = 503;
 const { meta, detalle: texts, estados, tipos, form, errores, routes } = adminContent;
 const d = detalle.kind === 'ok' ? detalle.data : undefined;
 const retirada = d?.situacion.situacion === 'retirado';
+/** El rol consulta solo ve la ficha (y el certificado); el servidor responde 403 a cualquier cambio. */
+const edita = admin?.rol === 'sst';
 ---
 
 <BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
@@ -78,13 +80,13 @@ const retirada = d?.situacion.situacion === 'retirado';
             <TrabajadorTimeline detalle={d} />
           </div>
           <div class="flex min-w-0 flex-col gap-5">
-            {(!retirada || d.certificado) && (
+            {((!retirada && edita) || d.certificado) && (
               <TrabajadorAcciones
                 client:load
                 trabajador={d.trabajador}
                 certificado={d.certificado}
                 puedeReiniciar={d.curso !== null}
-                soloLectura={retirada}
+                soloLectura={retirada || !edita}
                 texts={{ detalle: texts, form, tipos }}
                 networkError={errores.network}
               />

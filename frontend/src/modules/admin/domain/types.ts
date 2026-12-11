@@ -317,6 +317,8 @@ export interface AdminDetalleTexts {
 
 export interface AdminFormTexts {
   readonly nuevoTitle: string;
+  /** Al rol consulta, que no puede registrar personas. */
+  readonly soloSst: string;
   readonly nuevoIntro: string;
   readonly cedulaLabel: string;
   readonly cedulaHint: string;

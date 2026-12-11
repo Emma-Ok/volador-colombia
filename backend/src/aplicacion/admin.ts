@@ -43,6 +43,7 @@ import { importar } from './adminImportar.ts';
 import { listarTrabajadores, resumenPanel } from './adminLista.ts';
 import { consolidadoPeligros, exportarCumplimiento, exportarPeligros, matrizSociodemografica } from './adminExportes.ts';
 import { archivoFormato, enlaceFormato } from './adminFormatos.ts';
+import { exigirSst } from './adminPermisos.ts';
 
 export { CODIGO_MATRIZ_SOCIODEMOGRAFICA } from './adminExportes.ts';
 
@@ -82,6 +83,7 @@ export interface ArchivoCsv {
   readonly nombreArchivo: string;
 }
 
+/** Crear, editar, importar, reiniciar y revocar son solo del rol `sst` (403 `solo_responsable_sst`, auditado). */
 export interface AdminService {
   me(admin: AdminSesionActiva): AdminSesion;
   resumen(admin: AdminSesionActiva): Promise<ResumenAdmin>;
@@ -237,6 +239,7 @@ function me(ctx: ContextoAdmin, ...[admin]: Parameters<AdminService['me']>): Ret
 
 async function crear(ctx: ContextoAdmin, ...[admin, payload]: Parameters<AdminService['crear']>): ReturnType<AdminService['crear']> {
   const { trabajadores, situaciones, auditar, exigirProgramaContratistas } = ctx;
+  await exigirSst(ctx, admin, 'crear');
   if (payload.tipo === 'Contratista') await exigirProgramaContratistas(admin);
   const creado = await trabajadores.crear(admin.empresaId, payload);
   if (creado === 'cedula_duplicada') {
@@ -257,6 +260,7 @@ async function editar(
   ...[admin, trabajadorId, cambios]: Parameters<AdminService['editar']>
 ): ReturnType<AdminService['editar']> {
   const { trabajadores, situacion, auditar, exigirProgramaContratistas, trabajadorDe } = ctx;
+  await exigirSst(ctx, admin, 'editar', trabajadorId);
   const anterior = await trabajadorDe(admin, trabajadorId);
   await situacion.exigirActiva(admin, anterior.id);
   if (cambios.tipo === 'Contratista' && anterior.tipo !== 'Contratista') await exigirProgramaContratistas(admin);
@@ -281,6 +285,7 @@ async function reiniciar(
   ...[admin, trabajadorId]: Parameters<AdminService['reiniciar']>
 ): ReturnType<AdminService['reiniciar']> {
   const { progreso, evaluacion, programa, situacion, ahora, cursoPrincipal, auditar, trabajadorDe } = ctx;
+  await exigirSst(ctx, admin, 'reiniciar', trabajadorId);
   const trabajador = await trabajadorDe(admin, trabajadorId);
   await situacion.exigirActiva(admin, trabajador.id);
   const curso = await cursoPrincipal(admin.empresaId);
@@ -298,6 +303,7 @@ async function revocar(
   ...[admin, codigo, motivo]: Parameters<AdminService['revocar']>
 ): ReturnType<AdminService['revocar']> {
   const { certificado, situacion, auditar } = ctx;
+  await exigirSst(ctx, admin, 'revocar');
   await situacion.exigirActiva(admin, (await certificado.deEmpresa(admin.empresaId, codigo)).trabajadorId);
   const revocado = await certificado.revocar(admin.empresaId, codigo, motivo);
   await auditar(admin, {
