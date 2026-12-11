@@ -3,7 +3,7 @@
  * La inducción (`cobrasco.data.ts`) y la biblioteca (`trainings.data.ts`) leen de aquí:
  * una URL vive en un solo lugar.
  *
- * TODO(datos): duración real de cada video (tercer argumento de `driveVideo`, en minutos) para la ficha técnica.
+ * Pendiente 3 de `docs/pendientes-contenido.md`: duración real de cada video (tercer argumento de `driveVideo`, en minutos) para la ficha técnica.
  */
 
 const DRIVE_PLACEHOLDER_PREFIX = 'REEMPLAZAR_';

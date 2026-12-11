@@ -3,7 +3,7 @@ import type { BrandIdentity } from '@core/ui/brand/types';
 /**
  * Configuración global del portal (core, agnóstica a los módulos).
  *
- * TODO(marca): falta el logotipo oficial. Al subir `public/images/brand/logo.svg` (o `logo.png`) con las
+ * Pendiente 1 de `docs/pendientes-contenido.md`: falta el logotipo oficial. Al subir `public/images/brand/logo.svg` (o `logo.png`) con las
  * dimensiones de `brand.logoCandidates` se usa solo en el build; mientras tanto se muestra el monograma.
  */
 export const site = {
