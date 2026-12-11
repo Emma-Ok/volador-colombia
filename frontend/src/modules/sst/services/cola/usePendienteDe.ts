@@ -19,7 +19,7 @@ export function usePendienteDe(ref: string | null, alEntregarse?: (desenlace: De
       colaSst()
         .pendientes()
         .then((ps) => vigente && setEnCola(ps.some((p) => p.ref === ref)))
-        .catch(() => undefined);
+        .catch(() => {});
     };
     const alCambiarCola = (evento: Event) => {
       const { resumen } = (evento as CustomEvent<DetalleEventoCola>).detail;

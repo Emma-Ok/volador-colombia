@@ -11,7 +11,7 @@ export type CamposLog = Readonly<Record<string, ValorLog>>;
 /** Línea de log ya armada (lo que se escribe, en JSON). */
 export type LineaLog = Readonly<Record<string, string | number | boolean | null>>;
 
-let requestIdActual: () => string | undefined = () => undefined;
+let requestIdActual: () => string | undefined = () => {};
 let escribir: (nivel: Nivel, linea: string) => void = (nivel, linea) => {
   if (nivel === 'error') console.error(linea);
   else if (nivel === 'warn') console.warn(linea);

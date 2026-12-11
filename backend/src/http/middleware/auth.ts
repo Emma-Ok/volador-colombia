@@ -34,7 +34,6 @@ export const requireSesion = createMiddleware<AppEnv>(async (c, next) => {
   }
   c.set('sesion', sesion);
   await next();
-  return undefined;
 });
 
 /**
@@ -54,6 +53,5 @@ export function requireAudiencia(audiencia: Audiencia): MiddlewareHandler<AppEnv
     }
     c.set('sesion', sesion);
     await next();
-    return undefined;
   });
 }

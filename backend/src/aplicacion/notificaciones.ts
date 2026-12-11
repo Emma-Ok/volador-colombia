@@ -54,7 +54,7 @@ export interface Notificador {
 }
 
 /** Sin notificaciones (servicios que se arman sin la bandeja, p. ej. en pruebas aisladas). */
-export const notificadorNulo: Notificador = { notificar: async () => undefined, avisarSinImagen: async () => undefined };
+export const notificadorNulo: Notificador = { notificar: async () => {}, avisarSinImagen: async () => {} };
 
 export interface NotificacionesService extends Notificador {
   /** Bandeja del admin (solo las suyas). */

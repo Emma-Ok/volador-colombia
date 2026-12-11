@@ -65,6 +65,6 @@ export async function guardadaYActualizada(event: FetchEvent, cacheNombre: strin
   const guardada = await cache.match(clave);
   const red = revalidar(event.request, cache, clave, opciones);
   if (!guardada) return red;
-  event.waitUntil(red.then(() => undefined).catch(() => undefined));
+  event.waitUntil(red.then(() => {}).catch(() => {}));
   return guardada;
 }

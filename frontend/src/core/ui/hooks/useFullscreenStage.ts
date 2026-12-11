@@ -46,7 +46,7 @@ async function pedirNativa(stage: HTMLElement): Promise<boolean> {
   try {
     lockableOrientation()
       ?.lock('landscape')
-      .catch(() => undefined);
+      .catch(() => {});
   } catch {
     // Bloquear la orientación es opcional.
   }
@@ -78,7 +78,7 @@ export function useFullscreenStage<T extends HTMLElement>() {
 
   const exit = useCallback(() => {
     if (modeRef.current === 'native' && document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
+      void document.exitFullscreen().catch(() => {});
       return;
     }
     setMode('inline');

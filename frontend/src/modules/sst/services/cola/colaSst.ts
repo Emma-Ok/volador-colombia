@@ -39,14 +39,14 @@ export async function encolarSst(nueva: NuevaPendiente<DatosSst>): Promise<Pendi
 export async function iniciarSesionCola(trabajadorId: string): Promise<void> {
   await colaSst()
     .iniciarSesion(trabajadorId)
-    .catch(() => undefined);
+    .catch(() => {});
 }
 
 /** Sesión abierta antes de esta versión (sin dueño guardado): se toma de `/api/sst/me`, con red. */
 export async function asegurarDueno(): Promise<void> {
   const dueno = await colaSst()
     .dueno()
-    .catch(() => undefined);
+    .catch(() => {});
   // Ya conocido, o sin IndexedDB (`undefined`): nada que hacer.
   if (dueno !== null) return;
   const me = await obtener(API_SST.me, isSesionTrabajador);

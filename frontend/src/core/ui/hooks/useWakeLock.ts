@@ -29,7 +29,7 @@ export function useWakeLock(active: boolean): void {
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibility);
-      void sentinel?.release().catch(() => undefined);
+      void sentinel?.release().catch(() => {});
       sentinel = null;
     };
   }, [active]);

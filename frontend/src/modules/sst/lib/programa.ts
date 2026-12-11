@@ -59,11 +59,11 @@ export function resumenDe(progreso: ProgresoPrograma): ProgressSummary {
   };
 }
 
-/** Vecinas en el recorrido (Anterior / Siguiente). */
+/** Vecinas en el recorrido (Anterior / Siguiente); sin vecina (extremo o actividad ajena), `undefined`. */
 export function adyacentes(pt: ProgramaTrabajador, id: string) {
   const orden = actividadesEnOrden(pt);
   const index = orden.findIndex((a) => a.id === id);
-  return { index, total: orden.length, prev: index > 0 ? orden[index - 1] : undefined, next: orden[index + 1] };
+  return { index, total: orden.length, prev: orden[index - 1], next: orden[index + 1] };
 }
 
 /** Destino de "Continuar": lo siguiente que se puede hacer ya (distinto de lo que está abierto) o el certificado. */
