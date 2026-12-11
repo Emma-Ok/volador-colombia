@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import {
   erroresVersion,
   type ConfigEvaluacion,
@@ -54,8 +55,7 @@ export function configDe(v: EvaluacionVersion): ConfigEvaluacion {
 
 /** Huella de una pregunta para comparar versiones (las copias tienen ids nuevos). */
 function huella(p: PreguntaEditable): string {
-  const { id: _id, orden: _orden, opciones, ...resto } = p;
-  return JSON.stringify({ ...resto, opciones: opciones.map(({ id: _o, ...o }) => o) });
+  return JSON.stringify({ ...omitir(p, 'id', 'orden', 'opciones'), opciones: p.opciones.map((o) => omitir(o, 'id')) });
 }
 
 const ETIQUETAS_CONFIG: Readonly<Record<keyof ConfigEvaluacion, string>> = {

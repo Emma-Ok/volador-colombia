@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import type { ButtonHTMLAttributes, Ref } from 'react';
 import { cn } from '@core/lib/cn';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
@@ -65,18 +66,7 @@ export function IconButton(props: IconButtonProps) {
       </a>
     );
   } else {
-    const {
-      icon: _i,
-      label: _l,
-      tone: _t,
-      tooltipSide: _s,
-      className: _c,
-      badge: _b,
-      href: _h,
-      buttonRef,
-      type = 'button',
-      ...rest
-    } = props;
+    const { buttonRef, type = 'button', ...rest } = omitir(props, 'icon', 'label', 'tone', 'tooltipSide', 'className', 'badge', 'href');
     trigger = (
       <button ref={buttonRef} type={type} aria-label={label} className={classes} {...rest}>
         {content}

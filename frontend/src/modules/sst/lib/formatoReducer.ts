@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import type { ErrorCampo } from '@volador/shared/formatos-reglas';
 
 export type Valores = Readonly<Record<string, unknown>>;
@@ -33,7 +34,7 @@ export function reducirFormato(s: EstadoFormato, a: AccionFormato): EstadoFormat
     case 'restaurar':
       return { ...s, valores: a.valores, paso: a.paso };
     case 'cambiar': {
-      const { [a.id]: _quitado, ...errores } = s.errores;
+      const errores = omitir(s.errores, a.id);
       return { ...s, valores: { ...s.valores, [a.id]: a.valor }, errores };
     }
     case 'errores':

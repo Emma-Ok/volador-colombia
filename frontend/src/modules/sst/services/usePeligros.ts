@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { IdentificacionPayload, PeligroCatalogo, RegistroPeligrosResultado } from '@volador/shared';
 import { registrarPeligros } from '@modules/sst/services/capacitacionApi';
@@ -73,7 +74,7 @@ function useEdicionPeligros(
   const alternar = useCallback((peligroId: string) => {
     setDraft((d) => {
       if (d.seleccion.includes(peligroId)) {
-        const { [peligroId]: _quitado, ...items } = d.items;
+        const items = omitir(d.items, peligroId);
         return { ...d, seleccion: d.seleccion.filter((id) => id !== peligroId), items };
       }
       return {

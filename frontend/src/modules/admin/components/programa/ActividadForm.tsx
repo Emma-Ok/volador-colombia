@@ -1,3 +1,4 @@
+import { omitir } from '@volador/shared/utilidades';
 import { useId, type ReactNode } from 'react';
 import type { Actividad, ActividadCambios, ProgramaContenido } from '@volador/shared';
 import { REGLAS_REQUISITO, VACUNAS, VACUNAS_CONTRATISTA, type VacunaContratista } from '@volador/shared/reglas';
@@ -237,7 +238,7 @@ function CamposDocumento({
 /** Vacunas exigidas y cuántas dosis de cada una. */
 function DosisVacunas({ id, e, documento, onDocumento }: DocumentoProps) {
   const alternar = (v: VacunaContratista, on: boolean) => {
-    const { [v]: _quitada, ...resto } = documento.dosis;
+    const resto = omitir(documento.dosis, v);
     onDocumento({ ...documento, dosis: on ? { ...resto, [v]: VACUNAS_CONTRATISTA[v] } : resto });
   };
   return (
