@@ -16,7 +16,7 @@ export function isAvailable(activity: Activity): boolean {
 
 /** Sustituye `{clave}` por su valor; deja intactas las claves desconocidas. */
 export function formatTemplate(template: string, values: Readonly<Record<string, string | number>>): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) => {
+  return template.replaceAll(/\{(\w+)\}/g, (match, key: string) => {
     const value = values[key];
     return value === undefined ? match : String(value);
   });

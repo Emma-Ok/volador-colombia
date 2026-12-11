@@ -17,7 +17,7 @@ export * from './reglas.ts';
 /** Cédula: se aceptan puntos y espacios ("1.234.567"); se guarda y se busca solo con dígitos. */
 export const CedulaSchema = z
   .string()
-  .transform((value) => value.replace(/[\s.,-]/g, ''))
+  .transform((value) => value.replaceAll(/[\s.,-]/g, ''))
   .pipe(z.string().regex(/^\d{5,15}$/, 'Escribe el número de cédula, solo números (5 a 15 dígitos).'));
 
 /** `aaaa-mm-dd` de un día que existe en el calendario (rechaza 2023-02-30). */

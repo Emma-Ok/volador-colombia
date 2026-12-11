@@ -42,9 +42,9 @@ export interface Prellenado {
 const normalizar = (texto: string) =>
   texto
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replaceAll(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/\s+/g, '');
+    .replaceAll(/\s+/g, '');
 
 /**
  * Nombre completo → nombres y apellidos. Solo es seguro con 2 palabras (nombre + apellido) o 4 (dos y dos); con
@@ -306,5 +306,5 @@ export function canonico(valor: unknown): string {
 }
 
 export function nombreArchivoFormato(codigo: string, cedula: string): string {
-  return `${codigo}-${cedula}.pdf`.replace(/[^A-Za-z0-9._-]/g, '');
+  return `${codigo}-${cedula}.pdf`.replaceAll(/[^A-Za-z0-9._-]/g, '');
 }

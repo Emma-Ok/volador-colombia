@@ -142,7 +142,7 @@ export function listaHref(filtros: FiltrosLista, pagina: number): string {
 // ── Formato ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function formatTemplate(template: string, values: Readonly<Record<string, string | number>>): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+  return template.replaceAll(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
 }
 
 /** `aaaa-mm-dd` → `dd/mm/aaaa`. */
@@ -186,7 +186,7 @@ export function formatPercent(value: number): string {
 
 /** Cédula: solo dígitos (quita puntos, espacios y guiones como hace el backend). */
 export function normalizarCedula(raw: string): string {
-  return raw.replace(/[\s.\-]/g, '');
+  return raw.replaceAll(/[\s.\-]/g, '');
 }
 
 // ── Guards de respuestas (el navegador no carga zod) ─────────────────────────────────────────────────────────

@@ -93,12 +93,12 @@ export function fechaHoraBogota(iso: string): string {
 function limpio(font: PDFFont, value: string): string {
   const soportados = new Set(font.getCharacterSet());
   let salida = '';
-  for (const char of value.replace(/[\t\r\n]+/g, ' ')) {
+  for (const char of value.replaceAll(/[\t\r\n]+/g, ' ')) {
     if (soportados.has(char.codePointAt(0) ?? 0)) {
       salida += char;
       continue;
     }
-    const base = char.normalize('NFD').replace(/\p{M}/gu, '');
+    const base = char.normalize('NFD').replaceAll(/\p{M}/gu, '');
     salida += [...base].every((c) => soportados.has(c.codePointAt(0) ?? 0)) ? base : '';
   }
   return salida;

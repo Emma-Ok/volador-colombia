@@ -38,10 +38,10 @@ const MAX_TEXTO = 500;
 /** Texto apto para un log: sin correos, números de identificación, tokens ni queries; recortado. */
 export function sinDatosPersonales(texto: string): string {
   return texto
-    .replace(QUERY, '$1?[…]')
-    .replace(CORREO, '[correo]')
-    .replace(TOKEN, '[token]')
-    .replace(DIGITOS, (m) => (m.replace(/\D/g, '').length >= 6 ? '[número]' : m))
+    .replaceAll(QUERY, '$1?[…]')
+    .replaceAll(CORREO, '[correo]')
+    .replaceAll(TOKEN, '[token]')
+    .replaceAll(DIGITOS, (m) => (m.replaceAll(/\D/g, '').length >= 6 ? '[número]' : m))
     .slice(0, MAX_TEXTO);
 }
 

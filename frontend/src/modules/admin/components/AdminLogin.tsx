@@ -108,7 +108,7 @@ function PasoCodigo({ id, login, texts, errorEl }: PasoProps) {
           required
           value={login.codigo}
           onChange={(e) => {
-            login.setCodigo(e.target.value.replace(/[^\d\s]/g, ''));
+            login.setCodigo(e.target.value.replaceAll(/[^\d\s]/g, ''));
             login.setError(null);
           }}
           aria-invalid={login.error ? true : undefined}

@@ -125,8 +125,8 @@ function normalizarEncabezado(valor: string): string {
     .trim()
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[\s-]+/g, '_');
+    .replaceAll(/[̀-ͯ]/g, '')
+    .replaceAll(/[\s-]+/g, '_');
   const alias: Record<string, string> = {
     fecha_de_expedicion: 'fecha_expedicion',
     tipo_de_documento: 'tipo_documento',
@@ -160,7 +160,7 @@ export type FilaImportacionPreparada = FilaImportacion & {
 
 /** NIT con dígitos, puntos y guion ("900.123.456-7"); los espacios se quitan. */
 export function normalizarNit(valor: string): string | null {
-  const nit = valor.replace(/\s+/g, '');
+  const nit = valor.replaceAll(/\s+/g, '');
   return /^\d[\d.-]{4,19}$/.test(nit) ? nit : null;
 }
 

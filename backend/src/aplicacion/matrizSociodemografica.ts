@@ -109,7 +109,7 @@ export function filasMatriz(
 // Caracteres que XML 1.0 no admite (se quitan) y escape de los especiales.
 const INVALIDOS_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 const escaparXml = (v: string) =>
-  v.replace(INVALIDOS_XML, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  v.replaceAll(INVALIDOS_XML, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 const CELDA = /<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g;
 const FILA = /<row r="(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
@@ -163,7 +163,7 @@ export function generarMatrizXlsx(
   const celdasPorFila = new Map(filas.map((datos, i) => [PRIMERA_FILA_DATOS + i, celdasDeFila(esquema, datos)]));
   let estilosBase = new Map<string, { xml: string; estilo: string }>();
   let ultima = 0;
-  xml = xml.replace(FILA, (completa, numeroTexto: string, atributos: string, contenido: string | undefined) => {
+  xml = xml.replaceAll(FILA, (completa, numeroTexto: string, atributos: string, contenido: string | undefined) => {
     const numero = Number(numeroTexto);
     ultima = Math.max(ultima, numero);
     const existentes = celdasXml(contenido ?? '');

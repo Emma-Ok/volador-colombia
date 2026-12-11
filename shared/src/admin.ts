@@ -39,7 +39,7 @@ export const VerificarCodigoPayloadSchema = z
     email: EmailAdminSchema,
     codigo: z
       .string()
-      .transform((value) => value.replace(/\s/g, ''))
+      .transform((value) => value.replaceAll(/\s/g, ''))
       .pipe(z.string().regex(/^\d{6,10}$/, 'Escribe el código de 6 dígitos que te llegó al correo.')),
   })
   .strict();

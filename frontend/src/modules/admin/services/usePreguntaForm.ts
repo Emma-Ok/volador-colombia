@@ -118,7 +118,7 @@ export function usePreguntaForm(
     setE((prev) => ({ ...prev, grupos: prev.grupos.map((g, j) => (j === i ? { ...g, ...parcial } : g)) }));
   const agregarGrupo = () =>
     setE((prev) => {
-      const n = Math.max(0, ...prev.grupos.map((g) => Number(g.id.replace(/\D/g, '')) || 0)) + 1;
+      const n = Math.max(0, ...prev.grupos.map((g) => Number(g.id.replaceAll(/\D/g, '')) || 0)) + 1;
       return { ...prev, grupos: [...prev.grupos, { id: `g${n}`, titulo: '', seleccionar: 1 }] };
     });
   /** Quita el grupo y deja sin grupo sus opciones. */
