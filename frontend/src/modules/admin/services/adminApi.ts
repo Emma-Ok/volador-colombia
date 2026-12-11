@@ -20,6 +20,7 @@ import type {
   ImportacionResultado,
   ListaTrabajadores,
   RevocarPayload,
+  SituacionPersona,
   TrabajadorBasico,
   TrabajadorCambios,
   TrabajadorPayload,
@@ -41,6 +42,7 @@ import {
   isVideosContenido,
   isVistaPrevia,
   isObjetoConTrabajador,
+  isSituacionPersona,
   isSolicitudCodigo,
   isTrabajadorBasico,
   type FiltrosLista,
@@ -83,6 +85,19 @@ export function importarCsv(csv: string): Promise<AdminResult<ImportacionResulta
 
 export function reiniciarTrabajador(id: string): Promise<AdminResult<{ readonly trabajador: unknown }>> {
   return pedir(API_ADMIN.reiniciar(id), json('POST', {}), isObjetoConTrabajador);
+}
+
+// Situación de la persona (trabajador o contratista; solo rol sst).
+export function retirarPersona(id: string, motivo: string): Promise<AdminResult<SituacionPersona>> {
+  return pedir(API_ADMIN.retirar(id), json('POST', { motivo }), isSituacionPersona);
+}
+
+export function reactivarPersona(id: string): Promise<AdminResult<SituacionPersona>> {
+  return pedir(API_ADMIN.reactivar(id), json('POST', {}), isSituacionPersona);
+}
+
+export function marcarPrueba(id: string, esPrueba: boolean): Promise<AdminResult<SituacionPersona>> {
+  return pedir(API_ADMIN.marcarPrueba(id), json('PATCH', { esPrueba }), isSituacionPersona);
 }
 
 export function revocarCertificado(codigo: string, payload: RevocarPayload): Promise<AdminResult<void>> {

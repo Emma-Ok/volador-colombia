@@ -65,6 +65,8 @@ export interface AdminContratistaDetalleTexts {
   readonly requisitosIntro: string;
   /** Rol consulta: ve el estado, sin soportes ni acciones (son del responsable SST). */
   readonly soloLectura: string;
+  /** Ficha de una persona retirada. */
+  readonly soloLecturaRetirado: string;
   readonly nombres: Readonly<Record<RequisitoContratista, string>>;
   readonly estados: Readonly<Record<EstadoRequisito, string>>;
   readonly estadosVacuna: Readonly<Record<EstadoVacuna, string>>;

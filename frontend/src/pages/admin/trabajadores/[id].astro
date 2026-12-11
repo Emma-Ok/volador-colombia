@@ -12,6 +12,8 @@ import TrabajadorActividades from '@modules/admin/components/TrabajadorActividad
 import TrabajadorRevision from '@modules/admin/components/TrabajadorRevision.astro';
 import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
 import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones';
+import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
+import { SituacionCard } from '@modules/admin/components/SituacionCard';
 import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
 
 /** Detalle del trabajador: datos, línea de tiempo (video → evaluación → peligros → certificado) y acciones. */
@@ -26,6 +28,7 @@ else if (detalle.kind !== 'ok') Astro.response.status = 503;
 
 const { meta, detalle: texts, estados, tipos, form, errores, routes } = adminContent;
 const d = detalle.kind === 'ok' ? detalle.data : undefined;
+const retirada = d?.situacion.situacion === 'retirado';
 ---
 
 <BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
@@ -40,6 +43,7 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
           <div class="flex flex-wrap items-center gap-3">
             <h1 class="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{d.trabajador.nombre}</h1>
             <EstadoBadge estado={d.estado} labels={estados} />
+            <SituacionBadges situacion={d.situacion.situacion} esPrueba={d.situacion.esPrueba} />
           </div>
           <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div><dt class="text-xs text-ink-subtle">{texts.cedula}</dt><dd class="font-mono text-ink tabular-nums">{d.trabajador.cedula}</dd></div>
@@ -56,6 +60,7 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
           </dl>
           {!d.curso && <p class="text-sm text-ink-secondary">{texts.sinCurso}</p>}
         </header>
+        {retirada && admin && <SituacionCard client:load persona={{ id: d.trabajador.id, nombre: d.trabajador.nombre }} situacion={d.situacion} rol={admin.rol} />}
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div class="flex min-w-0 flex-col gap-5">
             {d.actividades.length > 0 && <TrabajadorActividades detalle={d} />}
@@ -72,14 +77,20 @@ const d = detalle.kind === 'ok' ? detalle.data : undefined;
             {d.revision.length > 0 && <TrabajadorRevision detalle={d} />}
             <TrabajadorTimeline detalle={d} />
           </div>
-          <TrabajadorAcciones
-            client:load
-            trabajador={d.trabajador}
-            certificado={d.certificado}
-            puedeReiniciar={d.curso !== null}
-            texts={{ detalle: texts, form, tipos }}
-            networkError={errores.network}
-          />
+          <div class="flex min-w-0 flex-col gap-5">
+            {(!retirada || d.certificado) && (
+              <TrabajadorAcciones
+                client:load
+                trabajador={d.trabajador}
+                certificado={d.certificado}
+                puedeReiniciar={d.curso !== null}
+                soloLectura={retirada}
+                texts={{ detalle: texts, form, tipos }}
+                networkError={errores.network}
+              />
+            )}
+            {!retirada && admin && <SituacionCard client:load persona={{ id: d.trabajador.id, nombre: d.trabajador.nombre }} situacion={d.situacion} rol={admin.rol} />}
+          </div>
         </div>
       </Container>
     ) : detalle.kind === 'not-found' ? (

@@ -4,7 +4,9 @@ import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { cardSurface, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
 import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
+import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
 import { adminContent } from '@modules/admin/data/admin.data';
+import { situacionContent } from '@modules/admin/data/admin.situacion.data';
 import {
   contratistaHref,
   formatFecha,
@@ -27,13 +29,14 @@ const evaluacion = (f: Fila) => (f.mejorPuntaje !== null && f.totalPreguntas !==
 
 export interface PersonasResultadosProps {
   readonly filas: readonly Fila[];
-  readonly conFiltros: boolean;
+  /** Mensaje cuando no hay filas. */
+  readonly vacio: string;
 }
 
 /** Personas encontradas: filas apiladas en el celular y tabla desde `md`. */
-export function PersonasResultados({ filas, conFiltros }: PersonasResultadosProps) {
+export function PersonasResultados({ filas, vacio }: PersonasResultadosProps) {
   if (filas.length === 0) {
-    return <p className={cn(cardSurface, 'p-6 text-center text-sm text-ink-secondary')}>{conFiltros ? texts.vacioFiltros : texts.vacio}</p>;
+    return <p className={cn(cardSurface, 'p-6 text-center text-sm text-ink-secondary')}>{vacio}</p>;
   }
   return (
     <div className={cn(cardSurface, 'overflow-hidden')}>
@@ -62,6 +65,16 @@ function SinFecha() {
   );
 }
 
+/** "Retiro 05/12/2026 · Terminó el contrato" (solo una persona retirada). */
+function Retiro({ f }: { readonly f: Fila }) {
+  if (!f.fechaRetiro) return null;
+  return (
+    <span className="mt-1 block text-xs break-words text-ink-secondary" data-retiro>
+      {formatTemplate(situacionContent.lista.retiro, { fecha: formatFecha(f.fechaRetiro), motivo: f.motivoRetiro ?? '—' })}
+    </span>
+  );
+}
+
 function FilaMovil({ f }: { readonly f: Fila }) {
   return (
     <li>
@@ -83,8 +96,10 @@ function FilaMovil({ f }: { readonly f: Fila }) {
             </span>{' '}
             · {evaluacion(f)} · {f.peligros ? texts.peligrosSi : texts.peligrosNo}
           </span>
+          <Retiro f={f} />
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
+          <SituacionBadges situacion={f.situacion} esPrueba={f.esPrueba} />
           <EstadoBadge estado={f.estado} labels={estados} />
           {f.sinFechaExpedicion && <SinFecha />}
           {f.certificadoRevocado && <Badge variant="danger">{texts.revocado}</Badge>}
@@ -139,6 +154,7 @@ function FilaTabla({ f }: { readonly f: Fila }) {
           {f.cedula}
           {f.cargo ? ` · ${f.cargo}` : ''}
         </span>
+        <Retiro f={f} />
       </td>
       <td className="px-3 py-3 text-ink-secondary" data-tipo>
         {tipoDe(f)}
@@ -158,6 +174,7 @@ function FilaTabla({ f }: { readonly f: Fila }) {
       </td>
       <td className="px-3 py-3">
         <span className="flex flex-wrap items-center gap-1.5">
+          <SituacionBadges situacion={f.situacion} esPrueba={f.esPrueba} />
           <EstadoBadge estado={f.estado} labels={estados} />
           {f.sinFechaExpedicion && <SinFecha />}
         </span>

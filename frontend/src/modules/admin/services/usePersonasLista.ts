@@ -8,7 +8,14 @@ import { listarPersonas } from '@modules/admin/services/adminApi';
 /** Espera tras la última tecla del buscador antes de filtrar. */
 export const ESPERA_BUSCAR_MS = 300;
 
-export const SIN_FILTROS: FiltrosLista = { buscar: '', estado: undefined, tipo: undefined, formatosPendientes: false, pagina: 1 };
+export const SIN_FILTROS: FiltrosLista = {
+  buscar: '',
+  estado: undefined,
+  tipo: undefined,
+  formatosPendientes: false,
+  situacion: undefined,
+  pagina: 1,
+};
 
 export interface EstadoPersonas {
   /** Lo escrito en el buscador (se aplica a `filtros.buscar` tras la espera). */

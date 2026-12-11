@@ -37,6 +37,9 @@ const VARIANTE: Readonly<Record<EstadoRequisito, BadgeVariant>> = {
 function ContratistaRevisionIsla({ detalle: inicial, rol, texts }: ContratistaRevisionProps) {
   const [detalle, setDetalle] = useState(inicial);
   const revisa = rol === 'sst';
+  // Retirado: los soportes se siguen abriendo, pero ya no se revisa ni se certifica (el servidor responde 409).
+  const retirada = inicial.situacion.situacion === 'retirado';
+  const edita = revisa && !retirada;
 
   /** `null` si salió bien; si no, el mensaje para mostrar. */
   function resultado<T>(result: AdminResult<T>, alExito: (data: T) => void): string | null {
@@ -62,17 +65,22 @@ function ContratistaRevisionIsla({ detalle: inicial, rol, texts }: ContratistaRe
           {texts.requisitosTitle}
         </h2>
         <p className="mt-1 text-sm text-ink-secondary" data-solo-lectura={revisa ? undefined : true}>
-          {revisa ? texts.requisitosIntro : texts.soloLectura}
+          {introDe(texts, revisa, retirada)}
         </p>
         <ul className="mt-3 flex flex-col">
           {detalle.requisitos.map((r) => (
-            <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} revisa={revisa} />
+            <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} revisa={revisa} edita={edita} />
           ))}
         </ul>
       </section>
-      <CertificadoIngresoCard detalle={detalle} texts={texts} resultado={resultado} onDetalle={setDetalle} revisa={revisa} />
+      <CertificadoIngresoCard detalle={detalle} texts={texts} resultado={resultado} onDetalle={setDetalle} revisa={edita} />
     </div>
   );
+}
+
+function introDe(texts: AdminContratistaDetalleTexts, revisa: boolean, retirada: boolean): string {
+  if (!revisa) return texts.soloLectura;
+  return retirada ? texts.soloLecturaRetirado : texts.requisitosIntro;
 }
 
 type Revisar = (requisito: string, accion: AccionRequisito, motivo?: string) => Promise<string | null>;
@@ -81,8 +89,10 @@ interface RequisitoFilaProps {
   readonly requisito: RequisitoAdmin;
   readonly texts: AdminContratistaDetalleTexts;
   readonly revisar: Revisar;
-  /** Rol SST: abre soportes y revisa. */
+  /** Rol SST: abre soportes. */
   readonly revisa: boolean;
+  /** Rol SST y persona activa: aprueba, rechaza y acepta novedades. */
+  readonly edita: boolean;
 }
 
 function mensajeRevision(accion: AccionRequisito, texts: AdminContratistaDetalleTexts): string {
@@ -110,7 +120,7 @@ function problemaDe(
   return result.status === 0 || !result.message ? texts.networkError : result.message;
 }
 
-function RequisitoFila({ requisito: r, texts, revisar, revisa }: RequisitoFilaProps) {
+function RequisitoFila({ requisito: r, texts, revisar, revisa, edita }: RequisitoFilaProps) {
   const [ocupado, setOcupado] = useState(false);
   const [rechazando, setRechazando] = useState(false);
   const [motivo, setMotivo] = useState('');
@@ -142,7 +152,7 @@ function RequisitoFila({ requisito: r, texts, revisar, revisa }: RequisitoFilaPr
     if (result.status !== 401) setError(problema);
   };
 
-  const puede = accionesDe(r, revisa);
+  const puede = accionesDe(r, edita);
   const hayAcciones = puede.aprobar || puede.fila || puede.aceptar;
 
   return (

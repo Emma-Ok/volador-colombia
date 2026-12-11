@@ -17,6 +17,8 @@ export interface TrabajadorAccionesProps {
   readonly certificado: CertificadoAdmin | null;
   /** Sin curso activo no hay nada que reiniciar. */
   readonly puedeReiniciar: boolean;
+  /** Persona retirada: solo queda ver y descargar el certificado. */
+  readonly soloLectura: boolean;
   readonly texts: Pick<AdminContent, 'detalle' | 'form' | 'tipos'>;
   readonly networkError: string;
 }
@@ -27,7 +29,7 @@ type Modal = 'editar' | 'reiniciar' | 'revocar' | null;
  * Acciones del detalle (isla): editar datos, reiniciar (reinducción), ver/descargar el PDF y revocar con motivo.
  * Cada acción confirma en un diálogo; al terminar se recarga la página para mostrar el estado del servidor.
  */
-function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, texts, networkError }: TrabajadorAccionesProps) {
+function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, soloLectura, texts, networkError }: TrabajadorAccionesProps) {
   const t = texts.detalle;
   const id = useId();
   const [modal, setModal] = useState<Modal>(null);
@@ -71,7 +73,7 @@ function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, texts
       <h2 id={`${id}-titulo`} className="text-sm font-semibold text-ink">
         {t.acciones.title}
       </h2>
-      <BotonesAcciones t={t} certificado={certificado} puedeReiniciar={puedeReiniciar} onAbrir={abrir} />
+      <BotonesAcciones t={t} certificado={certificado} puedeReiniciar={puedeReiniciar} soloLectura={soloLectura} onAbrir={abrir} />
 
       <DialogoEditar
         abierto={modal === 'editar'}
@@ -122,12 +124,38 @@ interface BotonesAccionesProps {
   readonly t: TextosDetalle;
   readonly certificado: CertificadoAdmin | null;
   readonly puedeReiniciar: boolean;
+  readonly soloLectura: boolean;
   readonly onAbrir: (modal: Modal) => void;
 }
 
 /** Editar y reiniciar; con certificado, ver / descargar el PDF y revocarlo (si no está revocado). */
-function BotonesAcciones({ t, certificado, puedeReiniciar, onAbrir }: BotonesAccionesProps) {
+function BotonesAcciones({ t, certificado, puedeReiniciar, soloLectura, onAbrir }: BotonesAccionesProps) {
   const abrir = onAbrir;
+  return (
+    <>
+      {!soloLectura && <BotonesEdicion t={t} puedeReiniciar={puedeReiniciar} onAbrir={abrir} />}
+      {certificado && (
+        <div className={cn('flex flex-wrap gap-2', !soloLectura && 'border-t border-line-soft pt-4')}>
+          <Button href={API_ADMIN.certificadoPdf(certificado.codigo, true)} variant="outline" icon="eye" external>
+            {t.acciones.verPdf}
+          </Button>
+          <Button href={API_ADMIN.certificadoPdf(certificado.codigo)} variant="outline" icon="download" download>
+            {t.acciones.descargarPdf}
+          </Button>
+          {!certificado.revocado && !soloLectura && (
+            <Button variant="danger" icon="ban" onClick={() => abrir('revocar')}>
+              {t.acciones.revocar}
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+type BotonesEdicionProps = Pick<BotonesAccionesProps, 't' | 'puedeReiniciar' | 'onAbrir'>;
+
+function BotonesEdicion({ t, puedeReiniciar, onAbrir: abrir }: BotonesEdicionProps) {
   return (
     <>
       <div className="flex flex-wrap gap-2">
@@ -141,21 +169,6 @@ function BotonesAcciones({ t, certificado, puedeReiniciar, onAbrir }: BotonesAcc
         )}
       </div>
       {puedeReiniciar && <p className="-mt-2 text-xs text-pretty text-ink-subtle">{t.acciones.reiniciarHint}</p>}
-      {certificado && (
-        <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
-          <Button href={API_ADMIN.certificadoPdf(certificado.codigo, true)} variant="outline" icon="eye" external>
-            {t.acciones.verPdf}
-          </Button>
-          <Button href={API_ADMIN.certificadoPdf(certificado.codigo)} variant="outline" icon="download" download>
-            {t.acciones.descargarPdf}
-          </Button>
-          {!certificado.revocado && (
-            <Button variant="danger" icon="ban" onClick={() => abrir('revocar')}>
-              {t.acciones.revocar}
-            </Button>
-          )}
-        </div>
-      )}
     </>
   );
 }

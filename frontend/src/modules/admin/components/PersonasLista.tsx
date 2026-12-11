@@ -7,6 +7,7 @@ import { focusRing } from '@core/ui/tokens';
 import { PersonasFiltros } from '@modules/admin/components/PersonasFiltros';
 import { PersonasPaginacion, PersonasResultados } from '@modules/admin/components/PersonasResultados';
 import { adminContent } from '@modules/admin/data/admin.data';
+import { situacionContent } from '@modules/admin/data/admin.situacion.data';
 import { formatTemplate, hayFiltros, type FiltrosLista } from '@modules/admin/lib/admin';
 import { usePersonasLista } from '@modules/admin/services/usePersonasLista';
 
@@ -16,6 +17,14 @@ export interface PersonasListaProps {
 }
 
 const { lista: texts } = adminContent;
+
+/** Por qué no hay filas: nadie registrado, nadie con esos filtros o ninguna retirada / de prueba. */
+function textoVacio(filtros: FiltrosLista): string {
+  if (!hayFiltros(filtros)) return texts.vacio;
+  const { situacion } = filtros;
+  const soloSituacion = situacion !== undefined && !hayFiltros({ ...filtros, situacion: undefined });
+  return soloSituacion ? situacionContent.lista.vacio[situacion] : texts.vacioFiltros;
+}
 
 /** Lista de personas (isla): barra de filtros, contador y resultados. El primer dibujo llega del servidor. */
 function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
@@ -65,7 +74,7 @@ function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
         aria-busy={p.cargando}
         className={cn('flex flex-col gap-4 transition-opacity duration-150 motion-reduce:transition-none', p.cargando && 'opacity-60')}
       >
-        <PersonasResultados filas={p.lista.filas} conFiltros={conFiltros} />
+        <PersonasResultados filas={p.lista.filas} vacio={textoVacio(p.filtros)} />
         <PersonasPaginacion lista={p.lista} filtros={p.filtros} />
       </div>
     </div>

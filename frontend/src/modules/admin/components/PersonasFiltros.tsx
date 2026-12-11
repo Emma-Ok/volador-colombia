@@ -1,9 +1,10 @@
 import type { ReactNode, Ref } from 'react';
-import { ESTADOS_TRABAJADOR, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
+import { ESTADOS_TRABAJADOR, FILTROS_SITUACION, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Icon } from '@core/ui/icons/Icon';
 import { fieldControl, filterControl } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
+import { situacionContent } from '@modules/admin/data/admin.situacion.data';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
 
 export interface PersonasFiltrosProps {
@@ -15,6 +16,7 @@ export interface PersonasFiltrosProps {
 }
 
 const { lista: texts, estados, tipos, routes } = adminContent;
+const { lista: textosSituacion } = situacionContent;
 
 /**
  * Barra de filtros: una fila en escritorio; en el celular, el buscador a lo ancho y los filtros en una fila que se
@@ -54,6 +56,15 @@ export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar }: 
         data-filtros
       >
         <FiltroSelect
+          name="situacion"
+          label={textosSituacion.label}
+          valor={filtros.situacion}
+          opciones={FILTROS_SITUACION}
+          nombres={textosSituacion.opciones}
+          sinValor={textosSituacion.activas}
+          onCambiar={(situacion) => onFiltrar({ situacion })}
+        />
+        <FiltroSelect
           name="estado"
           label={texts.estadoLabel}
           valor={filtros.estado}
@@ -69,27 +80,7 @@ export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar }: 
           nombres={tipos}
           onCambiar={(tipo) => onFiltrar({ tipo })}
         />
-        <Filtro activo={filtros.formatosPendientes}>
-          <input
-            type="checkbox"
-            name="formatosPendientes"
-            value="1"
-            checked={filtros.formatosPendientes}
-            onChange={(e) => onFiltrar({ formatosPendientes: e.target.checked })}
-            aria-label={texts.formatosPendientes}
-            className={controlInvisible}
-          />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'flex size-4 shrink-0 items-center justify-center rounded-sm border',
-              filtros.formatosPendientes ? 'border-ink bg-ink text-white' : 'border-line-control',
-            )}
-          >
-            {filtros.formatosPendientes && <Icon name="check" className="size-3" />}
-          </span>
-          <span aria-hidden="true">{texts.formatosPendientes}</span>
-        </Filtro>
+        <FiltroFormatos activo={filtros.formatosPendientes} onCambiar={(formatosPendientes) => onFiltrar({ formatosPendientes })} />
       </div>
     </form>
   );
@@ -107,21 +98,58 @@ function Filtro({ activo, children }: { readonly activo: boolean; readonly child
   );
 }
 
+/** Casilla "Formatos pendientes". */
+function FiltroFormatos({ activo, onCambiar }: { readonly activo: boolean; readonly onCambiar: (activo: boolean) => void }) {
+  return (
+    <Filtro activo={activo}>
+      <input
+        type="checkbox"
+        name="formatosPendientes"
+        value="1"
+        checked={activo}
+        onChange={(e) => onCambiar(e.target.checked)}
+        aria-label={texts.formatosPendientes}
+        className={controlInvisible}
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-4 shrink-0 items-center justify-center rounded-sm border',
+          activo ? 'border-ink bg-ink text-white' : 'border-line-control',
+        )}
+      >
+        {activo && <Icon name="check" className="size-3" />}
+      </span>
+      <span aria-hidden="true">{texts.formatosPendientes}</span>
+    </Filtro>
+  );
+}
+
 interface FiltroSelectProps<T extends string> {
   readonly name: string;
   readonly label: string;
   readonly valor: T | undefined;
   readonly opciones: readonly T[];
   readonly nombres: Readonly<Record<T, string>>;
+  /** Texto de la opción vacía (por defecto, "Todos"). */
+  readonly sinValor?: string;
   readonly onCambiar: (valor: T | undefined) => void;
 }
 
 /** Select con la etiqueta adentro ("Estado: Todos"). */
-function FiltroSelect<T extends string>({ name, label, valor, opciones, nombres, onCambiar }: FiltroSelectProps<T>) {
+function FiltroSelect<T extends string>({
+  name,
+  label,
+  valor,
+  opciones,
+  nombres,
+  sinValor = texts.todos,
+  onCambiar,
+}: FiltroSelectProps<T>) {
   return (
     <Filtro activo={valor !== undefined}>
       <span aria-hidden="true">
-        <span className="text-ink-secondary">{label}:</span> {valor ? nombres[valor] : texts.todos}
+        <span className="text-ink-secondary">{label}:</span> {valor ? nombres[valor] : sinValor}
       </span>
       <Icon name="chevron-down" className="text-ink-subtle" />
       <select
@@ -131,7 +159,7 @@ function FiltroSelect<T extends string>({ name, label, valor, opciones, nombres,
         onChange={(e) => onCambiar(opciones.find((o) => o === e.target.value))}
         className={controlInvisible}
       >
-        <option value="">{texts.todos}</option>
+        <option value="">{sinValor}</option>
         {opciones.map((o) => (
           <option key={o} value={o}>
             {nombres[o]}

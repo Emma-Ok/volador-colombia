@@ -69,6 +69,7 @@ export const loadTrabajadores = (request: Request, filtros: FiltrosLista) =>
       estado: filtros.estado,
       tipo: filtros.tipo,
       formatosPendientes: filtros.formatosPendientes,
+      situacion: filtros.situacion,
       pagina: filtros.pagina,
     }),
     request,

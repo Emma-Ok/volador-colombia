@@ -9,6 +9,7 @@ import type {
   EvaluacionContenido,
   ResumenCambios,
   FormatoAyudas,
+  SituacionPersona,
   ProgramaContenido,
   SubidaVideo,
   VideosContenido,
@@ -17,8 +18,11 @@ import type {
 import {
   ESTADOS_CONTRATISTA,
   ESTADOS_TRABAJADOR,
+  FILTROS_SITUACION,
+  SITUACIONES_PERSONA,
   TIPOS_TRABAJADOR,
   type EstadoTrabajador,
+  type FiltroSituacion,
   type FiltrosContratistasQuery,
   type TipoTrabajador,
 } from '@volador/shared/reglas';
@@ -93,6 +97,8 @@ export interface FiltrosLista {
   readonly pagina: number;
   /** Solo quienes tienen algún formato digital sin enviar. */
   readonly formatosPendientes: boolean;
+  /** Sin valor: personas activas que no son de prueba. */
+  readonly situacion: FiltroSituacion | undefined;
 }
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
@@ -104,18 +110,20 @@ export function filtrosDesdeUrl(url: URL): FiltrosLista {
   const pagina = Number.parseInt(url.searchParams.get('pagina') ?? '1', 10);
   const estado = url.searchParams.get('estado');
   const tipo = url.searchParams.get('tipo');
+  const situacion = url.searchParams.get('situacion');
   return {
     buscar: (url.searchParams.get('buscar') ?? '').trim().slice(0, 100),
     estado: isOneOf(estado, ESTADOS_TRABAJADOR) ? estado : undefined,
     tipo: isOneOf(tipo, TIPOS_TRABAJADOR) ? tipo : undefined,
     formatosPendientes: url.searchParams.get('formatosPendientes') === '1',
+    situacion: isOneOf(situacion, FILTROS_SITUACION) ? situacion : undefined,
     pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 10_000 ? pagina : 1,
   };
 }
 
 /** `true` si algo filtra la lista (la página no cuenta). */
-export function hayFiltros({ buscar, estado, tipo, formatosPendientes }: FiltrosLista): boolean {
-  return Boolean(buscar || estado || tipo || formatosPendientes);
+export function hayFiltros({ buscar, estado, tipo, formatosPendientes, situacion }: FiltrosLista): boolean {
+  return Boolean(buscar || estado || tipo || formatosPendientes || situacion);
 }
 
 /** URL de `/admin` con filtros (barra de filtros y paginación). */
@@ -125,6 +133,7 @@ export function listaHref(filtros: FiltrosLista, pagina: number): string {
   if (filtros.estado) query.set('estado', filtros.estado);
   if (filtros.tipo) query.set('tipo', filtros.tipo);
   if (filtros.formatosPendientes) query.set('formatosPendientes', '1');
+  if (filtros.situacion) query.set('situacion', filtros.situacion);
   if (pagina > 1) query.set('pagina', String(pagina));
   const qs = query.toString();
   return qs ? `${routes.inicio}?${qs}` : routes.inicio;
@@ -212,6 +221,10 @@ export function isTrabajadorBasico(value: unknown): value is TrabajadorBasico {
     (value['tipo'] === null || isOneOf(value['tipo'], TIPOS_TRABAJADOR)) &&
     (value['fechaExpedicion'] === null || typeof value['fechaExpedicion'] === 'string')
   );
+}
+
+export function isSituacionPersona(value: unknown): value is SituacionPersona {
+  return isRecord(value) && isOneOf(value['situacion'], SITUACIONES_PERSONA) && typeof value['esPrueba'] === 'boolean';
 }
 
 /** Lista de personas (forma mínima; el backend la arma con el esquema compartido). */

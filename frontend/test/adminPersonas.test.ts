@@ -17,6 +17,7 @@ describe('filtros de personas en la URL', () => {
       estado: 'en_progreso',
       tipo: 'Contratista',
       formatosPendientes: true,
+      situacion: 'retirados',
       pagina: 2,
     };
     expect(filtrosDesdeUrl(new URL(listaHref(filtros, 2), 'https://portal.test'))).toEqual(filtros);
@@ -55,7 +56,7 @@ describe('barra de filtros', () => {
 
   it('cada control tiene nombre accesible y no hay botón Filtrar', () => {
     const html = pintar(23);
-    for (const nombre of ['Buscar por nombre o cédula', 'Estado', 'Tipo', 'Formatos pendientes']) {
+    for (const nombre of ['Buscar por nombre o cédula', 'Estado', 'Tipo', 'Mostrar', 'Formatos pendientes']) {
       expect(html).toContain(`aria-label="${nombre}"`);
     }
     expect(html).not.toContain('type="submit"');
