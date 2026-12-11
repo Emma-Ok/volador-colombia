@@ -21,6 +21,8 @@
     "./notificaciones-reglas": "./src/notificacionesReglas.ts",
     "./reportes": "./src/reportes.ts",
     "./reportes-reglas": "./src/reportesReglas.ts",
+    "./plazos": "./src/plazos.ts",
+    "./avisos": "./src/avisos.ts",
     "./empresa": "./src/empresa.ts",
     "./empresa-reglas": "./src/empresaReglas.ts"
   },

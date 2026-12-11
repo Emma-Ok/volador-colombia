@@ -3,6 +3,7 @@ import {
   REGLAS_ADMIN,
   TIPOS_TRABAJADOR,
   TrabajadorPayloadSchema,
+  type Audiencia,
   type EstadoTrabajador,
   type ImportacionResultado,
   type TipoTrabajador,
@@ -21,31 +22,60 @@ import { err, ok, type Result } from './resultado.ts';
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Certificado vigente: no revocado, no archivado (renovado) y sin vencer (`venceEl`, solo el de ingreso de
- * contratistas; `hoy` en Bogotá, `aaaa-mm-dd`). Misma regla que la función SQL `admin_estado_personas` (0025).
+ * Certificado vigente: no revocado, no archivado (renovado) y sin vencer (`hoy` en Bogotá, `aaaa-mm-dd`). Misma regla
+ * que la función SQL `admin_personas_ciclo` (0032).
  */
 export function certificadoVigente(c: Certificado | null, hoy: string): boolean {
   return c !== null && !c.revocado && c.archivadoAt === null && (c.venceEl === null || c.venceEl >= hoy);
 }
 
-/** Misma regla que la función SQL `admin_estado_personas`: completado = certificado del programa vigente. */
+/** Fue válido y ya pasó su último día de vigencia (uno revocado no cuenta como vencido). */
+function certificadoVencido(c: Certificado | null, hoy: string): boolean {
+  return c !== null && !c.revocado && c.venceEl !== null && c.venceEl < hoy;
+}
+
+/**
+ * El certificado con el que se mide a la persona: el del ciclo actual o, mientras no lo tenga, el último de los
+ * anteriores (de su misma audiencia). `todos` viene del más reciente al más antiguo.
+ */
+export function certificadoDeReferencia(
+  actual: Certificado | null,
+  todos: readonly Certificado[],
+  audiencia: Audiencia,
+): Certificado | null {
+  if (actual) return actual;
+  const previos = todos.filter(
+    (c) => c.archivadoAt === null && c.programaId !== null && (c.datos.clase === 'ingreso_contratista') === (audiencia === 'contratista'),
+  );
+  return previos[0] ?? null;
+}
+
+/**
+ * Misma regla que la función SQL `admin_personas_ciclo` (0032): completado = certificado del ciclo actual vigente;
+ * vencido = su último certificado venció y aún no tiene el de la reinducción.
+ */
 export function estadoTrabajador(input: {
   /** Alguna actividad del programa con registro (o un video con avance). */
   readonly actividadIniciada: boolean;
   readonly progreso: RegistroProgreso | null;
   readonly intentos: readonly Intento[];
   readonly identificacion: boolean;
+  /** El del ciclo actual o el último de los anteriores (`certificadoDeReferencia`). */
   readonly certificado: Certificado | null;
+  /** Ciclo actual de la persona: con un certificado anterior nunca está completado. */
+  readonly delCicloActual: boolean;
   /** `aaaa-mm-dd` en Bogotá. */
   readonly hoy: string;
 }): EstadoTrabajador {
-  if (certificadoVigente(input.certificado, input.hoy)) return 'completado';
+  const { certificado, hoy } = input;
+  if (input.delCicloActual && certificadoVigente(certificado, hoy)) return 'completado';
+  if (certificadoVencido(certificado, hoy)) return 'vencido';
   const sinActividad =
     !input.actividadIniciada &&
     (input.progreso?.segundosVistos ?? 0) === 0 &&
     input.intentos.length === 0 &&
     !input.identificacion &&
-    !input.certificado;
+    !certificado;
   return sinActividad ? 'sin_iniciar' : 'en_progreso';
 }
 

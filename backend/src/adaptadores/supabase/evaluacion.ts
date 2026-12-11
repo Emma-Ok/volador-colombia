@@ -10,6 +10,7 @@ import type {
   PreguntaConOpciones,
   RespuestaCalificada,
 } from '../../puertos/evaluacion.ts';
+import type { CicloDe } from './ciclos.ts';
 import { fallo, UNIQUE_VIOLATION } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
@@ -138,13 +139,11 @@ export function toVersionEvaluacion(raw: unknown): EvaluacionVersion {
   };
 }
 
-/** EvaluacionRepository: findVersion, findVersionPublicada, findAsignacion, asignar, listPreguntasActivas, findPreguntas, listIntentos. */
+/** EvaluacionRepository: findVersion, findVersionPublicada, listPreguntasActivas, findPreguntas, listIntentos. */
 function evaluacionRepositoryGrupo1(
   db: Db,
-): Pick<
-  EvaluacionRepository,
-  'findVersion' | 'findVersionPublicada' | 'findAsignacion' | 'asignar' | 'listPreguntasActivas' | 'findPreguntas' | 'listIntentos'
-> {
+  cicloDe: CicloDe,
+): Pick<EvaluacionRepository, 'findVersion' | 'findVersionPublicada' | 'listPreguntasActivas' | 'findPreguntas' | 'listIntentos'> {
   return {
     async findVersion(versionId) {
       const { data, error } = await db.from('evaluacion_versiones').select(VERSION_EVALUACION_COLUMNAS).eq('id', versionId).maybeSingle();
@@ -160,33 +159,6 @@ function evaluacionRepositoryGrupo1(
         .maybeSingle();
       if (error) fallo('evaluacion.findVersionPublicada', error);
       return data && toVersionEvaluacion(data);
-    },
-    async findAsignacion(trabajadorId, cursoId) {
-      const { data, error } = await db
-        .from('evaluacion_asignaciones')
-        .select('version_id')
-        .eq('trabajador_id', trabajadorId)
-        .eq('curso_id', cursoId)
-        .maybeSingle();
-      if (error) fallo('evaluacion.findAsignacion', error);
-      return data?.version_id ?? null;
-    },
-    async asignar(trabajadorId, cursoId, versionId) {
-      // Idempotente: si otra petición la asignó a la vez, gana la primera (y se devuelve esa).
-      const { error } = await db.from('evaluacion_asignaciones').upsert(
-        { trabajador_id: trabajadorId, curso_id: cursoId, version_id: versionId },
-        {
-          onConflict: 'trabajador_id,curso_id',
-          ignoreDuplicates: true,
-        },
-      );
-      if (error) fallo('evaluacion.asignar', error);
-      const asignada = await this.findAsignacion(trabajadorId, cursoId);
-      if (!asignada) {
-        log.error('db_no_guardado', { operacion: 'evaluacion.asignar' });
-        throw errores.baseDeDatos();
-      }
-      return asignada;
     },
     async listPreguntasActivas(versionId) {
       const { data, error } = await db
@@ -208,11 +180,13 @@ function evaluacionRepositoryGrupo1(
       return data.map(toPregunta);
     },
     async listIntentos(trabajadorId, cursoId) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('intentos')
         .select(INTENTO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
         .eq('curso_id', cursoId)
+        .eq('ciclo', ciclo)
         .order('iniciado_at', { ascending: true });
       if (error) fallo('evaluacion.listIntentos', error);
       return data.map(toIntento);
@@ -220,17 +194,56 @@ function evaluacionRepositoryGrupo1(
   };
 }
 
+/** EvaluacionRepository: versión de la evaluación que le toca a cada persona en su ciclo (findAsignacion, asignar). */
+function asignacionesRepository(db: Db, cicloDe: CicloDe): Pick<EvaluacionRepository, 'findAsignacion' | 'asignar'> {
+  return {
+    async findAsignacion(trabajadorId, cursoId) {
+      const { ciclo } = await cicloDe(trabajadorId);
+      const { data, error } = await db
+        .from('evaluacion_asignaciones')
+        .select('version_id')
+        .eq('trabajador_id', trabajadorId)
+        .eq('curso_id', cursoId)
+        .eq('ciclo', ciclo)
+        .maybeSingle();
+      if (error) fallo('evaluacion.findAsignacion', error);
+      return data?.version_id ?? null;
+    },
+    async asignar(trabajadorId, cursoId, versionId) {
+      const { ciclo } = await cicloDe(trabajadorId);
+      // Idempotente: si otra petición la asignó a la vez, gana la primera (y se devuelve esa).
+      const { error } = await db.from('evaluacion_asignaciones').upsert(
+        { trabajador_id: trabajadorId, curso_id: cursoId, ciclo, version_id: versionId },
+        {
+          onConflict: 'trabajador_id,curso_id,ciclo',
+          ignoreDuplicates: true,
+        },
+      );
+      if (error) fallo('evaluacion.asignar', error);
+      const asignada = await this.findAsignacion(trabajadorId, cursoId);
+      if (!asignada) {
+        log.error('db_no_guardado', { operacion: 'evaluacion.asignar' });
+        throw errores.baseDeDatos();
+      }
+      return asignada;
+    },
+  };
+}
+
 /** EvaluacionRepository: listIntentosVigentes, findIntento, crearIntento, cerrarIntento, archivarIntentos. */
 function evaluacionRepositoryGrupo2(
   db: Db,
+  cicloDe: CicloDe,
 ): Pick<EvaluacionRepository, 'listIntentosVigentes' | 'findIntento' | 'crearIntento' | 'cerrarIntento' | 'archivarIntentos'> {
   return {
     async listIntentosVigentes(trabajadorId, cursoId) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('intentos')
         .select(INTENTO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
         .eq('curso_id', cursoId)
+        .eq('ciclo', ciclo)
         .eq('archivado', false)
         .order('iniciado_at', { ascending: true });
       if (error) fallo('evaluacion.listIntentosVigentes', error);
@@ -242,9 +255,10 @@ function evaluacionRepositoryGrupo2(
       return data && toIntento(data);
     },
     async crearIntento({ trabajadorId, cursoId, versionId, preguntasIds }) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('intentos')
-        .insert({ trabajador_id: trabajadorId, curso_id: cursoId, version_id: versionId, preguntas_ids: [...preguntasIds] })
+        .insert({ trabajador_id: trabajadorId, curso_id: cursoId, ciclo, version_id: versionId, preguntas_ids: [...preguntasIds] })
         .select(INTENTO_COLUMNAS)
         .single();
       // Otro clic abrió un intento a la vez: el índice único deja uno solo abierto.
@@ -279,11 +293,13 @@ function evaluacionRepositoryGrupo2(
       return data !== null;
     },
     async archivarIntentos(trabajadorId, cursoId) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { error } = await db
         .from('intentos')
         .update({ archivado: true })
         .eq('trabajador_id', trabajadorId)
         .eq('curso_id', cursoId)
+        .eq('ciclo', ciclo)
         .eq('archivado', false);
       if (error) fallo('evaluacion.archivarIntentos', error);
     },
@@ -291,14 +307,16 @@ function evaluacionRepositoryGrupo2(
 }
 
 /** EvaluacionRepository: listRespuestasParaRevision. */
-function evaluacionRepositoryGrupo3(db: Db): Pick<EvaluacionRepository, 'listRespuestasParaRevision'> {
+function evaluacionRepositoryGrupo3(db: Db, cicloDe: CicloDe): Pick<EvaluacionRepository, 'listRespuestasParaRevision'> {
   return {
     async listRespuestasParaRevision(trabajadorId, cursoId) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const ultimo = await db
         .from('intentos')
         .select('id, finalizado_at')
         .eq('trabajador_id', trabajadorId)
         .eq('curso_id', cursoId)
+        .eq('ciclo', ciclo)
         .not('finalizado_at', 'is', null)
         .order('finalizado_at', { ascending: false })
         .limit(1)
@@ -335,6 +353,11 @@ function evaluacionRepositoryGrupo3(db: Db): Pick<EvaluacionRepository, 'listRes
   };
 }
 
-export function evaluacionRepository(db: Db): EvaluacionRepository {
-  return { ...evaluacionRepositoryGrupo1(db), ...evaluacionRepositoryGrupo2(db), ...evaluacionRepositoryGrupo3(db) };
+export function evaluacionRepository(db: Db, cicloDe: CicloDe): EvaluacionRepository {
+  return {
+    ...evaluacionRepositoryGrupo1(db, cicloDe),
+    ...asignacionesRepository(db, cicloDe),
+    ...evaluacionRepositoryGrupo2(db, cicloDe),
+    ...evaluacionRepositoryGrupo3(db, cicloDe),
+  };
 }

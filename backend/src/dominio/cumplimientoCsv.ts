@@ -9,6 +9,7 @@ const ETIQUETA_ESTADO: Record<EstadoTrabajador, string> = {
   sin_iniciar: 'Sin iniciar',
   en_progreso: 'En progreso',
   completado: 'Completado',
+  vencido: 'Vencido',
 };
 
 const ETIQUETA_ACTIVIDAD: Record<Exclude<EstadoActividad['estado'], 'completada'>, string> = {
@@ -72,6 +73,7 @@ export function csvCumplimiento(filas: readonly FilaCumplimiento[], grupos: read
       'Identificación de peligros',
       'Código certificado',
       'Fecha certificado',
+      'Vence el',
       'Certificado revocado',
     ],
     ordenadas.map(({ f, g: propio }) => {
@@ -94,6 +96,7 @@ export function csvCumplimiento(filas: readonly FilaCumplimiento[], grupos: read
         f.peligros,
         f.certificadoCodigo,
         f.certificadoFecha,
+        f.certificadoVenceEl,
         f.certificadoCodigo ? f.certificadoRevocado : '',
       ];
     }),

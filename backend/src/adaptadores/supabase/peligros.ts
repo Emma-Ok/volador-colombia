@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { IdentificacionConTrabajador, IdentificacionGuardada, PeligroCatalogo, PeligrosRepository } from '../../puertos/peligros.ts';
+import type { CicloDe } from './ciclos.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
@@ -75,12 +76,13 @@ function toIdentificacion(raw: unknown): IdentificacionGuardada {
   };
 }
 
-async function buscarIdentificacion(db: Db, trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null> {
+async function buscarIdentificacion(db: Db, ciclo: number, trabajadorId: string, cursoId: string): Promise<IdentificacionGuardada | null> {
   const { data, error } = await db
     .from('identificaciones_peligros')
     .select(IDENTIFICACION_COLUMNAS)
     .eq('trabajador_id', trabajadorId)
     .eq('curso_id', cursoId)
+    .eq('ciclo', ciclo)
     .maybeSingle();
   if (error) fallo('peligros.findIdentificacion', error);
   return data && toIdentificacion(data);
@@ -95,8 +97,9 @@ function compararPeligros(a: PeligroCatalogo, b: PeligroCatalogo): number {
   );
 }
 
-export function peligrosRepository(db: Db): PeligrosRepository {
-  const findIdentificacion = (trabajadorId: string, cursoId: string) => buscarIdentificacion(db, trabajadorId, cursoId);
+export function peligrosRepository(db: Db, cicloDe: CicloDe): PeligrosRepository {
+  const findIdentificacion = async (trabajadorId: string, cursoId: string) =>
+    buscarIdentificacion(db, (await cicloDe(trabajadorId)).ciclo, trabajadorId, cursoId);
 
   return {
     async listCatalogoActivo() {
@@ -113,18 +116,20 @@ export function peligrosRepository(db: Db): PeligrosRepository {
     },
     findIdentificacion,
     async crearIdentificacion(nueva) {
+      const { ciclo } = await cicloDe(nueva.trabajadorId);
       const { data, error } = await db
         .from('identificaciones_peligros')
         .insert({
           trabajador_id: nueva.trabajadorId,
           curso_id: nueva.cursoId,
+          ciclo,
           area: nueva.area,
           actividad: nueva.actividad,
           observaciones: nueva.observaciones,
         })
         .select('id')
         .single();
-      // Ya registrada (doble clic u otra pestaña): `unique (trabajador_id, curso_id)`.
+      // Ya registrada (doble clic u otra pestaña): `unique (trabajador_id, curso_id, ciclo)`.
       if (error?.code === UNIQUE_VIOLATION) return null;
       if (error) fallo('peligros.crearIdentificacion', error);
 

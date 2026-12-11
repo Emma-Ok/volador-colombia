@@ -1,6 +1,10 @@
 import type { Db } from './cliente.ts';
 import type { Repositories } from '../../puertos/index.ts';
 import { empresasRepository, trabajadoresRepository, sesionesRepository, loginEventosRepository } from './acceso.ts';
+import { crearCicloDe } from './ciclos.ts';
+import { plazosRepository } from './plazos.ts';
+import { avisosRepository } from './avisos.ts';
+import { tareasRepository } from './tareas.ts';
 import { situacionesRepository } from './situacion.ts';
 import { cursosRepository, progresoRepository } from './cursos.ts';
 import { evaluacionRepository } from './evaluacion.ts';
@@ -26,17 +30,18 @@ import {
 import type { ClienteAuth } from './admin.ts';
 
 export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Repositories {
+  const cicloDe = crearCicloDe(db);
   return {
     empresas: empresasRepository(db),
     trabajadores: trabajadoresRepository(db),
     situaciones: situacionesRepository(db),
     sesiones: sesionesRepository(db),
     cursos: cursosRepository(db),
-    progreso: progresoRepository(db),
-    evaluacion: evaluacionRepository(db),
-    certificados: certificadosRepository(db),
+    progreso: progresoRepository(db, cicloDe),
+    evaluacion: evaluacionRepository(db, cicloDe),
+    certificados: certificadosRepository(db, cicloDe),
     archivos: archivosRepository(db),
-    peligros: peligrosRepository(db),
+    peligros: peligrosRepository(db, cicloDe),
     admins: adminsRepository(db),
     adminSesiones: adminSesionesRepository(db),
     otpEventos: otpEventosRepository(db),
@@ -45,14 +50,17 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     enlacesAdmin: enlacesAdminRepository(db),
     auditoria: auditoriaRepository(db),
     consultasAdmin: consultasAdminRepository(db),
-    programas: programasRepository(db),
+    programas: programasRepository(db, cicloDe),
     contenido: contenidoRepository(db),
     videos: videosRepository(db),
-    formatos: formatosRepository(db),
+    formatos: formatosRepository(db, cicloDe),
     empresasContratistas: empresasContratistasRepository(db),
     contratistas: contratistasRepository(db),
     notificaciones: notificacionesRepository(db),
     reportes: reportesRepository(db),
     marca: marcaRepository(db),
+    plazos: plazosRepository(db),
+    avisos: avisosRepository(db),
+    tareas: tareasRepository(db),
   };
 }

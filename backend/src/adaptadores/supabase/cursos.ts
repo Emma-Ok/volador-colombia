@@ -2,6 +2,7 @@ import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { CambiosProgreso, Curso, CursosRepository, ProgresoRepository, RegistroProgreso } from '../../puertos/cursos.ts';
+import type { CicloDe } from './ciclos.ts';
 import { fallo } from './comun.ts';
 import { log } from '../../lib/log.ts';
 
@@ -75,13 +76,15 @@ export function cursosRepository(db: Db): CursosRepository {
   };
 }
 
-export function progresoRepository(db: Db): ProgresoRepository {
+export function progresoRepository(db: Db, cicloDe: CicloDe): ProgresoRepository {
   async function find(trabajadorId: string, cursoId: string): Promise<RegistroProgreso | null> {
+    const { ciclo } = await cicloDe(trabajadorId);
     const { data, error } = await db
       .from('progreso_video')
       .select(PROGRESO_COLUMNAS)
       .eq('trabajador_id', trabajadorId)
       .eq('curso_id', cursoId)
+      .eq('ciclo', ciclo)
       .maybeSingle();
     if (error) fallo('progreso.find', error);
     return data && toProgreso(data);
@@ -93,9 +96,13 @@ export function progresoRepository(db: Db): ProgresoRepository {
       const existente = await find(trabajadorId, cursoId);
       if (existente) return existente;
       // `on conflict do nothing`: si dos peticiones lo crean a la vez, gana una y la otra lo lee.
+      const { ciclo } = await cicloDe(trabajadorId);
       const { error } = await db
         .from('progreso_video')
-        .upsert({ trabajador_id: trabajadorId, curso_id: cursoId }, { onConflict: 'trabajador_id,curso_id', ignoreDuplicates: true });
+        .upsert(
+          { trabajador_id: trabajadorId, curso_id: cursoId, ciclo },
+          { onConflict: 'trabajador_id,curso_id,ciclo', ignoreDuplicates: true },
+        );
       if (error) fallo('progreso.ensure', error);
       const creado = await find(trabajadorId, cursoId);
       if (!creado) {
@@ -122,18 +129,22 @@ export function progresoRepository(db: Db): ProgresoRepository {
       return data && toProgreso(data);
     },
     async reiniciar(trabajadorId, cursoId, updatedAt) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { error } = await db
         .from('progreso_video')
         .update({ segundos_vistos: 0, max_posicion: 0, porcentaje: 0, completado_at: null, updated_at: updatedAt })
         .eq('trabajador_id', trabajadorId)
-        .eq('curso_id', cursoId);
+        .eq('curso_id', cursoId)
+        .eq('ciclo', ciclo);
       if (error) fallo('progreso.reiniciar', error);
     },
     async listDeTrabajador(trabajadorId, cursoIds) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('progreso_video')
         .select(PROGRESO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
+        .eq('ciclo', ciclo)
         .in('curso_id', [...cursoIds]);
       if (error) fallo('progreso.listDeTrabajador', error);
       return data.map(toProgreso);

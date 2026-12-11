@@ -43,6 +43,8 @@ export interface NotificacionNueva {
   readonly enlace: string | null;
   readonly entidadTipo: string | null;
   readonly entidadId: string | null;
+  /** Con clave, la misma notificación no se repite para el mismo admin (tareas diarias). */
+  readonly clave?: string | undefined;
 }
 
 /** Datos de la persona que se pueden poner en una notificación (sin cédula ni datos de salud). */

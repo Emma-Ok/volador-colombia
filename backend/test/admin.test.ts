@@ -406,6 +406,7 @@ describe('API /api/admin', () => {
       'Identificación de peligros',
       'Código certificado',
       'Fecha certificado',
+      'Vence el',
       'Certificado revocado',
     ]);
     // Separadas por tipo: los dos trabajadores y después el contratista.
@@ -414,7 +415,7 @@ describe('API /api/admin', () => {
     // Una columna por actividad de su programa: fecha de cumplimiento (Bogotá) o "Pendiente" (el enlace opcional);
     // las del otro programa, vacías. Empresa vacía (trabajador) y fecha de registro.
     expect(andres).toContain(
-      `;Trabajador;;2026-01-10;Inducción SG-SST · Proyecto Cobrasco;Completado;9/10;${'2026-12-05;'.repeat(5)}Pendiente;${'2026-12-05;'.repeat(4)}${';'.repeat(deContratistas.length)}100;1;10/10;Sí;${codigo};2026-12-05;No`,
+      `;Trabajador;;2026-01-10;Inducción SG-SST · Proyecto Cobrasco;Completado;9/10;${'2026-12-05;'.repeat(5)}Pendiente;${'2026-12-05;'.repeat(4)}${';'.repeat(deContratistas.length)}100;1;10/10;Sí;${codigo};2026-12-05;2027-12-04;No`,
     );
     expect(lineas.find((l) => l.startsWith(OTRO_TRABAJADOR.cedula))).toContain(';Sin iniciar;0/10;Pendiente;');
     // El contratista: sus columnas son las de su programa (las del de trabajadores quedan vacías).

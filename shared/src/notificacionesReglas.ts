@@ -4,7 +4,7 @@
  *
  * Privacidad: las variables son solo la persona (nombre), lo que hizo (curso, programa o formato), su sede, en la
  * inscripción estancada los días y, en el reporte de condición, su consecutivo, tipo, categoría y lugar (nunca la
- * descripción). Nunca datos de salud ni respuestas del trabajador.
+ * descripción) o, en los vencimientos, la fecha del certificado. Nunca datos de salud ni respuestas del trabajador.
  */
 
 export const EVENTOS_NOTIFICACION = [
@@ -14,6 +14,8 @@ export const EVENTOS_NOTIFICACION = [
   'formato_firmado',
   'inscripcion_estancada',
   'reporte_condicion_nuevo',
+  'certificado_por_vencer',
+  'certificado_vencido',
 ] as const;
 export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 
@@ -42,6 +44,7 @@ export const VARIABLES_PLANTILLA = [
   'tipo',
   'categoria',
   'lugar',
+  'vence',
 ] as const;
 export type VariablePlantilla = (typeof VARIABLES_PLANTILLA)[number];
 
@@ -53,6 +56,8 @@ export const VARIABLES_POR_EVENTO: Readonly<Record<EventoNotificacion, readonly 
   formato_firmado: ['nombre', 'sede', 'formato'],
   inscripcion_estancada: ['nombre', 'sede', 'programa', 'dias'],
   reporte_condicion_nuevo: ['consecutivo', 'tipo', 'categoria', 'lugar', 'nombre'],
+  certificado_por_vencer: ['nombre', 'sede', 'programa', 'vence'],
+  certificado_vencido: ['nombre', 'sede', 'programa', 'vence'],
 };
 
 /** Valores de ejemplo de la vista previa del panel (ficticios). */
@@ -67,6 +72,7 @@ export const EJEMPLO_VARIABLES: Readonly<Record<VariablePlantilla, string>> = {
   tipo: 'condición insegura',
   categoria: 'Eléctrico',
   lugar: 'Bodega de materiales, frente 3',
+  vence: '05/12/2027',
 };
 
 /** Texto de la sede cuando la persona no la tiene registrada. */

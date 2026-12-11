@@ -1,6 +1,8 @@
 import {
+  PLAZOS_POR_DEFECTO,
   audienciaDeTipo,
   type Actividad,
+  type Audiencia,
   type DatosFormato,
   type EsquemaFormato,
   type IntentoActivo,
@@ -21,12 +23,14 @@ import type { Curso, RegistroProgreso } from '../src/puertos/cursos.ts';
 import type { FalloLogin } from '../src/puertos/acceso.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import { ACTIVIDADES_DOCUMENTO, VACUNAS, type ConfigDocumento, type ModoNota } from '@volador/shared/reglas';
-import { estadoTrabajador } from '../src/dominio/admin.ts';
-import { fechaBogota } from '../src/dominio/certificados.ts';
+import { certificadoDeReferencia, estadoTrabajador } from '../src/dominio/admin.ts';
+import { diasEntre, fechaBogota } from '../src/dominio/certificados.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import type { Err, Result } from '../src/dominio/resultado.ts';
 import { crearNotificacionesEnMemoria, type AdminPrueba } from './fakesNotificaciones.ts';
 import { crearSituacionesEnMemoria } from './fakesSituacion.ts';
+import { crearCiclosEnMemoria } from './fakesCiclos.ts';
+import { crearTareasEnMemoria, type AvancePersona } from './fakesTareas.ts';
 import { crearMarcaEnMemoria } from './fakesMarca.ts';
 import { crearReportesEnMemoria } from './fakesReportes.ts';
 
@@ -39,6 +43,7 @@ export const EMPRESA: EmpresaCertificado = {
   responsableSstCargo: null,
   representanteLegalCargo: null,
   imagenes: { logo: null, firma_sst: null, firma_representante: null },
+  vigenciaMeses: 12,
 };
 export const OTRA_EMPRESA_ID = '99999999-9999-4999-8999-999999999999';
 export const CODIGO = 'VOLADOR';
@@ -549,6 +554,9 @@ export function crearRepositoriosEnMemoria(
   programaContratistas: ProgramaEmpresa | null = PROGRAMA_CONTRATISTAS,
 ) {
   const registrosActividad = new Map<string, RegistroActividad>();
+  /** Ciclo de cada persona (0032) y cuándo se abrió su reinducción. */
+  const ciclos = crearCiclosEnMemoria();
+  const reinducciones = new Map<string, string>();
   /** Versiones de la evaluación (la 1 publicada por curso, con las preguntas de prueba) y sus preguntas. */
   const versiones: EvaluacionVersion[] = cursos.map((c) => ({
     id: versionUnoDe(c.id),
@@ -631,6 +639,48 @@ export function crearRepositoriosEnMemoria(
   /** Reportes de actos y condiciones inseguras (0029): categorías y canal por defecto, reportes, historial y fotos. */
   const marca = crearMarcaEnMemoria(EMPRESA);
   const reportes = crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones });
+  /** Plazos, avisos a la persona y tarea diaria (0032). */
+  const tareas = crearTareasEnMemoria({
+    ahora,
+    empresas,
+    trabajadores,
+    situaciones,
+    ciclos,
+    certificados,
+    avanceDe,
+    inscribir(trabajadorId) {
+      const activo = programas.find((p) => p.audiencia === 'trabajador' && p.estado === 'publicado');
+      if (activo) inscripciones.set(ciclos.clave(trabajadorId, 'trabajador'), activo.id);
+      reinducciones.set(trabajadorId, ahora().toISOString());
+    },
+  });
+
+  /** Lo que mira `tareas_recordatorios`: pendientes obligatorias y la fecha del último avance en el ciclo actual. */
+  function avanceDe(t: TrabajadorCertificado): AvancePersona {
+    const publicado = (audiencia: Audiencia) =>
+      programas.find((p) => p.empresaId === t.empresaId && p.audiencia === audiencia && p.estado === 'publicado')?.id ?? null;
+    const ids = { trabajador: publicado('trabajador'), contratista: publicado('contratista') };
+    const activo = programaDePersona(t, ids);
+    const hechas = (activo ? actividadesEnOrden(activo) : []).map((a) => ({ a, r: registrosActividad.get(ciclos.clave(t.id, a.id)) }));
+    const fechas = [
+      REGISTRO_FALSO,
+      reinducciones.get(t.id),
+      ...hechas.map(({ r }) => r?.completadaAt),
+      ...[...progresos].filter(([k]) => ciclos.claveActual(k, t.id)).map(([, p]) => p.updatedAt),
+      ...intentos.filter((i) => i.trabajadorId === t.id && ciclos.esActual(t.id, i.id)).flatMap((i) => [i.iniciadoAt, i.finalizadoAt]),
+    ];
+    return {
+      programaId: activo?.id ?? null,
+      programa: [activo?.nombre, activo?.proyecto].filter(Boolean).join(' · '),
+      completado: filaCumplimiento(t, ids).estado === 'completado',
+      faltanObligatorias: hechas.some(({ a, r }) => a.obligatoria && r?.estado !== 'completada'),
+      ultimoAvance:
+        fechas
+          .flatMap((f) => (f ? [f] : []))
+          .sort()
+          .at(-1) ?? REGISTRO_FALSO,
+    };
+  }
 
   /** Programa con el que se mide a la persona: el publicado de su audiencia (como `admin_estado_personas`, 0025). */
   function programaDePersona(t: TrabajadorCertificado, programas: ProgramasPorAudiencia): ProgramaEmpresa | null {
@@ -641,7 +691,10 @@ export function crearRepositoriosEnMemoria(
   /** Misma condición que `p_formatos_pendientes` de `admin_listar_personas`: los formatos de su programa. */
   function formatosPendientesDe(trabajadorId: string, activo: ProgramaEmpresa | null): boolean {
     const ids = activo ? actividadesEnOrden(activo).flatMap((a) => (a.tipo === 'formato' && a.formatoId ? [a.formatoId] : [])) : [];
-    return ids.some((id) => !formatosRespuestas.some((r) => r.trabajadorId === trabajadorId && r.formatoId === id));
+    return ids.some(
+      (id) =>
+        !formatosRespuestas.some((r) => r.trabajadorId === trabajadorId && r.formatoId === id && ciclos.cuentaFormato(trabajadorId, r.id)),
+    );
   }
 
   /** Curso principal: la primera evaluación del programa (sola o dentro de un módulo). */
@@ -655,14 +708,29 @@ export function crearRepositoriosEnMemoria(
     const actividades = activo ? actividadesEnOrden(activo) : [];
     const cursoId = cursoPrincipalDe(actividades);
     const registros = actividades.flatMap((a) => {
-      const r = registrosActividad.get(`${t.id}:${a.id}`);
+      const r = registrosActividad.get(ciclos.clave(t.id, a.id));
       return r ? [r] : [];
     });
-    const progreso = cursoId ? (progresos.get(`${t.id}:${cursoId}`) ?? null) : null;
-    const propios = intentos.filter((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
+    const progreso = cursoId ? (progresos.get(ciclos.clave(t.id, cursoId)) ?? null) : null;
+    const propios = intentos.filter((i) => i.trabajadorId === t.id && i.cursoId === cursoId && ciclos.esActual(t.id, i.id));
     const mejor = [...propios].filter((i) => i.puntaje !== null).sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0))[0];
-    const identificacion = identificaciones.some((i) => i.trabajadorId === t.id && i.cursoId === cursoId);
-    const certificado = certificados.find((c) => c.trabajadorId === t.id && c.programaId === programaId && c.archivadoAt === null) ?? null;
+    const identificacion = identificaciones.some((i) => i.trabajadorId === t.id && i.cursoId === cursoId && ciclos.esActual(t.id, i.id));
+    const propiosCert = certificados.filter((c) => c.trabajadorId === t.id).map(tareas.conVencimiento);
+    const ciclo = ciclos.de(t.id).ciclo;
+    const actual = propiosCert.find((c) => c.programaId === programaId && c.ciclo === ciclo && c.archivadoAt === null) ?? null;
+    const previos = propiosCert.filter((c) => c.ciclo < ciclo).reverse();
+    const certificado = certificadoDeReferencia(actual, previos, audienciaDeTipo(t.tipo));
+    const hoy = fechaBogota(ahora());
+    const estado = estadoTrabajador({
+      actividadIniciada: registros.length > 0,
+      progreso,
+      intentos: propios,
+      identificacion,
+      certificado,
+      delCicloActual: actual !== null,
+      hoy,
+    });
+    const aviso = (tareas.ajustes.get(t.empresaId) ?? PLAZOS_POR_DEFECTO).avisoVencimientoDias;
     return {
       trabajadorId: t.id,
       cedula: t.cedula,
@@ -684,14 +752,10 @@ export function crearRepositoriosEnMemoria(
       certificadoCodigo: certificado?.codigo ?? null,
       certificadoFecha: certificado?.datos.fecha ?? null,
       certificadoRevocado: certificado?.revocado ?? false,
-      estado: estadoTrabajador({
-        actividadIniciada: registros.length > 0,
-        progreso,
-        intentos: propios,
-        identificacion,
-        certificado,
-        hoy: fechaBogota(ahora()),
-      }),
+      estado,
+      ciclo,
+      certificadoVenceEl: certificado?.venceEl ?? null,
+      porVencer: estado === 'completado' && certificado?.venceEl != null && diasEntre(hoy, certificado.venceEl) <= aviso,
       ...situaciones.de(t.id),
     };
   }
@@ -706,6 +770,9 @@ export function crearRepositoriosEnMemoria(
     notificaciones: notificaciones.repo,
     reportes: reportes.repo,
     marca: marca.repo,
+    plazos: tareas.plazosRepo,
+    avisos: tareas.avisosRepo,
+    tareas: tareas.tareasRepo,
     empresas: {
       async findByCodigoAcceso(codigo) {
         if (codigo === CODIGO) return { id: EMPRESA.id, nombre: EMPRESA.nombre };
@@ -713,7 +780,8 @@ export function crearRepositoriosEnMemoria(
         return codigo === OTRA_EMPRESA.codigo ? { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre } : null;
       },
       async findParaCertificado(empresaId) {
-        return empresaId === EMPRESA.id ? marca.empresa : null;
+        const vigenciaMeses = (tareas.ajustes.get(empresaId) ?? PLAZOS_POR_DEFECTO).vigenciaMeses;
+        return empresaId === EMPRESA.id ? { ...marca.empresa, vigenciaMeses } : null;
       },
     },
     trabajadores: {
@@ -833,10 +901,10 @@ export function crearRepositoriosEnMemoria(
     },
     progreso: {
       async find(trabajadorId, cursoId) {
-        return progresos.get(`${trabajadorId}:${cursoId}`) ?? null;
+        return progresos.get(ciclos.clave(trabajadorId, cursoId)) ?? null;
       },
       async ensure(trabajadorId, cursoId) {
-        const clave = `${trabajadorId}:${cursoId}`;
+        const clave = ciclos.clave(trabajadorId, cursoId);
         const existente = progresos.get(clave);
         if (existente) return existente;
         const nuevo: RegistroProgreso = {
@@ -860,14 +928,14 @@ export function crearRepositoriosEnMemoria(
         return actualizado;
       },
       async reiniciar(trabajadorId, cursoId, updatedAt) {
-        const clave = `${trabajadorId}:${cursoId}`;
+        const clave = ciclos.clave(trabajadorId, cursoId);
         const actual = progresos.get(clave);
         if (actual) {
           progresos.set(clave, { ...actual, segundosVistos: 0, maxPosicion: 0, porcentaje: 0, completadoAt: null, updatedAt });
         }
       },
       async listDeTrabajador(trabajadorId, cursoIds) {
-        return [...progresos.values()].filter((p) => p.trabajadorId === trabajadorId && cursoIds.includes(p.cursoId));
+        return [...progresos].flatMap(([k, p]) => (ciclos.claveActual(k, trabajadorId) && cursoIds.includes(p.cursoId) ? [p] : []));
       },
     },
     evaluacion: {
@@ -885,25 +953,32 @@ export function crearRepositoriosEnMemoria(
         return versiones.find((v) => v.cursoId === cursoId && v.estado === 'publicado') ?? null;
       },
       async findAsignacion(trabajadorId, cursoId) {
-        return asignaciones.get(`${trabajadorId}:${cursoId}`) ?? null;
+        return asignaciones.get(ciclos.clave(trabajadorId, cursoId)) ?? null;
       },
       async asignar(trabajadorId, cursoId, versionId) {
-        const clave = `${trabajadorId}:${cursoId}`;
+        const clave = ciclos.clave(trabajadorId, cursoId);
         if (!asignaciones.has(clave)) asignaciones.set(clave, versionId);
         return asignaciones.get(clave) ?? versionId;
       },
       async listIntentos(trabajadorId, cursoId) {
-        return intentos.filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId);
+        return intentos.filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && ciclos.esActual(trabajadorId, i.id));
       },
       async listIntentosVigentes(trabajadorId, cursoId) {
-        return intentos.filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && !i.archivado);
+        return intentos.filter(
+          (i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && ciclos.esActual(trabajadorId, i.id) && !i.archivado,
+        );
       },
       async findIntento(id) {
         return intentos.find((i) => i.id === id) ?? null;
       },
       async crearIntento({ trabajadorId, cursoId, versionId, preguntasIds }) {
         const abierto = intentos.some(
-          (i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && !i.archivado && i.finalizadoAt === null,
+          (i) =>
+            i.trabajadorId === trabajadorId &&
+            i.cursoId === cursoId &&
+            ciclos.esActual(trabajadorId, i.id) &&
+            !i.archivado &&
+            i.finalizadoAt === null,
         );
         if (abierto) return null;
         const nuevo: Intento = {
@@ -920,6 +995,7 @@ export function crearRepositoriosEnMemoria(
           archivado: false,
         };
         intentos.push(nuevo);
+        ciclos.anotar(trabajadorId, nuevo.id);
         return nuevo;
       },
       async cerrarIntento(intentoId, cierre) {
@@ -937,12 +1013,16 @@ export function crearRepositoriosEnMemoria(
       },
       async archivarIntentos(trabajadorId, cursoId) {
         for (const i of intentos) {
-          if (i.trabajadorId === trabajadorId && i.cursoId === cursoId) actualizarIntento(i.id, { archivado: true });
+          if (i.trabajadorId === trabajadorId && i.cursoId === cursoId && ciclos.esActual(trabajadorId, i.id))
+            actualizarIntento(i.id, { archivado: true });
         }
       },
       async listRespuestasParaRevision(trabajadorId, cursoId) {
         const ultimo = intentos
-          .filter((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && i.finalizadoAt !== null)
+          .filter(
+            (i) =>
+              i.trabajadorId === trabajadorId && i.cursoId === cursoId && ciclos.esActual(trabajadorId, i.id) && i.finalizadoAt !== null,
+          )
           .sort((a, b) => (b.finalizadoAt ?? '').localeCompare(a.finalizadoAt ?? ''))[0];
         if (!ultimo?.finalizadoAt) return [];
         const respondidaAt = ultimo.finalizadoAt;
@@ -963,22 +1043,38 @@ export function crearRepositoriosEnMemoria(
     },
     certificados: {
       async findByTrabajadorPrograma(trabajadorId, programaId) {
-        return certificados.find((c) => c.trabajadorId === trabajadorId && c.programaId === programaId && c.archivadoAt === null) ?? null;
+        const { ciclo } = ciclos.de(trabajadorId);
+        const c = certificados.find(
+          (x) => x.trabajadorId === trabajadorId && x.programaId === programaId && x.ciclo === ciclo && x.archivadoAt === null,
+        );
+        return c ? tareas.conVencimiento(c) : null;
+      },
+      async listDeTrabajador(trabajadorId) {
+        return certificados
+          .filter((c) => c.trabajadorId === trabajadorId)
+          .map(tareas.conVencimiento)
+          .reverse();
       },
       async findByCodigo(codigo) {
-        return certificados.find((c) => c.codigo === codigo) ?? null;
+        const c = certificados.find((x) => x.codigo === codigo);
+        return c ? tareas.conVencimiento(c) : null;
       },
       async crear(nuevo) {
         if (certificados.some((c) => c.codigo === nuevo.codigo)) return { kind: 'codigo_repetido' };
-        // Índice único parcial (0021): solo cuentan los no archivados.
+        const { ciclo } = ciclos.de(nuevo.trabajadorId);
+        // Índice único parcial (0021, con ciclo desde 0032): solo cuentan los no archivados.
         if (
-          certificados.some((c) => c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId && c.archivadoAt === null)
+          certificados.some(
+            (c) =>
+              c.trabajadorId === nuevo.trabajadorId && c.programaId === nuevo.programaId && c.ciclo === ciclo && c.archivadoAt === null,
+          )
         ) {
           return { kind: 'ya_existe' };
         }
         const certificado: Certificado = {
           ...nuevo,
           venceEl: nuevo.venceEl ?? null,
+          ciclo,
           id: uuid(8000 + certificados.length),
           pdfPath: null,
           revocado: false,
@@ -1023,10 +1119,18 @@ export function crearRepositoriosEnMemoria(
         return CATALOGO.filter((p) => p.activo).map(({ id, categoria, nombre, orden }) => ({ id, categoria, nombre, orden }));
       },
       async findIdentificacion(trabajadorId, cursoId) {
-        return identificaciones.find((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId) ?? null;
+        return (
+          identificaciones.find((i) => i.trabajadorId === trabajadorId && i.cursoId === cursoId && ciclos.esActual(trabajadorId, i.id)) ??
+          null
+        );
       },
       async crearIdentificacion(nueva) {
-        if (identificaciones.some((i) => i.trabajadorId === nueva.trabajadorId && i.cursoId === nueva.cursoId)) return null;
+        if (
+          identificaciones.some(
+            (i) => i.trabajadorId === nueva.trabajadorId && i.cursoId === nueva.cursoId && ciclos.esActual(nueva.trabajadorId, i.id),
+          )
+        )
+          return null;
         const guardada: IdentificacionGuardada = {
           id: uuid(6000 + identificaciones.length),
           trabajadorId: nueva.trabajadorId,
@@ -1042,6 +1146,7 @@ export function crearRepositoriosEnMemoria(
           }),
         };
         identificaciones.push(guardada);
+        ciclos.anotar(nueva.trabajadorId, guardada.id);
         return guardada;
       },
       async listIdentificaciones(empresaId, cursoId) {
@@ -1148,6 +1253,8 @@ export function crearRepositoriosEnMemoria(
             completados: filas.filter((f) => f.estado === 'completado').length,
             enProgreso: filas.filter((f) => f.estado === 'en_progreso').length,
             sinIniciar: filas.filter((f) => f.estado === 'sin_iniciar').length,
+            vencidos: filas.filter((f) => f.estado === 'vencido').length,
+            porVencer: filas.filter((f) => f.porVencer).length,
             certificadosEmitidos: filas.filter((f) => f.certificadoCodigo !== null).length,
             certificadosRevocados: filas.filter((f) => f.certificadoRevocado).length,
             sinFechaExpedicion: filas.filter((f) => f.sinFechaExpedicion).length,
@@ -1166,7 +1273,7 @@ export function crearRepositoriosEnMemoria(
           .filter(
             ({ t, f }) =>
               (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
-              (!consulta.estado || f.estado === consulta.estado) &&
+              (!consulta.estado || (consulta.estado === 'por_vencer' ? f.porVencer : f.estado === consulta.estado)) &&
               (!consulta.tipo || f.tipo === consulta.tipo) &&
               (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId, programaDePersona(t, consulta.programas))),
           )
@@ -1182,15 +1289,22 @@ export function crearRepositoriosEnMemoria(
         return formatos.find((f) => f.id === id && f.empresaId === empresaId) ?? null;
       },
       async findRespuesta(trabajadorId, formatoId) {
-        return formatosRespuestas.find((r) => r.trabajadorId === trabajadorId && r.formatoId === formatoId) ?? null;
+        return (
+          formatosRespuestas.findLast(
+            (r) => r.trabajadorId === trabajadorId && r.formatoId === formatoId && ciclos.cuentaFormato(trabajadorId, r.id),
+          ) ?? null
+        );
       },
       async listEnviados(trabajadorId) {
         return formatosRespuestas
-          .filter((r) => r.trabajadorId === trabajadorId)
+          .filter((r) => r.trabajadorId === trabajadorId && ciclos.cuentaFormato(trabajadorId, r.id))
           .map((r) => ({ formatoId: r.formatoId, enviadoAt: r.enviadoAt }));
       },
       async crearRespuesta(nueva) {
-        if (formatosRespuestas.some((r) => r.trabajadorId === nueva.trabajadorId && r.formatoId === nueva.formatoId)) return 'duplicada';
+        const repetida = formatosRespuestas.some(
+          (r) => r.trabajadorId === nueva.trabajadorId && r.formatoId === nueva.formatoId && ciclos.esActual(nueva.trabajadorId, r.id),
+        );
+        if (repetida) return 'duplicada';
         const creada: RespuestaFormato = {
           id: uuid(9700 + formatosRespuestas.length),
           trabajadorId: nueva.trabajadorId,
@@ -1202,6 +1316,7 @@ export function crearRepositoriosEnMemoria(
           hashSha256: nueva.hashSha256,
         };
         formatosRespuestas.push(creada);
+        ciclos.anotar(nueva.trabajadorId, creada.id);
         return creada;
       },
       async findPerfilLaboral(trabajadorId) {
@@ -1354,31 +1469,35 @@ export function crearRepositoriosEnMemoria(
         return programas.find((p) => p.id === programaId) ?? null;
       },
       async findInscripcion(trabajadorId, audiencia) {
-        return inscripciones.get(`${trabajadorId}:${audiencia}`) ?? null;
+        return inscripciones.get(ciclos.clave(trabajadorId, audiencia)) ?? null;
       },
       async inscribir(trabajadorId, audiencia, programaId) {
-        const clave = `${trabajadorId}:${audiencia}`;
+        const clave = ciclos.clave(trabajadorId, audiencia);
         if (!inscripciones.has(clave)) inscripciones.set(clave, programaId);
         return inscripciones.get(clave) ?? programaId;
       },
       async listInscripciones(empresaId, audiencia) {
         return [...inscripciones.entries()].flatMap(([clave, programaId]) => {
-          const [trabajadorId = '', aud] = clave.split(':');
+          const [trabajadorId = '', aud] = clave.split('#')[0]?.split(':') ?? [];
+          if (!ciclos.claveActual(clave, trabajadorId)) return [];
           const empresa = trabajadores.find((t) => t.id === trabajadorId)?.empresaId;
           return aud === audiencia && empresa === empresaId ? [{ trabajadorId, programaId }] : [];
         });
       },
       async listProgresoDeClaves(claves) {
-        return [...registrosActividad.values()].flatMap((r) => {
+        return [...registrosActividad].flatMap(([k, r]) => {
+          if (!ciclos.claveActual(k, r.trabajadorId)) return [];
           const clave = claveDe(r.actividadId);
           return clave !== undefined && claves.includes(clave) ? [{ ...r, clave }] : [];
         });
       },
       async listProgreso(trabajadorId, actividadIds) {
-        return [...registrosActividad.values()].filter((r) => r.trabajadorId === trabajadorId && actividadIds.includes(r.actividadId));
+        return [...registrosActividad].flatMap(([k, r]) =>
+          ciclos.claveActual(k, trabajadorId) && actividadIds.includes(r.actividadId) ? [r] : [],
+        );
       },
       async guardarProgreso(registros) {
-        for (const r of registros) registrosActividad.set(`${r.trabajadorId}:${r.actividadId}`, r);
+        for (const r of registros) registrosActividad.set(ciclos.clave(r.trabajadorId, r.actividadId), r);
       },
     },
     contenido: {
@@ -1719,7 +1838,7 @@ export function crearRepositoriosEnMemoria(
   /** Deja el video completado (requisito de la evaluación). */
   async function completarVideo(trabajadorId: string, cursoId: string) {
     const registro = await repos.progreso.ensure(trabajadorId, cursoId);
-    progresos.set(`${trabajadorId}:${cursoId}`, {
+    progresos.set(ciclos.clave(trabajadorId, cursoId), {
       ...registro,
       segundosVistos: 100,
       maxPosicion: 100,
@@ -1731,8 +1850,10 @@ export function crearRepositoriosEnMemoria(
   /** Deja la evaluación aprobada (10/10) con el video completo, sin pasar por el servicio. */
   async function aprobarEvaluacion(trabajadorId: string, cursoId: string) {
     await completarVideo(trabajadorId, cursoId);
+    const id = uuid(9500 + intentos.length);
+    ciclos.anotar(trabajadorId, id);
     intentos.push({
-      id: uuid(9500 + intentos.length),
+      id,
       trabajadorId,
       cursoId,
       versionId: versiones.find((v) => v.cursoId === cursoId && v.estado === 'publicado')?.id ?? versionUnoDe(cursoId),
@@ -1785,6 +1906,8 @@ export function crearRepositoriosEnMemoria(
     notificaciones,
     reportes,
     marca,
+    ciclos,
+    tareas,
     completarVideo,
     aprobarEvaluacion,
   };

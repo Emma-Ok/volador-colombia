@@ -26,7 +26,7 @@ import type { EmpresasContratistasRepository } from '../puertos/contratistas.ts'
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramaEmpresa, ProgramasRepository } from '../puertos/programa.ts';
 import type { PeligrosRepository } from '../puertos/peligros.ts';
-import type { TrabajadorCertificado } from '../puertos/certificados.ts';
+import type { CertificadosRepository, TrabajadorCertificado } from '../puertos/certificados.ts';
 import type { EvaluacionRepository, EvaluacionVersion } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cursos.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
@@ -57,6 +57,7 @@ export interface AdminServiceDeps {
   readonly consultas: ConsultasAdminRepository;
   readonly auditoria: AuditoriaRepository;
   readonly certificado: CertificadoService;
+  readonly certificados: Pick<CertificadosRepository, 'listDeTrabajador'>;
   readonly programas: ProgramasRepository;
   readonly programa: ProgramaService;
   readonly formatos: FormatosRepository;
@@ -124,7 +125,7 @@ export interface AdminService {
 function contextoAdmin(deps: AdminServiceDeps) {
   const { cursos, trabajadores, progreso, evaluacion, peligros, consultas, auditoria, certificado, programas, programa, formatos, ahora } =
     deps;
-  const { empresasContratistas, situaciones, situacion } = deps;
+  const { empresasContratistas, situaciones, situacion, certificados } = deps;
 
   /**
    * El panel mide el programa activo de la empresa. Su "curso principal" es el de la evaluación del programa: de
@@ -197,6 +198,7 @@ function contextoAdmin(deps: AdminServiceDeps) {
     consultas,
     auditoria,
     certificado,
+    certificados,
     programas,
     programa,
     formatos,

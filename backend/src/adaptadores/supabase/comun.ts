@@ -24,6 +24,11 @@ export async function todasLasPaginas<T>(leer: (desde: number, hasta: number) =>
   }
 }
 
+/** Parte una inserción grande en lotes (una petición por lote). */
+export function lotes<T>(filas: readonly T[], tamano = 500): T[][] {
+  return Array.from({ length: Math.ceil(filas.length / tamano) }, (_, i) => filas.slice(i * tamano, (i + 1) * tamano));
+}
+
 // ── Versionado del contenido (0016–0017) ─────────────────────────────────────────────────────────────────────
 
 /** `raise ... using errcode = 'P0002'` de las funciones `contenido_*`: la versión ya no es un borrador. */

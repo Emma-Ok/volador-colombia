@@ -1,9 +1,17 @@
 /** Detalle de un trabajador en el panel (caso de uso `detalle` de `AdminService`). */
 import { aIdentificacionResumen } from '../dominio/peligros.ts';
-import { type Actividad, type ActividadAdmin, type FormatoAdmin, tieneDatosSensibles, type TrabajadorDetalle } from '@volador/shared';
+import {
+  type Actividad,
+  type ActividadAdmin,
+  type FormatoAdmin,
+  tieneDatosSensibles,
+  type TrabajadorDetalle,
+  audienciaDeTipo,
+} from '@volador/shared';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
-import { estadoTrabajador } from '../dominio/admin.ts';
+import { certificadoDeReferencia, estadoTrabajador } from '../dominio/admin.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import type { Certificado } from '../puertos/certificados.ts';
 import { aBasico, aCursoAdmin, aProgramaAdmin, personaDe } from './adminMapeos.ts';
 import type { ContextoAdmin } from './admin.ts';
 
@@ -12,13 +20,16 @@ export async function detalleTrabajador(ctx: ContextoAdmin, admin: AdminSesionAc
   const { programa, trabajadorDe, contexto, versionDe } = ctx;
   const trabajador = await trabajadorDe(admin, trabajadorId);
   const { curso, version: publicada } = await contexto(admin.empresaId);
-  const [calculo, situacion, { registro, intentos, identificacion, revision }, version] = await Promise.all([
+  const [calculo, situacion, { registro, intentos, identificacion, revision }, version, certificados] = await Promise.all([
     programa.consultar(personaDe(trabajador)),
     ctx.situacion.de(admin, trabajador.id),
     curso ? lecturasDelCurso(ctx, trabajador.id, curso.id) : SIN_CURSO,
     versionDe(trabajador.id, curso, publicada),
+    ctx.certificados.listDeTrabajador(trabajador.id),
   ]);
   const emitido = calculo?.certificado ?? null;
+  // Vencido y en reinducción: se sigue mostrando el último, hasta que tenga el nuevo.
+  const certificado = certificadoDeReferencia(emitido, certificados, audienciaDeTipo(trabajador.tipo));
   const formatosDelPrograma = await formatosDe(ctx, trabajador.id, admin.empresaId, calculo?.actividades ?? []);
   const actividades = actividadesAdmin(calculo);
   return {
@@ -32,7 +43,8 @@ export async function detalleTrabajador(ctx: ContextoAdmin, admin: AdminSesionAc
       progreso: registro,
       intentos,
       identificacion: identificacion !== null,
-      certificado: emitido,
+      certificado,
+      delCicloActual: emitido !== null,
       hoy: fechaBogota(ctx.ahora()),
     }),
     progreso: registro && {
@@ -61,12 +73,12 @@ export async function detalleTrabajador(ctx: ContextoAdmin, admin: AdminSesionAc
     })),
     identificacion: identificacion && aIdentificacionResumen(identificacion),
     formatos: formatosDelPrograma,
-    certificado: emitido && certificadoAdmin(emitido),
+    certificado: certificado && certificadoAdmin(certificado),
+    certificadosAnteriores: certificados.filter((c) => c.id !== certificado?.id).map(certificadoAdmin),
   };
 }
 
 type Calculo = Awaited<ReturnType<ContextoAdmin['programa']['consultar']>>;
-type Emitido = NonNullable<NonNullable<Calculo>['certificado']>;
 
 /** Lo que el trabajador hizo en el curso de la evaluación: video, intentos, peligros y respuestas por revisar. */
 async function lecturasDelCurso(ctx: ContextoAdmin, trabajadorId: string, cursoId: string) {
@@ -104,10 +116,11 @@ function actividadesAdmin(calculo: Calculo): ActividadAdmin[] {
   });
 }
 
-function certificadoAdmin(emitido: Emitido) {
+function certificadoAdmin(emitido: Certificado) {
   return {
     codigo: emitido.codigo,
     fecha: emitido.datos.fecha,
+    venceEl: emitido.venceEl,
     emitidoAt: emitido.emitidoAt,
     puntaje: emitido.datos.puntaje,
     total: emitido.datos.total,

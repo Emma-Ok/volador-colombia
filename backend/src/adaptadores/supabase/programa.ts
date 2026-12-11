@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { ProgramaEmpresa, ProgramasRepository, RegistroActividad } from '../../puertos/programa.ts';
+import type { CicloDe } from './ciclos.ts';
 import { fallo, todasLasPaginas } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
@@ -156,11 +157,17 @@ export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
   };
 }
 
-const AUDIENCIA_ROW = z.object({ trabajador_id: z.string(), programa_id: z.string() });
+const AUDIENCIA_ROW = z.object({
+  trabajador_id: z.string(),
+  programa_id: z.string(),
+  ciclo: z.number().int(),
+  trabajadores: z.object({ ciclo: z.number().int() }),
+});
 
 /** ProgramasRepository: findActivoDeEmpresa, findPorId, findInscripcion, inscribir, listInscripciones. */
 function programasRepositoryGrupo1(
   db: Db,
+  cicloDe: CicloDe,
 ): Pick<ProgramasRepository, 'findActivoDeEmpresa' | 'findPorId' | 'findInscripcion' | 'inscribir' | 'listInscripciones'> {
   return {
     async findActivoDeEmpresa(empresaId, audiencia) {
@@ -180,21 +187,24 @@ function programasRepositoryGrupo1(
       return data ? toProgramaEmpresa(data) : null;
     },
     async findInscripcion(trabajadorId, audiencia) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('programa_inscripciones')
         .select('programa_id')
         .eq('trabajador_id', trabajadorId)
         .eq('audiencia', audiencia)
+        .eq('ciclo', ciclo)
         .maybeSingle();
       if (error) fallo('programas.findInscripcion', error);
       return data?.programa_id ?? null;
     },
     async inscribir(trabajadorId, audiencia, programaId) {
+      const { ciclo } = await cicloDe(trabajadorId);
       // Idempotente: si ya estaba inscrito (o lo inscribió otra petición a la vez), conserva su versión.
       const { error } = await db.from('programa_inscripciones').upsert(
-        { trabajador_id: trabajadorId, audiencia, programa_id: programaId },
+        { trabajador_id: trabajadorId, audiencia, ciclo, programa_id: programaId },
         {
-          onConflict: 'trabajador_id,audiencia',
+          onConflict: 'trabajador_id,audiencia,ciclo',
           ignoreDuplicates: true,
         },
       );
@@ -210,10 +220,11 @@ function programasRepositoryGrupo1(
       const filas = await todasLasPaginas(async (desde, hasta) => {
         const { data, error } = await db
           .from('programa_inscripciones')
-          .select('trabajador_id, programa_id, trabajadores!inner(empresa_id)')
+          .select('trabajador_id, programa_id, ciclo, trabajadores!inner(empresa_id, ciclo)')
           .eq('audiencia', audiencia)
           .eq('trabajadores.empresa_id', empresaId)
           .order('trabajador_id')
+          .order('ciclo')
           .range(desde, hasta);
         if (error) fallo('programas.listInscripciones', error);
         const parsed = z.array(AUDIENCIA_ROW).safeParse(data);
@@ -223,7 +234,9 @@ function programasRepositoryGrupo1(
         }
         return parsed.data;
       });
-      return filas.map((f) => ({ trabajadorId: f.trabajador_id, programaId: f.programa_id }));
+      return filas
+        .filter((f) => f.ciclo === f.trabajadores.ciclo)
+        .map((f) => ({ trabajadorId: f.trabajador_id, programaId: f.programa_id }));
     },
   };
 }
@@ -231,18 +244,23 @@ function programasRepositoryGrupo1(
 /** ProgramasRepository: listProgresoDeClaves, listProgreso, guardarProgreso. */
 function programasRepositoryGrupo2(
   db: Db,
+  cicloDe: CicloDe,
   ahora: () => Date,
 ): Pick<ProgramasRepository, 'listProgresoDeClaves' | 'listProgreso' | 'guardarProgreso'> {
   return {
     async listProgresoDeClaves(claves) {
       const registros: (RegistroActividad & { clave: string })[] = [];
-      const Fila = RegistroActividadRowSchema.extend({ actividades: z.object({ clave: z.string() }) });
+      const Fila = RegistroActividadRowSchema.extend({
+        ciclo: z.number().int(),
+        actividades: z.object({ clave: z.string() }),
+        trabajadores: z.object({ ciclo: z.number().int() }),
+      });
       for (let i = 0; i < claves.length; i += LOTE_IDS) {
         const lote = claves.slice(i, i + LOTE_IDS);
         const filas = await todasLasPaginas(async (desde, hasta) => {
           const { data, error } = await db
             .from('progreso_actividad')
-            .select(`${REGISTRO_ACTIVIDAD_COLUMNAS}, actividades!inner(clave)`)
+            .select(`${REGISTRO_ACTIVIDAD_COLUMNAS}, ciclo, actividades!inner(clave), trabajadores!inner(ciclo)`)
             .in('actividades.clave', [...lote])
             .order('id')
             .range(desde, hasta);
@@ -254,37 +272,42 @@ function programasRepositoryGrupo2(
           }
           return parsed.data;
         });
-        registros.push(...filas.map((f) => ({ ...toRegistroActividad(f), clave: f.actividades.clave })));
+        // Solo el avance del ciclo actual de cada persona.
+        const actuales = filas.filter((f) => f.ciclo === f.trabajadores.ciclo);
+        registros.push(...actuales.map((f) => ({ ...toRegistroActividad(f), clave: f.actividades.clave })));
       }
       return registros;
     },
     async listProgreso(trabajadorId, actividadIds) {
       if (actividadIds.length === 0) return [];
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('progreso_actividad')
         .select(REGISTRO_ACTIVIDAD_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
+        .eq('ciclo', ciclo)
         .in('actividad_id', [...actividadIds]);
       if (error) fallo('programas.listProgreso', error);
       return registrosActividad('programas.listProgreso', data);
     },
     async guardarProgreso(registros) {
       if (registros.length === 0) return;
-      const { error } = await db.from('progreso_actividad').upsert(
-        registros.map((r) => ({
+      const filas = await Promise.all(
+        registros.map(async (r) => ({
           trabajador_id: r.trabajadorId,
           actividad_id: r.actividadId,
+          ciclo: (await cicloDe(r.trabajadorId)).ciclo,
           estado: r.estado,
           completada_at: r.completadaAt,
           updated_at: ahora().toISOString(),
         })),
-        { onConflict: 'trabajador_id,actividad_id' },
       );
+      const { error } = await db.from('progreso_actividad').upsert(filas, { onConflict: 'trabajador_id,actividad_id,ciclo' });
       if (error) fallo('programas.guardarProgreso', error);
     },
   };
 }
 
-export function programasRepository(db: Db, ahora: () => Date = () => new Date()): ProgramasRepository {
-  return { ...programasRepositoryGrupo1(db), ...programasRepositoryGrupo2(db, ahora) };
+export function programasRepository(db: Db, cicloDe: CicloDe, ahora: () => Date = () => new Date()): ProgramasRepository {
+  return { ...programasRepositoryGrupo1(db, cicloDe), ...programasRepositoryGrupo2(db, cicloDe, ahora) };
 }

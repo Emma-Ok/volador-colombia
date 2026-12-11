@@ -262,9 +262,95 @@ export type Database = {
           },
         ]
       }
+      avisos_trabajador: {
+        Row: {
+          clave: string
+          creado_en: string
+          dia: string
+          empresa_id: string
+          enlace: string | null
+          evento: string
+          id: string
+          leido_en: string | null
+          mensaje: string
+          titulo: string
+          trabajador_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          creado_en?: string
+          dia: string
+          empresa_id: string
+          enlace?: string | null
+          evento: string
+          id?: string
+          leido_en?: string | null
+          mensaje: string
+          titulo: string
+          trabajador_id: string
+        }
+        Update: {
+          clave?: string
+          creado_en?: string
+          dia?: string
+          empresa_id?: string
+          enlace?: string | null
+          evento?: string
+          id?: string
+          leido_en?: string | null
+          mensaje?: string
+          titulo?: string
+          trabajador_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avisos_trabajador_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avisos_trabajador_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      certificado_vencimientos: {
+        Row: {
+          certificado_id: string
+          created_at: string
+          vence_el: string
+        }
+        ComputedFields: never
+        Insert: {
+          certificado_id: string
+          created_at?: string
+          vence_el: string
+        }
+        Update: {
+          certificado_id?: string
+          created_at?: string
+          vence_el?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificado_vencimientos_certificado_id_fkey"
+            columns: ["certificado_id"]
+            isOneToOne: true
+            referencedRelation: "certificados"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       certificados: {
         Row: {
           archivado_at: string | null
+          ciclo: number
           codigo: string
           curso_id: string
           datos: NonNullable<Json>
@@ -282,6 +368,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           archivado_at?: string | null
+          ciclo?: number
           codigo: string
           curso_id: string
           datos: NonNullable<Json>
@@ -298,6 +385,7 @@ export type Database = {
         }
         Update: {
           archivado_at?: string | null
+          ciclo?: number
           codigo?: string
           curso_id?: string
           datos?: NonNullable<Json>
@@ -534,24 +622,36 @@ export type Database = {
       }
       empresa_ajustes: {
         Row: {
+          aviso_vencimiento_dias: number
           canal_reporte: string
           canal_reporte_url: string | null
+          certificado_vigencia_meses: number
           empresa_id: string
+          recordatorio_cada_dias: number
+          reinduccion_refirma_formatos: boolean
           updated_at: string
           updated_by: string | null
         }
         ComputedFields: never
         Insert: {
+          aviso_vencimiento_dias?: number
           canal_reporte?: string
           canal_reporte_url?: string | null
+          certificado_vigencia_meses?: number
           empresa_id: string
+          recordatorio_cada_dias?: number
+          reinduccion_refirma_formatos?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          aviso_vencimiento_dias?: number
           canal_reporte?: string
           canal_reporte_url?: string | null
+          certificado_vigencia_meses?: number
           empresa_id?: string
+          recordatorio_cada_dias?: number
+          reinduccion_refirma_formatos?: boolean
           updated_at?: string
           updated_by?: string | null
         }
@@ -662,6 +762,7 @@ export type Database = {
       }
       evaluacion_asignaciones: {
         Row: {
+          ciclo: number
           created_at: string
           curso_id: string
           trabajador_id: string
@@ -669,12 +770,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ciclo?: number
           created_at?: string
           curso_id: string
           trabajador_id: string
           version_id: string
         }
         Update: {
+          ciclo?: number
           created_at?: string
           curso_id?: string
           trabajador_id?: string
@@ -834,6 +937,7 @@ export type Database = {
       }
       formatos_respuestas: {
         Row: {
+          ciclo: number
           datos: NonNullable<Json>
           enviado_at: string
           firma_path: string | null
@@ -848,6 +952,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ciclo?: number
           datos: NonNullable<Json>
           enviado_at?: string
           firma_path?: string | null
@@ -861,6 +966,7 @@ export type Database = {
           user_agent?: string | null
         }
         Update: {
+          ciclo?: number
           datos?: NonNullable<Json>
           enviado_at?: string
           firma_path?: string | null
@@ -944,6 +1050,7 @@ export type Database = {
         Row: {
           actividad: string
           area: string
+          ciclo: number
           created_at: string
           curso_id: string
           id: string
@@ -954,6 +1061,7 @@ export type Database = {
         Insert: {
           actividad: string
           area: string
+          ciclo?: number
           created_at?: string
           curso_id: string
           id?: string
@@ -963,6 +1071,7 @@ export type Database = {
         Update: {
           actividad?: string
           area?: string
+          ciclo?: number
           created_at?: string
           curso_id?: string
           id?: string
@@ -990,6 +1099,7 @@ export type Database = {
         Row: {
           aprobado: boolean | null
           archivado: boolean
+          ciclo: number
           curso_id: string
           finalizado_at: string | null
           id: string
@@ -1004,6 +1114,7 @@ export type Database = {
         Insert: {
           aprobado?: boolean | null
           archivado?: boolean
+          ciclo?: number
           curso_id: string
           finalizado_at?: string | null
           id?: string
@@ -1017,6 +1128,7 @@ export type Database = {
         Update: {
           aprobado?: boolean | null
           archivado?: boolean
+          ciclo?: number
           curso_id?: string
           finalizado_at?: string | null
           id?: string
@@ -1136,6 +1248,7 @@ export type Database = {
       notificaciones: {
         Row: {
           admin_id: string
+          clave: string | null
           creada_en: string
           empresa_id: string
           enlace: string | null
@@ -1152,6 +1265,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_id: string
+          clave?: string | null
           creada_en?: string
           empresa_id: string
           enlace?: string | null
@@ -1167,6 +1281,7 @@ export type Database = {
         }
         Update: {
           admin_id?: string
+          clave?: string | null
           creada_en?: string
           empresa_id?: string
           enlace?: string | null
@@ -1335,6 +1450,7 @@ export type Database = {
       programa_inscripciones: {
         Row: {
           audiencia: string
+          ciclo: number
           created_at: string
           programa_id: string
           trabajador_id: string
@@ -1342,12 +1458,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           audiencia: string
+          ciclo?: number
           created_at?: string
           programa_id: string
           trabajador_id: string
         }
         Update: {
           audiencia?: string
+          ciclo?: number
           created_at?: string
           programa_id?: string
           trabajador_id?: string
@@ -1456,6 +1574,7 @@ export type Database = {
       progreso_actividad: {
         Row: {
           actividad_id: string
+          ciclo: number
           completada_at: string | null
           datos: NonNullable<Json>
           estado: string
@@ -1466,6 +1585,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actividad_id: string
+          ciclo?: number
           completada_at?: string | null
           datos?: NonNullable<Json>
           estado?: string
@@ -1475,6 +1595,7 @@ export type Database = {
         }
         Update: {
           actividad_id?: string
+          ciclo?: number
           completada_at?: string | null
           datos?: NonNullable<Json>
           estado?: string
@@ -1501,6 +1622,7 @@ export type Database = {
       }
       progreso_video: {
         Row: {
+          ciclo: number
           completado_at: string | null
           curso_id: string
           id: string
@@ -1512,6 +1634,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ciclo?: number
           completado_at?: string | null
           curso_id: string
           id?: string
@@ -1522,6 +1645,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ciclo?: number
           completado_at?: string | null
           curso_id?: string
           id?: string
@@ -1872,6 +1996,8 @@ export type Database = {
           area: string | null
           cargo: string | null
           cedula: string
+          ciclo: number
+          ciclo_formatos: number
           created_at: string
           empresa_contratista_id: string | null
           empresa_id: string
@@ -1897,6 +2023,8 @@ export type Database = {
           area?: string | null
           cargo?: string | null
           cedula: string
+          ciclo?: number
+          ciclo_formatos?: number
           created_at?: string
           empresa_contratista_id?: string | null
           empresa_id: string
@@ -1921,6 +2049,8 @@ export type Database = {
           area?: string | null
           cargo?: string | null
           cedula?: string
+          ciclo?: number
+          ciclo_formatos?: number
           created_at?: string
           empresa_contratista_id?: string | null
           empresa_id?: string
@@ -2120,6 +2250,51 @@ export type Database = {
           video_completado: boolean
         }[]
       }
+      admin_listar_personas_ciclo: {
+        Args: {
+          p_buscar?: string
+          p_empresa_id: string
+          p_estado?: string
+          p_formatos_pendientes?: boolean
+          p_limite?: number
+          p_offset?: number
+          p_programa_contratistas: string
+          p_programa_trabajadores: string
+          p_situacion?: string
+          p_tipo?: string
+        }
+        Returns: {
+          actividades_completadas: number
+          actividades_total: number
+          cargo: string
+          cedula: string
+          certificado_codigo: string
+          certificado_fecha: string
+          certificado_revocado: boolean
+          certificado_vence_el: string
+          ciclo: number
+          empresa_contratista: string
+          es_prueba: boolean
+          estado: string
+          fecha_retiro: string
+          intentos_usados: number
+          mejor_puntaje: number
+          motivo_retiro: string
+          nombre: string
+          peligros: boolean
+          por_vencer: boolean
+          porcentaje_video: number
+          programa_id: string
+          registrado_at: string
+          sin_fecha_expedicion: boolean
+          situacion: string
+          tipo: string
+          total: number
+          total_preguntas: number
+          trabajador_id: string
+          video_completado: boolean
+        }[]
+      }
       admin_listar_personas_situacion: {
         Args: {
           p_buscar?: string
@@ -2194,6 +2369,39 @@ export type Database = {
           video_completado: boolean
         }[]
       }
+      admin_personas_ciclo: {
+        Args: {
+          p_empresa_id: string
+          p_programa_contratistas: string
+          p_programa_trabajadores: string
+        }
+        Returns: {
+          actividades_completadas: number
+          actividades_total: number
+          cargo: string
+          cedula: string
+          certificado_codigo: string
+          certificado_fecha: string
+          certificado_revocado: boolean
+          certificado_vence_el: string
+          ciclo: number
+          empresa_contratista: string
+          estado: string
+          intentos_usados: number
+          mejor_puntaje: number
+          nombre: string
+          peligros: boolean
+          por_vencer: boolean
+          porcentaje_video: number
+          programa_id: string
+          registrado_at: string
+          sin_fecha_expedicion: boolean
+          tipo: string
+          total_preguntas: number
+          trabajador_id: string
+          video_completado: boolean
+        }[]
+      }
       admin_resumen: {
         Args: { p_empresa_id: string; p_programa_id: string }
         Returns: {
@@ -2221,6 +2429,29 @@ export type Database = {
           sin_iniciar: number
           tipo: string
         }[]
+      }
+      admin_resumen_personas_ciclo: {
+        Args: {
+          p_empresa_id: string
+          p_programa_contratistas: string
+          p_programa_trabajadores: string
+        }
+        Returns: {
+          certificados_emitidos: number
+          certificados_revocados: number
+          completados: number
+          en_progreso: number
+          personas: number
+          por_vencer: number
+          sin_fecha_expedicion: number
+          sin_iniciar: number
+          tipo: string
+          vencidos: number
+        }[]
+      }
+      certificados_fijar_vencimiento: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       contenido_agregar_actividad: {
         Args: {
@@ -2317,6 +2548,14 @@ export type Database = {
         Args: { p_empresa_id: string }
         Returns: undefined
       }
+      reinducciones_abrir: {
+        Args: { p_empresa_id: string; p_hoy: string }
+        Returns: {
+          ciclo: number
+          programa_id: string
+          trabajador_id: string
+        }[]
+      }
       reporte_consecutivo: { Args: Record<PropertyKey, never>; Returns: string }
       reporte_contadores: {
         Args: { p_empresa_id: string; p_hoy: string }
@@ -2338,6 +2577,35 @@ export type Database = {
       reportes_por_defecto: {
         Args: { p_empresa_id: string }
         Returns: undefined
+      }
+      tareas_recordatorios: {
+        Args: {
+          p_cada: number
+          p_dias: number
+          p_empresa_id: string
+          p_hoy: string
+        }
+        Returns: {
+          dias: number
+          nombre: string
+          programa: string
+          sede: string
+          tipo: string
+          trabajador_id: string
+        }[]
+      }
+      tareas_vencimientos: {
+        Args: { p_dias_aviso: number; p_empresa_id: string; p_hoy: string }
+        Returns: {
+          certificado_id: string
+          nombre: string
+          programa: string
+          sede: string
+          tipo: string
+          trabajador_id: string
+          vence_el: string
+          vencido: boolean
+        }[]
       }
     }
     Enums: {

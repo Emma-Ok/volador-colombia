@@ -11,6 +11,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
+import { erroresAvisos } from '../../aplicacion/avisos.ts';
 import { origenDe, responderError, responderPdf, responderResultado } from '../respuestas.ts';
 import { bandera, codigoCertificado, idDe, leerJson } from '../validacion.ts';
 import { requireAudiencia } from '../middleware/auth.ts';
@@ -64,6 +65,20 @@ export function recorridoRoutes(audiencia: Audiencia) {
         const id = cursoId(c.req.param('id'));
         const payload = await leerJson(c, IdentificacionPayloadSchema);
         return responderResultado(c, await c.var.services.peligros.registrar(c.var.sesion, id, payload), 201);
+      })
+
+      // ── Bandeja de avisos (recordatorios y vencimientos): solo los de la persona de la sesión ──
+      .get('/avisos', sesion, async (c) => c.json(await c.var.services.avisos.bandeja(c.var.sesion)))
+
+      .post('/avisos/leer-todos', sesion, async (c) => {
+        await leerJson(c, SinDatosSchema);
+        return c.json(await c.var.services.avisos.leerTodos(c.var.sesion));
+      })
+
+      .post('/avisos/:id/leer', sesion, async (c) => {
+        const id = idDe(c.req.param('id'), erroresAvisos.noEncontrado);
+        await leerJson(c, SinDatosSchema);
+        return c.json(await c.var.services.avisos.leer(c.var.sesion, id));
       })
 
       .get('/certificados/:codigo/pdf', sesion, async (c) => {

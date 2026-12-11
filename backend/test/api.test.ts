@@ -226,7 +226,7 @@ describe('API /api/sst', () => {
       empresa: 'Volador Colombia SAS',
       fecha: '2026-12-05',
       revocadoFecha: null,
-      venceEl: null,
+      venceEl: '2027-12-04',
       empresaContratista: null,
     });
     expect((await request('/api/publico/certificados/VC-2026-ZZZZZZZZ')).status).toBe(404);

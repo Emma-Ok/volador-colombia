@@ -10,7 +10,7 @@ import {
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
-import { aJson, fallo } from './comun.ts';
+import { aJson, fallo, lotes } from './comun.ts';
 import { errores } from '../../dominio/errores.ts';
 import { log } from '../../lib/log.ts';
 import type { AdminActivo, NotificacionesRepository, ReglaRegistro } from '../../puertos/notificaciones.ts';
@@ -179,22 +179,26 @@ function reglasRepository(db: Db): ReglasRepo {
 function bandejaRepository(db: Db): BandejaRepo {
   return {
     async crear(filas) {
-      if (filas.length === 0) return;
-      const { error } = await db.from('notificaciones').insert(
-        filas.map((f) => ({
-          empresa_id: f.empresaId,
-          admin_id: f.adminId,
-          regla_id: f.reglaId,
-          evento: f.evento,
-          prioridad: f.prioridad,
-          titulo: f.titulo,
-          mensaje: f.mensaje,
-          enlace: f.enlace,
-          entidad_tipo: f.entidadTipo,
-          entidad_id: f.entidadId,
-        })),
-      );
-      if (error) fallo('notificaciones.crear', error);
+      for (const lote of lotes(filas)) {
+        const { error } = await db.from('notificaciones').upsert(
+          lote.map((f) => ({
+            empresa_id: f.empresaId,
+            admin_id: f.adminId,
+            regla_id: f.reglaId,
+            evento: f.evento,
+            prioridad: f.prioridad,
+            titulo: f.titulo,
+            mensaje: f.mensaje,
+            enlace: f.enlace,
+            entidad_tipo: f.entidadTipo,
+            entidad_id: f.entidadId,
+            clave: f.clave ?? null,
+          })),
+          // Sin clave no hay conflicto posible; con ella, la repetida se ignora.
+          { onConflict: 'admin_id,clave', ignoreDuplicates: true },
+        );
+        if (error) fallo('notificaciones.crear', error);
+      }
     },
 
     async listar(adminId, filtros) {

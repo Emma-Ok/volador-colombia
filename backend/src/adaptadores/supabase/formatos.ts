@@ -5,6 +5,7 @@ import type { Json } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { FormatoDefinicion, FormatosRepository, PerfilLaboral, RespuestaFormato } from '../../puertos/formatos.ts';
 import { PERFIL_LABORAL_VACIO } from '../../puertos/formatos.ts';
+import type { CicloDe } from './ciclos.ts';
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas, statusDe } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
@@ -120,13 +121,8 @@ function datosJson(datos: DatosFormato): { [clave: string]: Json } {
   return salida;
 }
 
-/** FormatosRepository: findFormato, findFormatoPorCodigo, findRespuesta, listEnviados, crearRespuesta, findPerfilLaboral. */
-function formatosRepositoryGrupo1(
-  db: Db,
-): Pick<
-  FormatosRepository,
-  'findFormato' | 'findFormatoPorCodigo' | 'findRespuesta' | 'listEnviados' | 'crearRespuesta' | 'findPerfilLaboral'
-> {
+/** FormatosRepository: findFormato, findFormatoPorCodigo, findPerfilLaboral. */
+function formatosRepositoryGrupo1(db: Db): Pick<FormatosRepository, 'findFormato' | 'findFormatoPorCodigo' | 'findPerfilLaboral'> {
   return {
     async findFormato(id, empresaId) {
       const { data, error } = await db
@@ -150,27 +146,51 @@ function formatosRepositoryGrupo1(
       if (error) fallo('formatos.findFormatoPorCodigo', error);
       return data ? toFormatoDefinicion(data) : null;
     },
+    async findPerfilLaboral(trabajadorId) {
+      const { data, error } = await db.from('trabajadores').select(PERFIL_COLUMNAS).eq('id', trabajadorId).maybeSingle();
+      if (error) fallo('formatos.findPerfilLaboral', error);
+      return data ? toPerfilLaboral(data) : PERFIL_LABORAL_VACIO;
+    },
+  };
+}
+
+/** FormatosRepository: lo firmado por la persona en los ciclos que le cuentan. */
+function respuestasRepository(db: Db, cicloDe: CicloDe): Pick<FormatosRepository, 'findRespuesta' | 'listEnviados' | 'crearRespuesta'> {
+  return {
     async findRespuesta(trabajadorId, formatoId) {
+      const { cicloFormatos } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('formatos_respuestas')
         .select(RESPUESTA_FORMATO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
         .eq('formato_id', formatoId)
+        // La más reciente de los ciclos que cuentan (la reinducción puede o no volver a pedir la firma).
+        .gte('ciclo', cicloFormatos)
+        .order('ciclo', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (error) fallo('formatos.findRespuesta', error);
       return data ? toRespuestaFormato(data) : null;
     },
     async listEnviados(trabajadorId) {
-      const { data, error } = await db.from('formatos_respuestas').select('formato_id, enviado_at').eq('trabajador_id', trabajadorId);
+      const { cicloFormatos } = await cicloDe(trabajadorId);
+      const { data, error } = await db
+        .from('formatos_respuestas')
+        .select('formato_id, enviado_at')
+        .eq('trabajador_id', trabajadorId)
+        .gte('ciclo', cicloFormatos)
+        .order('ciclo');
       if (error) fallo('formatos.listEnviados', error);
       return data.map((r) => ({ formatoId: r.formato_id, enviadoAt: r.enviado_at }));
     },
     async crearRespuesta(nueva) {
+      const { ciclo } = await cicloDe(nueva.trabajadorId);
       const { data, error } = await db
         .from('formatos_respuestas')
         .insert({
           trabajador_id: nueva.trabajadorId,
           formato_id: nueva.formatoId,
+          ciclo,
           programa_id: nueva.programaId ?? null,
           datos: datosJson(nueva.datos),
           firma_path: nueva.firmaPath,
@@ -187,11 +207,6 @@ function formatosRepositoryGrupo1(
         fallo('formatos.crearRespuesta', error);
       }
       return toRespuestaFormato(data);
-    },
-    async findPerfilLaboral(trabajadorId) {
-      const { data, error } = await db.from('trabajadores').select(PERFIL_COLUMNAS).eq('id', trabajadorId).maybeSingle();
-      if (error) fallo('formatos.findPerfilLaboral', error);
-      return data ? toPerfilLaboral(data) : PERFIL_LABORAL_VACIO;
     },
   };
 }
@@ -226,7 +241,9 @@ function formatosRepositoryGrupo2(
         .from('formatos_respuestas')
         .select('id, datos, formatos!inner(codigo, empresa_id)')
         .eq('trabajador_id', trabajadorId)
-        .eq('formatos.empresa_id', empresaId);
+        .eq('formatos.empresa_id', empresaId)
+        // Si lo firmó en varios ciclos, queda el último.
+        .order('ciclo');
       if (error) fallo('formatos.respuestasPorCodigo', error);
       return new Map(data.map((r) => [r.formatos.codigo, datosDeFila(`formatos_respuestas ${r.id}`, r.datos)]));
     },
@@ -236,6 +253,8 @@ function formatosRepositoryGrupo2(
           .from('formatos_respuestas')
           .select('id, trabajador_id, datos')
           .eq('formato_id', formatoId)
+          // Del ciclo más antiguo al más reciente: en la matriz queda la última respuesta de cada persona.
+          .order('ciclo')
           .order('id')
           .range(desde, hasta);
         if (error) fallo('formatos.listRespuestasDeFormato', error);
@@ -278,6 +297,6 @@ function formatosRepositoryGrupo2(
   };
 }
 
-export function formatosRepository(db: Db): FormatosRepository {
-  return { ...formatosRepositoryGrupo1(db), ...formatosRepositoryGrupo2(db) };
+export function formatosRepository(db: Db, cicloDe: CicloDe): FormatosRepository {
+  return { ...formatosRepositoryGrupo1(db), ...respuestasRepository(db, cicloDe), ...formatosRepositoryGrupo2(db) };
 }

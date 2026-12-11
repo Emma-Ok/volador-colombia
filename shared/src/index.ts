@@ -3,6 +3,8 @@ export * from './evaluacion.ts';
 export * from './peligros.ts';
 export * from './situacion.ts';
 export * from './admin.ts';
+export * from './plazos.ts';
+export * from './avisos.ts';
 export * from './programa.ts';
 export * from './formatos.ts';
 export * from './formatosReglas.ts';

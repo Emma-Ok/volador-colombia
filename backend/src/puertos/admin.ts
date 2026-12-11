@@ -1,4 +1,11 @@
-import type { EstadoTrabajador, FiltroSituacion, RolAdmin, SituacionPersonaId, TipoTrabajador } from '@volador/shared';
+import type {
+  EstadoTrabajador,
+  FiltroEstadoTrabajador,
+  FiltroSituacion,
+  RolAdmin,
+  SituacionPersonaId,
+  TipoTrabajador,
+} from '@volador/shared';
 import type { PerfilLaboral } from './formatos.ts';
 
 // ── Fase 3: panel admin ─────────────────────────────────────────────────────────────────────────────────────
@@ -63,6 +70,11 @@ export interface FilaCumplimiento {
   readonly certificadoFecha: string | null;
   readonly certificadoRevocado: boolean;
   readonly estado: EstadoTrabajador;
+  /** Inducción en curso: 1 la primera; 2 o más, reinducción. */
+  readonly ciclo: number;
+  /** Último día de vigencia del certificado, `aaaa-mm-dd`. */
+  readonly certificadoVenceEl: string | null;
+  readonly porVencer: boolean;
   readonly situacion: SituacionPersonaId;
   /** `aaaa-mm-dd`. */
   readonly fechaRetiro: string | null;
@@ -75,6 +87,8 @@ export interface ConteosCumplimiento {
   readonly completados: number;
   readonly enProgreso: number;
   readonly sinIniciar: number;
+  readonly vencidos: number;
+  readonly porVencer: number;
   readonly certificadosEmitidos: number;
   readonly certificadosRevocados: number;
   readonly sinFechaExpedicion: number;
@@ -90,7 +104,7 @@ export interface ConsultaTrabajadores {
   readonly empresaId: string;
   readonly programas: ProgramasPorAudiencia;
   readonly buscar?: string | undefined;
-  readonly estado?: EstadoTrabajador | undefined;
+  readonly estado?: FiltroEstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
   /** Solo los que tienen algún formato digital del programa sin enviar. */
   readonly formatosPendientes?: boolean | undefined;

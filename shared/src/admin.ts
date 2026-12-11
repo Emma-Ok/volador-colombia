@@ -14,6 +14,7 @@ import {
   CATEGORIAS_PELIGRO,
   ESTADOS_ACTIVIDAD,
   ESTADOS_TRABAJADOR,
+  FILTROS_ESTADO_TRABAJADOR,
   FILTROS_SITUACION,
   NIVELES_PELIGRO,
   ROLES_ADMIN,
@@ -105,6 +106,10 @@ export const ConteosAdminSchema = z.object({
   completados: z.number().int().min(0),
   enProgreso: z.number().int().min(0),
   sinIniciar: z.number().int().min(0),
+  /** Su certificado venció y aún no tiene el de la reinducción. */
+  vencidos: z.number().int().min(0),
+  /** Completados cuyo certificado vence dentro del plazo de aviso (están también en `completados`). */
+  porVencer: z.number().int().min(0),
   certificadosEmitidos: z.number().int().min(0),
   certificadosRevocados: z.number().int().min(0),
   /** Completados / personas × 100 (0 si no hay nadie), con un decimal. */
@@ -134,7 +139,7 @@ export const FiltrosTrabajadoresSchema = z.object({
     .max(80)
     .optional()
     .transform((value) => (value ? value : undefined)),
-  estado: z.enum(ESTADOS_TRABAJADOR).optional().catch(undefined),
+  estado: z.enum(FILTROS_ESTADO_TRABAJADOR).optional().catch(undefined),
   tipo: z.enum(TIPOS_TRABAJADOR).optional().catch(undefined),
   /** Solo los que tienen algún formato digital sin enviar. */
   formatosPendientes: z
@@ -175,6 +180,11 @@ export const TrabajadorFilaSchema = z.object({
   /** `aaaa-mm-dd` (Bogotá). */
   certificadoFecha: z.string().nullable(),
   certificadoRevocado: z.boolean(),
+  /** Último día de vigencia, `aaaa-mm-dd`. */
+  certificadoVenceEl: z.string().nullable(),
+  porVencer: z.boolean(),
+  /** 1 la primera inducción; 2 o más, reinducción. */
+  ciclo: z.number().int().min(1),
   /** Sin fecha de expedición: no puede ingresar (la lista lo marca). La fecha nunca viaja en la lista. */
   sinFechaExpedicion: z.boolean(),
   /** Situación, fecha y motivo del retiro, y si es de prueba (quién la retiró: en la ficha). */
@@ -219,6 +229,8 @@ export const CertificadoAdminSchema = z.object({
   codigo: z.string(),
   /** `aaaa-mm-dd` (Bogotá). */
   fecha: z.string(),
+  /** Último día de vigencia, `aaaa-mm-dd`; `null` = sin vencimiento. */
+  venceEl: z.string().nullable(),
   emitidoAt: z.string(),
   puntaje: z.number().int(),
   total: z.number().int(),
@@ -282,6 +294,8 @@ export const TrabajadorDetalleSchema = z.object({
   formatos: z.array(FormatoAdminSchema),
   identificacion: IdentificacionResumenSchema.nullable(),
   certificado: CertificadoAdminSchema.nullable(),
+  /** Los demás certificados de la persona (inducciones anteriores), del más reciente al más antiguo. */
+  certificadosAnteriores: z.array(CertificadoAdminSchema),
 });
 export type TrabajadorDetalle = z.infer<typeof TrabajadorDetalleSchema>;
 

@@ -3,6 +3,7 @@ import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { ArchivosRepository, Certificado, CertificadosRepository, DatosCertificado } from '../../puertos/certificados.ts';
+import type { CicloDe } from './ciclos.ts';
 import { aJson, fallo, UNIQUE_VIOLATION } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
@@ -35,7 +36,7 @@ const DatosCertificadoSchema = z.object({
 }) satisfies z.ZodType<DatosCertificado>;
 
 export const CERTIFICADO_COLUMNAS =
-  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, emitido_at, vence_el, pdf_path, datos, revocado, revocado_at, revocado_motivo, archivado_at' as const;
+  'id, codigo, trabajador_id, curso_id, programa_id, intento_id, ciclo, emitido_at, vence_el, pdf_path, datos, revocado, revocado_at, revocado_motivo, archivado_at, certificado_vencimientos(vence_el)' as const;
 
 type CertificadoRow = Pick<
   Tables<'certificados'>,
@@ -45,6 +46,7 @@ type CertificadoRow = Pick<
   | 'curso_id'
   | 'programa_id'
   | 'intento_id'
+  | 'ciclo'
   | 'emitido_at'
   | 'vence_el'
   | 'pdf_path'
@@ -53,7 +55,7 @@ type CertificadoRow = Pick<
   | 'revocado_at'
   | 'revocado_motivo'
   | 'archivado_at'
->;
+> & { certificado_vencimientos: Pick<Tables<'certificado_vencimientos'>, 'vence_el'> | null };
 
 export function toCertificado(row: CertificadoRow): Certificado {
   const datos = DatosCertificadoSchema.safeParse(row.datos);
@@ -69,7 +71,9 @@ export function toCertificado(row: CertificadoRow): Certificado {
     programaId: row.programa_id,
     intentoId: row.intento_id,
     emitidoAt: row.emitido_at,
-    venceEl: row.vence_el,
+    // Los emitidos antes de la 0032 no llevan fecha (son inmutables): su vencimiento está aparte.
+    venceEl: row.vence_el ?? row.certificado_vencimientos?.vence_el ?? null,
+    ciclo: row.ciclo,
     pdfPath: row.pdf_path,
     datos: datos.data,
     revocado: row.revocado,
@@ -79,18 +83,29 @@ export function toCertificado(row: CertificadoRow): Certificado {
   };
 }
 
-export function certificadosRepository(db: Db): CertificadosRepository {
+export function certificadosRepository(db: Db, cicloDe: CicloDe): CertificadosRepository {
   return {
     async findByTrabajadorPrograma(trabajadorId, programaId) {
+      const { ciclo } = await cicloDe(trabajadorId);
       const { data, error } = await db
         .from('certificados')
         .select(CERTIFICADO_COLUMNAS)
         .eq('trabajador_id', trabajadorId)
         .eq('programa_id', programaId)
+        .eq('ciclo', ciclo)
         .is('archivado_at', null)
         .maybeSingle();
       if (error) fallo('certificados.findByTrabajadorPrograma', error);
       return data && toCertificado(data);
+    },
+    async listDeTrabajador(trabajadorId) {
+      const { data, error } = await db
+        .from('certificados')
+        .select(CERTIFICADO_COLUMNAS)
+        .eq('trabajador_id', trabajadorId)
+        .order('emitido_at', { ascending: false });
+      if (error) fallo('certificados.listDeTrabajador', error);
+      return data.map(toCertificado);
     },
     async findByCodigo(codigo) {
       const { data, error } = await db.from('certificados').select(CERTIFICADO_COLUMNAS).eq('codigo', codigo).maybeSingle();
@@ -98,6 +113,7 @@ export function certificadosRepository(db: Db): CertificadosRepository {
       return data && toCertificado(data);
     },
     async crear(nuevo) {
+      const { ciclo } = await cicloDe(nuevo.trabajadorId);
       const { data, error } = await db
         .from('certificados')
         .insert({
@@ -106,6 +122,7 @@ export function certificadosRepository(db: Db): CertificadosRepository {
           curso_id: nuevo.cursoId,
           programa_id: nuevo.programaId,
           intento_id: nuevo.intentoId,
+          ciclo,
           emitido_at: nuevo.emitidoAt,
           vence_el: nuevo.venceEl ?? null,
           datos: aJson(nuevo.datos),

@@ -11,6 +11,9 @@ import type { EmpresasContratistasRepository, ContratistasRepository } from './c
 import type { NotificacionesRepository } from './notificaciones.ts';
 import type { ReportesRepository } from './reportes.ts';
 import type { MarcaRepository } from './marca.ts';
+import type { PlazosRepository } from './plazos.ts';
+import type { AvisosRepository } from './avisos.ts';
+import type { TareasRepository } from './tareas.ts';
 import type {
   AdminsRepository,
   AdminSesionesRepository,
@@ -58,4 +61,10 @@ export interface Repositories {
   readonly reportes: ReportesRepository;
   /** Logo, firmas y cargos de los firmantes (0030). */
   readonly marca: MarcaRepository;
+  /** Recordatorios, vigencia del certificado y reinducción (0032). */
+  readonly plazos: PlazosRepository;
+  /** Bandeja del trabajador y del contratista (0032). */
+  readonly avisos: AvisosRepository;
+  /** Tarea diaria del cron (0032). */
+  readonly tareas: TareasRepository;
 }

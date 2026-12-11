@@ -246,6 +246,9 @@ const FilaCumplimientoSchema = z.object({
   certificado_fecha: z.string().nullable(),
   certificado_revocado: z.boolean(),
   estado: z.enum(ESTADOS_TRABAJADOR),
+  ciclo: z.number().int(),
+  certificado_vence_el: z.string().nullable(),
+  por_vencer: z.boolean(),
   situacion: z.enum(SITUACIONES_PERSONA),
   fecha_retiro: z.string().nullable(),
   motivo_retiro: z.string().nullable(),
@@ -259,6 +262,8 @@ const ResumenRowSchema = z.object({
   completados: z.coerce.number().int(),
   en_progreso: z.coerce.number().int(),
   sin_iniciar: z.coerce.number().int(),
+  vencidos: z.coerce.number().int(),
+  por_vencer: z.coerce.number().int(),
   certificados_emitidos: z.coerce.number().int(),
   certificados_revocados: z.coerce.number().int(),
   sin_fecha_expedicion: z.coerce.number().int(),
@@ -269,6 +274,8 @@ const CONTEOS_VACIOS: ConteosCumplimiento = {
   completados: 0,
   enProgreso: 0,
   sinIniciar: 0,
+  vencidos: 0,
+  porVencer: 0,
   certificadosEmitidos: 0,
   certificadosRevocados: 0,
   sinFechaExpedicion: 0,
@@ -297,6 +304,9 @@ function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
     certificadoFecha: row.certificado_fecha,
     certificadoRevocado: row.certificado_revocado,
     estado: row.estado,
+    ciclo: row.ciclo,
+    certificadoVenceEl: row.certificado_vence_el,
+    porVencer: row.por_vencer,
     situacion: row.situacion,
     fechaRetiro: row.fecha_retiro,
     motivoRetiro: row.motivo_retiro,
@@ -310,13 +320,15 @@ function toConteos(r: z.infer<typeof ResumenRowSchema>): ConteosCumplimiento {
     completados: r.completados,
     enProgreso: r.en_progreso,
     sinIniciar: r.sin_iniciar,
+    vencidos: r.vencidos,
+    porVencer: r.por_vencer,
     certificadosEmitidos: r.certificados_emitidos,
     certificadosRevocados: r.certificados_revocados,
     sinFechaExpedicion: r.sin_fecha_expedicion,
   };
 }
 
-/** Parámetros comunes de las funciones `admin_*_personas` (0025). */
+/** Parámetros comunes de las funciones `admin_*_personas_ciclo` (0032). */
 const programasRpc = (empresaId: string, programas: ProgramasPorAudiencia) => ({
   p_empresa_id: empresaId,
   p_programa_trabajadores: programas.trabajador ?? SIN_PROGRAMA,
@@ -329,7 +341,7 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
     limite: number,
     offset: number,
   ): Promise<{ filas: FilaCumplimiento[]; total: number }> {
-    const { data, error } = await db.rpc('admin_listar_personas_situacion', {
+    const { data, error } = await db.rpc('admin_listar_personas_ciclo', {
       ...programasRpc(consulta.empresaId, consulta.programas),
       ...(consulta.buscar ? { p_buscar: consulta.buscar } : {}),
       ...(consulta.estado ? { p_estado: consulta.estado } : {}),
@@ -342,7 +354,7 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
     if (error) fallo('consultasAdmin.listar', error);
     const filas = z.array(FilaCumplimientoSchema).safeParse(data);
     if (!filas.success) {
-      log.error('db_forma_inesperada', { origen: 'admin_listar_personas_situacion', ...describirZod(filas.error) });
+      log.error('db_forma_inesperada', { origen: 'admin_listar_personas_ciclo', ...describirZod(filas.error) });
       throw errores.baseDeDatos();
     }
     return { filas: filas.data.map(toFila), total: filas.data[0]?.total ?? 0 };
@@ -350,11 +362,11 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
 
   return {
     async resumen(empresaId, programas) {
-      const { data, error } = await db.rpc('admin_resumen_personas', programasRpc(empresaId, programas));
+      const { data, error } = await db.rpc('admin_resumen_personas_ciclo', programasRpc(empresaId, programas));
       if (error) fallo('consultasAdmin.resumen', error);
       const filas = z.array(ResumenRowSchema).safeParse(data);
       if (!filas.success) {
-        log.error('db_forma_inesperada', { origen: 'admin_resumen_personas', ...describirZod(filas.error) });
+        log.error('db_forma_inesperada', { origen: 'admin_resumen_personas_ciclo', ...describirZod(filas.error) });
         throw errores.baseDeDatos();
       }
       const porTipo = new Map(filas.data.map((r) => [r.tipo, toConteos(r)]));

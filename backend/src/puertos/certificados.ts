@@ -11,6 +11,8 @@ export interface EmpresaCertificado {
   readonly representanteLegalCargo: string | null;
   /** Rutas actuales en el bucket `empresa-marca` (0030). */
   readonly imagenes: RutasMarca;
+  /** Vigencia de los certificados que se emitan (`empresa_ajustes`, 0032). */
+  readonly vigenciaMeses: number;
 }
 
 export interface TrabajadorCertificado {
@@ -68,8 +70,10 @@ export interface Certificado {
   readonly programaId: string | null;
   readonly intentoId: string;
   readonly emitidoAt: string;
-  /** Último día de vigencia (certificado de ingreso de contratistas); `null` = sin vencimiento. */
+  /** Último día de vigencia; `null` = sin vencimiento. En los anteriores a la 0032, el de `certificado_vencimientos`. */
   readonly venceEl: string | null;
+  /** Inducción a la que corresponde: 1 la primera; 2 o más, reinducción. */
+  readonly ciclo: number;
   readonly pdfPath: string | null;
   readonly datos: DatosCertificado;
   readonly revocado: boolean;
@@ -99,8 +103,10 @@ export type CreacionCertificado =
   | { readonly kind: 'codigo_repetido' };
 
 export interface CertificadosRepository {
-  /** Certificado actual del programa (uno no archivado por trabajador y programa). */
+  /** Certificado del programa en el ciclo actual de la persona (uno no archivado por trabajador, programa y ciclo). */
   findByTrabajadorPrograma(trabajadorId: string, programaId: string): Promise<Certificado | null>;
+  /** Todos los de la persona (también archivados y de ciclos anteriores), del más reciente al más antiguo. */
+  listDeTrabajador(trabajadorId: string): Promise<Certificado[]>;
   findByCodigo(codigo: string): Promise<Certificado | null>;
   crear(certificado: NuevoCertificado): Promise<CreacionCertificado>;
   setPdfPath(id: string, pdfPath: string): Promise<void>;

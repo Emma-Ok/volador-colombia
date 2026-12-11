@@ -19,6 +19,9 @@ import { createNotificacionesService, type NotificacionesService } from './notif
 import { createReportesService, type ReportesService } from './reportes.ts';
 import { createAdminReportesService, type AdminReportesService } from './adminReportes.ts';
 import { createSituacionService, type SituacionService } from './situacion.ts';
+import { createAvisosService, type AvisosService } from './avisos.ts';
+import { createPlazosService, type PlazosService } from './plazos.ts';
+import { createTareasDiariasService, type TareasDiariasService } from './tareasDiarias.ts';
 import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
 export interface Services {
@@ -50,6 +53,12 @@ export interface Services {
   readonly adminReportes: AdminReportesService;
   /** Logo, firmas y cargos de los certificados (solo rol sst). */
   readonly adminEmpresa: AdminEmpresaService;
+  /** Bandeja del trabajador y del contratista. */
+  readonly avisos: AvisosService;
+  /** Recordatorios, vigencia del certificado y reinducción (solo rol sst). */
+  readonly plazos: PlazosService;
+  /** Tarea diaria del cron: avisos de vencimiento, reinducciones y recordatorios. */
+  readonly tareasDiarias: TareasDiariasService;
 }
 
 export interface ServicesConfig {
@@ -236,6 +245,7 @@ function serviciosDelPanel(
       consultas: repos.consultasAdmin,
       auditoria: repos.auditoria,
       certificado,
+      certificados: repos.certificados,
       programas: repos.programas,
       programa,
       formatos: repos.formatos,
@@ -289,6 +299,16 @@ function serviciosDeReportes(
   };
 }
 
+/** Recordatorios, vencimientos y reinducción (0032). */
+function serviciosDePlazos(repos: Repositories, { ahora }: Comunes): Pick<Services, 'avisos' | 'plazos' | 'tareasDiarias'> {
+  const { avisos, plazos, notificaciones, auditoria, tareas } = repos;
+  return {
+    avisos: createAvisosService({ avisos, ahora }),
+    plazos: createPlazosService({ plazos, notificaciones, auditoria, ahora }),
+    tareasDiarias: createTareasDiariasService({ tareas, plazos, avisos, notificaciones, ahora }),
+  };
+}
+
 /** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
 export function createServices(repos: Repositories, config: ServicesConfig): Services {
   const comunes = serviciosComunes(repos, config);
@@ -297,6 +317,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     ...serviciosDelPanel(repos, config, comunes),
     ...serviciosDeContenido(repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
+    ...serviciosDePlazos(repos, comunes),
     adminEmpresa: createAdminEmpresaService({
       empresas: repos.empresas,
       marca: repos.marca,

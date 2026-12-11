@@ -138,10 +138,10 @@ describe('plantillas de notificación', () => {
     expect(ActualizacionReglaSchema.safeParse({ ...estancada, parametros: { dias: 91 } }).success).toBe(false);
   });
 
-  it('las reglas por defecto de la migración 0029 son válidas, cubren los 6 eventos y coinciden con el doble', () => {
-    const sql = readFileSync(new URL('../../supabase/migrations/0029_reportes_condicion.sql', import.meta.url), 'utf8');
+  it('las reglas por defecto de la migración 0032 son válidas, cubren los 8 eventos y coinciden con el doble', () => {
+    const sql = readFileSync(new URL('../../supabase/migrations/0032_ciclos_recordatorios_vencimiento.sql', import.meta.url), 'utf8');
     const filas = [...sql.matchAll(/\(p_empresa_id, '([a-z_]+)', true, '([a-z]+)',\s*'([^']+)',\s*'([^']+)',\s*'(\{[^']*\})'::jsonb\)/g)];
-    expect(filas).toHaveLength(6);
+    expect(filas).toHaveLength(8);
     expect(filas.map((f) => f[1])).toEqual([...EVENTOS_NOTIFICACION]);
     for (const [, evento, prioridad, titulo, mensaje, parametros] of filas) {
       const regla = ActualizacionReglaSchema.parse({

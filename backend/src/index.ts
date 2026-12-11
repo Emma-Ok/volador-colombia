@@ -6,7 +6,7 @@ import { crearCorreoResend } from './adaptadores/resend/correo.ts';
 import { crearNotificadorCorreo } from './aplicacion/formatos.ts';
 import { leerEnv, type Env } from './env.ts';
 import type { VideoProveedor } from './aplicacion/cursos.ts';
-import { createServices } from './aplicacion/index.ts';
+import { createServices, type Services } from './aplicacion/index.ts';
 
 /**
  * Worker `volador-api`. Sin URL pública (`workers_dev: false`): lo invoca el Worker del frontend por el
@@ -24,7 +24,7 @@ function codigoClienteStream(env: Env): string | undefined {
   return /^customer-[a-z0-9]+$/.test(codigo) ? codigo : undefined;
 }
 
-const app = createApp((bindings) => {
+function serviciosDe(bindings: Env, ahora?: () => Date): Services {
   const env = leerEnv(bindings);
   return createServices(
     createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)),
@@ -36,8 +36,19 @@ const app = createApp((bindings) => {
       streamCustomerCode: codigoClienteStream(env),
       correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
       stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
+      ...(ahora ? { ahora } : {}),
     },
   );
-});
+}
 
-export default app;
+const app = createApp((bindings) => serviciosDe(bindings));
+
+export default {
+  fetch: app.fetch,
+  /** Cron diario de las 7:00 a. m. de Bogotá (`triggers` de `wrangler.jsonc`). Idempotente: repetirlo no duplica nada. */
+  async scheduled(evento, bindings) {
+    const { fallidas } = await serviciosDe(bindings, () => new Date(evento.scheduledTime)).tareasDiarias.ejecutar();
+    // Cloudflare marca la ejecución como fallida (el detalle ya está en el log).
+    if (fallidas > 0) throw new Error('tareas_diarias_incompletas');
+  },
+} satisfies ExportedHandler<Env>;

@@ -1,4 +1,4 @@
-import { audienciaDeTipo } from '@volador/shared';
+import { PLAZOS_POR_DEFECTO, audienciaDeTipo } from '@volador/shared';
 import type { Db } from './cliente.ts';
 import type { Tables, TablesInsert, TablesUpdate } from './database.types.ts';
 import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
@@ -70,7 +70,7 @@ export function empresasRepository(db: Db): EmpresasRepository {
       const { data, error } = await db
         .from('empresas')
         .select(
-          'id, nombre, nit, responsable_sst, representante_legal, responsable_sst_cargo, representante_legal_cargo, logo_path, firma_sst_path, firma_representante_path',
+          'id, nombre, nit, responsable_sst, representante_legal, responsable_sst_cargo, representante_legal_cargo, logo_path, firma_sst_path, firma_representante_path, empresa_ajustes(certificado_vigencia_meses)',
         )
         .eq('id', empresaId)
         .maybeSingle();
@@ -84,6 +84,7 @@ export function empresasRepository(db: Db): EmpresasRepository {
           representanteLegal: data.representante_legal,
           responsableSstCargo: data.responsable_sst_cargo,
           representanteLegalCargo: data.representante_legal_cargo,
+          vigenciaMeses: data.empresa_ajustes?.certificado_vigencia_meses ?? PLAZOS_POR_DEFECTO.vigenciaMeses,
           imagenes: { logo: data.logo_path, firma_sst: data.firma_sst_path, firma_representante: data.firma_representante_path },
         }
       );

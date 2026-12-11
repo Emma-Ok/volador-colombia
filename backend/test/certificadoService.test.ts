@@ -107,6 +107,7 @@ describe('certificadoService', () => {
       representante_legal_cargo: null,
       imagenes: { logo: null, firma_sst: null, firma_representante: null },
       requiere_peligros: false,
+      vence_el: '2027-12-30',
     });
     const ruta = `${EMPRESA.id}/${primero.codigo}.pdf`;
     expect(primero.pdfPath).toBe(ruta);
@@ -165,7 +166,7 @@ describe('certificadoService', () => {
       empresa: EMPRESA.nombre,
       fecha: '2026-12-31',
       revocadoFecha: null,
-      venceEl: null,
+      venceEl: '2027-12-30',
       empresaContratista: null,
     });
     expect(JSON.stringify(publico)).not.toContain(OTRO_TRABAJADOR.cedula);

@@ -14,7 +14,10 @@ import type { AdminActivo, NotificacionNueva, PersonaNotificable, ReglaRegistro 
  * (consecutivo, tipo, categoría y lugar). Nunca respuestas, descripciones ni datos de salud.
  */
 export type ValoresEvento = Partial<
-  Pick<Record<VariablePlantilla, string>, 'curso' | 'programa' | 'formato' | 'consecutivo' | 'tipo' | 'categoria' | 'lugar'>
+  Pick<
+    Record<VariablePlantilla, string>,
+    'curso' | 'programa' | 'formato' | 'consecutivo' | 'tipo' | 'categoria' | 'lugar' | 'dias' | 'vence'
+  >
 >;
 
 /** Registro al que se refiere la notificación (p. ej. `certificado` + su id). */
@@ -50,10 +53,10 @@ export function valoresPlantilla(
   const sede = persona.sede?.trim();
   const limpios = Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, sinPuntoFinal(v)]));
   return {
+    dias: String(diasEstancada(parametros)),
     ...limpios,
     nombre: persona.nombre,
     sede: sede ? sede : SEDE_SIN_REGISTRAR,
-    dias: String(diasEstancada(parametros)),
   };
 }
 
@@ -65,6 +68,8 @@ export function construirNotificaciones(
     readonly valores: Partial<Record<VariablePlantilla, string>>;
     readonly enlace: string | null;
     readonly entidad: EntidadNotificacion | null;
+    /** Evita repetirla (única por admin). */
+    readonly clave?: string;
   },
 ): NotificacionNueva[] {
   const titulo = renderizarPlantilla(regla.tituloPlantilla, contexto.valores, LIMITES_NOTIFICACION.tituloRenderizado);
@@ -80,6 +85,7 @@ export function construirNotificaciones(
     enlace: contexto.enlace,
     entidadTipo: contexto.entidad?.tipo ?? null,
     entidadId: contexto.entidad?.id ?? null,
+    clave: contexto.clave,
   }));
 }
 

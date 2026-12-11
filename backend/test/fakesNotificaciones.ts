@@ -68,12 +68,32 @@ export const REGLAS_POR_DEFECTO: readonly Omit<ReglaRegistro, 'id' | 'empresaId'
     destinatarios: 'todos_sst',
     adminsDestino: [],
   },
+  {
+    evento: 'certificado_por_vencer',
+    activa: true,
+    prioridad: 'media',
+    tituloPlantilla: 'Certificado por vencer: {nombre}',
+    mensajePlantilla: 'El certificado de {nombre} ({sede}) en {programa} vence el {vence}.',
+    parametros: {},
+    destinatarios: 'todos_sst',
+    adminsDestino: [],
+  },
+  {
+    evento: 'certificado_vencido',
+    activa: true,
+    prioridad: 'alta',
+    tituloPlantilla: 'Certificado vencido: {nombre}',
+    mensajePlantilla: 'El certificado de {nombre} ({sede}) en {programa} venció el {vence}. Debe renovarlo.',
+    parametros: {},
+    destinatarios: 'todos_sst',
+    adminsDestino: [],
+  },
 ];
 
 export type AdminPrueba = AdminCuenta & { rol?: RolAdmin; activo?: boolean };
 
 /** Fila de la bandeja en memoria (con el destinatario y la empresa). */
-export type NotificacionGuardada = Notificacion & Pick<NotificacionNueva, 'adminId' | 'empresaId' | 'reglaId'>;
+export type NotificacionGuardada = Notificacion & Pick<NotificacionNueva, 'adminId' | 'empresaId' | 'reglaId' | 'clave'>;
 
 interface Fuentes {
   readonly ahora: () => Date;
@@ -146,6 +166,8 @@ export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
     async crear(filas) {
       comprobar();
       for (const f of filas) {
+        // `unique (admin_id, clave)` con `on conflict do nothing` (0032).
+        if (f.clave && bandeja.some((n) => n.adminId === f.adminId && n.clave === f.clave)) continue;
         bandeja.push({
           id: nuevoId('bbbbbbbb'),
           adminId: f.adminId,
@@ -158,6 +180,7 @@ export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
           enlace: f.enlace,
           entidadTipo: f.entidadTipo,
           entidadId: f.entidadId,
+          clave: f.clave,
           leidaEn: null,
           creadaEn: new Date(ahora().getTime() + secuencia).toISOString(),
         });
@@ -172,7 +195,7 @@ export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
       const desde = (filtros.pagina - 1) * filtros.porPagina;
       const items = filtradas
         .slice(desde, desde + filtros.porPagina)
-        .map(({ adminId: _a, empresaId: _e, reglaId: _r, ...publica }) => publica);
+        .map(({ adminId: _a, empresaId: _e, reglaId: _r, clave: _c, ...publica }) => publica);
       return { items, total: filtradas.length };
     },
     async contarNoLeidas(adminId) {

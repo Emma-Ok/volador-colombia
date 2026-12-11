@@ -36,6 +36,8 @@ function sumar(porTipo: Readonly<Record<TipoTrabajador, ConteosCumplimiento>>): 
     'completados',
     'enProgreso',
     'sinIniciar',
+    'vencidos',
+    'porVencer',
     'certificadosEmitidos',
     'certificadosRevocados',
     'sinFechaExpedicion',
@@ -61,7 +63,7 @@ export async function resumenPanel(
   };
 }
 
-/** Lista paginada del panel: una sola lectura (función SQL `admin_listar_personas_situacion`, 0031). */
+/** Lista paginada del panel: una sola lectura (función SQL `admin_listar_personas_ciclo`, 0032). */
 export async function listarTrabajadores(
   ctx: ContextoAdmin,
   ...[admin, filtros]: Parameters<AdminService['listar']>
@@ -100,6 +102,9 @@ export async function listarTrabajadores(
       certificadoCodigo: f.certificadoCodigo,
       certificadoFecha: f.certificadoFecha,
       certificadoRevocado: f.certificadoRevocado,
+      certificadoVenceEl: f.certificadoVenceEl,
+      porVencer: f.porVencer,
+      ciclo: f.ciclo,
       sinFechaExpedicion: f.sinFechaExpedicion,
       situacion: f.situacion,
       fechaRetiro: f.fechaRetiro,

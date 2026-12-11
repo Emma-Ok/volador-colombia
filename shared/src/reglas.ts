@@ -79,6 +79,10 @@ export function apiRecorrido<B extends string>(base: B) {
     intentos: (cursoId: string) => `${base}/cursos/${e(cursoId)}/intentos`,
     /** POST: califica y cierra el intento (`ResultadoIntento`). */
     respuestas: (intentoId: string) => `${base}/intentos/${e(intentoId)}/respuestas`,
+    /** GET: bandeja de avisos de la persona (`BandejaAvisos`). POST `{}` para marcar leídos: devuelven la bandeja. */
+    avisos: `${base}/avisos`,
+    avisoLeer: (id: string) => `${base}/avisos/${e(id)}/leer`,
+    avisosLeerTodos: `${base}/avisos/leer-todos`,
     /** GET: PDF del certificado (solo su dueño). `vista=1` lo sirve `inline` para la vista previa. */
     certificadoPdf: (codigo: string, vista = false) => `${base}/certificados/${e(codigo)}/pdf${vista ? '?vista=1' : ''}`,
     /** GET: catálogo de peligros GTC 45 activo (`PeligroCatalogo[]`). */
@@ -404,8 +408,38 @@ export const RUTA_INGRESO_TRABAJADOR = '/sst/ingresar';
  */
 export const RUTA_CONFIRMAR_ENLACE_ADMIN = '/admin/auth/confirmar';
 
-export const ESTADOS_TRABAJADOR = ['sin_iniciar', 'en_progreso', 'completado'] as const;
+/** `vencido`: su certificado venció y aún no tiene el de la reinducción (0032). */
+export const ESTADOS_TRABAJADOR = ['sin_iniciar', 'en_progreso', 'completado', 'vencido'] as const;
 export type EstadoTrabajador = (typeof ESTADOS_TRABAJADOR)[number];
+
+/** Filtro de la lista: los estados y `por_vencer` (completado cuyo certificado entra en el plazo de aviso). */
+export const FILTROS_ESTADO_TRABAJADOR = [...ESTADOS_TRABAJADOR, 'por_vencer'] as const;
+export type FiltroEstadoTrabajador = (typeof FILTROS_ESTADO_TRABAJADOR)[number];
+
+// ── Recordatorios y vencimiento (0032) ───────────────────────────────────────────────────────────────────────
+
+/** Rangos de los plazos (los mismos `check` de la base). */
+export const LIMITES_PLAZOS = {
+  diasSinAvance: { min: 1, max: 90 },
+  repetirCadaDias: { min: 1, max: 90 },
+  vigenciaMeses: { min: 1, max: 60 },
+  avisoVencimientoDias: { min: 1, max: 180 },
+} as const;
+
+export const PLAZOS_POR_DEFECTO = {
+  diasSinAvance: 7,
+  repetirCadaDias: 7,
+  vigenciaMeses: 12,
+  avisoVencimientoDias: 30,
+  refirmarFormatos: true,
+} as const;
+
+/** Avisos de la bandeja del trabajador. */
+export const EVENTOS_AVISO = ['recordatorio_pendientes', 'certificado_por_vencer', 'certificado_vencido'] as const;
+export type EventoAviso = (typeof EVENTOS_AVISO)[number];
+
+/** Avisos que muestra la bandeja del trabajador (los más recientes). */
+export const LIMITE_AVISOS = 50;
 
 export const TIPOS_TRABAJADOR = ['Trabajador', 'Contratista'] as const;
 export type TipoTrabajador = (typeof TIPOS_TRABAJADOR)[number];
@@ -421,7 +455,7 @@ export type FiltroSituacion = (typeof FILTROS_SITUACION)[number];
 /** Filtros de la lista de trabajadores (query string de `GET /api/admin/trabajadores`). */
 export interface FiltrosTrabajadoresQuery {
   readonly buscar?: string | undefined;
-  readonly estado?: EstadoTrabajador | undefined;
+  readonly estado?: FiltroEstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
   readonly formatosPendientes?: boolean | undefined;
   /** Sin valor: personas activas que no son de prueba. */
@@ -503,6 +537,8 @@ export const API_ADMIN = {
   reporteCategoria: (id: string) => `/api/admin/reportes/categorias/${encodeURIComponent(id)}`,
   reporteCategoriasOrden: '/api/admin/reportes/categorias/orden',
   reporteCanal: '/api/admin/reportes/canal',
+  /** Recordatorios, vigencia del certificado y reinducción (solo rol `sst`). GET · PUT. */
+  plazos: '/api/admin/plazos',
   // Logo, firmas y cargos de los certificados (solo rol `sst`)
   /** GET: configuración · PUT: guarda lo que cambia. */
   empresa: '/api/admin/empresa',

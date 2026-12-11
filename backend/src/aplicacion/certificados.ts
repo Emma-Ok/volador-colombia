@@ -98,7 +98,7 @@ type SnapshotEntrada = Omit<EmisionCertificado, 'trabajadorId' | 'cursoId'> & {
 function snapshotCertificado(
   { trabajador, empresa, programa, intento, requierePeligros, ingreso, evaluacionVersion }: SnapshotEntrada,
   fecha: string,
-  venceEl: string | null,
+  venceEl: string,
 ): DatosCertificado {
   const base: DatosCertificado = {
     empresa: empresa.nombre,
@@ -117,6 +117,7 @@ function snapshotCertificado(
     representante_legal_cargo: empresa.representanteLegalCargo,
     imagenes: empresa.imagenes,
     requiere_peligros: requierePeligros,
+    vence_el: venceEl,
     ...(programa.version !== undefined ? { programa_version: programa.version } : {}),
     ...(evaluacionVersion !== undefined ? { evaluacion_version: evaluacionVersion } : {}),
   };
@@ -126,7 +127,6 @@ function snapshotCertificado(
         clase: 'ingreso_contratista',
         empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
         nit_contratista: ingreso.empresaContratista?.nit ?? null,
-        vence_el: venceEl,
       }
     : base;
 }
@@ -242,7 +242,8 @@ async function emitir(
 
   const momento = ahora();
   const fecha = fechaBogota(momento);
-  const venceEl = ingreso ? venceTras(fecha, ingreso.vigenciaMeses) : null;
+  // Queda fija al emitir: un cambio posterior de la vigencia solo aplica a los certificados nuevos.
+  const venceEl = venceTras(fecha, ingreso?.vigenciaMeses ?? empresa.vigenciaMeses);
   const datos = snapshotCertificado({ ...entrada, trabajador, empresa }, fecha, venceEl);
 
   for (let i = 0; i < MAX_REINTENTOS_CODIGO; i++) {
