@@ -61,7 +61,7 @@ export async function resumenPanel(
   };
 }
 
-/** Lista paginada del panel: una sola lectura (función SQL `admin_listar_personas`, 0025). */
+/** Lista paginada del panel: una sola lectura (función SQL `admin_listar_personas_situacion`, 0031). */
 export async function listarTrabajadores(
   ctx: ContextoAdmin,
   ...[admin, filtros]: Parameters<AdminService['listar']>
@@ -75,6 +75,7 @@ export async function listarTrabajadores(
     estado: filtros.estado,
     tipo: filtros.tipo,
     formatosPendientes: filtros.formatosPendientes,
+    situacion: filtros.situacion,
     limite: porPagina,
     offset: (filtros.pagina - 1) * porPagina,
   });
@@ -100,6 +101,10 @@ export async function listarTrabajadores(
       certificadoFecha: f.certificadoFecha,
       certificadoRevocado: f.certificadoRevocado,
       sinFechaExpedicion: f.sinFechaExpedicion,
+      situacion: f.situacion,
+      fechaRetiro: f.fechaRetiro,
+      motivoRetiro: f.motivoRetiro,
+      esPrueba: f.esPrueba,
     })),
     total,
     pagina: filtros.pagina,

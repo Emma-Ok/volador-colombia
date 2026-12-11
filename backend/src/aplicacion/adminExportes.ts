@@ -105,7 +105,11 @@ export async function matrizSociodemografica(
     accion: 'exportar_matriz_sociodemografica',
     entidad: 'exportacion',
     entidadId: null,
-    detalle: { filas: filas.length, respondidas: respuestas.length },
+    // Solo las de quienes van en la matriz (sin retirados ni cuentas de prueba).
+    detalle: {
+      filas: filas.length,
+      respondidas: respuestas.filter((r) => trabajadoresEmpresa.some((t) => t.id === r.trabajadorId)).length,
+    },
   });
   return { contenido, nombreArchivo: `SST-FOR-011-matriz-sociodemografica-${sufijoArchivo(admin)}.xlsx` };
 }

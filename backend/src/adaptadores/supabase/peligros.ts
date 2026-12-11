@@ -154,6 +154,8 @@ export function peligrosRepository(db: Db): PeligrosRepository {
           .select(`${IDENTIFICACION_COLUMNAS}, trabajadores!inner(nombre, cedula, cargo)`)
           .eq('curso_id', cursoId)
           .eq('trabajadores.empresa_id', empresaId)
+          // Las de una persona retirada siguen contando (el peligro sigue en la obra); las de prueba no.
+          .eq('trabajadores.es_prueba', false)
           .order('created_at', { ascending: false })
           .order('id')
           .range(desde, hasta);

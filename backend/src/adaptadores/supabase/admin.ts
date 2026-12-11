@@ -1,4 +1,4 @@
-import { ROLES_ADMIN, ESTADOS_TRABAJADOR, TIPOS_TRABAJADOR } from '@volador/shared';
+import { ROLES_ADMIN, ESTADOS_TRABAJADOR, SITUACIONES_PERSONA, TIPOS_TRABAJADOR } from '@volador/shared';
 import { z } from 'zod';
 import { CLAVE_ALMACEN_AUTH, type AlmacenAuth, type Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
@@ -246,6 +246,10 @@ const FilaCumplimientoSchema = z.object({
   certificado_fecha: z.string().nullable(),
   certificado_revocado: z.boolean(),
   estado: z.enum(ESTADOS_TRABAJADOR),
+  situacion: z.enum(SITUACIONES_PERSONA),
+  fecha_retiro: z.string().nullable(),
+  motivo_retiro: z.string().nullable(),
+  es_prueba: z.boolean(),
   total: z.coerce.number().int().optional(),
 });
 
@@ -293,6 +297,10 @@ function toFila(row: z.infer<typeof FilaCumplimientoSchema>): FilaCumplimiento {
     certificadoFecha: row.certificado_fecha,
     certificadoRevocado: row.certificado_revocado,
     estado: row.estado,
+    situacion: row.situacion,
+    fechaRetiro: row.fecha_retiro,
+    motivoRetiro: row.motivo_retiro,
+    esPrueba: row.es_prueba,
   };
 }
 
@@ -321,19 +329,20 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
     limite: number,
     offset: number,
   ): Promise<{ filas: FilaCumplimiento[]; total: number }> {
-    const { data, error } = await db.rpc('admin_listar_personas', {
+    const { data, error } = await db.rpc('admin_listar_personas_situacion', {
       ...programasRpc(consulta.empresaId, consulta.programas),
       ...(consulta.buscar ? { p_buscar: consulta.buscar } : {}),
       ...(consulta.estado ? { p_estado: consulta.estado } : {}),
       ...(consulta.tipo ? { p_tipo: consulta.tipo } : {}),
       ...(consulta.formatosPendientes ? { p_formatos_pendientes: true } : {}),
+      ...(consulta.situacion ? { p_situacion: consulta.situacion } : {}),
       p_limite: limite,
       p_offset: offset,
     });
     if (error) fallo('consultasAdmin.listar', error);
     const filas = z.array(FilaCumplimientoSchema).safeParse(data);
     if (!filas.success) {
-      log.error('db_forma_inesperada', { origen: 'admin_listar_personas', ...describirZod(filas.error) });
+      log.error('db_forma_inesperada', { origen: 'admin_listar_personas_situacion', ...describirZod(filas.error) });
       throw errores.baseDeDatos();
     }
     return { filas: filas.data.map(toFila), total: filas.data[0]?.total ?? 0 };

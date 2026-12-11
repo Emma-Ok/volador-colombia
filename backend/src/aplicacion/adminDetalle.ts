@@ -12,8 +12,9 @@ export async function detalleTrabajador(ctx: ContextoAdmin, admin: AdminSesionAc
   const { programa, trabajadorDe, contexto, versionDe } = ctx;
   const trabajador = await trabajadorDe(admin, trabajadorId);
   const { curso, version: publicada } = await contexto(admin.empresaId);
-  const [calculo, { registro, intentos, identificacion, revision }, version] = await Promise.all([
+  const [calculo, situacion, { registro, intentos, identificacion, revision }, version] = await Promise.all([
     programa.consultar(personaDe(trabajador)),
+    ctx.situacion.de(admin, trabajador.id),
     curso ? lecturasDelCurso(ctx, trabajador.id, curso.id) : SIN_CURSO,
     versionDe(trabajador.id, curso, publicada),
   ]);
@@ -22,6 +23,7 @@ export async function detalleTrabajador(ctx: ContextoAdmin, admin: AdminSesionAc
   const actividades = actividadesAdmin(calculo);
   return {
     trabajador: aBasico(trabajador),
+    situacion,
     programa: aProgramaAdmin(calculo?.programa ?? null),
     actividades,
     curso: aCursoAdmin(curso, version),

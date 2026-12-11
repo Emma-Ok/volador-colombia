@@ -247,6 +247,8 @@ function contratistasRepositoryGrupo3(
           .select('id, cedula, nombre, cargo, empresas_contratistas(id, nombre, nit)')
           .eq('empresa_id', empresaId)
           .eq('tipo', 'Contratista')
+          // KPIs, alertas, lista y CSV salen de aquí: sin retirados ni cuentas de prueba (0031).
+          .eq('vigente', true)
           .order('nombre')
           .order('id')
           .range(desde, hasta);

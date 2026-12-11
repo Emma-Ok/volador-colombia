@@ -34,9 +34,9 @@ export async function generarCertificado(
   ctx: ContextoAdminContratistas,
   ...[admin, trabajadorId, vigenciaMeses]: Parameters<AdminContratistasService['generarCertificado']>
 ): ReturnType<AdminContratistasService['generarCertificado']> {
-  const { evaluacion, certificado, auditar, exigirSst, contexto, contratistaDe, aprobadoDe } = ctx;
+  const { evaluacion, certificado, auditar, exigirSst, contexto, contratistaActivo, aprobadoDe } = ctx;
   await exigirSst(admin, 'generar_certificado', 'trabajadores', trabajadorId);
-  const t = await contratistaDe(admin, trabajadorId);
+  const t = await contratistaActivo(admin, trabajadorId);
   const info = await contexto(admin.empresaId, t.id);
   if (!info?.cursoId) throw errores.programaNoEncontrado();
   const actual = await detalleContratista(ctx, admin, t.id);
@@ -68,9 +68,9 @@ export async function enviarCertificado(
   ctx: ContextoAdminContratistas,
   ...[admin, trabajadorId, correos]: Parameters<AdminContratistasService['enviarCertificado']>
 ): ReturnType<AdminContratistasService['enviarCertificado']> {
-  const { certificados, certificado, correo, auditar, exigirSst, contexto, contratistaDe } = ctx;
+  const { certificados, certificado, correo, auditar, exigirSst, contexto, contratistaActivo } = ctx;
   await exigirSst(admin, 'enviar_certificado', 'trabajadores', trabajadorId);
-  const t = await contratistaDe(admin, trabajadorId);
+  const t = await contratistaActivo(admin, trabajadorId);
   if (!correo.habilitado) throw errores.correoNoConfigurado();
   const info = await contexto(admin.empresaId, t.id);
   const cert = info ? await certificados.findByTrabajadorPrograma(t.id, info.programa.id) : null;

@@ -65,6 +65,7 @@ export interface NotificacionesRepository {
   /** Crea las reglas por defecto que falten (idempotente). */
   asegurarReglas(empresaId: string): Promise<void>;
   listAdminsActivos(empresaId: string): Promise<AdminActivo[]>;
+  /** `null` si no existe, está retirada o es una cuenta de prueba: no genera notificaciones. */
   findPersona(trabajadorId: string): Promise<PersonaNotificable | null>;
   crear(filas: readonly NotificacionNueva[]): Promise<void>;
   /** Bandeja del admin (más recientes primero) y el total con esos filtros. */

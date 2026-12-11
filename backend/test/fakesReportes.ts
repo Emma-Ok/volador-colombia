@@ -1,6 +1,7 @@
 import type { CategoriaReporte, ResponsableReporte } from '@volador/shared';
 import { transicionPermitida } from '@volador/shared';
 import type { TrabajadorCertificado } from '../src/puertos/certificados.ts';
+import type { SituacionesEnMemoria } from './fakesSituacion.ts';
 import type { PerfilLaboral } from '../src/puertos/formatos.ts';
 import type {
   EventoReporteRegistro,
@@ -31,6 +32,7 @@ interface Fuentes {
   readonly trabajadores: readonly TrabajadorCertificado[];
   readonly admins: readonly AdminPrueba[];
   readonly perfiles: ReadonlyMap<string, PerfilLaboral>;
+  readonly situaciones: Pick<SituacionesEnMemoria, 'esPrueba'>;
 }
 
 type Guardado = { -readonly [K in keyof Omit<ReporteRegistro, 'categoria'>]: ReporteRegistro[K] };
@@ -39,7 +41,7 @@ type Ajuste = { canal: 'interno' | 'externo'; url: string | null; actualizadoEn:
 const hexa = (n: number, ancho: number) => n.toString(16).padStart(ancho, '0');
 
 /** Doble en memoria de `ReportesRepository` (mismas restricciones que la 0029). */
-export function crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles }: Fuentes) {
+export function crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones }: Fuentes) {
   let secuencia = 0;
   const nuevoId = (prefijo: string) => `${prefijo}-0000-4000-8000-${hexa(++secuencia, 12)}`;
   /** Hora de la BD: una milésima más por fila, para que el orden por fecha sea estable. */
@@ -190,7 +192,7 @@ export function crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, 
     },
     async listar(empresaId, f, hoy) {
       const filtrados = reportes
-        .filter((r) => r.empresaId === empresaId)
+        .filter((r) => r.empresaId === empresaId && !situaciones.esPrueba(r.trabajadorId))
         .filter((r) => !f.estado || r.estado === f.estado)
         .filter((r) => !f.tipo || r.tipo === f.tipo)
         .filter((r) => !f.categoriaId || r.categoriaId === f.categoriaId)
@@ -203,7 +205,7 @@ export function crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, 
       return { filas: filtrados.slice(desde, desde + f.porPagina).map(conPersona), total: filtrados.length };
     },
     async contadores(empresaId, hoy) {
-      const propios = reportes.filter((r) => r.empresaId === empresaId);
+      const propios = reportes.filter((r) => r.empresaId === empresaId && !situaciones.esPrueba(r.trabajadorId));
       const cuenta = (estado: Guardado['estado']) => propios.filter((r) => r.estado === estado).length;
       return {
         abiertos: cuenta('abierto'),
@@ -215,8 +217,10 @@ export function crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, 
       };
     },
     async sedes(empresaId) {
-      const deReportes = reportes.filter((r) => r.empresaId === empresaId).map((r) => r.sede);
-      const dePersonas = trabajadores.filter((t) => t.empresaId === empresaId).map((t) => perfiles.get(t.id)?.sede ?? null);
+      const deReportes = reportes.filter((r) => r.empresaId === empresaId && !situaciones.esPrueba(r.trabajadorId)).map((r) => r.sede);
+      const dePersonas = trabajadores
+        .filter((t) => t.empresaId === empresaId && !situaciones.esPrueba(t.id))
+        .map((t) => perfiles.get(t.id)?.sede ?? null);
       return [...new Set([...deReportes, ...dePersonas].flatMap((s) => (s?.trim() ? [s.trim()] : [])))].sort();
     },
     async listResponsables(empresaId) {

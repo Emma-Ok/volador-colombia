@@ -163,7 +163,12 @@ function reglasRepository(db: Db): ReglasRepo {
     },
 
     async findPersona(trabajadorId) {
-      const { data, error } = await db.from('trabajadores').select('empresa_id, nombre, sede, tipo').eq('id', trabajadorId).maybeSingle();
+      const { data, error } = await db
+        .from('trabajadores')
+        .select('empresa_id, nombre, sede, tipo')
+        .eq('id', trabajadorId)
+        .eq('vigente', true)
+        .maybeSingle();
       if (error) fallo('notificaciones.findPersona', error);
       return data ? { empresaId: data.empresa_id, nombre: data.nombre, sede: data.sede, tipo: data.tipo } : null;
     },

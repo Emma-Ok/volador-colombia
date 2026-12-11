@@ -93,7 +93,7 @@ describe('panel de contratistas: lecturas paginadas', () => {
       [2000, 2999],
     ]);
     expect(c?.orden).toEqual(['nombre', 'id']);
-    expect(c?.filtros).toEqual(['empresa_id=e1', 'tipo=Contratista']);
+    expect(c?.filtros).toEqual(['empresa_id=e1', 'tipo=Contratista', 'vigente=true']);
   });
 
   it('listRequisitosEmpresa trae todas las páginas ordenadas por id', async () => {

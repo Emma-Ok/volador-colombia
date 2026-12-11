@@ -125,8 +125,9 @@ async function notificar(ctx: ContextoNotificaciones, evento: EventoNotificacion
   const { notificaciones } = ctx;
   try {
     const persona = await notificaciones.findPersona(contexto.trabajadorId);
+    // No existe, está retirada o es una cuenta de prueba.
     if (!persona) {
-      log.warn('notificacion_sin_persona', { notificacion: evento });
+      log.info('notificacion_sin_persona', { notificacion: evento });
       return;
     }
     const regla = await notificaciones.findRegla(persona.empresaId, evento);
@@ -155,7 +156,7 @@ async function avisarSinImagen(ctx: ContextoNotificaciones, aviso: AvisoSinImage
   try {
     const persona = await notificaciones.findPersona(aviso.trabajadorId);
     if (!persona) {
-      log.warn('notificacion_sin_persona', { notificacion: 'certificado_sin_imagen' });
+      log.info('notificacion_sin_persona', { notificacion: 'certificado_sin_imagen' });
       return;
     }
     const admins = await notificaciones.listAdminsActivos(persona.empresaId);

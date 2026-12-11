@@ -1,4 +1,4 @@
-import type { Audiencia } from '@volador/shared';
+import type { Audiencia, SituacionPersonaId } from '@volador/shared';
 import type { DatosTrabajador, FilaImportacion } from './admin.ts';
 import type { EmpresaCertificado, TrabajadorCertificado } from './certificados.ts';
 
@@ -15,6 +15,8 @@ export interface Trabajador {
   readonly fechaExpedicion: string | null;
   /** 'Trabajador' | 'Contratista': su audiencia (programa y API). */
   readonly tipo: string;
+  /** Una persona retirada no puede ingresar. */
+  readonly situacion: SituacionPersonaId;
 }
 
 export interface SesionActiva {
@@ -45,9 +47,11 @@ export interface TrabajadoresRepository {
 
 export interface SesionesRepository {
   create(input: { trabajadorId: string; tokenHash: string; expiresAt: string }): Promise<void>;
-  /** Sesión vigente (expires_at > ahora) con los datos del trabajador, o `null`. */
+  /** Sesión vigente (expires_at > ahora) de una persona que no está retirada, con sus datos, o `null`. */
   findActivaPorHash(tokenHash: string, ahora: string): Promise<SesionActiva | null>;
   deleteByHash(tokenHash: string): Promise<void>;
+  /** Todas las sesiones de la persona (al retirarla). */
+  deleteDeTrabajador(trabajadorId: string): Promise<void>;
   /** Limpieza: borra las sesiones vencidas del trabajador. */
   deleteVencidas(trabajadorId: string, ahora: string): Promise<void>;
 }

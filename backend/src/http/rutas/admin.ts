@@ -3,6 +3,9 @@ import {
   EnviarCertificadoPayloadSchema,
   FiltrosContratistasSchema,
   GenerarCertificadoPayloadSchema,
+  MarcarPruebaPayloadSchema,
+  ReactivarPayloadSchema,
+  RetirarPayloadSchema,
   RechazoPayloadSchema,
   FiltrosTrabajadoresSchema,
   ImportarPayloadSchema,
@@ -118,6 +121,25 @@ export const adminRoutes = new Hono<AppEnv>()
     const id = trabajadorId(c.req.param('id'));
     await leerJson(c, SinDatosPayloadSchema);
     return c.json(await c.var.services.admin.reiniciar(c.var.admin, id));
+  })
+
+  // Situación (trabajadores y contratistas): el rol `sst` se exige en el servicio, que también audita la negación.
+  .post('/trabajadores/:id/retirar', requireAdmin, async (c) => {
+    const id = trabajadorId(c.req.param('id'));
+    const { motivo } = await leerJson(c, RetirarPayloadSchema);
+    return c.json(await c.var.services.situacion.retirar(c.var.admin, id, motivo));
+  })
+
+  .post('/trabajadores/:id/reactivar', requireAdmin, async (c) => {
+    const id = trabajadorId(c.req.param('id'));
+    await leerJson(c, ReactivarPayloadSchema);
+    return c.json(await c.var.services.situacion.reactivar(c.var.admin, id));
+  })
+
+  .patch('/trabajadores/:id/prueba', requireAdmin, async (c) => {
+    const id = trabajadorId(c.req.param('id'));
+    const { esPrueba } = await leerJson(c, MarcarPruebaPayloadSchema);
+    return c.json(await c.var.services.situacion.marcarPrueba(c.var.admin, id, esPrueba));
   })
 
   .post('/certificados/:codigo/revocar', requireAdmin, async (c) => {

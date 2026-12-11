@@ -22,7 +22,8 @@ export async function detalleContratista(
   const t = await contratistaDe(admin, trabajadorId);
   const info = await contexto(admin.empresaId, t.id);
   const hoy = ahoraHoy(ahora);
-  const [registros, archivos, intentos, enviados, cert, empresaContratista] = await Promise.all([
+  const [situacion, registros, archivos, intentos, enviados, cert, empresaContratista] = await Promise.all([
+    deps.situacion.de(admin, t.id),
     contratistas.listRequisitos(t.id),
     contratistas.listArchivos(t.id),
     intentosDe(ctx, t.id, info),
@@ -46,6 +47,7 @@ export async function detalleContratista(
     cedula: t.cedula,
     cargo: t.cargo,
     empresaContratista,
+    situacion,
     estado: estadoContratista({
       certificado: certificadoIngreso,
       induccion,

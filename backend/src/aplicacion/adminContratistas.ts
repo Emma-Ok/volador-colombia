@@ -22,6 +22,7 @@ import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import type { CertificadoService } from './certificados.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import type { SituacionService } from './situacion.ts';
 import type { CorreoService } from '../puertos/correo.ts';
 import type { Persona, ProgramaService } from './programa.ts';
 import { detalleContratista } from './adminContratistasDetalle.ts';
@@ -33,6 +34,7 @@ import { enviarCertificado, generarCertificado } from './adminContratistasCertif
 
 export interface AdminContratistasDeps {
   readonly trabajadores: Pick<TrabajadoresRepository, 'findDeEmpresa'>;
+  readonly situacion: Pick<SituacionService, 'de' | 'exigirActiva'>;
   readonly contratistas: ContratistasRepository;
   readonly empresasContratistas: Pick<EmpresasContratistasRepository, 'findDeTrabajador'>;
   readonly programas: ProgramasRepository;
@@ -66,6 +68,10 @@ export interface AdminContratistasService {
   enviarCertificado(admin: AdminSesionActiva, trabajadorId: string, correos: readonly string[]): Promise<EnvioCertificado>;
   exportarCsv(admin: AdminSesionActiva): Promise<{ readonly contenido: string; readonly nombreArchivo: string }>;
 }
+
+/** Mejor intento aprobado del curso de la evaluación (de él salen el puntaje y el `intento_id`). */
+const aprobadoDe = (intentos: readonly Intento[]) =>
+  intentos.filter((i) => i.aprobado === true).sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0))[0];
 
 /** Dependencias y ayudantes compartidos por los casos de uso de AdminContratistasService. */
 function contextoAdminContratistas(deps: AdminContratistasDeps) {
@@ -103,17 +109,20 @@ function contextoAdminContratistas(deps: AdminContratistasDeps) {
     return t;
   }
 
+  /** Para revisar o certificar: la ficha de un contratista retirado es de solo lectura (409). */
+  async function contratistaActivo(admin: AdminSesionActiva, id: string) {
+    const t = await contratistaDe(admin, id);
+    await deps.situacion.exigirActiva(admin, t.id);
+    return t;
+  }
+
   async function requisitoDe(admin: AdminSesionActiva, trabajadorId: string, valor: string) {
-    const [t, info] = await Promise.all([contratistaDe(admin, trabajadorId), contexto(admin.empresaId, trabajadorId)]);
+    const [t, info] = await Promise.all([contratistaActivo(admin, trabajadorId), contexto(admin.empresaId, trabajadorId)]);
     const requisito = info?.requisitos.find((r) => r === valor);
     if (!info || !requisito) throw errores.requisitoNoEncontrado();
     const registro = (await contratistas.listRequisitos(t.id)).find((r) => r.requisito === requisito);
     return { t, requisito, registro };
   }
-
-  /** Mejor intento aprobado del curso de la evaluación (de él salen el puntaje y el `intento_id`). */
-  const aprobadoDe = (intentos: readonly Intento[]) =>
-    intentos.filter((i) => i.aprobado === true).sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0))[0];
 
   /** Revisión del responsable SST: guarda, recalcula el programa del contratista y audita. */
   async function revisar(
@@ -158,6 +167,7 @@ function contextoAdminContratistas(deps: AdminContratistasDeps) {
     exigirSst,
     contexto,
     contratistaDe,
+    contratistaActivo,
     requisitoDe,
     aprobadoDe,
     revisar,

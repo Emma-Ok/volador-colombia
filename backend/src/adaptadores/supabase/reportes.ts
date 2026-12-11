@@ -19,7 +19,7 @@ const COLUMNAS_REPORTE =
   'id, empresa_id, consecutivo, trabajador_id, tipo, categoria_id, lugar, sede, descripcion, foto_path, foto_mime, foto_clave, ' +
   'estado, responsable_admin_id, accion_correctiva, fecha_compromiso, cerrado_en, clave_idempotencia, created_at, updated_at, ' +
   'reporte_categorias(nombre)';
-const COLUMNAS_CON_PERSONA = `${COLUMNAS_REPORTE}, trabajadores(id, nombre, tipo, cargo), admins(id, nombre, email)`;
+const COLUMNAS_CON_PERSONA = `${COLUMNAS_REPORTE}, trabajadores!inner(id, nombre, tipo, cargo), admins(id, nombre, email)`;
 
 const AdminRefSchema = z.object({ id: z.uuid(), nombre: z.string().nullable(), email: z.string() });
 
@@ -217,7 +217,12 @@ function lecturaRepository(db: Db): Lectura {
     },
     async listar(empresaId, filtros, hoy) {
       const desde = (filtros.pagina - 1) * filtros.porPagina;
-      let q = db.from('reportes_condicion').select(COLUMNAS_CON_PERSONA, { count: 'exact' }).eq('empresa_id', empresaId);
+      let q = db
+        .from('reportes_condicion')
+        .select(COLUMNAS_CON_PERSONA, { count: 'exact' })
+        .eq('empresa_id', empresaId)
+        // Los de una persona retirada siguen visibles; los de una cuenta de prueba no (igual en `reporte_contadores`).
+        .eq('trabajadores.es_prueba', false);
       if (filtros.estado) q = q.eq('estado', filtros.estado);
       if (filtros.tipo) q = q.eq('tipo', filtros.tipo);
       if (filtros.categoriaId) q = q.eq('categoria_id', filtros.categoriaId);

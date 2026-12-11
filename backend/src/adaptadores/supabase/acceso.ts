@@ -99,13 +99,20 @@ function trabajadoresRepositoryGrupo1(
     async findByEmpresaYCedula(empresaId, cedula) {
       const { data, error } = await db
         .from('trabajadores')
-        .select('id, empresa_id, nombre, fecha_expedicion, tipo')
+        .select('id, empresa_id, nombre, fecha_expedicion, tipo, estado')
         .eq('empresa_id', empresaId)
         .eq('cedula', cedula)
         .maybeSingle();
       if (error) fallo('trabajadores.findByEmpresaYCedula', error);
       return (
-        data && { id: data.id, empresaId: data.empresa_id, nombre: data.nombre, fechaExpedicion: data.fecha_expedicion, tipo: data.tipo }
+        data && {
+          id: data.id,
+          empresaId: data.empresa_id,
+          nombre: data.nombre,
+          fechaExpedicion: data.fecha_expedicion,
+          tipo: data.tipo,
+          situacion: data.estado === 'activo' ? 'activo' : 'retirado',
+        }
       );
     },
     async findParaCertificado(trabajadorId) {
@@ -206,6 +213,8 @@ export function sesionesRepository(db: Db): SesionesRepository {
         .select('trabajador_id, trabajadores!inner(empresa_id, nombre, tipo)')
         .eq('token_hash', tokenHash)
         .gt('expires_at', ahora)
+        // Una persona retirada pierde el acceso en la siguiente petición, aunque su sesión no haya vencido.
+        .eq('trabajadores.estado', 'activo')
         .maybeSingle();
       if (error) fallo('sesiones.findActivaPorHash', error);
       if (!data) return null;
@@ -220,6 +229,10 @@ export function sesionesRepository(db: Db): SesionesRepository {
     async deleteByHash(tokenHash) {
       const { error } = await db.from('sesiones').delete().eq('token_hash', tokenHash);
       if (error) fallo('sesiones.deleteByHash', error);
+    },
+    async deleteDeTrabajador(trabajadorId) {
+      const { error } = await db.from('sesiones').delete().eq('trabajador_id', trabajadorId);
+      if (error) fallo('sesiones.deleteDeTrabajador', error);
     },
     async deleteVencidas(trabajadorId, ahora) {
       const { error } = await db.from('sesiones').delete().eq('trabajador_id', trabajadorId).lte('expires_at', ahora);

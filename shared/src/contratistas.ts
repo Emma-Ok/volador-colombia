@@ -15,6 +15,7 @@ import {
   REQUISITOS_CONTRATISTA,
   SEMAFOROS,
 } from './reglas.ts';
+import { SituacionPersonaSchema } from './situacion.ts';
 
 const FechaSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -156,6 +157,7 @@ export const ContratistaDetalleSchema = z.object({
   cedula: z.string(),
   cargo: z.string().nullable(),
   empresaContratista: EmpresaContratistaSchema.nullable(),
+  situacion: SituacionPersonaSchema,
   estado: z.enum(ESTADOS_CONTRATISTA),
   evaluacion: z.object({
     aprobado: z.boolean(),

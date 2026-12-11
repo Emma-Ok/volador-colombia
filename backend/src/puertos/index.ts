@@ -1,4 +1,5 @@
 import type { EmpresasRepository, TrabajadoresRepository, SesionesRepository, LoginEventosRepository } from './acceso.ts';
+import type { SituacionesRepository } from './situacion.ts';
 import type { CursosRepository, ProgresoRepository } from './cursos.ts';
 import type { EvaluacionRepository } from './evaluacion.ts';
 import type { CertificadosRepository, ArchivosRepository } from './certificados.ts';
@@ -28,6 +29,8 @@ import type {
 export interface Repositories {
   readonly empresas: EmpresasRepository;
   readonly trabajadores: TrabajadoresRepository;
+  /** Activa, retirada o de prueba (0031). */
+  readonly situaciones: SituacionesRepository;
   readonly sesiones: SesionesRepository;
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoRepository;

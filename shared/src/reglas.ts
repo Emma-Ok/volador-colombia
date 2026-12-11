@@ -389,6 +389,9 @@ export const REGLAS_ADMIN = {
   maxFilasCsv: 2000,
   /** Vida del enlace firmado a un formato enviado. */
   segundosEnlaceFormato: 60,
+  /** Motivo del retiro de una persona (texto corto). */
+  minMotivoRetiro: 3,
+  maxMotivoRetiro: 200,
 } as const;
 
 /** Ruta de ingreso del trabajador (destino del QR de acceso: `?empresa=CODIGO`). Los QR antiguos
@@ -407,12 +410,22 @@ export type EstadoTrabajador = (typeof ESTADOS_TRABAJADOR)[number];
 export const TIPOS_TRABAJADOR = ['Trabajador', 'Contratista'] as const;
 export type TipoTrabajador = (typeof TIPOS_TRABAJADOR)[number];
 
+/** Situación en la empresa (0031): no confundir con el avance (`ESTADOS_TRABAJADOR`). */
+export const SITUACIONES_PERSONA = ['activo', 'retirado'] as const;
+export type SituacionPersonaId = (typeof SITUACIONES_PERSONA)[number];
+
+/** Listas aparte de la principal (que solo trae a las personas activas y reales). */
+export const FILTROS_SITUACION = ['retirados', 'prueba'] as const;
+export type FiltroSituacion = (typeof FILTROS_SITUACION)[number];
+
 /** Filtros de la lista de trabajadores (query string de `GET /api/admin/trabajadores`). */
 export interface FiltrosTrabajadoresQuery {
   readonly buscar?: string | undefined;
   readonly estado?: EstadoTrabajador | undefined;
   readonly tipo?: TipoTrabajador | undefined;
   readonly formatosPendientes?: boolean | undefined;
+  /** Sin valor: personas activas que no son de prueba. */
+  readonly situacion?: FiltroSituacion | undefined;
   readonly pagina?: number | undefined;
 }
 
@@ -423,6 +436,7 @@ function conQuery(path: string, filtros: FiltrosTrabajadoresQuery): string {
   if (filtros.estado) pares.push(['estado', filtros.estado]);
   if (filtros.tipo) pares.push(['tipo', filtros.tipo]);
   if (filtros.formatosPendientes) pares.push(['formatosPendientes', '1']);
+  if (filtros.situacion) pares.push(['situacion', filtros.situacion]);
   if (filtros.pagina && filtros.pagina > 1) pares.push(['pagina', String(filtros.pagina)]);
   const qs = pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   return qs ? `${path}?${qs}` : path;
@@ -441,6 +455,10 @@ export const API_ADMIN = {
   trabajador: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}`,
   importar: '/api/admin/trabajadores/importar',
   reiniciar: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/reiniciar`,
+  /** Situación (trabajadores y contratistas, solo rol `sst`): POST `{motivo}` · POST `{}` · PATCH `{esPrueba}`. */
+  retirar: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/retirar`,
+  reactivar: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/reactivar`,
+  marcarPrueba: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/prueba`,
   revocar: (codigo: string) => `/api/admin/certificados/${encodeURIComponent(codigo)}/revocar`,
   certificadoPdf: (codigo: string, vista = false) => `/api/admin/certificados/${encodeURIComponent(codigo)}/pdf${vista ? '?vista=1' : ''}`,
   exportarCumplimiento: '/api/admin/exportar/cumplimiento.csv',

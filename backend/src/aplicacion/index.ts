@@ -18,6 +18,7 @@ import { createProgresoService, type ProgresoService } from './progreso.ts';
 import { createNotificacionesService, type NotificacionesService } from './notificaciones.ts';
 import { createReportesService, type ReportesService } from './reportes.ts';
 import { createAdminReportesService, type AdminReportesService } from './adminReportes.ts';
+import { createSituacionService, type SituacionService } from './situacion.ts';
 import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
 export interface Services {
@@ -32,6 +33,8 @@ export interface Services {
   readonly formatos: FormatosService;
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
+  /** Retirar, reactivar y marcar como prueba (rol sst). */
+  readonly situacion: SituacionService;
   readonly adminContratistas: AdminContratistasService;
   /** Gestor de contenido del panel (evaluaciones, videos y programas versionados). */
   readonly contenido: ContenidoService;
@@ -170,14 +173,50 @@ function serviciosDelTrabajador(
   };
 }
 
-/** Panel del responsable SST y gestor de contenido. */
+/** Gestor de contenido del panel: evaluaciones, videos y programas. */
+function serviciosDeContenido(
+  repos: Repositories,
+  config: ServicesConfig,
+  { aleatorio }: Comunes,
+): Pick<Services, 'contenidoProgramas' | 'contenido'> {
+  return {
+    contenidoProgramas: createContenidoProgramasService({
+      programas: repos.programas,
+      contenido: repos.contenido,
+      cursos: repos.cursos,
+      evaluacion: repos.evaluacion,
+      videos: repos.videos,
+      formatos: repos.formatos,
+      auditoria: repos.auditoria,
+    }),
+    contenido: createContenidoService({
+      cursos: repos.cursos,
+      evaluacion: repos.evaluacion,
+      contenido: repos.contenido,
+      auditoria: repos.auditoria,
+      videos: repos.videos,
+      programas: repos.programas,
+      stream: config.stream ?? null,
+      aleatorio,
+    }),
+  };
+}
+
+/** Panel del responsable SST. */
 function serviciosDelPanel(
   repos: Repositories,
   config: ServicesConfig,
   comunes: Comunes,
-): Pick<Services, 'adminAuth' | 'admin' | 'contenidoProgramas' | 'contenido' | 'adminContratistas' | 'correo' | 'notificaciones'> {
-  const { ahora, aleatorio, correo, certificado, programa, notificaciones } = comunes;
+): Pick<Services, 'adminAuth' | 'admin' | 'situacion' | 'adminContratistas' | 'correo' | 'notificaciones'> {
+  const { ahora, correo, certificado, programa, notificaciones } = comunes;
+  const situacion = createSituacionService({
+    situaciones: repos.situaciones,
+    sesiones: repos.sesiones,
+    auditoria: repos.auditoria,
+    ahora,
+  });
   return {
+    situacion,
     adminAuth: createAdminAuthService({
       admins: repos.admins,
       adminSesiones: repos.adminSesiones,
@@ -201,31 +240,15 @@ function serviciosDelPanel(
       programa,
       formatos: repos.formatos,
       empresasContratistas: repos.empresasContratistas,
+      situaciones: repos.situaciones,
+      situacion,
       ahora,
       publicSiteUrl: config.publicSiteUrl,
       claveEnlaces: config.claveHmacLogin,
     }),
-    contenidoProgramas: createContenidoProgramasService({
-      programas: repos.programas,
-      contenido: repos.contenido,
-      cursos: repos.cursos,
-      evaluacion: repos.evaluacion,
-      videos: repos.videos,
-      formatos: repos.formatos,
-      auditoria: repos.auditoria,
-    }),
-    contenido: createContenidoService({
-      cursos: repos.cursos,
-      evaluacion: repos.evaluacion,
-      contenido: repos.contenido,
-      auditoria: repos.auditoria,
-      videos: repos.videos,
-      programas: repos.programas,
-      stream: config.stream ?? null,
-      aleatorio,
-    }),
     adminContratistas: createAdminContratistasService({
       trabajadores: repos.trabajadores,
+      situacion,
       contratistas: repos.contratistas,
       empresasContratistas: repos.empresasContratistas,
       programas: repos.programas,
@@ -272,6 +295,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
   return {
     ...serviciosDelTrabajador(repos, config, comunes),
     ...serviciosDelPanel(repos, config, comunes),
+    ...serviciosDeContenido(repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
     adminEmpresa: createAdminEmpresaService({
       empresas: repos.empresas,

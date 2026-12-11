@@ -1,6 +1,7 @@
 import type { Db } from './cliente.ts';
 import type { Repositories } from '../../puertos/index.ts';
 import { empresasRepository, trabajadoresRepository, sesionesRepository, loginEventosRepository } from './acceso.ts';
+import { situacionesRepository } from './situacion.ts';
 import { cursosRepository, progresoRepository } from './cursos.ts';
 import { evaluacionRepository } from './evaluacion.ts';
 import { certificadosRepository, archivosRepository } from './certificados.ts';
@@ -28,6 +29,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
   return {
     empresas: empresasRepository(db),
     trabajadores: trabajadoresRepository(db),
+    situaciones: situacionesRepository(db),
     sesiones: sesionesRepository(db),
     cursos: cursosRepository(db),
     progreso: progresoRepository(db),

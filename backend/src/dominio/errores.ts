@@ -76,6 +76,8 @@ export const errores = {
       'fecha_expedicion_pendiente',
       'Aún no tenemos registrada la fecha de expedición de tu cédula. Contacta al responsable SST para que la registre.',
     ),
+  /** Persona retirada de la nómina: solo se le dice a quien acertó la cédula y la fecha de expedición. */
+  accesoInactivo: () => new ErrorSinPermiso('acceso_inactivo', 'Tu acceso está inactivo, comunícate con SST.'),
   demasiadosIngresos: () =>
     new ErrorDemasiadosIntentos('demasiados_intentos', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   /** Un contratista llamando la API del programa SST (o al revés): mismo trato que un recurso ajeno. */
@@ -155,6 +157,15 @@ export const errores = {
     new ErrorDemasiadosIntentos('demasiadas_solicitudes', 'Hiciste demasiados intentos. Espera 15 minutos y vuelve a intentarlo.'),
   trabajadorNoEncontrado: () => new ErrorNoEncontrado('trabajador_no_encontrado', 'Este trabajador no existe en tu empresa.'),
   cedulaDuplicada: () => new ErrorConflicto('cedula_duplicada', 'Ya existe un trabajador con esa cédula en tu empresa.'),
+  // Situación de la persona (0031)
+  soloSstSituacion: () =>
+    new ErrorSinPermiso(
+      'solo_responsable_sst',
+      'Tu rol es de consulta: solo el responsable SST puede cambiar la situación de una persona.',
+    ),
+  /** Ya está retirada: su ficha es de solo lectura hasta que la reactiven. */
+  personaRetirada: () => new ErrorConflicto('persona_retirada', 'Está retirada; reactívala desde su ficha.'),
+  personaActiva: () => new ErrorConflicto('persona_activa', 'Esta persona ya está activa.'),
   certificadoYaRevocado: () => new ErrorConflicto('certificado_ya_revocado', 'Este certificado ya estaba revocado.'),
   sinCurso: () => new ErrorNoEncontrado('sin_curso', 'Tu empresa aún no tiene una inducción activa.'),
   // ── Panel de contratistas (0014) ──

@@ -9,10 +9,12 @@ import { CedulaSchema, FechaExpedicionSchema } from './capacitacion.ts';
 import { IdentificacionResumenSchema } from './peligros.ts';
 import { EstadoPasoSchema } from './programa.ts';
 import { FormatoAdminSchema } from './formatos.ts';
+import { SituacionPersonaSchema } from './situacion.ts';
 import {
   CATEGORIAS_PELIGRO,
   ESTADOS_ACTIVIDAD,
   ESTADOS_TRABAJADOR,
+  FILTROS_SITUACION,
   NIVELES_PELIGRO,
   ROLES_ADMIN,
   TIPOS_ACTIVIDAD,
@@ -140,6 +142,8 @@ export const FiltrosTrabajadoresSchema = z.object({
     .optional()
     .catch(undefined)
     .transform((v) => v === '1'),
+  /** `retirados` o `prueba`; sin valor, solo las personas activas que no son de prueba. */
+  situacion: z.enum(FILTROS_SITUACION).optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
 });
 export type FiltrosTrabajadores = z.output<typeof FiltrosTrabajadoresSchema>;
@@ -173,6 +177,8 @@ export const TrabajadorFilaSchema = z.object({
   certificadoRevocado: z.boolean(),
   /** Sin fecha de expedición: no puede ingresar (la lista lo marca). La fecha nunca viaja en la lista. */
   sinFechaExpedicion: z.boolean(),
+  /** Situación, fecha y motivo del retiro, y si es de prueba (quién la retiró: en la ficha). */
+  ...SituacionPersonaSchema.omit({ retiradoPor: true }).shape,
 });
 export type TrabajadorFila = z.infer<typeof TrabajadorFilaSchema>;
 
@@ -255,6 +261,7 @@ export type RespuestaRevision = z.infer<typeof RespuestaRevisionSchema>;
 
 export const TrabajadorDetalleSchema = z.object({
   trabajador: TrabajadorBasicoSchema,
+  situacion: SituacionPersonaSchema,
   programa: ProgramaAdminSchema.nullable(),
   /** Una por actividad del programa, en su orden. */
   actividades: z.array(ActividadAdminSchema),

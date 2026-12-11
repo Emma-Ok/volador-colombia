@@ -26,6 +26,7 @@ import { fechaBogota } from '../src/dominio/certificados.ts';
 import { actividadesEnOrden } from '../src/dominio/programa.ts';
 import type { Err, Result } from '../src/dominio/resultado.ts';
 import { crearNotificacionesEnMemoria, type AdminPrueba } from './fakesNotificaciones.ts';
+import { crearSituacionesEnMemoria } from './fakesSituacion.ts';
 import { crearMarcaEnMemoria } from './fakesMarca.ts';
 import { crearReportesEnMemoria } from './fakesReportes.ts';
 
@@ -623,11 +624,13 @@ export function crearRepositoriosEnMemoria(
     { id: OTRA_EMPRESA.id, nombre: OTRA_EMPRESA.nombre, codigo: OTRA_EMPRESA.codigo },
   ];
   let secuencia = 0;
+  /** Activas, retiradas y de prueba (0031). */
+  const situaciones = crearSituacionesEnMemoria({ trabajadores, admins });
   /** Notificaciones del panel (0028): reglas por defecto de cada empresa y bandeja. */
-  const notificaciones = crearNotificacionesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles });
+  const notificaciones = crearNotificacionesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones });
   /** Reportes de actos y condiciones inseguras (0029): categorías y canal por defecto, reportes, historial y fotos. */
   const marca = crearMarcaEnMemoria(EMPRESA);
-  const reportes = crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles });
+  const reportes = crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones });
 
   /** Programa con el que se mide a la persona: el publicado de su audiencia (como `admin_estado_personas`, 0025). */
   function programaDePersona(t: TrabajadorCertificado, programas: ProgramasPorAudiencia): ProgramaEmpresa | null {
@@ -689,6 +692,7 @@ export function crearRepositoriosEnMemoria(
         certificado,
         hoy: fechaBogota(ahora()),
       }),
+      ...situaciones.de(t.id),
     };
   }
 
@@ -716,7 +720,14 @@ export function crearRepositoriosEnMemoria(
       async findByEmpresaYCedula(empresaId, cedula) {
         const t = trabajadores.find((x) => x.empresaId === empresaId && x.cedula === cedula);
         return t
-          ? { id: t.id, empresaId: t.empresaId, nombre: t.nombre, fechaExpedicion: t.fechaExpedicion, tipo: t.tipo ?? 'Trabajador' }
+          ? {
+              id: t.id,
+              empresaId: t.empresaId,
+              nombre: t.nombre,
+              fechaExpedicion: t.fechaExpedicion,
+              tipo: t.tipo ?? 'Trabajador',
+              situacion: situaciones.de(t.id).situacion,
+            }
           : null;
       },
       async findParaCertificado(trabajadorId) {
@@ -766,6 +777,7 @@ export function crearRepositoriosEnMemoria(
         }
       },
     },
+    situaciones: situaciones.repo,
     sesiones: {
       async create({ trabajadorId, tokenHash, expiresAt }) {
         sesiones.set(tokenHash, { trabajadorId, expiresAt });
@@ -773,11 +785,14 @@ export function crearRepositoriosEnMemoria(
       async findActivaPorHash(tokenHash, momento) {
         const s = sesiones.get(tokenHash);
         const t = s && trabajadores.find((x) => x.id === s.trabajadorId);
-        if (!s || !t || s.expiresAt <= momento) return null;
+        if (!s || !t || s.expiresAt <= momento || situaciones.retirada(t.id)) return null;
         return { trabajadorId: t.id, empresaId: t.empresaId, nombre: t.nombre, audiencia: audienciaDeTipo(t.tipo) };
       },
       async deleteByHash(tokenHash) {
         sesiones.delete(tokenHash);
+      },
+      async deleteDeTrabajador(trabajadorId) {
+        for (const [hash, s] of sesiones) if (s.trabajadorId === trabajadorId) sesiones.delete(hash);
       },
       async deleteVencidas(trabajadorId, momento) {
         for (const [hash, s] of sesiones) if (s.trabajadorId === trabajadorId && s.expiresAt <= momento) sesiones.delete(hash);
@@ -1031,7 +1046,7 @@ export function crearRepositoriosEnMemoria(
       },
       async listIdentificaciones(empresaId, cursoId) {
         return identificaciones
-          .filter((i) => i.cursoId === cursoId)
+          .filter((i) => i.cursoId === cursoId && !situaciones.esPrueba(i.trabajadorId))
           .flatMap((i) => {
             const t = trabajadores.find((x) => x.id === i.trabajadorId && x.empresaId === empresaId);
             return t ? [{ ...i, trabajador: { nombre: t.nombre, cedula: t.cedula, cargo: t.cargo } }] : [];
@@ -1125,7 +1140,9 @@ export function crearRepositoriosEnMemoria(
       async resumen(empresaId, programas) {
         // Igual que `admin_resumen_personas` (0025): una fila por tipo, también en cero.
         const conteos = (tipo: TipoTrabajador) => {
-          const filas = trabajadores.filter((t) => t.empresaId === empresaId && t.tipo === tipo).map((t) => filaCumplimiento(t, programas));
+          const filas = trabajadores
+            .filter((t) => t.empresaId === empresaId && t.tipo === tipo && situaciones.vigente(t.id))
+            .map((t) => filaCumplimiento(t, programas));
           return {
             personas: filas.length,
             completados: filas.filter((f) => f.estado === 'completado').length,
@@ -1139,8 +1156,12 @@ export function crearRepositoriosEnMemoria(
         return { Trabajador: conteos('Trabajador'), Contratista: conteos('Contratista') };
       },
       async listar(consulta) {
+        // Como `p_situacion` de `admin_listar_personas_situacion`: sin valor, solo las vigentes.
+        const enLista = { retirados: situaciones.retirada, prueba: situaciones.esPrueba, vigentes: situaciones.vigente }[
+          consulta.situacion ?? 'vigentes'
+        ];
         const filas = trabajadores
-          .filter((t) => t.empresaId === consulta.empresaId && (t.tipo === 'Trabajador' || t.tipo === 'Contratista'))
+          .filter((t) => t.empresaId === consulta.empresaId && enLista(t.id) && (t.tipo === 'Trabajador' || t.tipo === 'Contratista'))
           .map((t) => ({ t, f: filaCumplimiento(t, consulta.programas) }))
           .filter(
             ({ t, f }) =>
@@ -1208,7 +1229,7 @@ export function crearRepositoriosEnMemoria(
       },
       async listTrabajadoresConPerfil(empresaId) {
         return trabajadores
-          .filter((t) => t.empresaId === empresaId && t.tipo === 'Trabajador')
+          .filter((t) => t.empresaId === empresaId && t.tipo === 'Trabajador' && situaciones.vigente(t.id))
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
           .map((t) => ({
             id: t.id,
@@ -1296,7 +1317,7 @@ export function crearRepositoriosEnMemoria(
       },
       async listContratistasEmpresa(empresaId) {
         return trabajadores
-          .filter((t) => t.empresaId === empresaId && t.tipo === 'Contratista')
+          .filter((t) => t.empresaId === empresaId && t.tipo === 'Contratista' && situaciones.vigente(t.id))
           .sort((a, b) => a.nombre.localeCompare(b.nombre))
           .map((t) => {
             const e = empresasContratistas.find((x) => x.id === empresaContratistaDe.get(t.id));
@@ -1740,6 +1761,7 @@ export function crearRepositoriosEnMemoria(
     archivosFormatos,
     perfiles,
     registrosActividad,
+    situaciones,
     sesiones,
     progresos,
     intentos,

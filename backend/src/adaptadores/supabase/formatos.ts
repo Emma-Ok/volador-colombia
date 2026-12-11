@@ -250,6 +250,7 @@ function formatosRepositoryGrupo2(
           .eq('empresa_id', empresaId)
           // La matriz es la de los trabajadores: los contratistas tienen su propio recorrido (0012).
           .eq('tipo', 'Trabajador')
+          .eq('vigente', true)
           .order('nombre')
           .order('id')
           .range(desde, hasta);

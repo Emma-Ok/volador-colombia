@@ -1,6 +1,7 @@
 import type { EventoNotificacion, Notificacion, RolAdmin } from '@volador/shared';
 import type { AdminCuenta } from '../src/puertos/admin.ts';
 import type { TrabajadorCertificado } from '../src/puertos/certificados.ts';
+import type { SituacionesEnMemoria } from './fakesSituacion.ts';
 import type { PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { NotificacionNueva, NotificacionesRepository, ReglaRegistro } from '../src/puertos/notificaciones.ts';
 
@@ -80,6 +81,7 @@ interface Fuentes {
   readonly trabajadores: readonly TrabajadorCertificado[];
   readonly admins: readonly AdminPrueba[];
   readonly perfiles: ReadonlyMap<string, PerfilLaboral>;
+  readonly situaciones: Pick<SituacionesEnMemoria, 'vigente'>;
 }
 
 /**
@@ -87,7 +89,7 @@ interface Fuentes {
  * que la acción que dispara el evento no se rompe).
  */
 export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
-  const { ahora, empresas, trabajadores, admins, perfiles } = fuentes;
+  const { ahora, empresas, trabajadores, admins, perfiles, situaciones } = fuentes;
   const reglas: ReglaRegistro[] = [];
   const bandeja: NotificacionGuardada[] = [];
   const fallar = { activo: false };
@@ -138,7 +140,7 @@ export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
     },
     async findPersona(trabajadorId) {
       comprobar();
-      const t = trabajadores.find((x) => x.id === trabajadorId);
+      const t = trabajadores.find((x) => x.id === trabajadorId && situaciones.vigente(x.id));
       return t ? { empresaId: t.empresaId, nombre: t.nombre, sede: perfiles.get(t.id)?.sede ?? null, tipo: t.tipo } : null;
     },
     async crear(filas) {

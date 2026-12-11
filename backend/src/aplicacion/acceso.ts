@@ -33,7 +33,8 @@ export interface AuthService {
    * Límites en la ventana, también con los datos correctos: `maxFallosLogin` por IP (SHA-256) y
    * `maxFallosLoginCedula` por cédula (HMAC, desde cualquier IP) → 429.
    * Cédula inexistente, empresa equivocada o fecha incorrecta → el MISMO 401 `datos_no_coinciden`. Sin fecha
-   * registrada → 403 `fecha_expedicion_pendiente` (no hay forma de entrar sin ella).
+   * registrada → 403 `fecha_expedicion_pendiente` (no hay forma de entrar sin ella). Retirada, y solo si los datos
+   * son correctos → 403 `acceso_inactivo` (con datos equivocados no se revela que existe).
    */
   login(payload: LoginPayload, origen: string): Promise<SesionCreada>;
   sesionDesdeToken(token: string): Promise<SesionTrabajador | null>;
@@ -84,6 +85,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         await fallar('fecha_incorrecta');
         throw errores.datosNoCoinciden();
       }
+      if (trabajador.situacion === 'retirado') throw errores.accesoInactivo();
 
       const token = generarToken();
       const expiresAt = new Date(momento.getTime() + SESION_MS);
