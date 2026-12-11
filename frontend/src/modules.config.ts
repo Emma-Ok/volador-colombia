@@ -52,7 +52,7 @@ export const navItems: readonly NavItem[] = [
 /** Introducción de la grilla de módulos del inicio, con el primer módulo activo. */
 export const modulesIntro: string = site.home.modulesIntroTemplate.replace(
   '{module}',
-  sortModules(modules).find((m) => m.status === 'active')?.title ?? site.name,
+  () => sortModules(modules).find((m) => m.status === 'active')?.title ?? site.name,
 );
 
 /** Saludo del header ("Hola, {nombre} · Salir" y "Panel SST"): lo aporta el módulo SST. */

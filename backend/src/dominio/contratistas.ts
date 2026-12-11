@@ -115,7 +115,7 @@ function aArchivoPublico(a: ArchivoContratista): ArchivoRequisito {
 export function limpiarNombre(nombre: string | null, tipo: TipoArchivoDocumento): string {
   const base = (nombre ?? '').split(/[\\/]/).pop() ?? '';
   const limpio = base
-    .replace(/\p{Cc}/gu, '')
+    .replaceAll(/\p{Cc}/gu, '')
     .trim()
     .slice(0, REGLAS_DOCUMENTOS.maxNombre);
   return limpio || `documento.${EXTENSION[tipo]}`;

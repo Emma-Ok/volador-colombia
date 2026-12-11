@@ -217,9 +217,9 @@ async function crearBorrador(
   const { contenido, auditar, cursoDe, detalle } = ctx;
   exigirEditor(admin);
   const curso = await cursoDe(admin, cursoId);
-  const antes = (await contenido.listVersionesEvaluacion(curso.id)).find((v) => v.estado === 'borrador');
+  const habiaBorrador = (await contenido.listVersionesEvaluacion(curso.id)).some((v) => v.estado === 'borrador');
   const id = await contenido.borradorEvaluacion(curso.id, admin.adminId);
-  if (!antes) {
+  if (!habiaBorrador) {
     await auditar(admin, {
       accion: 'contenido_evaluacion_borrador',
       entidad: 'evaluacion',

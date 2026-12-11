@@ -41,7 +41,7 @@ export function useAdminLogin(next: string, texts: AdminContent['login'], networ
 
   const verificar = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const limpio = codigo.replace(/\s/g, '');
+    const limpio = codigo.replaceAll(/\s/g, '');
     if (!CODIGO.test(limpio)) return setError(texts.invalidCode);
     setEnviando(true);
     setError(null);

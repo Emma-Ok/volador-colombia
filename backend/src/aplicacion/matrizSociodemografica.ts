@@ -28,13 +28,13 @@ export const TEXTO_NO_RESPONDE = 'Prefiero no responder';
 
 export function columnaANumero(columna: string): number {
   let n = 0;
-  for (const letra of columna) n = n * 26 + (letra.charCodeAt(0) - 64);
+  for (const letra of columna) n = n * 26 + ((letra.codePointAt(0) ?? 0) - 64);
   return n;
 }
 
 export function numeroAColumna(numero: number): string {
   let columna = '';
-  for (let n = numero; n > 0; n = Math.floor((n - 1) / 26)) columna = String.fromCharCode(65 + ((n - 1) % 26)) + columna;
+  for (let n = numero; n > 0; n = Math.floor((n - 1) / 26)) columna = String.fromCodePoint(65 + ((n - 1) % 26)) + columna;
   return columna;
 }
 
@@ -109,7 +109,7 @@ export function filasMatriz(
 // Caracteres que XML 1.0 no admite (se quitan) y escape de los especiales.
 const INVALIDOS_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 const escaparXml = (v: string) =>
-  v.replace(INVALIDOS_XML, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  v.replaceAll(INVALIDOS_XML, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 const CELDA = /<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g;
 const FILA = /<row r="(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
@@ -163,7 +163,7 @@ export function generarMatrizXlsx(
   const celdasPorFila = new Map(filas.map((datos, i) => [PRIMERA_FILA_DATOS + i, celdasDeFila(esquema, datos)]));
   let estilosBase = new Map<string, { xml: string; estilo: string }>();
   let ultima = 0;
-  xml = xml.replace(FILA, (completa, numeroTexto: string, atributos: string, contenido: string | undefined) => {
+  xml = xml.replaceAll(FILA, (completa, numeroTexto: string, atributos: string, contenido: string | undefined) => {
     const numero = Number(numeroTexto);
     ultima = Math.max(ultima, numero);
     const existentes = celdasXml(contenido ?? '');
@@ -179,9 +179,13 @@ export function generarMatrizXlsx(
     const nuevas = [...celdasPorFila.entries()]
       .sort(([a], [b]) => a - b)
       .map(([numero, celdas]) => reescribirFila(numero, '', new Map(), estilosBase, celdas));
-    xml = xml.replace('</sheetData>', `${nuevas.join('')}</sheetData>`);
+    // Con función: en un texto de reemplazo, un `$&` o `$$` escrito en una respuesta se interpretaría y dañaría la hoja.
+    xml = xml.replace('</sheetData>', () => `${nuevas.join('')}</sheetData>`);
     const ultimaFila = Math.max(ultima, ...celdasPorFila.keys());
-    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, `<dimension ref="$1:$2${ultimaFila}"/>`);
+    xml = xml.replace(
+      /<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/,
+      (_, desde: string, columna: string) => `<dimension ref="${desde}:${columna}${ultimaFila}"/>`,
+    );
   }
 
   archivos[HOJA_MATRIZ] = strToU8(xml);

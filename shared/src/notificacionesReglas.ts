@@ -128,7 +128,7 @@ export function erroresPlantilla(evento: EventoNotificacion, texto: string): str
     const validas = VARIABLES_POR_EVENTO[evento].map((v) => `{${v}}`).join(', ');
     errores.push(`Variable no válida para este evento: ${lista}. Usa ${validas}.`);
   }
-  const sinVariables = texto.replace(PATRON_VARIABLE, '');
+  const sinVariables = texto.replaceAll(PATRON_VARIABLE, '');
   if (sinVariables.includes('{') || sinVariables.includes('}')) errores.push('Hay una llave { o } sin cerrar.');
   return errores;
 }
@@ -146,11 +146,11 @@ function recortar(texto: string, maximo: number): string {
  * `maximo` caracteres.
  */
 export function renderizarPlantilla(texto: string, valores: Partial<Record<VariablePlantilla, string>>, maximo: number): string {
-  const lleno = texto.replace(PATRON_VARIABLE, (_, nombre: string) => {
+  const lleno = texto.replaceAll(PATRON_VARIABLE, (_, nombre: string) => {
     const clave = nombre.trim();
     return (VARIABLES_PLANTILLA as readonly string[]).includes(clave) ? (valores[clave as VariablePlantilla] ?? '') : '';
   });
-  return recortar(lleno.replace(/\s+/g, ' ').trim(), maximo);
+  return recortar(lleno.replaceAll(/\s+/g, ' ').trim(), maximo);
 }
 
 /** Días de la inscripción estancada guardados en `parametros` (el valor por defecto si no es válido). */

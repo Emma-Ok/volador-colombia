@@ -44,7 +44,7 @@ export function FormatoPanel({ actividad, content, completadaAt, busy, onConfirm
             completed={completadaAt !== null}
             busy={busy}
             onConfirm={onConfirm}
-            onOpenForm={() => undefined}
+            onOpenForm={() => {}}
             layout="stacked"
             completedNote={completedNote}
           />
@@ -57,7 +57,7 @@ export function FormatoPanel({ actividad, content, completadaAt, busy, onConfirm
             completed={completadaAt !== null}
             busy={busy}
             onConfirm={onConfirm}
-            onOpenForm={() => undefined}
+            onOpenForm={() => {}}
             layout="inline"
             secondary={toggle}
             completedNote={completedNote}

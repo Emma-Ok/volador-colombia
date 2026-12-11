@@ -50,5 +50,4 @@ export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
   }
   c.set('admin', admin);
   await next();
-  return undefined;
 });

@@ -14,7 +14,7 @@ export function publicAssetExists(src: string): boolean {
  */
 export function resolvePublicAsset(candidates: readonly [string, ...string[]]): string {
   const found = candidates.find(publicAssetExists);
-  return found ?? candidates[candidates.length - 1] ?? candidates[0];
+  return found ?? candidates.at(-1) ?? candidates[0];
 }
 
 /** Primera candidata que exista en `public/`, o `undefined` si ninguna existe. */

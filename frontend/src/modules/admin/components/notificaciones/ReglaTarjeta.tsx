@@ -35,7 +35,7 @@ function Confirmacion({ editor, texts }: { readonly editor: EditorRegla; readonl
     <Dialog open={editor.confirmando} onOpenChange={(abierto) => editor.confirmar(abierto)}>
       <DialogContent className="rounded-xl bg-surface sm:max-w-md">
         <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{texts.reglas.confirmarTitulo.replace('{evento}', evento)}</DialogTitle>
+          <DialogTitle className="text-ink">{texts.reglas.confirmarTitulo.replace('{evento}', () => evento)}</DialogTitle>
           <DialogDescription className="text-ink-secondary">{texts.reglas.confirmarTexto}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-wrap gap-2">

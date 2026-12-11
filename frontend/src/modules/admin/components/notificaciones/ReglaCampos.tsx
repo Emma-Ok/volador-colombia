@@ -111,7 +111,7 @@ export function CampoPlantilla({
         <span className={fieldHint}>{textos.reglas.variables}</span>
         <ChipsVariables evento={evento} campo={etiqueta.toLowerCase()} onInsertar={insertar} textos={textos} />
         <span className={cn(fieldHint, 'ml-auto tabular-nums')}>
-          {textos.reglas.caracteres.replace('{n}', String(valor.length)).replace('{max}', String(maximo))}
+          {textos.reglas.caracteres.replace('{n}', () => String(valor.length)).replace('{max}', () => String(maximo))}
         </span>
       </div>
       {error && (

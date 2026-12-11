@@ -65,7 +65,7 @@ export function fechaDDMMAAAA(isoDate: string): string {
 /** Cédula con separador de miles (123456789 → 123.456.789). */
 export function formatearCedula(cedula: string): string {
   // eslint-disable-next-line sonarjs/super-linear-regex -- solo corre sobre una cédula ya validada (5 a 15 dígitos).
-  return /^\d+$/.test(cedula) ? cedula.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : cedula;
+  return /^\d+$/.test(cedula) ? cedula.replaceAll(/\B(?=(\d{3})+(?!\d))/g, '.') : cedula;
 }
 
 /**
@@ -75,13 +75,13 @@ export function formatearCedula(cedula: string): string {
 function texto(font: PDFFont, value: string): string {
   const soportados = new Set(font.getCharacterSet());
   let salida = '';
-  for (const char of value.replace(/\s+/g, ' ')) {
+  for (const char of value.replaceAll(/\s+/g, ' ')) {
     const code = char.codePointAt(0) ?? 0;
     if (soportados.has(code)) {
       salida += char;
       continue;
     }
-    const base = char.normalize('NFD').replace(/\p{M}/gu, '');
+    const base = char.normalize('NFD').replaceAll(/\p{M}/gu, '');
     salida += [...base].every((c) => soportados.has(c.codePointAt(0) ?? 0)) ? base : '';
   }
   return salida;

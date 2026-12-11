@@ -24,6 +24,7 @@ import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import { prepararImportacion } from '../src/dominio/admin.ts';
 import { calcularPrellenado, dividirNombre, prepararDatos } from '../src/dominio/formatos.ts';
 import { createServices } from '../src/aplicacion/index.ts';
+import { generarMatrizXlsx } from '../src/aplicacion/matrizSociodemografica.ts';
 import {
   ACT,
   ADMIN,
@@ -630,6 +631,30 @@ describe('matriz sociodemográfica (.xlsx)', () => {
     const { memoria, services } = montar();
     expect(await codigoDeError(services.admin.matrizSociodemografica(adminDe('consulta')))).toBe('403 datos_sensibles');
     expect(memoria.auditoria.at(-1)?.accion).toBe('matriz_denegada');
+  });
+
+  it('más trabajadores que filas con formato: las respuestas con $&, $$ o $` quedan tal cual y la hoja no se daña', () => {
+    const PRIMERA = 6;
+    const ultimaConFormato = Math.max(...[...PLANTILLA_LIBRO.texto(HOJA).matchAll(/<row r="(\d+)"/g)].map((m) => Number(m[1])));
+    const conFormato = ultimaConFormato - PRIMERA + 1;
+    const textos = ['Torre $& apto 2', 'Gana $$50', "Lote $' 4", 'Casa $` 9', 'Barrio $1 y $2'];
+    // Los mismos textos en la primera fila (con formato) y en las que la plantilla no trae.
+    const filas = Array.from({ length: conFormato + textos.length }, (_, i) => ({
+      barrio: textos[i < conFormato ? i % textos.length : i - conFormato] ?? '',
+    }));
+    const salida = libro(generarMatrizXlsx(PLANTILLA, ENCUESTA, filas));
+    const barrio = (fila: number) => new Map(salida.fila(HOJA, fila)).get('Y');
+    for (const [i, esperado] of textos.entries()) {
+      expect(barrio(PRIMERA + i)).toBe(esperado);
+      expect(barrio(ultimaConFormato + 1 + i)).toBe(esperado);
+    }
+    const xml = salida.texto(HOJA);
+    const ultima = ultimaConFormato + textos.length;
+    expect(xml.match(/<\/sheetData>/g)).toHaveLength(1);
+    expect(xml.match(/<row /g)).toHaveLength(ultima);
+    expect(xml).toMatch(new RegExp(`<dimension ref="A1:[A-Z]+${ultima}"/>`));
+    const despues = (x: string) => x.slice(x.indexOf('</sheetData>'));
+    expect(despues(xml)).toBe(despues(PLANTILLA_LIBRO.texto(HOJA)));
   });
 
   it('textos peligrosos quedan como texto (inlineStr escapado), nunca como fórmula', async () => {

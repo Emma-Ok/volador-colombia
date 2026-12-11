@@ -55,7 +55,7 @@ export const CSP_ARCHIVO_PDF = "frame-ancestors 'self'";
 export function cabecerasArchivoSubido(tipo: string, nombre: string, longitud: number, adjunto = false): Record<string, string> {
   return {
     'Content-Type': tipo,
-    'Content-Disposition': `${adjunto ? 'attachment' : 'inline'}; filename="${nombre.replace(/[^\w.-]+/g, '_')}"`,
+    'Content-Disposition': `${adjunto ? 'attachment' : 'inline'}; filename="${nombre.replaceAll(/[^\w.-]+/g, '_')}"`,
     'Content-Length': String(longitud),
     'Cache-Control': 'private, no-store',
     'Referrer-Policy': 'no-referrer',
