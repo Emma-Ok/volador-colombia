@@ -283,7 +283,7 @@ function pngDeDataUrl(dataUrl: string): Uint8Array | null {
   }
   if (binario.length < 64 || binario.length > LIMITES_FORMATO.firmaBytes) return null;
   const bytes = new Uint8Array(binario.length);
-  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.codePointAt(i) ?? 0;
   return bytes;
 }
 

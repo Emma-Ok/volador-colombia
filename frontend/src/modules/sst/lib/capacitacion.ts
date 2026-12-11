@@ -90,7 +90,7 @@ export function ingresarHref(params: { readonly next?: string | undefined; reado
 }
 
 /** Pantallas con sesión comunes a las dos audiencias (trabajadores y contratistas). */
-const RUTAS_COMUNES: readonly string[] = [RUTAS_REPORTE.nuevo];
+const RUTAS_COMUNES: ReadonlySet<string> = new Set([RUTAS_REPORTE.nuevo]);
 
 /**
  * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`, `/sst/avisos`, y
@@ -106,7 +106,7 @@ export function safeNextPath(raw: string | null | undefined): string | undefined
     const delRecorrido = [routes, routes.contratistas].some(
       (r) => path === r.inicio || path === r.certificado || path === r.avisos || path.startsWith(`${r.actividadBase}/`),
     );
-    if (!delRecorrido && !RUTAS_COMUNES.includes(path)) return undefined;
+    if (!delRecorrido && !RUTAS_COMUNES.has(path)) return undefined;
     return `${path}${url.search}`;
   } catch {
     return undefined;
@@ -165,7 +165,7 @@ export function isSesionTrabajador(value: unknown): value is SesionTrabajador {
  * formulario de reportes); si no (un contratista con `?next=/sst/...` o al revés), la entrada de su recorrido.
  */
 export function destinoTrasLogin(destino: string, audiencia: Audiencia): string {
-  if (RUTAS_COMUNES.includes(destino.split('?')[0] ?? '')) return destino;
+  if (RUTAS_COMUNES.has(destino.split('?')[0] ?? '')) return destino;
   const propio = audiencia === 'contratista' ? routes.contratistas.inicio : routes.inicio;
   const ajeno = audiencia === 'contratista' ? routes.inicio : routes.contratistas.inicio;
   const esAjeno = destino === ajeno || destino.startsWith(`${ajeno}/`) || destino.startsWith(`${ajeno}?`);

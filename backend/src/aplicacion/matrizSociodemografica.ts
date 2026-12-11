@@ -28,13 +28,13 @@ export const TEXTO_NO_RESPONDE = 'Prefiero no responder';
 
 export function columnaANumero(columna: string): number {
   let n = 0;
-  for (const letra of columna) n = n * 26 + (letra.charCodeAt(0) - 64);
+  for (const letra of columna) n = n * 26 + ((letra.codePointAt(0) ?? 0) - 64);
   return n;
 }
 
 export function numeroAColumna(numero: number): string {
   let columna = '';
-  for (let n = numero; n > 0; n = Math.floor((n - 1) / 26)) columna = String.fromCharCode(65 + ((n - 1) % 26)) + columna;
+  for (let n = numero; n > 0; n = Math.floor((n - 1) / 26)) columna = String.fromCodePoint(65 + ((n - 1) % 26)) + columna;
   return columna;
 }
 

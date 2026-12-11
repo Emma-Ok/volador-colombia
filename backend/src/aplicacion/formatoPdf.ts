@@ -147,7 +147,7 @@ function partir(raw: string, anchoMax: number, estilo: Estilo): string[] {
 export function base64ABytes(base64: string): Uint8Array {
   const binario = atob(base64);
   const bytes = new Uint8Array(binario.length);
-  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.codePointAt(i) ?? 0;
   return bytes;
 }
 

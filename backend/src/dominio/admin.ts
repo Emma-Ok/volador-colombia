@@ -45,10 +45,10 @@ export function certificadoDeReferencia(
   audiencia: Audiencia,
 ): Certificado | null {
   if (actual) return actual;
-  const previos = todos.filter(
+  const previo = todos.find(
     (c) => c.archivadoAt === null && c.programaId !== null && (c.datos.clase === 'ingreso_contratista') === (audiencia === 'contratista'),
   );
-  return previos[0] ?? null;
+  return previo ?? null;
 }
 
 /**
