@@ -71,7 +71,8 @@ pnpm --filter frontend run deploy:qa
    tipos regenerados con `pnpm db:types` (lee el proyecto de dev). Luego, en QA, ensaya y aplica:
    `pnpm exec supabase db push --remote --dry-run` y, si la lista es la esperada, `pnpm exec supabase db push --remote`.
 2. `pnpm -r check && pnpm -r build && pnpm test`.
-3. `pnpm deploy:qa`.
+3. `pnpm deploy:qa`, enseguida de la migración. Con la **0032 es obligatorio**: cambia las claves únicas que usa el Worker
+   y una pieza sin la otra no guarda el avance ([pasos](recordatorios-vencimiento.md#despliegue-en-qa)).
 4. Prueba de humo (abajo).
 
 Los secretos se conservan entre despliegues; solo hay que volver a cargarlos si cambian

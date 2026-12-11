@@ -28,7 +28,9 @@ tocar código. Migración `0028_notificaciones` (dev y QA desde el 2026-12-09).
 | Certificado emitido | Se emite el certificado del programa (solo la primera vez) | `{nombre}` `{sede}` `{programa}` | Baja |
 | Formato firmado | Envía un formato digital que lleva firma | `{nombre}` `{sede}` `{formato}` | Media |
 | Reporte de acto o condición insegura | Un trabajador o contratista envía un [reporte](reportes-condicion.md) (migración 0029) | `{consecutivo}` `{tipo}` `{categoria}` `{lugar}` `{nombre}` | Alta |
-| Inscripción estancada | Fase 2 (tarea programada): aún no se dispara | `{nombre}` `{sede}` `{programa}` `{dias}` | Media |
+| Inscripción estancada | Cada día a las 7:00 a. m., a quien lleva varios días sin avanzar ([plazos](recordatorios-vencimiento.md)) | `{nombre}` `{sede}` `{programa}` `{dias}` | Media |
+| Certificado por vencer | Con la anticipación configurada, una vez por certificado (migración 0032) | `{nombre}` `{sede}` `{programa}` `{vence}` | Media |
+| Certificado vencido | El día siguiente al último de vigencia, una vez por certificado (migración 0032) | `{nombre}` `{sede}` `{programa}` `{vence}` | Alta |
 
 Las notificaciones **nunca** incluyen datos de salud, respuestas de formatos ni de evaluaciones, cédula ni fecha de
 expedición: solo nombre, sede, curso, programa o formato (en los reportes: consecutivo, tipo, categoría y lugar) y un
@@ -81,5 +83,4 @@ Errores: variable no permitida → 400; destinatario que no es admin activo de l
 
 ## Fase 2 (pendiente)
 
-- Disparador de "inscripción estancada" con una tarea programada (cron) que use `parametros.dias`.
 - Aviso por correo, si se pide (hoy solo campana y bandeja).
