@@ -31,6 +31,8 @@ function LoginFormIsla({ texts, initialCodigo, destination, maxYear }: LoginForm
   const login = useLoginTrabajador(texts, initialCodigo, destination);
   const { cedula, setCedula, fecha, setFecha, fechaError, setFechaError, codigo, setCodigo, error, setError, submitting, fromQr } = login;
   const errorId = `${id}-error`;
+  const idError = error ? ` ${errorId}` : '';
+
   return (
     <form onSubmit={(event) => void login.onSubmit(event)} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
@@ -49,7 +51,7 @@ function LoginFormIsla({ texts, initialCodigo, destination, maxYear }: LoginForm
             setCedula(event.target.value);
             setError(null);
           }}
-          aria-describedby={`${id}-cedula-hint${error ? ` ${errorId}` : ''}`}
+          aria-describedby={`${id}-cedula-hint${idError}`}
           aria-invalid={error ? true : undefined}
           className={cn(inputClass, 'font-mono tracking-wide')}
         />
@@ -85,7 +87,7 @@ function LoginFormIsla({ texts, initialCodigo, destination, maxYear }: LoginForm
         texts={texts}
         codigo={codigo}
         invalido={error !== null}
-        describedBy={`${id}-codigo-hint${error ? ` ${errorId}` : ''}`}
+        describedBy={`${id}-codigo-hint${idError}`}
         pista={fromQr ? formatTemplate(texts.codigoFromQr, { codigo: initialCodigo }) : texts.codigoHint}
         onCodigo={(valor) => {
           setCodigo(valor);

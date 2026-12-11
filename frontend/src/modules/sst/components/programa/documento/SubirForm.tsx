@@ -34,6 +34,7 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
   const { estado, formRef, pideFecha, pideVigencia } = subida;
   const { enviando, preparando, error } = estado;
   const errorId = `${id}-error`;
+  const idError = error ? ` ${errorId}` : '';
   const anio = new Date().getFullYear();
   return (
     <form
@@ -56,7 +57,7 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
           accept={REGLAS_DOCUMENTOS.tipos.join(',')}
           disabled={enviando}
           onChange={(e) => void subida.elegir(e.target.files?.[0] ?? null)}
-          aria-describedby={`${id}-ayuda${error ? ` ${errorId}` : ''}`}
+          aria-describedby={`${id}-ayuda${idError}`}
           className={cn(
             fieldControl,
             'h-auto min-h-11 py-2 text-sm file:mr-3 file:min-h-9 file:rounded-md file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink',

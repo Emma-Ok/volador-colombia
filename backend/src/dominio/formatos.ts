@@ -65,6 +65,7 @@ export function dividirNombre(nombre: string): { readonly nombres: string; reado
  * Convierte un valor (del perfil o de otro formato) al tipo del campo destino. `null` si no cabe: una opción que no
  * existe, un "Prefiero no responder" en un campo que no lo admite, una fecha inválida…
  */
+// eslint-disable-next-line sonarjs/function-return-type -- devuelve un `ValorCampo`, que es texto, número, lista u objeto según el campo.
 export function convertirValor(
   origen: ValorCampo | null | undefined,
   destino: CampoFormato,
@@ -218,6 +219,7 @@ export function prepararDatos(
 }
 
 const opcionElegida = (valor: ValorCampo | undefined): string | null =>
+  // eslint-disable-next-line sonarjs/different-types-comparison -- el dato viene de un jsonb: un `null` guardado haría fallar el `in`.
   typeof valor === 'object' && valor !== null && !Array.isArray(valor) && 'valor' in valor ? valor.valor : null;
 
 /** Campo del perfil laboral que guarda cada fuente de prellenado (texto tal cual). */
@@ -296,8 +298,9 @@ export function canonico(valor: unknown): string {
   if (typeof valor === 'object' && valor !== null) {
     const entradas = Object.entries(valor)
       .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => compararClaves(a, b));
-    return `{${entradas.map(([k, v]) => `${JSON.stringify(k)}:${canonico(v)}`).join(',')}}`;
+      .sort(([a], [b]) => compararClaves(a, b))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonico(v)}`);
+    return `{${entradas.join(',')}}`;
   }
   return JSON.stringify(valor);
 }

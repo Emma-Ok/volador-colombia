@@ -208,7 +208,8 @@ export function createReportesService(deps: ReportesServiceDeps): ReportesServic
     canal: (origen) => canal(ctx, origen),
     async qr(origenUrl, origen) {
       const { codigoEmpresa } = await canal(ctx, origen);
-      const destino = `${origenUrl}${RUTAS_REPORTE.nuevo}${codigoEmpresa ? `?empresa=${encodeURIComponent(codigoEmpresa)}` : ''}`;
+      const query = codigoEmpresa ? `?empresa=${encodeURIComponent(codigoEmpresa)}` : '';
+      const destino = `${origenUrl}${RUTAS_REPORTE.nuevo}${query}`;
       return qrSvg(destino, 'Reportar actos y condiciones inseguras');
     },
   };

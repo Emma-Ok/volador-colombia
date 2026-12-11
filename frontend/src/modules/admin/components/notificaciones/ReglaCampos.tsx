@@ -67,6 +67,7 @@ export function CampoPlantilla({
   const id = `${idBase}-${campo}`;
   const valor = editor.borrador[campo];
   const error = editor.errores[campo];
+  const idError = error ? ` ${id}-error` : '';
   const maximo = campo === 'tituloPlantilla' ? LIMITES_NOTIFICACION.titulo : LIMITES_NOTIFICACION.mensaje;
   const etiqueta = campo === 'tituloPlantilla' ? textos.reglas.titulo : textos.reglas.mensaje;
 
@@ -83,7 +84,7 @@ export function CampoPlantilla({
     ref,
     value: valor,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': `${id}-ayuda${error ? ` ${id}-error` : ''}`,
+    'aria-describedby': `${id}-ayuda${idError}`,
   };
 
   return (
@@ -188,6 +189,7 @@ export function CampoDestinatarios({
 export function CampoDias({ idBase, editor, textos }: { readonly idBase: string; readonly editor: EditorRegla; readonly textos: Textos }) {
   const id = `${idBase}-dias`;
   const error = editor.errores.dias;
+  const idError = error ? ` ${id}-error` : '';
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={fieldLabel}>
@@ -202,7 +204,7 @@ export function CampoDias({ idBase, editor, textos }: { readonly idBase: string;
         value={editor.borrador.parametros.dias ?? ''}
         onChange={(e) => editor.dias(Number.parseInt(e.target.value, 10))}
         aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-ayuda${error ? ` ${id}-error` : ''}`}
+        aria-describedby={`${id}-ayuda${idError}`}
         className={cn(fieldControl, 'h-11 w-32')}
       />
       <p id={`${id}-ayuda`} className={fieldHint}>
