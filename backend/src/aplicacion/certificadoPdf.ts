@@ -64,6 +64,7 @@ export function fechaDDMMAAAA(isoDate: string): string {
 
 /** Cédula con separador de miles (123456789 → 123.456.789). */
 export function formatearCedula(cedula: string): string {
+  // eslint-disable-next-line sonarjs/super-linear-regex -- solo corre sobre una cédula ya validada (5 a 15 dígitos).
   return /^\d+$/.test(cedula) ? cedula.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : cedula;
 }
 

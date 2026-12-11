@@ -354,6 +354,7 @@ export function calcularCampos(
 type Calculo = NonNullable<CampoFormato['calculo']>;
 
 /** Un cálculo: años cumplidos (edad, antigüedad) o IMC (con dos decimales, redondeado o su clasificación). */
+// eslint-disable-next-line sonarjs/function-return-type -- según el cálculo, el resultado es un número (edad, IMC) o un texto (clasificación).
 function calcular(calculo: Calculo, datos: Readonly<Record<string, unknown>>, hoy: string): number | string | null {
   if (calculo.tipo === 'edad' || calculo.tipo === 'antiguedad') {
     const desde = calculo.desde === undefined ? undefined : datos[calculo.desde];

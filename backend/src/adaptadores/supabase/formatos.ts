@@ -106,6 +106,7 @@ function toRespuestaFormato(row: {
 
 const esLista = (v: ValorCampo): v is readonly string[] => Array.isArray(v);
 
+// eslint-disable-next-line sonarjs/function-return-type -- un valor de formato es texto, número, lista u objeto: son los tipos de `Json`.
 function valorJson(valor: ValorCampo): Json {
   if (typeof valor === 'string' || typeof valor === 'number') return valor;
   if (esLista(valor)) return [...valor];

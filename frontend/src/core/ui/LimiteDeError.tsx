@@ -32,6 +32,7 @@ export class LimiteDeError extends Component<LimiteDeErrorProps, { readonly fall
     console.error(`[isla ${this.props.isla}] ${nombre}`, info.componentStack?.split('\n')[1]?.trim() ?? '');
   }
 
+  // eslint-disable-next-line sonarjs/function-return-type -- un límite de error dibuja a sus hijos o el aviso: ambos son `ReactNode`.
   override render(): ReactNode {
     if (!this.state.fallo) return this.props.children;
     return (

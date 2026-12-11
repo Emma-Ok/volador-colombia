@@ -24,6 +24,7 @@ export function configurarLog(opciones: { readonly requestId?: () => string | un
   if (opciones.escribir) escribir = opciones.escribir;
 }
 
+// eslint-disable-next-line sonarjs/super-linear-regex -- acotarla dejaría correos sin ocultar en el log; los textos son mensajes de error cortos.
 const CORREO = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** 6 o más dígitos sueltos (cédula, teléfono, NIT); no toca los segmentos de un UUID ni números pegados a letras. */
 const DIGITOS = /(?<![\w-])\d[\d.\s]{4,}\d(?![\w-])/g;
