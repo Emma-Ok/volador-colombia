@@ -95,7 +95,7 @@ describe('login del admin por código al correo', () => {
     expect(otpEventos).toHaveLength(2);
   });
 
-  it('código válido → cookie sst_admin httpOnly, Secure, SameSite=Strict, 8 h; inválido → 401 sin cookie', async () => {
+  it('código válido → cookie sst_admin httpOnly, Secure, SameSite=Lax, 24 h; inválido → 401 sin cookie', async () => {
     const { request, loginAdmin } = montar();
     const malo = await request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: '000000' }));
     expect(malo.status).toBe(401);
@@ -107,8 +107,8 @@ describe('login del admin por código al correo', () => {
     expect(setCookie).toMatch(/^sst_admin=[\w-]{43};/);
     expect(setCookie).toMatch(/HttpOnly/);
     expect(setCookie).toMatch(/Secure/);
-    expect(setCookie).toMatch(/SameSite=Strict/);
-    expect(setCookie).toMatch(/Max-Age=28800/);
+    expect(setCookie).toMatch(/SameSite=Lax/);
+    expect(setCookie).toMatch(/Max-Age=86400/);
     const me = await request('/api/admin/me', { headers: { cookie } });
     expect(await me.json()).toMatchObject({
       email: ADMIN.email,
@@ -235,7 +235,7 @@ describe('API /api/admin', () => {
     expect(await (await request('/api/admin/peligros', conCookie)).json()).toMatchObject({ totalReportes: 0, reportes: [] });
 
     // Nada de lo anterior cambió datos ni dejó acciones en la bitácora (solo el login).
-    expect(auditoria.map((a) => a.accion)).toEqual(['login', 'exportar_cumplimiento', 'exportar_peligros']);
+    expect(auditoria.map((a) => a.accion)).toEqual(['admin_login', 'exportar_cumplimiento', 'exportar_peligros']);
   });
 
   it('crear y editar: cédula única por empresa (409); la misma cédula sí existe en otra empresa', async () => {

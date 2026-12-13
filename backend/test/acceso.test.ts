@@ -157,7 +157,7 @@ describe('ingreso del admin por enlace al correo (PKCE)', () => {
     expect(m.enlacesEnviados.length).toBe(antes);
   });
 
-  it('enlace válido → la misma cookie sst_admin que el código (8 h, Strict) y la bitácora registra el método', async () => {
+  it('enlace válido → la misma cookie sst_admin que el código (24 h, Lax) y la bitácora registra el método', async () => {
     const m = montar();
     const { solicitud } = await pedirEnlace(m);
     const res = await confirmar(m, { solicitud, code: CODE_ENLACE_VALIDO });
@@ -166,12 +166,12 @@ describe('ingreso del admin por enlace al correo (PKCE)', () => {
     expect(setCookie).toMatch(/^sst_admin=[\w-]{43};/);
     expect(setCookie).toMatch(/HttpOnly/);
     expect(setCookie).toMatch(/Secure/);
-    expect(setCookie).toMatch(/SameSite=Strict/);
-    expect(setCookie).toMatch(/Max-Age=28800/);
+    expect(setCookie).toMatch(/SameSite=Lax/);
+    expect(setCookie).toMatch(/Max-Age=86400/);
     expect(await res.json()).toMatchObject({ email: ADMIN.email, empresaId: ADMIN.empresaId });
     const me = await m.request('/api/admin/me', { headers: { cookie: setCookie.split(';')[0] ?? '' } });
     expect(me.status).toBe(200);
-    expect(m.auditoria.at(-1)).toMatchObject({ accion: 'login', adminId: ADMIN.id, detalle: { metodo: 'enlace' } });
+    expect(m.auditoria.at(-1)).toMatchObject({ accion: 'admin_login', adminId: ADMIN.id, detalle: { metodo: 'enlace' } });
     // La solicitud se borró: el verificador no queda en la base.
     expect(m.enlacesAdmin.has(solicitud)).toBe(false);
   });
@@ -181,7 +181,7 @@ describe('ingreso del admin por enlace al correo (PKCE)', () => {
     await pedirEnlace(m);
     const res = await m.request('/api/admin/login/verificar', json({ email: ADMIN.email, codigo: CODIGO_OTP_VALIDO }));
     expect(res.status).toBe(200);
-    expect(m.auditoria.at(-1)).toMatchObject({ accion: 'login', detalle: { metodo: 'codigo' } });
+    expect(m.auditoria.at(-1)).toMatchObject({ accion: 'admin_login', detalle: { metodo: 'codigo' } });
   });
 
   it('reutilizado → 401 enlace_invalido sin cookie (un solo uso)', async () => {

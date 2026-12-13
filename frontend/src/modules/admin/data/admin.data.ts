@@ -43,7 +43,7 @@ export const adminContent = {
     plazos: 'Plazos',
   },
   shell: {
-    logout: 'Salir',
+    logout: 'Cerrar sesión',
     qrButton: 'QR de acceso',
     sessionExpired: 'Tu sesión terminó. Vuelve a ingresar con tu correo.',
   },
@@ -60,6 +60,7 @@ export const adminContent = {
       'Solo llega si {email} está autorizado. Puede tardar un minuto; revisa también el correo no deseado. El enlace vence en una hora.',
     codeLabel: 'Código (si el correo lo trae)',
     codeHint: 'Escribe solo los números del correo.',
+    sessionNotice: 'Este equipo quedará con la sesión abierta 24 horas. Si es un equipo compartido, cierra sesión al terminar.',
     verify: 'Ingresar',
     verifying: 'Verificando…',
     changeEmail: 'Usar otro correo',

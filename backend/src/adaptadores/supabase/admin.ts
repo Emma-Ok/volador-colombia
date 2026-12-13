@@ -36,14 +36,18 @@ export function adminsRepository(db: Db): AdminsRepository {
 
 export function adminSesionesRepository(db: Db): AdminSesionesRepository {
   return {
-    async create({ adminId, tokenHash, expiresAt }) {
-      const { error } = await db.from('admin_sesiones').insert({ admin_id: adminId, token_hash: tokenHash, expires_at: expiresAt });
+    async create({ adminId, tokenHash, autenticadoEn, expiresAt }) {
+      const { error } = await db
+        .from('admin_sesiones')
+        .insert({ admin_id: adminId, token_hash: tokenHash, created_at: autenticadoEn, expires_at: expiresAt });
       if (error) fallo('adminSesiones.create', error);
     },
     async findActivaPorHash(tokenHash, ahora) {
       const { data, error } = await db
         .from('admin_sesiones')
-        .select('admin_id, admins!inner(email, nombre, activo, rol, empresa_id, empresas!inner(nombre, codigo_acceso))')
+        .select(
+          'admin_id, created_at, expires_at, admins!inner(email, nombre, activo, rol, empresa_id, empresas!inner(nombre, codigo_acceso))',
+        )
         .eq('token_hash', tokenHash)
         .gt('expires_at', ahora)
         // Desactivar al admin corta sus sesiones abiertas.
@@ -60,6 +64,8 @@ export function adminSesionesRepository(db: Db): AdminSesionesRepository {
         codigoEmpresa: data.admins.empresas.codigo_acceso,
         // Un rol desconocido no da acceso a datos sensibles.
         rol: ROLES_ADMIN.find((r) => r === data.admins.rol) ?? 'consulta',
+        autenticadoEn: data.created_at,
+        expiraEn: data.expires_at,
       };
     },
     async deleteByHash(tokenHash) {

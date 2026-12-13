@@ -381,7 +381,8 @@ export const LIMITES_PELIGROS = {
 export const COOKIE_ADMIN = 'sst_admin';
 
 export const REGLAS_ADMIN = {
-  sesionHoras: 8,
+  /** Horas de la sesión del panel desde que se validó el código (límite duro en el servidor: `sesionAdminVigente`). */
+  sesionHoras: 24,
   /** Solicitudes de código por correo dentro de la ventana. */
   maxSolicitudesCodigo: 5,
   /** Códigos equivocados por correo dentro de la ventana. */
@@ -483,7 +484,8 @@ export const API_ADMIN = {
   verificarCodigo: '/api/admin/login/verificar',
   /** POST `{solicitud, code}`: canjea el enlace del correo (lo llama la página `/admin/auth/confirmar`). */
   confirmarEnlace: '/api/admin/login/enlace',
-  logout: '/api/admin/logout',
+  /** POST `{}`: cierra la sesión del panel en este navegador. */
+  logout: '/api/admin/auth/salir',
   me: '/api/admin/me',
   resumen: '/api/admin/resumen',
   trabajadores: (filtros: FiltrosTrabajadoresQuery = {}) => conQuery('/api/admin/trabajadores', filtros),

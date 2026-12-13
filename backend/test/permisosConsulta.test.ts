@@ -400,6 +400,7 @@ const PERMITIDAS: Readonly<Record<string, string>> = {
   'POST /api/admin/login/verificar': 'ingreso, sin sesión',
   'POST /api/admin/login/enlace': 'ingreso, sin sesión',
   'POST /api/admin/logout': 'cierra su propia sesión',
+  'POST /api/admin/auth/salir': 'cierra su propia sesión',
   'POST /api/admin/notificaciones/leer-todas': 'marca leída su propia bandeja',
   'POST /api/admin/notificaciones/:id/leer': 'marca leída su propia bandeja',
   'POST /api/admin/trabajadores/:id/formatos/:formatoId/enlace': 'abre un PDF para leerlo; los de datos sensibles dan 403',

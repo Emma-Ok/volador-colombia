@@ -112,11 +112,14 @@ function PasoCodigo({ id, login, texts, errorEl }: PasoProps) {
             login.setError(null);
           }}
           aria-invalid={login.error ? true : undefined}
-          aria-describedby={`${id}-codigo-hint ${errorId}`}
+          aria-describedby={`${id}-codigo-hint ${id}-sesion ${errorId}`}
           className={cn(inputClass, 'max-w-56 font-mono text-lg tracking-[0.3em]')}
         />
         <p id={`${id}-codigo-hint`} className="text-xs text-ink-subtle">
           {texts.codeHint}
+        </p>
+        <p id={`${id}-sesion`} className="text-xs text-pretty text-ink-secondary">
+          {texts.sessionNotice}
         </p>
       </div>
       {errorEl}
