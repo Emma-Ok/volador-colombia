@@ -19,6 +19,7 @@ import type {
   VistaPreviaEvaluacion,
   ImportacionResultado,
   ListaTrabajadores,
+  RespuestasPersona,
   RevocarPayload,
   SituacionPersona,
   TrabajadorBasico,
@@ -47,6 +48,8 @@ import {
   isTrabajadorBasico,
   type FiltrosLista,
 } from '@modules/admin/lib/admin';
+import { isRespuestasPersona } from '@modules/admin/lib/respuestas';
+import { API_RESPUESTAS_EVALUACION } from '@volador/shared/evaluaciones/rutas';
 
 /**
  * Cliente de `/api/admin/*` para las islas del panel, sobre el cliente común (`@core/api/cliente`; la cookie httpOnly
@@ -218,3 +221,8 @@ export const programasApi = {
     ayudas: readonly { readonly campoId: string; readonly ayuda: string }[],
   ): Promise<AdminResult<FormatoAyudas>> => pedir(API_ADMIN.formatoAyudas(formatoId), json('PATCH', { ayudas }), isFormatoAyudas),
 };
+
+/** Respuestas de las evaluaciones de una persona (solo rol sst; cada consulta queda en la auditoría). */
+export function respuestasEvaluacion(personaId: string): Promise<AdminResult<RespuestasPersona>> {
+  return obtener(API_RESPUESTAS_EVALUACION.dePersona(personaId), isRespuestasPersona);
+}
