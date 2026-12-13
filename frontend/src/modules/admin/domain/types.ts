@@ -94,6 +94,8 @@ export interface AdminLoginTexts {
   readonly codeSentNote: string;
   readonly codeLabel: string;
   readonly codeHint: string;
+  /** Aviso junto al código: la sesión queda abierta 24 h en este equipo. */
+  readonly sessionNotice: string;
   readonly verify: string;
   readonly verifying: string;
   readonly changeEmail: string;
