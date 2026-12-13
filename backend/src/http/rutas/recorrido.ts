@@ -67,6 +67,8 @@ export function recorridoRoutes(audiencia: Audiencia) {
         return responderResultado(c, await c.var.services.peligros.registrar(c.var.sesion, id, payload), 201);
       })
 
+      // Plazo de la capacitación de la persona de la sesión (banner del inicio; nunca bloquea).
+      .get('/plazo', sesion, async (c) => c.json(await c.var.services.plazoCapacitacion.deSesion(c.var.sesion)))
       // ── Bandeja de avisos (recordatorios y vencimientos): solo los de la persona de la sesión ──
       .get('/avisos', sesion, async (c) => c.json(await c.var.services.avisos.bandeja(c.var.sesion)))
 

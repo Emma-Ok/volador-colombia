@@ -1,7 +1,7 @@
 import { INICIO_AUDIENCIA, audienciaDeTipo, type EventoNotificacion } from '@volador/shared';
 import type { AvisoNuevo } from '../puertos/avisos.ts';
 import type { NotificacionNueva, ReglaRegistro } from '../puertos/notificaciones.ts';
-import type { PersonaAvisable, RecordatorioPendiente, VencimientoPendiente } from '../puertos/tareas.ts';
+import type { PersonaAvisable, PlazoPendiente, RecordatorioPendiente, VencimientoPendiente } from '../puertos/tareas.ts';
 import { construirNotificaciones, enlaceDePersona, valoresPlantilla, type ValoresEvento } from './notificaciones.ts';
 
 /** `aaaa-mm-dd` → `dd/mm/aaaa`. */
@@ -55,6 +55,32 @@ export function avisoVencimiento(empresaId: string, v: VencimientoPendiente, dia
     titulo: v.vencido ? 'Tu certificado venció' : 'Tu certificado está por vencer',
     mensaje: `Tu certificado de ${v.programa} ${hecho}. ${QUE_SIGUE[evento][audiencia]}`,
     enlace: INICIO_AUDIENCIA[audiencia],
+  };
+}
+
+/** Clave del aviso del plazo: una por inscripción (audiencia + ciclo) y evento, la misma que consulta `tareas_plazos`. */
+export const clavePlazo = (p: Pick<PlazoPendiente, 'vencido' | 'audiencia' | 'ciclo'>) =>
+  `${p.vencido ? 'plazo_vencido' : 'plazo_por_vencer'}:${p.audiencia}:${p.ciclo}`;
+
+function faltan(n: number): string {
+  if (n === 0) return 'Hoy es el último día';
+  return n === 1 ? 'Te queda 1 día' : `Te quedan ${n} días`;
+}
+
+/** Aviso del plazo de la capacitación (0033): solo el programa y la fecha. Nadie queda bloqueado. */
+export function avisoPlazo(empresaId: string, p: PlazoPendiente, dia: string): AvisoNuevo {
+  const fecha = fechaCorta(p.fechaLimite);
+  return {
+    empresaId,
+    trabajadorId: p.trabajadorId,
+    evento: p.vencido ? 'plazo_vencido' : 'plazo_por_vencer',
+    clave: clavePlazo(p),
+    dia,
+    titulo: p.vencido ? 'Tu plazo para la capacitación venció' : 'Tu capacitación está por vencer',
+    mensaje: p.vencido
+      ? `Tu plazo para terminar ${p.programa} venció el ${fecha}. Termínala lo antes posible.`
+      : `${faltan(p.diasRestantes)} para terminar ${p.programa} (fecha límite ${fecha}).`,
+    enlace: INICIO_AUDIENCIA[audienciaDeTipo(p.tipo)],
   };
 }
 

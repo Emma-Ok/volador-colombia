@@ -282,6 +282,21 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
 
   // Configuración
   'PUT /api/admin/plazos': [() => ({ ruta: '/api/admin/plazos', cuerpo: PLAZOS })],
+  'PUT /api/admin/plazos/capacitacion': [
+    () => ({ ruta: '/api/admin/plazos/capacitacion', cuerpo: { diasParaCompletar: 20, avisoDiasAntes: 3 } }),
+  ],
+  'POST /api/admin/plazos/capacitacion/aplicar': [
+    async (m) => {
+      await m.services.plazoCapacitacion.guardar(SST, { diasParaCompletar: 20, avisoDiasAntes: 3 });
+      return { ruta: '/api/admin/plazos/capacitacion/aplicar', cuerpo: {} };
+    },
+  ],
+  'POST /api/admin/trabajadores/:id/plazo': [
+    async (m) => {
+      await m.repos.programas.inscribir(TRABAJADOR.id, 'trabajador', PROGRAMA.id);
+      return { ruta: `${P}/plazo`, cuerpo: { fechaLimite: '2027-01-31' } };
+    },
+  ],
   'PUT /api/admin/notificaciones/reglas': [() => ({ ruta: '/api/admin/notificaciones/reglas', cuerpo: { reglas: [REGLA] } })],
   'PUT /api/admin/empresa': [() => ({ ruta: '/api/admin/empresa', cuerpo: { cargoResponsableSst: 'Coordinación SST' } })],
   'POST /api/admin/empresa/vista-previa': [

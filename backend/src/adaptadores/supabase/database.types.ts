@@ -622,10 +622,12 @@ export type Database = {
       }
       empresa_ajustes: {
         Row: {
+          aviso_dias_antes: number
           aviso_vencimiento_dias: number
           canal_reporte: string
           canal_reporte_url: string | null
           certificado_vigencia_meses: number
+          dias_para_completar: number | null
           empresa_id: string
           recordatorio_cada_dias: number
           reinduccion_refirma_formatos: boolean
@@ -634,10 +636,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          aviso_dias_antes?: number
           aviso_vencimiento_dias?: number
           canal_reporte?: string
           canal_reporte_url?: string | null
           certificado_vigencia_meses?: number
+          dias_para_completar?: number | null
           empresa_id: string
           recordatorio_cada_dias?: number
           reinduccion_refirma_formatos?: boolean
@@ -645,10 +649,12 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          aviso_dias_antes?: number
           aviso_vencimiento_dias?: number
           canal_reporte?: string
           canal_reporte_url?: string | null
           certificado_vigencia_meses?: number
+          dias_para_completar?: number | null
           empresa_id?: string
           recordatorio_cada_dias?: number
           reinduccion_refirma_formatos?: boolean
@@ -1452,6 +1458,7 @@ export type Database = {
           audiencia: string
           ciclo: number
           created_at: string
+          fecha_limite: string | null
           programa_id: string
           trabajador_id: string
         }
@@ -1460,6 +1467,7 @@ export type Database = {
           audiencia: string
           ciclo?: number
           created_at?: string
+          fecha_limite?: string | null
           programa_id: string
           trabajador_id: string
         }
@@ -1467,6 +1475,7 @@ export type Database = {
           audiencia?: string
           ciclo?: number
           created_at?: string
+          fecha_limite?: string | null
           programa_id?: string
           trabajador_id?: string
         }
@@ -2449,6 +2458,13 @@ export type Database = {
           vencidos: number
         }[]
       }
+      admin_resumen_plazos: {
+        Args: { p_empresa_id: string }
+        Returns: {
+          por_vencer: number
+          vencidos: number
+        }[]
+      }
       certificados_fijar_vencimiento: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -2548,6 +2564,26 @@ export type Database = {
         Args: { p_empresa_id: string }
         Returns: undefined
       }
+      plazo_aplicar_pendientes: {
+        Args: { p_empresa_id: string; p_fecha: string }
+        Returns: number
+      }
+      plazo_pendientes_sin_fecha: {
+        Args: { p_empresa_id: string }
+        Returns: number
+      }
+      plazo_personas: {
+        Args: { p_empresa_id: string; p_hoy: string; p_trabajador_id?: string }
+        Returns: {
+          audiencia: string
+          ciclo: number
+          completado: boolean
+          dias_restantes: number
+          estado: string
+          fecha_limite: string
+          trabajador_id: string
+        }[]
+      }
       reinducciones_abrir: {
         Args: { p_empresa_id: string; p_hoy: string }
         Returns: {
@@ -2577,6 +2613,21 @@ export type Database = {
       reportes_por_defecto: {
         Args: { p_empresa_id: string }
         Returns: undefined
+      }
+      tareas_plazos: {
+        Args: { p_empresa_id: string; p_hoy: string }
+        Returns: {
+          audiencia: string
+          ciclo: number
+          dias_restantes: number
+          fecha_limite: string
+          nombre: string
+          programa: string
+          sede: string
+          tipo: string
+          trabajador_id: string
+          vencido: boolean
+        }[]
       }
       tareas_recordatorios: {
         Args: {

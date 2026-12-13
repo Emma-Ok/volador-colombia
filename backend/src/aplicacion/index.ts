@@ -22,6 +22,7 @@ import { createSituacionService, type SituacionService } from './situacion.ts';
 import { createRespuestasEvaluacionService, type RespuestasEvaluacionService } from './respuestasEvaluacion.ts';
 import { createAvisosService, type AvisosService } from './avisos.ts';
 import { createPlazosService, type PlazosService } from './plazos.ts';
+import { createPlazoCapacitacionService, type PlazoCapacitacionService } from './plazoCapacitacion.ts';
 import { createTareasDiariasService, type TareasDiariasService } from './tareasDiarias.ts';
 import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
@@ -60,6 +61,8 @@ export interface Services {
   readonly avisos: AvisosService;
   /** Recordatorios, vigencia del certificado y reinducción (solo rol sst). */
   readonly plazos: PlazosService;
+  /** Plazo para completar la capacitación (0033): configuración, ficha, resumen y banner del portal. */
+  readonly plazoCapacitacion: PlazoCapacitacionService;
   /** Tarea diaria del cron: avisos de vencimiento, reinducciones y recordatorios. */
   readonly tareasDiarias: TareasDiariasService;
 }
@@ -315,9 +318,17 @@ function serviciosDePlazos(repos: Repositories, { ahora }: Comunes): Pick<Servic
 /** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
 export function createServices(repos: Repositories, config: ServicesConfig): Services {
   const comunes = serviciosComunes(repos, config);
+  const panel = serviciosDelPanel(repos, config, comunes);
   return {
     ...serviciosDelTrabajador(repos, config, comunes),
-    ...serviciosDelPanel(repos, config, comunes),
+    ...panel,
+    plazoCapacitacion: createPlazoCapacitacionService({
+      plazoCapacitacion: repos.plazoCapacitacion,
+      situaciones: repos.situaciones,
+      situacion: panel.situacion,
+      auditoria: repos.auditoria,
+      ahora: comunes.ahora,
+    }),
     ...serviciosDeContenido(repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
     ...serviciosDePlazos(repos, comunes),

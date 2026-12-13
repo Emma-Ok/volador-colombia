@@ -1,4 +1,5 @@
 import {
+  AmpliarPlazoPayload,
   ConfirmarEnlacePayloadSchema,
   EnviarCertificadoPayloadSchema,
   FiltrosContratistasSchema,
@@ -160,6 +161,17 @@ export const adminRoutes = new Hono<AppEnv>()
     const id = personaId(c.req.param('id'));
     c.header('Cache-Control', 'no-store');
     return c.json(await c.var.services.respuestasEvaluacion.dePersona(c.var.admin, id));
+  })
+
+  // Plazo de la capacitación (0033): verlo, cualquier admin; ampliarlo, solo `sst` (403, auditado en el servicio).
+  .get('/trabajadores/:id/plazo', requireAdmin, async (c) =>
+    c.json(await c.var.services.plazoCapacitacion.dePersona(c.var.admin, trabajadorId(c.req.param('id')))),
+  )
+
+  .post('/trabajadores/:id/plazo', requireAdmin, async (c) => {
+    const id = trabajadorId(c.req.param('id'));
+    const { fechaLimite } = await leerJson(c, AmpliarPlazoPayload);
+    return c.json(await c.var.services.plazoCapacitacion.ampliar(c.var.admin, id, fechaLimite));
   })
 
   .post('/certificados/:codigo/revocar', requireAdmin, async (c) => {

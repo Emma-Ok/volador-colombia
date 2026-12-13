@@ -6,6 +6,7 @@ import { PLAZOS_POR_DEFECTO, diasEstancada, type EventoNotificacion } from '@vol
 import { fechaBogota } from '../dominio/certificados.ts';
 import { destinatariosDe } from '../dominio/notificaciones.ts';
 import {
+  avisoPlazo,
   avisoRecordatorio,
   avisoVencimiento,
   eventoVencimiento,
@@ -22,6 +23,8 @@ export interface ResumenTareas {
   readonly vencimientos: number;
   readonly reinducciones: number;
   readonly recordatorios: number;
+  /** Avisos del plazo de la capacitación por vencer o vencido (0033; solo a la persona). */
+  readonly plazos: number;
   /** Empresas en las que algo falló (las demás siguen; se reintenta al día siguiente). */
   readonly fallidas: number;
 }
@@ -77,6 +80,13 @@ async function avisarPendientes(deps: TareasDiariasDeps, panel: Panel, empresaId
   return pendientes.length;
 }
 
+/** Solo a la persona (decisión: sin correo ni campana); el panel los ve en el resumen y en la lista filtrada. */
+async function avisarPlazos(deps: TareasDiariasDeps, empresaId: string, hoy: string) {
+  const pendientes = await deps.tareas.plazos(empresaId, hoy);
+  await deps.avisos.crear(pendientes.map((p) => avisoPlazo(empresaId, p, hoy)));
+  return pendientes.length;
+}
+
 async function tareasDeEmpresa(deps: TareasDiariasDeps, empresaId: string, hoy: string) {
   const [panel, ajustes] = await Promise.all([panelDe(deps, empresaId), deps.plazos.find(empresaId)]);
   const { avisoVencimientoDias, repetirCadaDias } = ajustes ?? PLAZOS_POR_DEFECTO;
@@ -84,7 +94,8 @@ async function tareasDeEmpresa(deps: TareasDiariasDeps, empresaId: string, hoy: 
   const vencimientos = await avisarVencimientos(deps, panel, empresaId, hoy, avisoVencimientoDias);
   const reinducciones = await deps.tareas.abrirReinducciones(empresaId, hoy);
   const recordatorios = await avisarPendientes(deps, panel, empresaId, hoy, repetirCadaDias);
-  return { vencimientos, reinducciones, recordatorios };
+  const plazos = await avisarPlazos(deps, empresaId, hoy);
+  return { vencimientos, reinducciones, recordatorios, plazos };
 }
 
 export function createTareasDiariasService(deps: TareasDiariasDeps): TareasDiariasService {
@@ -92,13 +103,14 @@ export function createTareasDiariasService(deps: TareasDiariasDeps): TareasDiari
     async ejecutar() {
       const hoy = fechaBogota(deps.ahora());
       await deps.tareas.fijarVencimientos();
-      const total = { vencimientos: 0, reinducciones: 0, recordatorios: 0, fallidas: 0 };
+      const total = { vencimientos: 0, reinducciones: 0, recordatorios: 0, plazos: 0, fallidas: 0 };
       for (const empresaId of await deps.tareas.listEmpresas()) {
         try {
           const hecho = await tareasDeEmpresa(deps, empresaId, hoy);
           total.vencimientos += hecho.vencimientos;
           total.reinducciones += hecho.reinducciones;
           total.recordatorios += hecho.recordatorios;
+          total.plazos += hecho.plazos;
         } catch (error) {
           // Una empresa con problemas no deja sin avisos a las demás; lo pendiente sale en la próxima corrida.
           total.fallidas += 1;

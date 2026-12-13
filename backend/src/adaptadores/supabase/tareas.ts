@@ -50,6 +50,25 @@ export function tareasRepository(db: Db): TareasRepository {
         dias: f.dias,
       }));
     },
+    async plazos(empresaId, hoy) {
+      const filas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db.rpc('tareas_plazos', { p_empresa_id: empresaId, p_hoy: hoy }).range(desde, hasta);
+        if (error) fallo('tareas.plazos', error);
+        return data;
+      });
+      return filas.map((f) => ({
+        trabajadorId: f.trabajador_id,
+        nombre: f.nombre,
+        sede: f.sede,
+        tipo: f.tipo,
+        audiencia: f.audiencia,
+        ciclo: f.ciclo,
+        programa: f.programa,
+        fechaLimite: f.fecha_limite,
+        diasRestantes: f.dias_restantes,
+        vencido: f.vencido,
+      }));
+    },
     async abrirReinducciones(empresaId, hoy) {
       const { data, error } = await db.rpc('reinducciones_abrir', { p_empresa_id: empresaId, p_hoy: hoy });
       if (error) fallo('tareas.abrirReinducciones', error);

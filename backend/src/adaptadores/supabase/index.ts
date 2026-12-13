@@ -3,6 +3,7 @@ import type { Repositories } from '../../puertos/index.ts';
 import { empresasRepository, trabajadoresRepository, sesionesRepository, loginEventosRepository } from './acceso.ts';
 import { crearCicloDe } from './ciclos.ts';
 import { plazosRepository } from './plazos.ts';
+import { plazoCapacitacionRepository } from './plazoCapacitacion.ts';
 import { avisosRepository } from './avisos.ts';
 import { tareasRepository } from './tareas.ts';
 import { situacionesRepository } from './situacion.ts';
@@ -40,6 +41,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     cursos: cursosRepository(db),
     progreso: progresoRepository(db, cicloDe),
     evaluacion: evaluacionRepository(db, cicloDe),
+    plazoCapacitacion: plazoCapacitacionRepository(db),
     respuestasEvaluacion: respuestasEvaluacionRepository(db),
     certificados: certificadosRepository(db, cicloDe),
     archivos: archivosRepository(db),
