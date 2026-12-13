@@ -83,6 +83,8 @@ export function apiRecorrido<B extends string>(base: B) {
     avisos: `${base}/avisos`,
     avisoLeer: (id: string) => `${base}/avisos/${e(id)}/leer`,
     avisosLeerTodos: `${base}/avisos/leer-todos`,
+    /** GET: plazo de la capacitación de la persona (`PlazoPersona`; banner del inicio, 0033). */
+    plazo: `${base}/plazo`,
     /** GET: PDF del certificado (solo su dueño). `vista=1` lo sirve `inline` para la vista previa. */
     certificadoPdf: (codigo: string, vista = false) => `${base}/certificados/${e(codigo)}/pdf${vista ? '?vista=1' : ''}`,
     /** GET: catálogo de peligros GTC 45 activo (`PeligroCatalogo[]`). */
@@ -414,34 +416,15 @@ export const RUTA_CONFIRMAR_ENLACE_ADMIN = '/admin/auth/confirmar';
 export const ESTADOS_TRABAJADOR = ['sin_iniciar', 'en_progreso', 'completado', 'vencido'] as const;
 export type EstadoTrabajador = (typeof ESTADOS_TRABAJADOR)[number];
 
-/** Filtro de la lista: los estados y `por_vencer` (completado cuyo certificado entra en el plazo de aviso). */
-export const FILTROS_ESTADO_TRABAJADOR = [...ESTADOS_TRABAJADOR, 'por_vencer'] as const;
+/**
+ * Filtro de la lista: los estados, `por_vencer` (completado cuyo certificado entra en el plazo de aviso) y el plazo de la
+ * capacitación (0033): `plazo_por_vencer` y `plazo_vencido`.
+ */
+export const FILTROS_ESTADO_TRABAJADOR = [...ESTADOS_TRABAJADOR, 'por_vencer', 'plazo_por_vencer', 'plazo_vencido'] as const;
 export type FiltroEstadoTrabajador = (typeof FILTROS_ESTADO_TRABAJADOR)[number];
 
-// ── Recordatorios y vencimiento (0032) ───────────────────────────────────────────────────────────────────────
-
-/** Rangos de los plazos (los mismos `check` de la base). */
-export const LIMITES_PLAZOS = {
-  diasSinAvance: { min: 1, max: 90 },
-  repetirCadaDias: { min: 1, max: 90 },
-  vigenciaMeses: { min: 1, max: 60 },
-  avisoVencimientoDias: { min: 1, max: 180 },
-} as const;
-
-export const PLAZOS_POR_DEFECTO = {
-  diasSinAvance: 7,
-  repetirCadaDias: 7,
-  vigenciaMeses: 12,
-  avisoVencimientoDias: 30,
-  refirmarFormatos: true,
-} as const;
-
-/** Avisos de la bandeja del trabajador. */
-export const EVENTOS_AVISO = ['recordatorio_pendientes', 'certificado_por_vencer', 'certificado_vencido'] as const;
-export type EventoAviso = (typeof EVENTOS_AVISO)[number];
-
-/** Avisos que muestra la bandeja del trabajador (los más recientes). */
-export const LIMITE_AVISOS = 50;
+// Recordatorios, vencimiento (0032) y plazo de la capacitación (0033): sin zod, también en el navegador.
+export * from './plazos/reglasPlazos.ts';
 
 export const TIPOS_TRABAJADOR = ['Trabajador', 'Contratista'] as const;
 export type TipoTrabajador = (typeof TIPOS_TRABAJADOR)[number];
@@ -542,6 +525,14 @@ export const API_ADMIN = {
   reporteCanal: '/api/admin/reportes/canal',
   /** Recordatorios, vigencia del certificado y reinducción (solo rol `sst`). GET · PUT. */
   plazos: '/api/admin/plazos',
+  /** Plazo para completar la capacitación (0033): GET · PUT `ConfigPlazoCapacitacion` (solo `sst`). */
+  plazoCapacitacion: '/api/admin/plazos/capacitacion',
+  /** POST `{}`: fija hoy + días a las pendientes sin fecha (`AplicarPlazoResultado`; solo `sst`). */
+  plazoCapacitacionAplicar: '/api/admin/plazos/capacitacion/aplicar',
+  /** GET `{ porVencer, vencidos }` para el resumen (cualquier admin). */
+  plazoCapacitacionResumen: '/api/admin/plazos/capacitacion/resumen',
+  /** GET `PlazoPersona` (cualquier admin) · POST `{ fechaLimite }` para ampliarlo (solo `sst`). */
+  plazoPersona: (id: string) => `/api/admin/trabajadores/${encodeURIComponent(id)}/plazo`,
   // Logo, firmas y cargos de los certificados (solo rol `sst`)
   /** GET: configuración · PUT: guarda lo que cambia. */
   empresa: '/api/admin/empresa',
