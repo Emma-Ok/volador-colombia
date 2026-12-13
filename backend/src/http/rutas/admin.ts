@@ -31,7 +31,8 @@ import {
   parametro,
   tokenEnlace,
 } from '../validacion.ts';
-import { borrarCookieAdmin, escribirCookieAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
+import { borrarCookieAdmin, escribirCookieAdmin, estadoSesionAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
+import type { Context } from 'hono';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
 import { adminEmpresaRoutes } from './adminEmpresa.ts';
 import { adminPlazosRoutes } from './adminPlazos.ts';
@@ -54,6 +55,14 @@ function soloDefinidos(cambios: { [K in keyof DatosTrabajador]?: DatosTrabajador
 }
 
 const CSV = 'text/csv; charset=utf-8';
+
+/** Cierra la sesión del panel en este navegador (`/auth/salir` y el alias viejo `/logout`). */
+async function salir(c: Context<AppEnv>) {
+  const token = leerTokenAdmin(c);
+  if (token) await c.var.services.adminAuth.logout(token);
+  borrarCookieAdmin(c);
+  return c.body(null, 204);
+}
 
 /**
  * Panel admin del responsable SST, montado en `/api/admin`. Login sin sesión; todo lo demás exige `requireAdmin`
@@ -83,12 +92,13 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(c.var.services.admin.me(sesion));
   })
 
-  .post('/logout', async (c) => {
-    const token = leerTokenAdmin(c);
-    if (token) await c.var.services.adminAuth.logout(token);
-    borrarCookieAdmin(c);
-    return c.body(null, 204);
-  })
+  /** Siempre 200: `{ autenticado: false }` sin sesión (y borra una cookie que ya no sirve). */
+  .get('/auth/sesion', async (c) => c.json(await estadoSesionAdmin(c)))
+
+  .post('/auth/salir', salir)
+
+  /** Alias de `/auth/salir` para pestañas abiertas antes del cambio de ruta. */
+  .post('/logout', salir)
 
   .get('/me', requireAdmin, (c) => c.json(c.var.services.admin.me(c.var.admin)))
 

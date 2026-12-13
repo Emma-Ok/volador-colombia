@@ -1,9 +1,10 @@
-import { REGLAS_ADMIN, type SolicitudCodigo } from '@volador/shared';
+import { REGLAS_ADMIN, sesionAdminVigente, type SesionAdminEstado, type SolicitudCodigo } from '@volador/shared';
 import { generarToken, sha256Hex } from '../lib/crypto.ts';
 import { errores } from '../dominio/errores.ts';
 import type {
   AdminCuenta,
   AdminSesionActiva,
+  AdminSesionGuardada,
   AdminSesionesRepository,
   AdminsRepository,
   AuditoriaRepository,
@@ -46,7 +47,14 @@ export interface AdminAuthService {
    * vencido, reutilizado o ajeno → 401 `enlace_invalido`. Misma sesión, límites y auditoría que el código.
    */
   confirmarEnlace(solicitud: string, code: string): Promise<SesionAdminCreada>;
-  sesionDesdeToken(token: string): Promise<AdminSesionActiva | null>;
+  /**
+   * Sesión vigente: no vencida y dentro de las 24 h desde que se validó el código (`sesionAdminVigente`). Pasado el
+   * límite la borra y devuelve `null` (hay que pedir un código nuevo). Usar el panel no la alarga.
+   */
+  sesionDesdeToken(token: string): Promise<AdminSesionGuardada | null>;
+  /** Para `GET /auth/sesion`: si este navegador ya tiene sesión (sin datos de la empresa ni tokens). */
+  estado(token: string | undefined): Promise<SesionAdminEstado>;
+  /** Borra la sesión y deja `admin_logout` en `audit_log` (si la sesión seguía vigente). */
   logout(token: string): Promise<void>;
 }
 
@@ -62,13 +70,13 @@ async function crearSesion(deps: AdminAuthServiceDeps, admin: AdminCuenta, metod
   const tokenHash = await sha256Hex(token);
   const expiresAt = new Date(momento.getTime() + SESION_MS);
   await adminSesiones.deleteVencidas(admin.id, momento.toISOString());
-  await adminSesiones.create({ adminId: admin.id, tokenHash, expiresAt: expiresAt.toISOString() });
+  await adminSesiones.create({ adminId: admin.id, tokenHash, autenticadoEn: momento.toISOString(), expiresAt: expiresAt.toISOString() });
   const sesion = await adminSesiones.findActivaPorHash(tokenHash, momento.toISOString());
   if (!sesion) throw errores.baseDeDatos();
   await auditoria.registrar({
     adminId: admin.id,
     empresaId: admin.empresaId,
-    accion: 'login',
+    accion: 'admin_login',
     entidad: 'admin',
     entidadId: admin.id,
     detalle: { metodo },
@@ -76,8 +84,35 @@ async function crearSesion(deps: AdminAuthServiceDeps, admin: AdminCuenta, metod
   return { token, expiresAt, sesion };
 }
 
+/** Ver `AdminAuthService.sesionDesdeToken`: fuera de las 24 h desde el código, borra la sesión. */
+async function sesionVigente(deps: AdminAuthServiceDeps, token: string): Promise<AdminSesionGuardada | null> {
+  const tokenHash = await sha256Hex(token);
+  const momento = deps.ahora();
+  const sesion = await deps.adminSesiones.findActivaPorHash(tokenHash, momento.toISOString());
+  if (!sesion) return null;
+  if (sesionAdminVigente(new Date(sesion.autenticadoEn), momento)) return sesion;
+  await deps.adminSesiones.deleteByHash(tokenHash);
+  return null;
+}
+
+/** Borra la sesión del token; si seguía vigente, `admin_logout` en `audit_log` (sin el token). */
+async function cerrarSesion(deps: AdminAuthServiceDeps, token: string): Promise<void> {
+  const tokenHash = await sha256Hex(token);
+  const sesion = await deps.adminSesiones.findActivaPorHash(tokenHash, deps.ahora().toISOString());
+  await deps.adminSesiones.deleteByHash(tokenHash);
+  if (!sesion) return;
+  await deps.auditoria.registrar({
+    adminId: sesion.adminId,
+    empresaId: sesion.empresaId,
+    accion: 'admin_logout',
+    entidad: 'admin',
+    entidadId: sesion.adminId,
+    detalle: {},
+  });
+}
+
 export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthService {
-  const { admins, adminSesiones, otpEventos, codigoCorreo, enlacesAdmin, ahora } = deps;
+  const { admins, otpEventos, codigoCorreo, enlacesAdmin, ahora } = deps;
   const nuevoId = deps.nuevoId ?? (() => crypto.randomUUID());
 
   const inicioVentana = () => new Date(ahora().getTime() - VENTANA_MS).toISOString();
@@ -142,12 +177,14 @@ export function createAdminAuthService(deps: AdminAuthServiceDeps): AdminAuthSer
       return crearSesion(deps, admin, 'enlace');
     },
 
-    async sesionDesdeToken(token) {
-      return adminSesiones.findActivaPorHash(await sha256Hex(token), ahora().toISOString());
+    sesionDesdeToken: (token) => sesionVigente(deps, token),
+
+    async estado(token) {
+      const sesion = token ? await sesionVigente(deps, token) : null;
+      if (!sesion) return { autenticado: false };
+      return { autenticado: true, email: sesion.email, rol: sesion.rol, expiraEn: new Date(sesion.expiraEn).toISOString() };
     },
 
-    async logout(token) {
-      await adminSesiones.deleteByHash(await sha256Hex(token));
-    },
+    logout: (token) => cerrarSesion(deps, token),
   };
 }

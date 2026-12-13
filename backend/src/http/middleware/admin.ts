@@ -7,14 +7,24 @@ import { errores } from '../../dominio/errores.ts';
 import { leerTokenSesion } from './auth.ts';
 
 /**
- * Cookie del admin (`sst_admin`), separada de la del trabajador: httpOnly, Secure y SameSite=Strict (el panel no
- * se abre desde enlaces de otros sitios; una navegación entrante pide ingresar de nuevo).
+ * Cookie del admin (`sst_admin`), separada de la del trabajador: httpOnly, Secure y SameSite=Lax, con Max-Age (sigue
+ * al cerrar el navegador). Lax para que abrir el panel desde un enlace externo (correo, WhatsApp) no pida ingresar
+ * de nuevo; los POST siguen protegidos por el `Content-Type: application/json` obligatorio. El límite real de 24 h
+ * lo decide el servidor (`sesionAdminVigente`), no la cookie.
  */
-const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'Strict', path: '/' } as const;
+const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;
 const MAX_AGE_SEG = REGLAS_ADMIN.sesionHoras * 60 * 60;
 
 export function escribirCookieAdmin(c: Context<AppEnv>, token: string, expiresAt: Date): void {
   setCookie(c, COOKIE_ADMIN, token, { ...OPCIONES_COOKIE, expires: expiresAt, maxAge: MAX_AGE_SEG });
+}
+
+/** El token del panel en la cookie: si ya no sirve, la borra. Para `GET /auth/sesion`. */
+export async function estadoSesionAdmin(c: Context<AppEnv>) {
+  const token = leerTokenAdmin(c);
+  const estado = await c.var.services.adminAuth.estado(token);
+  if (token && !estado.autenticado) borrarCookieAdmin(c);
+  return estado;
 }
 
 export function borrarCookieAdmin(c: Context<AppEnv>): void {

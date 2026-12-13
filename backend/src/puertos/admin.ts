@@ -138,10 +138,17 @@ export interface AdminsRepository {
   findActivoPorEmail(email: string): Promise<AdminCuenta | null>;
 }
 
+/** La sesión guardada, con sus momentos: `autenticadoEn` = cuando se validó el código (hora del Worker). */
+export interface AdminSesionGuardada extends AdminSesionActiva {
+  readonly autenticadoEn: string;
+  readonly expiraEn: string;
+}
+
 export interface AdminSesionesRepository {
-  create(input: { adminId: string; tokenHash: string; expiresAt: string }): Promise<void>;
-  /** Sesión vigente de un admin activo, con su empresa. */
-  findActivaPorHash(tokenHash: string, ahora: string): Promise<AdminSesionActiva | null>;
+  /** `autenticadoEn` lo fija el Worker (no el `now()` de la base): la regla de 24 h compara con su mismo reloj. */
+  create(input: { adminId: string; tokenHash: string; autenticadoEn: string; expiresAt: string }): Promise<void>;
+  /** Sesión no vencida (`expires_at`) de un admin activo, con su empresa. */
+  findActivaPorHash(tokenHash: string, ahora: string): Promise<AdminSesionGuardada | null>;
   deleteByHash(tokenHash: string): Promise<void>;
   deleteVencidas(adminId: string, ahora: string): Promise<void>;
 }

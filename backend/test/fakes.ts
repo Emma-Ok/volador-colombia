@@ -619,7 +619,7 @@ export function crearRepositoriosEnMemoria(
   const formatosRespuestas: RespuestaFormato[] = [];
   const archivosFormatos = new Map<string, { contenido: Uint8Array; tipo: string }>();
   const perfiles = new Map<string, PerfilLaboral>();
-  const adminSesiones = new Map<string, { adminId: string; expiresAt: string }>();
+  const adminSesiones = new Map<string, { adminId: string; autenticadoEn: string; expiresAt: string }>();
   const otpEventos: { email: string; tipo: TipoEventoOtp; createdAt: string }[] = [];
   const loginFallos: (FalloLogin & { createdAt: string })[] = [];
   const correosEnviados: string[] = [];
@@ -1165,8 +1165,8 @@ export function crearRepositoriosEnMemoria(
       },
     },
     adminSesiones: {
-      async create({ adminId, tokenHash, expiresAt }) {
-        adminSesiones.set(tokenHash, { adminId, expiresAt });
+      async create({ adminId, tokenHash, autenticadoEn, expiresAt }) {
+        adminSesiones.set(tokenHash, { adminId, autenticadoEn, expiresAt });
       },
       async findActivaPorHash(tokenHash, momento) {
         const s = adminSesiones.get(tokenHash);
@@ -1181,6 +1181,8 @@ export function crearRepositoriosEnMemoria(
           empresaNombre: empresa.nombre,
           codigoEmpresa: empresa.codigo,
           rol: admin.rol ?? 'sst',
+          autenticadoEn: s.autenticadoEn,
+          expiraEn: s.expiresAt,
         };
       },
       async deleteByHash(tokenHash) {
