@@ -1,10 +1,11 @@
 ---
-import type { ProgramaAdmin, ResumenAdmin } from '@volador/shared';
+import type { ProgramaAdmin, ResumenAdmin, ResumenPlazos } from '@volador/shared';
 import { API_ADMIN, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { cardSurface, focusRing, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
+import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { formatPercent, formatTemplate, listaHref } from '@modules/admin/lib/admin';
 import { SIN_FILTROS } from '@modules/admin/services/usePersonasLista';
 
@@ -12,12 +13,15 @@ interface Props {
   readonly resumen: ResumenAdmin;
   /** Solo el rol SST: la matriz lleva datos sensibles (el backend también lo exige). */
   readonly matrizSociodemografica: boolean;
+  /** Plazo de la capacitación (0033); sin él no salen sus tarjetas. */
+  readonly plazos?: ResumenPlazos | undefined;
 }
 
-const { resumen, matrizSociodemografica } = Astro.props;
+const { resumen, matrizSociodemografica, plazos } = Astro.props;
+const textosPlazo = plazoCapacitacionContent.resumen;
 const { resumen: texts, tipos } = adminContent;
 /** Las tarjetas del vencimiento abren la lista ya filtrada. */
-const enLista = (estado: 'por_vencer' | 'vencido') => `${listaHref({ ...SIN_FILTROS, estado }, 1)}#lista-titulo`;
+const enLista = (estado: 'por_vencer' | 'vencido' | 'plazo_por_vencer' | 'plazo_vencido') => `${listaHref({ ...SIN_FILTROS, estado }, 1)}#lista-titulo`;
 const nombrePrograma = (p: ProgramaAdmin) =>
   `${[p.nombre, p.proyecto].filter(Boolean).join(' · ')} · ${formatTemplate(texts.actividades, { n: p.actividades })}`;
 const cards = [
@@ -40,6 +44,26 @@ const cards = [
     tone: resumen.vencidos > 0 ? 'text-danger' : undefined,
     href: enLista('vencido'),
   },
+  ...(plazos
+    ? [
+        {
+          id: 'plazo-por-vencer',
+          label: textosPlazo.porVencer,
+          value: String(plazos.porVencer),
+          tone: plazos.porVencer > 0 ? 'text-amber-700' : undefined,
+          href: enLista('plazo_por_vencer'),
+          note: textosPlazo.porVencerAyuda,
+        },
+        {
+          id: 'plazo-vencido',
+          label: textosPlazo.vencidos,
+          value: String(plazos.vencidos),
+          tone: plazos.vencidos > 0 ? 'text-danger' : undefined,
+          href: enLista('plazo_vencido'),
+          note: textosPlazo.vencidosAyuda,
+        },
+      ]
+    : []),
   {
     id: 'certificados',
     label: texts.cards.certificados,
@@ -102,7 +126,7 @@ const cards = [
             )}
           </dt>
           <dd class={cn('font-mono text-2xl font-semibold tabular-nums', card.tone ?? 'text-ink')}>{card.value}</dd>
-          {card.note && <dd class="text-xs text-danger">{card.note}</dd>}
+          {card.note && <dd class={cn('text-xs', card.id.startsWith('plazo-') ? 'text-ink-subtle' : 'text-danger')}>{card.note}</dd>}
         </div>
       ))
     }

@@ -4,7 +4,7 @@ import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { formatFecha, ingresarAdminHref } from '@modules/admin/lib/admin';
-import { loadTrabajador } from '@modules/admin/services/adminServer';
+import { loadPlazoPersona, loadTrabajador } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
 import TrabajadorTimeline from '@modules/admin/components/TrabajadorTimeline.astro';
@@ -15,6 +15,8 @@ import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones
 import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
 import { SituacionCard } from '@modules/admin/components/SituacionCard';
 import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
+import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
 import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
 
@@ -23,7 +25,9 @@ export const prerender = false;
 
 const admin = Astro.locals.admin;
 const id = Astro.params['id'] ?? '';
-const detalle = admin ? await loadTrabajador(Astro.request, id) : ({ kind: 'unavailable' } as const);
+const [detalle, plazo] = admin
+  ? await Promise.all([loadTrabajador(Astro.request, id), loadPlazoPersona(Astro.request, id)])
+  : ([{ kind: 'unavailable' }, { kind: 'unavailable' }] as const);
 if (detalle.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
 if (detalle.kind === 'not-found') Astro.response.status = 404;
 else if (detalle.kind !== 'ok') Astro.response.status = 503;
@@ -92,6 +96,15 @@ const edita = admin?.rol === 'sst';
                 soloLectura={retirada || !edita}
                 texts={{ detalle: texts, form, tipos }}
                 networkError={errores.network}
+              />
+            )}
+            {plazo.kind === 'ok' && (
+              <PlazoFicha
+                client:load
+                personaId={d.trabajador.id}
+                plazo={plazo.data}
+                puedeAmpliar={edita && !retirada}
+                texts={plazoCapacitacionContent}
               />
             )}
             {!retirada && admin && <SituacionCard client:load persona={{ id: d.trabajador.id, nombre: d.trabajador.nombre }} situacion={d.situacion} rol={admin.rol} />}

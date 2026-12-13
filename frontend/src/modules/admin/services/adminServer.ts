@@ -17,6 +17,9 @@ import {
   ReglasNotificacionSchema,
   ConfiguracionEmpresaSchema,
   PlazosEmpresaSchema,
+  PlazoCapacitacionEmpresa,
+  PlazoPersona,
+  ResumenPlazos,
   ConfiguracionReportesSchema,
   ListaReportesSchema,
   ReporteDetalleSchema,
@@ -155,3 +158,6 @@ export const loadConfiguracionEmpresa = (request: Request) => load(API_ADMIN.emp
 
 /** Recordatorios, vigencia y reinducción: solo rol sst (`forbidden` para consulta). */
 export const loadPlazos = (request: Request) => load(API_ADMIN.plazos, request, PlazosEmpresaSchema);
+export const loadPlazoCapacitacion = (request: Request) => load(API_ADMIN.plazoCapacitacion, request, PlazoCapacitacionEmpresa);
+export const loadResumenPlazos = (request: Request) => load(API_ADMIN.plazoCapacitacionResumen, request, ResumenPlazos);
+export const loadPlazoPersona = (request: Request, id: string) => load(API_ADMIN.plazoPersona(id), request, PlazoPersona);
