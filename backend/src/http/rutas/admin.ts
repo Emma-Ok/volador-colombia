@@ -42,6 +42,8 @@ import { notificacionesRoutes } from './notificaciones.ts';
 
 const trabajadorId = (raw: string) => idDe(raw, errores.trabajadorNoEncontrado);
 const contratistaId = (raw: string) => idDe(raw, errores.contratistaNoEncontrado);
+/** Aquí un id mal formado es 400 (entrada inválida), no 404. */
+const personaId = (raw: string) => idDe(raw, errores.idInvalido);
 
 /** Quita las claves `undefined` del PATCH (tipos con `exactOptionalPropertyTypes`). */
 function soloDefinidos(cambios: { [K in keyof DatosTrabajador]?: DatosTrabajador[K] | undefined }): Partial<DatosTrabajador> {
@@ -151,6 +153,13 @@ export const adminRoutes = new Hono<AppEnv>()
     const id = trabajadorId(c.req.param('id'));
     const { esPrueba } = await leerJson(c, MarcarPruebaPayloadSchema);
     return c.json(await c.var.services.situacion.marcarPrueba(c.var.admin, id, esPrueba));
+  })
+
+  // Respuestas de las evaluaciones (trabajador o contratista): solo `sst`, auditado en el servicio, sin caché.
+  .get('/personas/:id/evaluaciones/respuestas', requireAdmin, async (c) => {
+    const id = personaId(c.req.param('id'));
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.respuestasEvaluacion.dePersona(c.var.admin, id));
   })
 
   .post('/certificados/:codigo/revocar', requireAdmin, async (c) => {

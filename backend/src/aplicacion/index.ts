@@ -19,6 +19,7 @@ import { createNotificacionesService, type NotificacionesService } from './notif
 import { createReportesService, type ReportesService } from './reportes.ts';
 import { createAdminReportesService, type AdminReportesService } from './adminReportes.ts';
 import { createSituacionService, type SituacionService } from './situacion.ts';
+import { createRespuestasEvaluacionService, type RespuestasEvaluacionService } from './respuestasEvaluacion.ts';
 import { createAvisosService, type AvisosService } from './avisos.ts';
 import { createPlazosService, type PlazosService } from './plazos.ts';
 import { createTareasDiariasService, type TareasDiariasService } from './tareasDiarias.ts';
@@ -38,6 +39,8 @@ export interface Services {
   readonly admin: AdminService;
   /** Retirar, reactivar y marcar como prueba (rol sst). */
   readonly situacion: SituacionService;
+  /** Respuestas de las evaluaciones de una persona (solo lectura, rol sst, auditado). */
+  readonly respuestasEvaluacion: RespuestasEvaluacionService;
   readonly adminContratistas: AdminContratistasService;
   /** Gestor de contenido del panel (evaluaciones, videos y programas versionados). */
   readonly contenido: ContenidoService;
@@ -318,6 +321,11 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     ...serviciosDeContenido(repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
     ...serviciosDePlazos(repos, comunes),
+    respuestasEvaluacion: createRespuestasEvaluacionService({
+      respuestasEvaluacion: repos.respuestasEvaluacion,
+      situaciones: repos.situaciones,
+      auditoria: repos.auditoria,
+    }),
     adminEmpresa: createAdminEmpresaService({
       empresas: repos.empresas,
       marca: repos.marca,

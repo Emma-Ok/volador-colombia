@@ -8,6 +8,7 @@ import { tareasRepository } from './tareas.ts';
 import { situacionesRepository } from './situacion.ts';
 import { cursosRepository, progresoRepository } from './cursos.ts';
 import { evaluacionRepository } from './evaluacion.ts';
+import { respuestasEvaluacionRepository } from './respuestasEvaluacion.ts';
 import { certificadosRepository, archivosRepository } from './certificados.ts';
 import { peligrosRepository } from './peligros.ts';
 import { programasRepository } from './programa.ts';
@@ -39,6 +40,7 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     cursos: cursosRepository(db),
     progreso: progresoRepository(db, cicloDe),
     evaluacion: evaluacionRepository(db, cicloDe),
+    respuestasEvaluacion: respuestasEvaluacionRepository(db),
     certificados: certificadosRepository(db, cicloDe),
     archivos: archivosRepository(db),
     peligros: peligrosRepository(db, cicloDe),
