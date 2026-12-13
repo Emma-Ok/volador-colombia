@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./capacitacion": "./src/capacitacion.ts",
     "./evaluacion": "./src/evaluacion.ts",
+    "./evaluaciones/respuestas": "./src/evaluaciones/respuestas.ts",
+    "./evaluaciones/rutas": "./src/evaluaciones/rutas.ts",
     "./peligros": "./src/peligros.ts",
     "./admin": "./src/admin.ts",
     "./auth/sesion-admin": "./src/auth/sesionAdmin.ts",

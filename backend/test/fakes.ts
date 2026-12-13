@@ -33,6 +33,7 @@ import { crearCiclosEnMemoria } from './fakesCiclos.ts';
 import { crearTareasEnMemoria, type AvancePersona } from './fakesTareas.ts';
 import { crearMarcaEnMemoria } from './fakesMarca.ts';
 import { crearReportesEnMemoria } from './fakesReportes.ts';
+import { crearRespuestasEvaluacionEnMemoria } from './fakesRespuestas.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -767,6 +768,13 @@ export function crearRepositoriosEnMemoria(
   };
 
   const repos: Repositories = {
+    respuestasEvaluacion: crearRespuestasEvaluacionEnMemoria({
+      intentos,
+      respuestas,
+      versiones,
+      preguntasDe,
+      tituloDe: (cursoId) => cursos.find((c) => c.id === cursoId)?.titulo ?? '',
+    }),
     notificaciones: notificaciones.repo,
     reportes: reportes.repo,
     marca: marca.repo,

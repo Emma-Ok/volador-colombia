@@ -15,6 +15,8 @@ import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones
 import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
 import { SituacionCard } from '@modules/admin/components/SituacionCard';
 import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
+import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
 
 /** Detalle del trabajador: datos, línea de tiempo (video → evaluación → peligros → certificado) y acciones. */
 export const prerender = false;
@@ -77,6 +79,7 @@ const edita = admin?.rol === 'sst';
               />
             )}
             {d.revision.length > 0 && <TrabajadorRevision detalle={d} />}
+            {edita && <RespuestasEvaluacion client:visible personaId={d.trabajador.id} texts={respuestasEvaluacionTexts} />}
             <TrabajadorTimeline detalle={d} />
           </div>
           <div class="flex min-w-0 flex-col gap-5">

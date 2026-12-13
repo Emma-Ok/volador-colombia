@@ -1,5 +1,6 @@
 import type { EmpresasRepository, TrabajadoresRepository, SesionesRepository, LoginEventosRepository } from './acceso.ts';
 import type { SituacionesRepository } from './situacion.ts';
+import type { RespuestasEvaluacionRepository } from './respuestasEvaluacion.ts';
 import type { CursosRepository, ProgresoRepository } from './cursos.ts';
 import type { EvaluacionRepository } from './evaluacion.ts';
 import type { CertificadosRepository, ArchivosRepository } from './certificados.ts';
@@ -38,6 +39,8 @@ export interface Repositories {
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoRepository;
   readonly evaluacion: EvaluacionRepository;
+  /** Historial de respuestas por persona para el panel (solo lectura). */
+  readonly respuestasEvaluacion: RespuestasEvaluacionRepository;
   readonly certificados: CertificadosRepository;
   readonly archivos: ArchivosRepository;
   readonly peligros: PeligrosRepository;

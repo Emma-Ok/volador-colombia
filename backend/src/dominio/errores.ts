@@ -163,6 +163,14 @@ export const errores = {
       'solo_responsable_sst',
       'Tu rol es de consulta: solo el responsable SST puede registrar personas, cambiar sus datos, reiniciarlas o revocar certificados.',
     ),
+  /** Respuestas de las evaluaciones de una persona: dato sensible, solo el rol SST. */
+  soloSstRespuestas: () =>
+    new ErrorSinPermiso(
+      'solo_responsable_sst',
+      'Tu rol es de consulta: solo el responsable SST puede ver las respuestas de las evaluaciones.',
+    ),
+  /** Id de la URL que no es un UUID (cuando la ruta lo responde con 400 y no con 404). */
+  idInvalido: () => new ErrorValidacion('id_invalido', 'El identificador no es válido.'),
   // Situación de la persona (0031)
   soloSstSituacion: () =>
     new ErrorSinPermiso(

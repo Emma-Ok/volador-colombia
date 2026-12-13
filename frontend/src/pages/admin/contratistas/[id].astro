@@ -14,6 +14,8 @@ import { ContratistaRevision } from '@modules/admin/components/ContratistaRevisi
 import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
 import { SituacionCard } from '@modules/admin/components/SituacionCard';
 import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
+import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
 
 /** Detalle del contratista: inducción, formatos firmados, documentos y vacunas (revisión) y certificado de ingreso. */
 export const prerender = false;
@@ -81,6 +83,9 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
             />
           )
         }
+
+        {/* Dato sensible: el rol consulta no ve la sección (el backend además responde 403). */}
+        {admin.rol === 'sst' && <RespuestasEvaluacion client:visible personaId={d.id} texts={respuestasEvaluacionTexts} />}
 
         <ContratistaRevision client:load detalle={d} rol={admin.rol} texts={texts} />
 
