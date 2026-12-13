@@ -28,6 +28,30 @@ Todo se configura en **Plazos** (`/admin/configuracion/plazos`, solo rol `sst`):
 - Los certificados emitidos antes de esta versión vencen 12 meses después de su emisión.
 - Las personas retiradas y las cuentas de prueba no reciben avisos ni reinducción.
 
+## Plazo para completar la capacitación (migración 0033)
+
+En la misma página de **Plazos**, la tarjeta **Plazo para completar la capacitación**:
+
+| Campo | Por defecto | Qué hace |
+| --- | --- | --- |
+| Días para completar | vacío (sin plazo) | Días desde que la persona entra por primera vez a su recorrido (1–365) |
+| Avisar antes | 3 días | Cuándo empieza el aviso "por vencer" (1–30, menor que el plazo) |
+
+- La **fecha límite se fija al inscribirse** (primera entrada al recorrido, o al abrir una reinducción): el último día cuenta
+  hasta las 23:59 de Bogotá. Cambiar los días no mueve las fechas que ya existen. Quien nunca ha entrado no tiene fecha.
+- Tras guardar, si hay personas que ya empezaron, no han terminado y no tienen fecha, aparece **Aplicar plazo a las N
+  personas pendientes sin fecha** (hoy + días). Queda en `audit_log` (`aplicar_plazo_pendientes`).
+- **Ficha de la persona** (trabajador o contratista): fecha límite, estado y **Ampliar plazo** (solo `sst`, fecha posterior a
+  hoy; `audit_log` `ampliar_plazo` con antes y después).
+- **Resumen:** tarjetas **Plazo por vencer** y **Plazo vencido** (distintas de las del certificado), que abren la lista
+  filtrada.
+- **La persona** ve un banner arriba de su recorrido y, la primera vez de cada día, una ventana con "Continuar
+  capacitación". La tarea diaria deja un aviso en **Mis avisos** al entrar en "por vencer" y otro al vencer (uno de cada
+  uno por inscripción). Nada se bloquea: puede terminar después de la fecha.
+- No reciben avisos ni cuentan como vencidos: quienes ya terminaron, los retirados y las cuentas de prueba.
+- La campana del panel no avisa del plazo: la regla `inscripcion_estancada` mide días sin avanzar (y se repite), no
+  una fecha límite. Los vencidos se ven en el resumen, la lista y la ficha.
+
 ## Datos
 
 - **Ciclo:** `trabajadores.ciclo` (1 = primera inducción). Avance, intentos, peligros, formatos, inscripciones,
@@ -60,6 +84,11 @@ docker exec volador-dev node -e "fetch('http://localhost:8787/cdn-cgi/handler/sc
 | `GET` / `PUT /api/admin/plazos` | Solo `sst` (403) | Plazos; `audit_log` `plazos_actualizados` con antes y después |
 | `GET /api/{sst,contratistas}/avisos` | La persona | Sus últimos 50 avisos y cuántos faltan por leer |
 | `POST …/avisos/:id/leer`, `POST …/avisos/leer-todos` | La persona | Cuerpo `{}`; un aviso ajeno → 404 |
+| `GET` / `PUT /api/admin/plazos/capacitacion` | Solo `sst` (403) | Plazo de la capacitación; `plazo_capacitacion_actualizado` |
+| `POST /api/admin/plazos/capacitacion/aplicar` | Solo `sst` (403) | Cuerpo `{}`; fija la fecha a las pendientes sin fecha |
+| `GET /api/admin/plazos/capacitacion/resumen` | Cualquier admin | `{ porVencer, vencidos }` |
+| `GET` / `POST /api/admin/trabajadores/:id/plazo` | GET cualquier admin; POST solo `sst` | `{ fechaLimite }` posterior a hoy |
+| `GET /api/{sst,contratistas}/plazo` | La persona | Su plazo (banner) |
 
 ## Despliegue en QA
 

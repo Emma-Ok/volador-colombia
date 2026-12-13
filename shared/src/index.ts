@@ -7,6 +7,7 @@ export * from './situacion.ts';
 export * from './admin.ts';
 export * from './auth/sesionAdmin.ts';
 export * from './plazos.ts';
+export * from './plazos/plazoCapacitacion.ts';
 export * from './avisos.ts';
 export * from './programa.ts';
 export * from './formatos.ts';

@@ -169,6 +169,8 @@ export const adminContent = {
     completado: 'Completado',
     vencido: 'Vencido',
     por_vencer: 'Por vencer',
+    plazo_por_vencer: 'Plazo de capacitación por vencer',
+    plazo_vencido: 'Plazo de capacitación vencido',
   },
   tipos: { Trabajador: 'Trabajador', Contratista: 'Contratista' },
   niveles: { bajo: 'Bajo', medio: 'Medio', alto: 'Alto' },

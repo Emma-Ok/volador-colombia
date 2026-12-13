@@ -21,6 +21,17 @@ export interface VencimientoPendiente extends PersonaAvisable {
   readonly vencido: boolean;
 }
 
+/** Persona con el plazo de su capacitación por vencer o vencido, sin el aviso de esa inscripción (0033). */
+export interface PlazoPendiente extends PersonaAvisable {
+  readonly audiencia: string;
+  readonly ciclo: number;
+  readonly programa: string;
+  /** Último día, `aaaa-mm-dd`. */
+  readonly fechaLimite: string;
+  readonly diasRestantes: number;
+  readonly vencido: boolean;
+}
+
 /**
  * Lecturas y escrituras de la tarea diaria (funciones SQL `tareas_*` y `reinducciones_abrir`, 0032). Las lecturas ya
  * excluyen a quien recibió el aviso: repetir la tarea el mismo día no encuentra a nadie.
@@ -31,6 +42,8 @@ export interface TareasRepository {
   fijarVencimientos(): Promise<void>;
   vencimientos(empresaId: string, hoy: string, diasAviso: number): Promise<VencimientoPendiente[]>;
   recordatorios(empresaId: string, hoy: string, dias: number, cadaDias: number): Promise<RecordatorioPendiente[]>;
+  /** Plazo de la capacitación por vencer o vencido (función SQL `tareas_plazos`, 0033). */
+  plazos(empresaId: string, hoy: string): Promise<PlazoPendiente[]>;
   /** Abre el ciclo siguiente de los trabajadores con el certificado vencido. Devuelve cuántos. */
   abrirReinducciones(empresaId: string, hoy: string): Promise<number>;
 }

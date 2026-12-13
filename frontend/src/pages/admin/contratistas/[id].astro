@@ -7,13 +7,15 @@ import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
-import { loadContratista } from '@modules/admin/services/adminServer';
+import { loadContratista, loadPlazoPersona } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
 import { ContratistaRevision } from '@modules/admin/components/ContratistaRevision';
 import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
 import { SituacionCard } from '@modules/admin/components/SituacionCard';
 import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
+import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
 import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
 
@@ -22,7 +24,9 @@ export const prerender = false;
 
 const admin = Astro.locals.admin;
 const id = Astro.params['id'] ?? '';
-const detalle = admin ? await loadContratista(Astro.request, id) : ({ kind: 'unavailable' } as const);
+const [detalle, plazo] = admin
+  ? await Promise.all([loadContratista(Astro.request, id), loadPlazoPersona(Astro.request, id)])
+  : ([{ kind: 'unavailable' }, { kind: 'unavailable' }] as const);
 if (detalle.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
 if (detalle.kind === 'not-found') Astro.response.status = 404;
 else if (detalle.kind !== 'ok') Astro.response.status = 503;
@@ -80,6 +84,18 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
               rol={admin.rol}
               texts={detalleTexts.formatos}
               networkError={texts.networkError}
+            />
+          )
+        }
+
+        {
+          plazo.kind === 'ok' && (
+            <PlazoFicha
+              client:load
+              personaId={d.id}
+              plazo={plazo.data}
+              puedeAmpliar={admin.rol === 'sst' && !retirada}
+              texts={plazoCapacitacionContent}
             />
           )
         }

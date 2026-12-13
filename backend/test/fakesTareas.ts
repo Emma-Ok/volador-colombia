@@ -98,7 +98,8 @@ export function crearTareasEnMemoria(fuentes: Fuentes) {
     },
   };
 
-  const tareasRepo: TareasRepository = {
+  /** `plazos` (0033) lo completa `fakes.ts` con el doble del plazo de la capacitación. */
+  const tareasRepo: Omit<TareasRepository, 'plazos'> = {
     async listEmpresas() {
       return empresas.map((e) => e.id);
     },

@@ -34,6 +34,7 @@ import { crearTareasEnMemoria, type AvancePersona } from './fakesTareas.ts';
 import { crearMarcaEnMemoria } from './fakesMarca.ts';
 import { crearReportesEnMemoria } from './fakesReportes.ts';
 import { crearRespuestasEvaluacionEnMemoria } from './fakesRespuestas.ts';
+import { crearPlazoCapacitacionEnMemoria } from './fakesPlazoCapacitacion.ts';
 
 export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -640,6 +641,16 @@ export function crearRepositoriosEnMemoria(
   /** Reportes de actos y condiciones inseguras (0029): categorías y canal por defecto, reportes, historial y fotos. */
   const marca = crearMarcaEnMemoria(EMPRESA);
   const reportes = crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones });
+  /** Plazo de la capacitación (0033): la fecha se fija al inscribir, como el trigger de la base. */
+  const plazoCapacitacion = crearPlazoCapacitacionEnMemoria({
+    ahora,
+    trabajadores,
+    situaciones,
+    ciclos,
+    inscripciones,
+    avanceDe,
+    avisos: () => tareas.avisos,
+  });
   /** Plazos, avisos a la persona y tarea diaria (0032). */
   const tareas = crearTareasEnMemoria({
     ahora,
@@ -652,9 +663,19 @@ export function crearRepositoriosEnMemoria(
     inscribir(trabajadorId) {
       const activo = programas.find((p) => p.audiencia === 'trabajador' && p.estado === 'publicado');
       if (activo) inscripciones.set(ciclos.clave(trabajadorId, 'trabajador'), activo.id);
+      if (activo) plazoCapacitacion.alInscribir(trabajadorId, 'trabajador');
       reinducciones.set(trabajadorId, ahora().toISOString());
     },
   });
+
+  /** Filtro `estado` de la lista: los estados, `por_vencer` del certificado y el plazo de la capacitación (0033). */
+  function coincideEstado(t: TrabajadorCertificado, f: FilaCumplimiento, estado: string | undefined): boolean {
+    if (!estado) return true;
+    if (estado === 'por_vencer') return f.porVencer;
+    if (estado === 'plazo_por_vencer') return plazoCapacitacion.estadoDe(t.id, t.empresaId) === 'por_vencer';
+    if (estado === 'plazo_vencido') return plazoCapacitacion.estadoDe(t.id, t.empresaId) === 'vencido';
+    return f.estado === estado;
+  }
 
   /** Lo que mira `tareas_recordatorios`: pendientes obligatorias y la fecha del último avance en el ciclo actual. */
   function avanceDe(t: TrabajadorCertificado): AvancePersona {
@@ -768,6 +789,7 @@ export function crearRepositoriosEnMemoria(
   };
 
   const repos: Repositories = {
+    plazoCapacitacion: plazoCapacitacion.repo,
     respuestasEvaluacion: crearRespuestasEvaluacionEnMemoria({
       intentos,
       respuestas,
@@ -780,7 +802,7 @@ export function crearRepositoriosEnMemoria(
     marca: marca.repo,
     plazos: tareas.plazosRepo,
     avisos: tareas.avisosRepo,
-    tareas: tareas.tareasRepo,
+    tareas: { ...tareas.tareasRepo, plazos: plazoCapacitacion.tareasPlazos },
     empresas: {
       async findByCodigoAcceso(codigo) {
         if (codigo === CODIGO) return { id: EMPRESA.id, nombre: EMPRESA.nombre };
@@ -1283,7 +1305,7 @@ export function crearRepositoriosEnMemoria(
           .filter(
             ({ t, f }) =>
               (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
-              (!consulta.estado || (consulta.estado === 'por_vencer' ? f.porVencer : f.estado === consulta.estado)) &&
+              coincideEstado(t, f, consulta.estado) &&
               (!consulta.tipo || f.tipo === consulta.tipo) &&
               (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId, programaDePersona(t, consulta.programas))),
           )
@@ -1483,7 +1505,10 @@ export function crearRepositoriosEnMemoria(
       },
       async inscribir(trabajadorId, audiencia, programaId) {
         const clave = ciclos.clave(trabajadorId, audiencia);
-        if (!inscripciones.has(clave)) inscripciones.set(clave, programaId);
+        if (!inscripciones.has(clave)) {
+          inscripciones.set(clave, programaId);
+          plazoCapacitacion.alInscribir(trabajadorId, audiencia);
+        }
         return inscripciones.get(clave) ?? programaId;
       },
       async listInscripciones(empresaId, audiencia) {
@@ -1893,6 +1918,7 @@ export function crearRepositoriosEnMemoria(
     perfiles,
     registrosActividad,
     situaciones,
+    plazoCapacitacion,
     sesiones,
     progresos,
     intentos,

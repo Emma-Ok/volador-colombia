@@ -13,6 +13,7 @@ import type { NotificacionesRepository } from './notificaciones.ts';
 import type { ReportesRepository } from './reportes.ts';
 import type { MarcaRepository } from './marca.ts';
 import type { PlazosRepository } from './plazos.ts';
+import type { PlazoCapacitacionRepository } from './plazoCapacitacion.ts';
 import type { AvisosRepository } from './avisos.ts';
 import type { TareasRepository } from './tareas.ts';
 import type {
@@ -39,6 +40,8 @@ export interface Repositories {
   readonly cursos: CursosRepository;
   readonly progreso: ProgresoRepository;
   readonly evaluacion: EvaluacionRepository;
+  /** Plazo para completar la capacitación (0033). */
+  readonly plazoCapacitacion: PlazoCapacitacionRepository;
   /** Historial de respuestas por persona para el panel (solo lectura). */
   readonly respuestasEvaluacion: RespuestasEvaluacionRepository;
   readonly certificados: CertificadosRepository;

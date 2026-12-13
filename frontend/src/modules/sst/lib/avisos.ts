@@ -26,4 +26,6 @@ export const VARIANTE_AVISO: Readonly<Record<EventoAviso, BadgeVariant>> = {
   recordatorio_pendientes: 'default',
   certificado_por_vencer: 'warning',
   certificado_vencido: 'danger',
+  plazo_por_vencer: 'warning',
+  plazo_vencido: 'danger',
 };
