@@ -86,7 +86,7 @@ export function AgregarForm({ datos, texts: t, ocupado, error, onCancelar, onAgr
         <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado}>
           {t.cancelar}
         </Button>
-        <Button type="submit" icon="plus" disabled={ocupado || !seccionId || !elegida}>
+        <Button type="submit" icon="plus" cargando={ocupado} disabled={!seccionId || !elegida}>
           {t.agregar}
         </Button>
       </DialogFooter>
@@ -151,7 +151,7 @@ export function AyudasForm({
         <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado}>
           {t.cancelar}
         </Button>
-        <Button type="submit" icon="check" disabled={ocupado}>
+        <Button type="submit" icon="check" cargando={ocupado}>
           {t.guardar}
         </Button>
       </DialogFooter>

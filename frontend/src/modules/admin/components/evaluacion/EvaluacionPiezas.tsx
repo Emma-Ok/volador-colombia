@@ -153,7 +153,7 @@ export function ConfigForm({ id, editor, t, config }: PiezaProps & { readonly co
       </fieldset>
       {enEdicion && (
         <div>
-          <Button type="submit" variant="outline" icon="check" disabled={ocupado}>
+          <Button type="submit" variant="outline" icon="check" cargando={ocupado}>
             {t.config.guardar}
           </Button>
         </div>

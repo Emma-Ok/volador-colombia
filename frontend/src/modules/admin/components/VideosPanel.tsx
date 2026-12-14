@@ -111,7 +111,7 @@ function FormSubir({ t, ocupado, progreso, onSubir }: FormSubirProps) {
         </p>
       )}
       <div>
-        <Button type="submit" icon="upload" disabled={ocupado}>
+        <Button type="submit" icon="upload" cargando={ocupado}>
           {t.subir.enviar}
         </Button>
       </div>
@@ -177,7 +177,7 @@ function FormManual({ t, ocupado, streamConfigurado, onRegistrar }: FormManualPr
         </Campo>
       </div>
       <div>
-        <Button type="submit" variant="outline" icon="plus" disabled={ocupado}>
+        <Button type="submit" variant="outline" icon="plus" cargando={ocupado}>
           {t.manual.enviar}
         </Button>
       </div>

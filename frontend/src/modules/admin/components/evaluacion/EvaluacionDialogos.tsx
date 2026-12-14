@@ -70,7 +70,7 @@ function DialogoQuitar({ editor, t }: DialogoProps) {
           <Button
             variant="danger"
             icon="x"
-            disabled={ocupado}
+            cargando={ocupado}
             onClick={() => {
               if (modal?.tipo === 'quitar') acciones.quitar(modal.pregunta.id);
             }}
@@ -180,7 +180,7 @@ function DialogoPublicar({ editor, t }: DialogoProps) {
           <Button variant="outline" onClick={acciones.cerrar} disabled={ocupado}>
             {t.publicarDialog.cancelar}
           </Button>
-          <Button icon="send" disabled={ocupado || !resumen || resumen.errores.length > 0} onClick={acciones.publicar}>
+          <Button icon="send" cargando={ocupado} disabled={!resumen || resumen.errores.length > 0} onClick={acciones.publicar}>
             {t.publicarDialog.confirmar}
           </Button>
         </DialogFooter>
@@ -203,7 +203,7 @@ function DialogoDescartar({ editor, t }: DialogoProps) {
           <Button variant="outline" onClick={acciones.cerrar} disabled={ocupado}>
             {t.descartarDialog.cancelar}
           </Button>
-          <Button variant="danger" icon="undo" disabled={ocupado} onClick={acciones.descartar}>
+          <Button variant="danger" icon="undo" cargando={ocupado} onClick={acciones.descartar}>
             {t.descartarDialog.confirmar}
           </Button>
         </DialogFooter>

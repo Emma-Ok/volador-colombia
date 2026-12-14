@@ -91,7 +91,7 @@ export function PreguntaForm({ inicial, texts, enviando, error, onCancel, onSubm
         <Button variant="outline" onClick={onCancel} disabled={enviando}>
           {t.cancelar}
         </Button>
-        <Button type="submit" icon="check" disabled={enviando} aria-disabled={enviando}>
+        <Button type="submit" icon="check" cargando={enviando}>
           {t.guardar}
         </Button>
       </div>

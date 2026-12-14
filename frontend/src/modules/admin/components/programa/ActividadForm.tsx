@@ -81,7 +81,7 @@ export function ActividadForm({
         <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado}>
           {e.cancelar}
         </Button>
-        <Button type="submit" icon="check" disabled={ocupado || sinVacunas}>
+        <Button type="submit" icon="check" cargando={ocupado} disabled={sinVacunas}>
           {e.guardar}
         </Button>
       </DialogFooter>
