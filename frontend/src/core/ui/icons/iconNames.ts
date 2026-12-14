@@ -11,6 +11,7 @@ export const ICON_NAMES = [
   'refresh',
   'qr',
   'x',
+  'filter',
   'arrow-left',
   'arrow-right',
   'arrow-down',

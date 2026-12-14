@@ -7,7 +7,7 @@ import { Button } from '@core/ui/atoms/Button';
 import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
-import { formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
+import { formatTemplate, ingresarAdminHref, volverDesde } from '@modules/admin/lib/admin';
 import { loadContratista, loadPlazoPersona } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
@@ -37,6 +37,8 @@ const texts = contratistas.detalle;
 const d = detalle.kind === 'ok' ? detalle.data : undefined;
 const retirada = d?.situacion.situacion === 'retirado';
 const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'success', certificado: 'success', vencido: 'danger' } as const;
+/** Vuelve a la lista de la que vino, con sus filtros (la de personas o la de contratistas). */
+const volver = volverDesde(Astro.request.headers.get('referer'), Astro.url.origin, [routes.inicio, routes.contratistas], routes.contratistas);
 ---
 
 <BaseLayout title={d ? `${d.nombre} · ${meta.title}` : meta.title} navItems={[]} account={accountMenu} noindex>
@@ -45,7 +47,7 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
     d && admin ? (
       <Container class="flex max-w-4xl flex-col gap-5 py-6 sm:py-8">
         <div>
-          <Button href={routes.contratistas} variant="ghost" size="sm" icon="arrow-left">{texts.back}</Button>
+          <Button href={volver} variant="ghost" size="sm" icon="arrow-left">{texts.back}</Button>
         </div>
         <header class="flex flex-col gap-2">
           <div class="flex flex-wrap items-center gap-3">

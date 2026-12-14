@@ -21,3 +21,4 @@ export * from './reportesReglas.ts';
 export * from './empresa.ts';
 export * from './empresaReglas.ts';
 export * from './ui/estadoCarga.ts';
+export * from './administrados/filtros.ts';
