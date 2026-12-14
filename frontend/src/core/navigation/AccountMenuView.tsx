@@ -1,4 +1,5 @@
 import { cn } from '@core/lib/cn';
+import { Giro } from '@core/ui/atoms/Cargando';
 import { Icon } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
 import type { IconName } from '@core/ui/icons/iconNames';
@@ -114,8 +115,14 @@ export function AccountMenuView({ status, config, leaving, onLogout }: ViewProps
           <span aria-hidden="true" className="hidden text-zinc-300 md:inline">
             ·
           </span>
-          <button type="button" onClick={onLogout} disabled={leaving} className={cn(linkClass, 'cursor-pointer disabled:opacity-60')}>
-            <Icon name="log-out" />
+          <button
+            type="button"
+            onClick={onLogout}
+            disabled={leaving}
+            aria-busy={leaving || undefined}
+            className={cn(linkClass, 'cursor-pointer disabled:opacity-60')}
+          >
+            {leaving ? <Giro /> : <Icon name="log-out" />}
             <span className="hidden sm:inline">{labels.logout}</span>
             <span className="sr-only sm:hidden">{labels.logout}</span>
           </button>
