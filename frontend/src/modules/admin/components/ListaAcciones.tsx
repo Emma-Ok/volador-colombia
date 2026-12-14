@@ -5,21 +5,59 @@ import { Button } from '@core/ui/atoms/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import { focusRing } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
-import { formatTemplate } from '@modules/admin/lib/admin';
+import { EVENTO_PERSONA_CREADA, formatTemplate } from '@modules/admin/lib/admin';
+import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
+import { Modal } from '@core/ui/molecules/Modal';
 import { importarCsv } from '@modules/admin/services/adminApi';
 import { mensajeDeError } from '@core/api/mensajes';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ListaAccionesProps {
-  readonly nuevoHref: string;
-  readonly texts: Pick<AdminContent, 'lista' | 'importar'>;
+  readonly texts: Pick<AdminContent, 'lista' | 'importar' | 'form' | 'tipos'>;
+  readonly networkError: string;
+}
+
+/**
+ * "Nuevo trabajador": el formulario de siempre en un Modal. Sin cerrar con el fondo (un toque fuera no borra lo
+ * escrito); si el servidor responde error, queda adentro. Al guardar avisa a la lista (otra isla) para refrescarse.
+ */
+function NuevoTrabajador({ texts, networkError }: ListaAccionesProps) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <>
+      <Button size="lg" icon="plus" aria-haspopup="dialog" onClick={() => setAbierto(true)}>
+        {texts.lista.nuevo}
+      </Button>
+      <Modal
+        abierto={abierto}
+        onCerrar={() => setAbierto(false)}
+        titulo={texts.form.nuevoTitle}
+        descripcion={texts.form.nuevoIntro}
+        cerrarConFondo={false}
+      >
+        <TrabajadorForm
+          texts={texts.form}
+          tipos={texts.tipos}
+          networkError={networkError}
+          onCancel={() => setAbierto(false)}
+          onSaved={(trabajador) => {
+            setAbierto(false);
+            window.dispatchEvent(new CustomEvent(EVENTO_PERSONA_CREADA, { detail: trabajador.nombre }));
+          }}
+        />
+      </Modal>
+    </>
+  );
 }
 
 /** Límite del cuerpo que acepta el backend (`ImportarPayloadSchema`). */
 const MAX_BYTES = 1_000_000;
 
-/** Acciones de la lista (isla): "Nuevo trabajador" y el modal "Importar CSV" con plantilla y reporte por fila. */
-function ListaAccionesIsla({ nuevoHref, texts }: ListaAccionesProps) {
+/**
+ * Acciones de la lista (isla, solo rol sst): "Nuevo trabajador" en un Modal con el formulario de siempre (al guardar
+ * se cierra y la lista se refresca) y el modal "Importar CSV" con plantilla y reporte por fila.
+ */
+function ListaAccionesIsla({ texts, networkError }: ListaAccionesProps) {
   const t = texts.importar;
   const [open, setOpen] = useState(false);
   const [archivo, setArchivo] = useState<File | null>(null);
@@ -60,9 +98,7 @@ function ListaAccionesIsla({ nuevoHref, texts }: ListaAccionesProps) {
       <Button variant="outline" size="lg" icon="upload" onClick={() => setOpen(true)}>
         {texts.lista.importar}
       </Button>
-      <Button href={nuevoHref} size="lg" icon="plus">
-        {texts.lista.nuevo}
-      </Button>
+      <NuevoTrabajador texts={texts} networkError={networkError} />
 
       <Dialog open={open} onOpenChange={cerrar}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-lg">
