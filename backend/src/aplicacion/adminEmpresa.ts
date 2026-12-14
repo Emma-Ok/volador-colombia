@@ -12,7 +12,7 @@ import {
   type TipoImagenEmpresa,
 } from '@volador/shared';
 import { PDFDocument } from 'pdf-lib';
-import { fechaBogota, urlVerificacion } from '../dominio/certificados.ts';
+import { INTENSIDAD_HORAS_INDUCCION, fechaBogota, urlVerificacion } from '../dominio/certificados.ts';
 import { errores } from '../dominio/errores.ts';
 import { EXTENSION_IMAGEN, erroresMarca, problemaImagen, tipoImagen } from '../dominio/marca.ts';
 import { bytesSeguros } from '../lib/crypto.ts';
@@ -190,6 +190,7 @@ function datosDeMuestra(empresa: EmpresaCertificado, cambios: CambiosMarcaEmpres
     responsable_sst_cargo: sst === undefined ? empresa.responsableSstCargo : sst,
     representante_legal_cargo: representante === undefined ? empresa.representanteLegalCargo : representante,
     requiere_peligros: true,
+    intensidad_horas: INTENSIDAD_HORAS_INDUCCION,
   };
 }
 

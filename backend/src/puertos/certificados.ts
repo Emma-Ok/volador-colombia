@@ -59,6 +59,8 @@ export interface DatosCertificado {
   /** Versiones con las que se completó (0016): del programa y de su evaluación. */
   readonly programa_version?: number | undefined;
   readonly evaluacion_version?: number | null | undefined;
+  /** Intensidad horaria de la inducción del trabajador; no está en los certificados anteriores ni en los de ingreso. */
+  readonly intensidad_horas?: number | undefined;
 }
 
 export interface Certificado {

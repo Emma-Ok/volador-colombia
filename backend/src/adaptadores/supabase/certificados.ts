@@ -33,6 +33,7 @@ const DatosCertificadoSchema = z.object({
   vence_el: z.iso.date().nullable().optional(),
   programa_version: z.number().int().optional(),
   evaluacion_version: z.number().int().nullable().optional(),
+  intensidad_horas: z.number().positive().optional(),
 }) satisfies z.ZodType<DatosCertificado>;
 
 export const CERTIFICADO_COLUMNAS =

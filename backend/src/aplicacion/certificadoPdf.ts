@@ -202,9 +202,22 @@ function lineaCargoTipo(datos: EntradaPdf['datos']): string {
   return [cargo, contratista].filter(Boolean).join('  ·  ');
 }
 
+const HORAS_EN_LETRAS = ['', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'] as const;
+
+/** 2 → "dos (2) horas"; 1 → "una (1) hora"; fuera de 1–10 o con decimales, solo la cifra. */
+export function intensidadEnTexto(horas: number): string {
+  const unidad = horas === 1 ? 'hora' : 'horas';
+  const letras = Number.isInteger(horas) ? HORAS_EN_LETRAS[horas] : undefined;
+  return letras ? `${letras} (${horas}) ${unidad}` : `${String(horas).replace('.', ',')} ${unidad}`;
+}
+
 function textoCertificaDe(datos: EntradaPdf['datos']): string {
   if (datos.clase === 'ingreso_contratista') return TEXTO_CERTIFICA_INGRESO;
-  return datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
+  const textoBase = datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
+  if (!datos.intensidad_horas) return textoBase;
+  // Solo los certificados emitidos con la intensidad en el snapshot la mencionan.
+  const [antes = '', ...despues] = textoBase.split('la inducción');
+  return `${antes}la inducción con una intensidad horaria de ${intensidadEnTexto(datos.intensidad_horas)}${despues.join('la inducción')}`;
 }
 
 export async function generarPdfCertificado({
@@ -332,7 +345,8 @@ function dibujarPie(
   const pie: Estilo = { font: regular, size: 8.5, color: COLOR.zinc600 };
   const curso = lineas(`Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
   page.drawText(curso, { x: 48, y: 87, font: regular, size: 8.5, color: COLOR.zinc600 });
-  page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}`), {
+  const intensidad = datos.intensidad_horas ? `  ·  Intensidad horaria: ${intensidadEnTexto(datos.intensidad_horas)}` : '';
+  page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}${intensidad}`), {
     x: 48,
     y: 73,
     font: regular,

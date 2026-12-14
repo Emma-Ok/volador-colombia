@@ -12,7 +12,15 @@ import type { EmpresasRepository, TrabajadoresRepository } from '../puertos/acce
 import type { MarcaRepository } from '../puertos/marca.ts';
 import { generarPdfCertificado } from './certificadoPdf.ts';
 import { cargarMarca, sinCargar, type MarcaCargada } from './marca.ts';
-import { fechaBogota, generarCodigoCertificado, enmascararCedula, venceTras, rutaPdf, urlVerificacion } from '../dominio/certificados.ts';
+import {
+  INTENSIDAD_HORAS_INDUCCION,
+  fechaBogota,
+  generarCodigoCertificado,
+  enmascararCedula,
+  venceTras,
+  rutaPdf,
+  urlVerificacion,
+} from '../dominio/certificados.ts';
 import { bytesSeguros } from '../lib/crypto.ts';
 import { describirError, log } from '../lib/log.ts';
 import { notificadorNulo, type Notificador } from './notificaciones.ts';
@@ -128,7 +136,7 @@ function snapshotCertificado(
         empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
         nit_contratista: ingreso.empresaContratista?.nit ?? null,
       }
-    : base;
+    : { ...base, intensidad_horas: INTENSIDAD_HORAS_INDUCCION };
 }
 
 /** Dependencias y ayudantes compartidos por los casos de uso de CertificadoService. */
