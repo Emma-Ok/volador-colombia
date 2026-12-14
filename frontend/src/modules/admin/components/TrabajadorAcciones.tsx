@@ -94,7 +94,7 @@ function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, soloL
             <Button variant="outline" onClick={() => setModal(null)} disabled={enviando}>
               {t.reiniciarDialog.cancel}
             </Button>
-            <Button icon="refresh" onClick={() => void reiniciar()} disabled={enviando} aria-disabled={enviando}>
+            <Button icon="refresh" onClick={() => void reiniciar()} cargando={enviando}>
               {t.reiniciarDialog.confirm}
             </Button>
           </DialogFooter>
@@ -217,7 +217,7 @@ function DialogoRevocar({ abierto, t, motivo, enviando, error, onMotivo, onCerra
           <Button variant="outline" onClick={onCerrar} disabled={enviando}>
             {t.cancel}
           </Button>
-          <Button variant="danger" icon="ban" onClick={onConfirmar} disabled={enviando} aria-disabled={enviando}>
+          <Button variant="danger" icon="ban" onClick={onConfirmar} cargando={enviando}>
             {t.confirm}
           </Button>
         </DialogFooter>

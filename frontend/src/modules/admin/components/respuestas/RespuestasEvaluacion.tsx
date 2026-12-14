@@ -2,6 +2,7 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { cardSurface } from '@core/ui/tokens';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
+import { EstadoCarga } from '@core/ui/molecules/EstadoCarga';
 import type { RespuestasEvaluacionTexts } from '@modules/admin/domain/types/respuestas';
 import { agruparPorModulo } from '@modules/admin/lib/respuestas';
 import { useRespuestasEvaluacion, type EstadoRespuestas } from '@modules/admin/services/useRespuestasEvaluacion';
@@ -13,13 +14,8 @@ export interface RespuestasEvaluacionProps {
 }
 
 function Contenido({ estado, texts }: { readonly estado: EstadoRespuestas; readonly texts: RespuestasEvaluacionTexts }) {
-  if (estado.tipo === 'error') {
-    return (
-      <p role="alert" className="mt-2 text-xs text-danger">
-        {estado.mensaje}
-      </p>
-    );
-  }
+  if (estado.tipo === 'error') return <EstadoCarga className="mt-3" estado="error" mensajeError={estado.mensaje} />;
+  if (estado.tipo === 'cargando') return <EstadoCarga className="mt-3" estado="cargando" carga="tarjeta" etiquetaCarga={texts.cargando} />;
   if (estado.tipo !== 'listo') return null;
   const modulos = agruparPorModulo(estado.datos.intentos);
   if (modulos.length === 0) return <p className="mt-3 text-sm text-ink-secondary">{texts.vacio}</p>;
@@ -54,7 +50,7 @@ function RespuestasEvaluacionIsla({ personaId, texts }: RespuestasEvaluacionProp
           <p className="mt-1 text-sm text-ink-secondary">{texts.intro}</p>
         </div>
         {mostrarBoton && (
-          <Button variant="outline" size="sm" icon="eye" disabled={estado.tipo === 'cargando'} onClick={() => void cargar()}>
+          <Button variant="outline" size="sm" icon="eye" cargando={estado.tipo === 'cargando'} onClick={() => void cargar()}>
             {estado.tipo === 'cargando' ? texts.cargando : texts.ver}
           </Button>
         )}

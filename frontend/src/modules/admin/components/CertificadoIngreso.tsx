@@ -41,19 +41,21 @@ interface CertificadoIngresoCardProps {
 /** Certificado de ingreso: generar (o renovar uno vencido / revocado), descargar y enviar por correo. */
 export function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle, revisa }: CertificadoIngresoCardProps) {
   const [meses, setMeses] = useState<number>(REGLAS_CONTRATISTAS.vigenciaMesesDefecto);
-  const [ocupado, setOcupado] = useState(false);
+  // Qué acción corre: solo ese botón muestra el spinner (los dos quedan bloqueados).
+  const [enCurso, setEnCurso] = useState<'generar' | 'correo' | null>(null);
+  const ocupado = enCurso !== null;
   const [correos, setCorreos] = useState('');
   const [error, setError] = useState<string | null>(null);
   const cert = detalle.certificado;
 
   const generar = async () => {
     if (ocupado) return;
-    setOcupado(true);
+    setEnCurso('generar');
     const problema = resultado(await generarCertificadoIngreso(detalle.id, meses), (data) => {
       onDetalle(data);
       toast.success(texts.toastGenerado, { id: 'certificado-ingreso' });
     });
-    setOcupado(false);
+    setEnCurso(null);
     setError(problema);
   };
 
@@ -64,12 +66,12 @@ export function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle, r
       setError(texts.correoInvalido);
       return;
     }
-    setOcupado(true);
+    setEnCurso('correo');
     const problema = resultado(await enviarCertificadoIngreso(detalle.id, lista), () => {
       toast.success(texts.toastEnviado, { id: 'certificado-ingreso-correo' });
       setCorreos('');
     });
-    setOcupado(false);
+    setEnCurso(null);
     setError(problema);
   };
 
@@ -80,6 +82,7 @@ export function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle, r
       revisa={revisa}
       meses={meses}
       ocupado={ocupado}
+      generando={enCurso === 'generar'}
       onMeses={setMeses}
       onGenerar={() => void generar()}
     />
@@ -100,6 +103,7 @@ export function CertificadoIngresoCard({ detalle, texts, resultado, onDetalle, r
               vigente={cert.vigente}
               correos={correos}
               ocupado={ocupado}
+              enviando={enCurso === 'correo'}
               onCorreos={setCorreos}
               onEnviar={() => void enviar()}
             />
@@ -186,12 +190,14 @@ interface FormularioGenerarProps {
   readonly revisa: boolean;
   readonly meses: number;
   readonly ocupado: boolean;
+  /** Esta acción es la que corre (spinner en su botón). */
+  readonly generando: boolean;
   readonly onMeses: (meses: number) => void;
   readonly onGenerar: () => void;
 }
 
 /** Generar la primera vez o renovar uno vencido / revocado: mismas exigencias (`faltantes`, calculados al día). */
-function FormularioGenerar({ detalle, texts, revisa, meses, ocupado, onMeses, onGenerar }: FormularioGenerarProps) {
+function FormularioGenerar({ detalle, texts, revisa, meses, ocupado, generando, onMeses, onGenerar }: FormularioGenerarProps) {
   const id = useId();
   const habilitado = detalle.faltantes.length === 0;
   return (
@@ -226,8 +232,8 @@ function FormularioGenerar({ detalle, texts, revisa, meses, ocupado, onMeses, on
               ))}
             </select>
           </div>
-          <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} onClick={onGenerar}>
-            {etiquetaGenerar(ocupado, habilitado, detalle.certificado !== null, detalle.faltantes.length, texts)}
+          <Button icon={habilitado ? 'badge-check' : 'lock'} disabled={!habilitado || ocupado} cargando={generando} onClick={onGenerar}>
+            {etiquetaGenerar(generando, habilitado, detalle.certificado !== null, detalle.faltantes.length, texts)}
           </Button>
         </div>
       )}
@@ -242,12 +248,14 @@ interface EnvioCorreoProps {
   readonly vigente: boolean;
   readonly correos: string;
   readonly ocupado: boolean;
+  /** El envío es la acción que corre (spinner en su botón). */
+  readonly enviando: boolean;
   readonly onCorreos: (correos: string) => void;
   readonly onEnviar: () => void;
 }
 
 /** Envío del certificado por correo (o el aviso de que el correo está pendiente de configurar). */
-function EnvioCorreo({ texts, habilitado, vigente, correos, ocupado, onCorreos, onEnviar }: EnvioCorreoProps) {
+function EnvioCorreo({ texts, habilitado, vigente, correos, ocupado, enviando, onCorreos, onEnviar }: EnvioCorreoProps) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
@@ -271,8 +279,8 @@ function EnvioCorreo({ texts, habilitado, vigente, correos, ocupado, onCorreos, 
             {texts.correoHint}
           </p>
           <div>
-            <Button icon="mail" disabled={ocupado || !vigente} onClick={onEnviar}>
-              {ocupado ? texts.enviando : texts.enviar}
+            <Button icon="mail" disabled={ocupado || !vigente} cargando={enviando} onClick={onEnviar}>
+              {enviando ? texts.enviando : texts.enviar}
             </Button>
           </div>
         </>

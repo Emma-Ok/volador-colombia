@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { cn } from '@core/lib/cn';
 import { formatFileSize } from '@core/lib/format';
 import { Badge, type BadgeVariant } from '@core/ui/atoms/Badge';
+import { BotonConCarga } from '@core/ui/atoms/BotonConCarga';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
 import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
@@ -172,14 +173,14 @@ function RequisitoFila({ requisito: r, texts, revisar, revisa, edita }: Requisit
       {!(rechazando && revisa) && hayAcciones && (
         <div className="flex flex-wrap gap-2">
           {puede.aprobar && (
-            <Button size="sm" icon="check" disabled={ocupado} onClick={() => void ejecutar('aprobar')}>
+            <BotonConCarga size="sm" icon="check" disabled={ocupado} onClick={() => ejecutar('aprobar')}>
               {texts.aprobar}
-            </Button>
+            </BotonConCarga>
           )}
           {puede.aceptar && (
-            <Button size="sm" icon="check" disabled={ocupado} onClick={() => void ejecutar('aceptar-novedad')}>
+            <BotonConCarga size="sm" icon="check" disabled={ocupado} onClick={() => ejecutar('aceptar-novedad')}>
               {texts.aceptarNovedad}
-            </Button>
+            </BotonConCarga>
           )}
           {puede.rechazar && (
             <Button variant="outline" size="sm" icon="x" disabled={ocupado} onClick={() => setRechazando(true)}>
@@ -289,7 +290,7 @@ function FormRechazo({ texts, ocupado, motivo, onMotivo, onRechazar, onCancelar 
         {texts.motivoHint}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="danger" size="sm" disabled={ocupado || motivo.trim().length < 3} onClick={onRechazar}>
+        <Button variant="danger" size="sm" cargando={ocupado} disabled={motivo.trim().length < 3} onClick={onRechazar}>
           {texts.confirmarRechazo}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancelar}>

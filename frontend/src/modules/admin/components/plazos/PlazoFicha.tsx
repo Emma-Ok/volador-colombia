@@ -86,7 +86,7 @@ function PlazoFichaIsla({ personaId, plazo: inicial, puedeAmpliar, texts }: Plaz
             <Button variant="outline" onClick={() => control.setAbierto(false)} disabled={control.enviando}>
               {ficha.ampliarDialog.cancel}
             </Button>
-            <Button icon="check" onClick={() => void control.ampliar()} disabled={control.enviando || !control.fecha}>
+            <Button icon="check" onClick={() => void control.ampliar()} cargando={control.enviando} disabled={!control.fecha}>
               {ficha.ampliarDialog.confirm}
             </Button>
           </DialogFooter>

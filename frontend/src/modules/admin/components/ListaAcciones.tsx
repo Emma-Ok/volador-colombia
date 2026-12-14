@@ -201,7 +201,7 @@ function FormularioImportacion({ t, plantillaHref, enviando, error, onArchivo, o
         <Button type="button" variant="outline" onClick={onCerrar} disabled={enviando}>
           {t.cerrar}
         </Button>
-        <Button type="submit" icon="upload" disabled={enviando} aria-disabled={enviando}>
+        <Button type="submit" icon="upload" cargando={enviando}>
           {enviando ? t.importando : t.importar}
         </Button>
       </DialogFooter>
