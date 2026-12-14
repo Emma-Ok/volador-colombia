@@ -1,6 +1,7 @@
 ---
 import { PRIORIDADES_NOTIFICACION } from '@volador/shared/notificaciones-reglas';
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { focusRing } from '@core/ui/tokens';
@@ -48,7 +49,7 @@ const chip = (activo: boolean) =>
   );
 ---
 
-<BaseLayout title={`${bandeja.title} · ${meta.title}`} navItems={[]} noindex>
+<BaseLayout title={`${bandeja.title} · ${meta.title}`} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} />}
   {
     datos.kind === 'ok' ? (

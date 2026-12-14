@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
@@ -18,7 +19,7 @@ else if (!edita) Astro.response.status = 403;
 const { meta, form, tipos, errores, routes } = adminContent;
 ---
 
-<BaseLayout title={`${form.nuevoTitle} · ${meta.title}`} navItems={[]} noindex>
+<BaseLayout title={`${form.nuevoTitle} · ${meta.title}`} navItems={[]} account={accountMenu} noindex>
   {
     admin ? (
       <>

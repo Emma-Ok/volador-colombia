@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { adminContent } from '@modules/admin/data/admin.data';
@@ -39,7 +40,7 @@ const retirada = d?.situacion.situacion === 'retirado';
 const edita = admin?.rol === 'sst';
 ---
 
-<BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
+<BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="resumen" />}
   {
     d ? (
