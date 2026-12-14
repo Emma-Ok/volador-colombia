@@ -1,6 +1,9 @@
 import type { Notificacion } from '@volador/shared';
 import { Icon } from '@core/ui/icons/Icon';
+import { BotonConCarga } from '@core/ui/atoms/BotonConCarga';
 import { Button } from '@core/ui/atoms/Button';
+import { Skeleton } from '@core/ui/atoms/Skeleton';
+import { EstadoCarga } from '@core/ui/molecules/EstadoCarga';
 import { Popover, PopoverContent, PopoverTrigger } from '@core/ui/primitives/popover';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { focusRing } from '@core/ui/tokens';
@@ -23,15 +26,26 @@ function ListaCampana({
   items,
   texts,
   onAbrir,
+  onReintentar,
 }: {
   readonly estado: ReturnType<typeof useCampana>['estado'];
   readonly items: readonly Notificacion[];
   readonly texts: NotificacionesCampanaProps['texts'];
   readonly onAbrir: (n: Notificacion) => void;
+  readonly onReintentar: () => void;
 }) {
-  if (estado === 'cargando' && items.length === 0)
-    return <p className="px-4 py-6 text-label text-ink-secondary">{texts.campana.cargando}</p>;
-  if (estado === 'error') return <p className="px-4 py-6 text-label text-danger">{texts.campana.error}</p>;
+  if (estado === 'cargando' && items.length === 0) {
+    return (
+      <div aria-busy="true">
+        <span role="status" aria-live="polite" className="sr-only">
+          {texts.campana.cargando}
+        </span>
+        <Skeleton variante="lista" className="rounded-none border-0 shadow-none" />
+      </div>
+    );
+  }
+  if (estado === 'error')
+    return <EstadoCarga className="p-3" estado="error" mensajeError={texts.campana.error} onReintentar={onReintentar} />;
   if (items.length === 0) return <p className="px-4 py-6 text-label text-ink-secondary">{texts.campana.vacio}</p>;
   return (
     <ul className="max-h-[min(28rem,70vh)] divide-y divide-line-soft overflow-y-auto">
@@ -52,7 +66,7 @@ function ListaCampana({
 
 /** Campana del encabezado del panel (isla): contador de no leídas y desplegable con las últimas 10. */
 function NotificacionesCampanaIsla({ texts, verTodasHref }: NotificacionesCampanaProps) {
-  const { noLeidas, abierta, estado, items, cambiarAbierta, abrir, leerTodas } = useCampana();
+  const { noLeidas, abierta, estado, items, cambiarAbierta, abrir, leerTodas, reintentar } = useCampana();
   const etiqueta =
     noLeidas > 0 ? `${texts.campana.abrir}, ${texts.campana.sinLeer.replace('{n}', () => String(noLeidas))}` : texts.campana.abrir;
 
@@ -82,12 +96,12 @@ function NotificacionesCampanaIsla({ texts, verTodasHref }: NotificacionesCampan
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <p className="text-label font-semibold text-ink">{texts.campana.titulo}</p>
           {noLeidas > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => void leerTodas()}>
+            <BotonConCarga variant="ghost" size="sm" onClick={leerTodas}>
               {texts.campana.leerTodas}
-            </Button>
+            </BotonConCarga>
           )}
         </div>
-        <ListaCampana estado={estado} items={items} texts={texts} onAbrir={(n) => void abrir(n)} />
+        <ListaCampana estado={estado} items={items} texts={texts} onAbrir={(n) => void abrir(n)} onReintentar={reintentar} />
         <div className="border-t border-line p-2">
           <Button variant="ghost" size="sm" fullWidth href={verTodasHref}>
             {texts.campana.verTodas}

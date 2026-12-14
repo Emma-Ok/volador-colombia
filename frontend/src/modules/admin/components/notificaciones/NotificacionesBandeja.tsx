@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ListaNotificaciones, Notificacion } from '@volador/shared';
 import { Button } from '@core/ui/atoms/Button';
+import { BotonConCarga } from '@core/ui/atoms/BotonConCarga';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { cardSurface } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
@@ -61,7 +62,7 @@ function NotificacionesBandejaIsla({ lista, texts }: NotificacionesBandejaProps)
           {error ? texts.bandeja.error : ''}
         </p>
         {noLeidas > 0 && (
-          <Button variant="outline" size="sm" icon="check" onClick={() => void leerTodas()} disabled={ocupado}>
+          <Button variant="outline" size="sm" icon="check" onClick={() => void leerTodas()} cargando={ocupado}>
             {texts.bandeja.leerTodas}
           </Button>
         )}
@@ -80,14 +81,14 @@ function NotificacionesBandejaIsla({ lista, texts }: NotificacionesBandejaProps)
               </div>
               <div className="flex shrink-0 gap-2 pl-5 sm:pl-0">
                 {n.leidaEn === null && (
-                  <Button variant="ghost" size="sm" onClick={() => void marcar(n)}>
+                  <BotonConCarga variant="ghost" size="sm" onClick={() => marcar(n)}>
                     {texts.bandeja.marcarLeida}
-                  </Button>
+                  </BotonConCarga>
                 )}
                 {n.enlace && (
-                  <Button variant="outline" size="sm" icon="arrow-right" iconPosition="end" onClick={() => void abrir(n)}>
+                  <BotonConCarga variant="outline" size="sm" icon="arrow-right" iconPosition="end" onClick={() => abrir(n)}>
                     {texts.bandeja.abrir}
-                  </Button>
+                  </BotonConCarga>
                 )}
               </div>
             </li>
