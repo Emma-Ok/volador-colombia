@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { canEmbedPdf } from '@core/lib/device';
 import { Button } from '@core/ui/atoms/Button';
+import { Cargando } from '@core/ui/atoms/Cargando';
 import { useFullscreenStage } from '@core/ui/hooks/useFullscreenStage';
 import { Icon } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
@@ -208,9 +209,9 @@ function PdfFrame({ media, isPlaceholder, loadingLabel, renderFallback }: PdfFra
     >
       {state.kind === 'fallback' && renderFallback(state.reason)}
       {state.kind === 'checking' && (
-        <p role="status" className="flex size-full items-center justify-center text-xs text-ink-subtle">
-          {loadingLabel}
-        </p>
+        <div className="flex size-full items-center justify-center">
+          <Cargando tamano="sm" conTexto etiqueta={loadingLabel} className="text-xs" />
+        </div>
       )}
       {state.kind === 'ready' && (
         <iframe

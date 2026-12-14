@@ -2,7 +2,7 @@ import type { AvisoTrabajador, BandejaAvisos } from '@volador/shared';
 import type { Audiencia } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
-import { Button } from '@core/ui/atoms/Button';
+import { BotonConCarga } from '@core/ui/atoms/BotonConCarga';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { cardSurface } from '@core/ui/tokens';
 import type { AvisosTexts } from '@modules/sst/data/avisos.data';
@@ -26,9 +26,9 @@ function AvisosBandejaIsla({ bandeja, audiencia, texts }: AvisosBandejaProps) {
   return (
     <div className="flex flex-col gap-3">
       {noLeidos > 1 && (
-        <Button variant="outline" size="sm" icon="check" className="self-end" disabled={ocupado} onClick={() => void leerTodos()}>
+        <BotonConCarga variant="outline" size="sm" icon="check" className="self-end" disabled={ocupado} onClick={leerTodos}>
           {texts.leerTodos}
-        </Button>
+        </BotonConCarga>
       )}
       {error && (
         <p role="alert" className="text-label text-danger">
@@ -37,7 +37,7 @@ function AvisosBandejaIsla({ bandeja, audiencia, texts }: AvisosBandejaProps) {
       )}
       <ul className={cn(cardSurface, 'divide-y divide-line-soft')}>
         {items.map((a) => (
-          <Aviso key={a.id} aviso={a} ocupado={ocupado} texts={texts} onMarcar={() => void marcar(a)} onAbrir={() => void abrir(a)} />
+          <Aviso key={a.id} aviso={a} ocupado={ocupado} texts={texts} onMarcar={() => marcar(a)} onAbrir={() => abrir(a)} />
         ))}
       </ul>
     </div>
@@ -48,8 +48,8 @@ interface AvisoProps {
   readonly aviso: AvisoTrabajador;
   readonly ocupado: boolean;
   readonly texts: AvisosTexts;
-  readonly onMarcar: () => void;
-  readonly onAbrir: () => void;
+  readonly onMarcar: () => Promise<unknown>;
+  readonly onAbrir: () => Promise<unknown>;
 }
 
 function Aviso({ aviso, ocupado, texts, onMarcar, onAbrir }: AvisoProps) {
@@ -64,14 +64,14 @@ function Aviso({ aviso, ocupado, texts, onMarcar, onAbrir }: AvisoProps) {
       <p className="text-label text-pretty break-words text-ink-secondary">{aviso.mensaje}</p>
       <div className="flex flex-wrap gap-2">
         {aviso.enlace && (
-          <Button variant="outline" size="sm" icon="arrow-right" iconPosition="end" disabled={ocupado} onClick={onAbrir}>
+          <BotonConCarga variant="outline" size="sm" icon="arrow-right" iconPosition="end" disabled={ocupado} onClick={onAbrir}>
             {texts.abrir}
-          </Button>
+          </BotonConCarga>
         )}
         {sinLeer && (
-          <Button variant="ghost" size="sm" disabled={ocupado} onClick={onMarcar}>
+          <BotonConCarga variant="ghost" size="sm" disabled={ocupado} onClick={onMarcar}>
             {texts.marcarLeido}
-          </Button>
+          </BotonConCarga>
         )}
       </div>
     </li>

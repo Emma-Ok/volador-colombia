@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { TIPOS_FOTO_REPORTE } from '@volador/shared/reportes-reglas';
 import { formatFileSize } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
+import { Cargando } from '@core/ui/atoms/Cargando';
 import { fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
 import type { ReporteNuevoTexts } from '@modules/sst/data/reporteNuevo.data';
 
@@ -57,12 +57,7 @@ export function FotoCampo({ foto, preparando, error, texts, onElegir, onQuitar }
           <figcaption className="font-mono text-xs text-ink-subtle tabular-nums">{formatFileSize(foto.size)}</figcaption>
         </figure>
       )}
-      {preparando && (
-        <p role="status" className="flex items-center gap-2 text-label text-ink-secondary">
-          <Icon name="loader" className="size-4 motion-safe:animate-spin" />
-          {texts.preparando}
-        </p>
-      )}
+      {preparando && <Cargando tamano="sm" conTexto etiqueta={texts.preparando} />}
       {error && (
         <p role="alert" className={fieldError}>
           {error}

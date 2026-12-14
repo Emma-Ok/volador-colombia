@@ -63,7 +63,13 @@ export function SummaryScreen({ headingRef, intento, respuestas, texts, submitti
         <Button variant="outline" icon="arrow-left" onClick={() => onChange(intento.preguntas.length - 1)} disabled={submitting}>
           {texts.previous}
         </Button>
-        <Button icon="check" onClick={onSubmit} disabled={pendientes > 0 || submitting} aria-disabled={pendientes > 0 || submitting}>
+        <Button
+          icon="check"
+          onClick={onSubmit}
+          cargando={submitting}
+          disabled={pendientes > 0}
+          aria-disabled={pendientes > 0 || submitting}
+        >
           {submitting ? texts.submitting : texts.submit}
         </Button>
       </div>

@@ -40,7 +40,7 @@ function Accion({ cola, loginHref }: { readonly cola: Cola; readonly loginHref: 
   }
   if (!cola.enLinea) return null;
   return (
-    <Button size="sm" variant="outline" icon="refresh" onClick={cola.enviarAhora} disabled={cola.enviando}>
+    <Button size="sm" variant="outline" icon="refresh" onClick={cola.enviarAhora} cargando={cola.enviando}>
       {textos.reintentar}
     </Button>
   );

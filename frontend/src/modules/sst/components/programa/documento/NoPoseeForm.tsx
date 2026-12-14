@@ -65,7 +65,7 @@ export function NoPoseeForm({ requisito, texts, aplicar }: NoPoseeFormProps) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" icon={enviando ? 'loader' : 'ban'} disabled={enviando} onClick={() => void confirmar()}>
+        <Button variant="outline" icon="ban" cargando={enviando} onClick={() => void confirmar()}>
           {texts.noPoseeConfirmar}
         </Button>
         <Button variant="ghost" disabled={enviando} onClick={() => setAbierto(false)}>

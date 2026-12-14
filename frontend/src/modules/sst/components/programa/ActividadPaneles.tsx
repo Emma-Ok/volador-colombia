@@ -96,7 +96,7 @@ export function EnlacePanel({ actividad, content, completadaAt, busy, onConfirm 
             </Badge>
           </span>
         ) : (
-          <Button variant="outline" size="lg" icon="check" disabled={busy} onClick={onConfirm}>
+          <Button variant="outline" size="lg" icon="check" cargando={busy} onClick={onConfirm}>
             {texts.enlaceConfirm}
           </Button>
         )}

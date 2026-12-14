@@ -100,7 +100,7 @@ function LoginFormIsla({ texts, initialCodigo, destination, maxYear }: LoginForm
       </p>
 
       <div>
-        <Button type="submit" size="lg" icon="arrow-right" iconPosition="end" disabled={submitting} aria-disabled={submitting}>
+        <Button type="submit" size="lg" icon="arrow-right" iconPosition="end" cargando={submitting}>
           {submitting ? texts.submitting : texts.submit}
         </Button>
       </div>

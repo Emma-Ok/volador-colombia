@@ -325,7 +325,7 @@ function Navegacion({ texts, parte, primera, submitting, avisoId, onAnterior, on
         {texts.previous}
       </Button>
       {parte === 'resumen' ? (
-        <Button icon="check" onClick={onEnviar} disabled={submitting} aria-disabled={submitting}>
+        <Button icon="check" onClick={onEnviar} cargando={submitting}>
           {submitting ? texts.submitting : texts.submit}
         </Button>
       ) : (
