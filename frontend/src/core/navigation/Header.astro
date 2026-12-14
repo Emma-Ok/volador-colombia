@@ -23,6 +23,8 @@ interface Props {
 
 const { siteName, identity, homeHref = '/', items, navLabel, section, account, closeLabel = 'Cerrar' } = Astro.props;
 const pathname = Astro.url.pathname;
+/** El menú del celular solo existe si tiene algo dentro: sin enlaces ni cuenta sería un panel en blanco. */
+const conMenuMovil = items.length > 0 || Boolean(account);
 const linkClass = (active: boolean) => [
   'relative flex items-center text-sm font-medium transition-colors',
   focusRing,
@@ -62,6 +64,7 @@ const linkClass = (active: boolean) => [
         }
       </ul>
     </nav>
+    {conMenuMovil && (
     <button
       type="button"
       aria-label={navLabel}
@@ -72,8 +75,10 @@ const linkClass = (active: boolean) => [
     >
       <Icon name="menu" className="size-5" />
     </button>
+    )}
     </div>
   </Container>
+  {conMenuMovil && (
   <dialog
     id="nav-movil"
     aria-label={navLabel}
@@ -113,6 +118,7 @@ const linkClass = (active: boolean) => [
     {/* Acceso al panel también en el celular: "Panel SST" con sesión de admin; si no, "Ingreso administrador". */}
     {account && <AccountDrawer client:load config={account} />}
   </dialog>
+  )}
   {
     section && (
       <Container as="nav" aria-label={section.label}>
