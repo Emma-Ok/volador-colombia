@@ -81,7 +81,7 @@ export function CategoriaForm({ inicial, ocupado, texts, onGuardar, onCancelar }
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={ocupado}>
+        <Button type="submit" size="sm" cargando={ocupado}>
           {inicial ? texts.guardar : texts.crear}
         </Button>
         <Button variant="ghost" size="sm" disabled={ocupado} onClick={onCancelar}>

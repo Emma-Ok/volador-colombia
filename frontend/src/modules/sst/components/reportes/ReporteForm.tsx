@@ -60,7 +60,7 @@ function Formulario({ control, formulario, texts }: PasoProps & { readonly formu
         </p>
       )}
       <div>
-        <Button type="submit" icon="send" disabled={enviando || estado.preparandoFoto} className="w-full sm:w-auto">
+        <Button type="submit" icon="send" cargando={enviando} disabled={estado.preparandoFoto} className="w-full sm:w-auto">
           {enviando ? t.enviando : t.enviar}
         </Button>
       </div>
