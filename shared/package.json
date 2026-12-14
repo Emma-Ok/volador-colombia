@@ -29,7 +29,8 @@
     "./plazos/plazo-capacitacion": "./src/plazos/plazoCapacitacion.ts",
     "./avisos": "./src/avisos.ts",
     "./empresa": "./src/empresa.ts",
-    "./empresa-reglas": "./src/empresaReglas.ts"
+    "./empresa-reglas": "./src/empresaReglas.ts",
+    "./ui/estado-carga": "./src/ui/estadoCarga.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json && eslint src"
