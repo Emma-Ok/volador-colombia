@@ -6,6 +6,12 @@ import { bytesSeguros } from '../lib/crypto.ts';
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** `aaaa-mm-dd` del instante en Colombia (America/Bogota). */
+/**
+ * Intensidad horaria de la inducción SG-SST del trabajador. Queda en el snapshot al emitir (`intensidad_horas`):
+ * los certificados anteriores no la llevan y su PDF no cambia.
+ */
+export const INTENSIDAD_HORAS_INDUCCION = 2;
+
 export function fechaBogota(momento: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
     momento,

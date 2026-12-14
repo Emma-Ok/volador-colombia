@@ -3,7 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/dominio/errores.ts';
 import { enmascararCedula, fechaBogota, generarCodigoCertificado, urlVerificacion } from '../src/dominio/certificados.ts';
-import { fechaDDMMAAAA, formatearCedula } from '../src/aplicacion/certificadoPdf.ts';
+import { fechaDDMMAAAA, formatearCedula, intensidadEnTexto } from '../src/aplicacion/certificadoPdf.ts';
 import { createServices } from '../src/aplicacion/index.ts';
 import {
   CONFIG_PRUEBAS,
@@ -80,6 +80,13 @@ describe('reglas del certificado', () => {
     expect(formatearCedula('123456789')).toBe('123.456.789');
   });
 
+  it('intensidad horaria en letras y cifra', () => {
+    expect(intensidadEnTexto(2)).toBe('dos (2) horas');
+    expect(intensidadEnTexto(1)).toBe('una (1) hora');
+    expect(intensidadEnTexto(1.5)).toBe('1,5 horas');
+    expect(intensidadEnTexto(16)).toBe('16 horas');
+  });
+
   it('URL de verificación sin barras dobles', () => {
     expect(urlVerificacion('http://localhost:4321/', 'VC-2026-ABCDEFGH')).toBe('http://localhost:4321/verificar/VC-2026-ABCDEFGH');
   });
@@ -108,6 +115,7 @@ describe('certificadoService', () => {
       imagenes: { logo: null, firma_sst: null, firma_representante: null },
       requiere_peligros: false,
       vence_el: '2027-12-30',
+      intensidad_horas: 2,
     });
     const ruta = `${EMPRESA.id}/${primero.codigo}.pdf`;
     expect(primero.pdfPath).toBe(ruta);
