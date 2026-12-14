@@ -31,7 +31,9 @@
     "./empresa": "./src/empresa.ts",
     "./empresa-reglas": "./src/empresaReglas.ts",
     "./ui/estado-carga": "./src/ui/estadoCarga.ts",
-    "./administrados/filtros": "./src/administrados/filtros.ts"
+    "./administrados/filtros": "./src/administrados/filtros.ts",
+    "./notificaciones/categorias": "./src/notificaciones/categorias.ts",
+    "./notificaciones/categorias-reglas": "./src/notificaciones/categoriasReglas.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json && eslint src"

@@ -7,6 +7,8 @@
  * descripción) o, en los vencimientos, la fecha del certificado. Nunca datos de salud ni respuestas del trabajador.
  */
 
+import type { CategoriaNotificacionValor } from './notificaciones/categoriasReglas.ts';
+
 export const EVENTOS_NOTIFICACION = [
   'reporte_riesgo_nuevo',
   'evaluacion_reprobada_max_intentos',
@@ -165,6 +167,8 @@ export function diasEstancada(parametros: Readonly<Record<string, unknown>>): nu
 export interface FiltrosNotificacionesQuery {
   readonly noLeidas?: boolean | undefined;
   readonly prioridad?: PrioridadNotificacion | undefined;
+  /** Tab de la bandeja (`reportes`, `capacitacion`…). */
+  readonly categoria?: CategoriaNotificacionValor | undefined;
   readonly pagina?: number | undefined;
   readonly porPagina?: number | undefined;
 }
@@ -174,6 +178,7 @@ export function queryNotificaciones(filtros: FiltrosNotificacionesQuery): string
   const pares: string[] = [];
   if (filtros.noLeidas) pares.push('noLeidas=1');
   if (filtros.prioridad) pares.push(`prioridad=${filtros.prioridad}`);
+  if (filtros.categoria) pares.push(`categoria=${filtros.categoria}`);
   if (filtros.pagina && filtros.pagina > 1) pares.push(`pagina=${filtros.pagina}`);
   if (filtros.porPagina) pares.push(`porPagina=${filtros.porPagina}`);
   return pares.length > 0 ? `?${pares.join('&')}` : '';

@@ -70,9 +70,10 @@ export interface NotificacionesRepository {
   /** `null` si no existe, está retirada o es una cuenta de prueba: no genera notificaciones. */
   findPersona(trabajadorId: string): Promise<PersonaNotificable | null>;
   crear(filas: readonly NotificacionNueva[]): Promise<void>;
-  /** Bandeja del admin (más recientes primero) y el total con esos filtros. */
+  /** Bandeja del admin (más recientes primero) y el total con esos filtros (`categoria` incluida). */
   listar(adminId: string, filtros: FiltrosNotificaciones): Promise<{ readonly items: Notificacion[]; readonly total: number }>;
-  contarNoLeidas(adminId: string): Promise<number>;
+  /** No leídas del admin; con `eventos`, solo las de esos eventos (contador de un tab de la bandeja). */
+  contarNoLeidas(adminId: string, eventos?: readonly string[]): Promise<number>;
   /** `false` si no existe o es de otro admin. Marcar una ya leída no cambia su fecha. */
   marcarLeida(adminId: string, id: string, momento: string): Promise<boolean>;
   /** Cuántas marcó. */

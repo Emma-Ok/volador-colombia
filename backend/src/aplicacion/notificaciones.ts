@@ -20,6 +20,11 @@ import {
   type EntidadNotificacion,
   type ValoresEvento,
 } from '../dominio/notificaciones.ts';
+import {
+  CATEGORIAS_NOTIFICACION,
+  eventosDeCategoria,
+  type CategoriaNotificacionValor,
+} from '@volador/shared/notificaciones/categorias-reglas';
 import { describirError, log } from '../lib/log.ts';
 import type { AdminSesionActiva, AuditoriaRepository } from '../puertos/admin.ts';
 import type { NotificacionesRepository, ReglaRegistro } from '../puertos/notificaciones.ts';
@@ -204,6 +209,21 @@ async function actualizarReglas(
   return vistaReglas(admin);
 }
 
+/** Contador de cada tab de la bandeja: una consulta por categoría; `otras` es lo que no cae en ninguna. */
+async function contarPorCategoria(
+  notificaciones: NotificacionesRepository,
+  adminId: string,
+): Promise<Record<CategoriaNotificacionValor, number>> {
+  const conocidas = CATEGORIAS_NOTIFICACION.filter((c) => c !== 'otras');
+  const [total, ...conteos] = await Promise.all([
+    notificaciones.contarNoLeidas(adminId),
+    ...conocidas.map((c) => notificaciones.contarNoLeidas(adminId, eventosDeCategoria(c))),
+  ]);
+  const porCategoria = Object.fromEntries(conocidas.map((c, i) => [c, conteos[i] ?? 0])) as Record<CategoriaNotificacionValor, number>;
+  const clasificadas = conteos.reduce((suma, n) => suma + n, 0);
+  return { ...porCategoria, otras: Math.max(0, total - clasificadas) };
+}
+
 export function createNotificacionesService(deps: NotificacionesServiceDeps): NotificacionesService {
   const ctx = contextoNotificaciones(deps);
   const { notificaciones, ahora } = ctx;
@@ -214,11 +234,12 @@ export function createNotificacionesService(deps: NotificacionesServiceDeps): No
     avisarSinImagen: (aviso) => avisarSinImagen(ctx, aviso),
 
     async listar(admin, filtros) {
-      const [{ items, total }, noLeidas] = await Promise.all([
+      const [{ items, total }, noLeidas, noLeidasPorCategoria] = await Promise.all([
         notificaciones.listar(admin.adminId, filtros),
         notificaciones.contarNoLeidas(admin.adminId),
+        contarPorCategoria(notificaciones, admin.adminId),
       ]);
-      return { items, total, pagina: filtros.pagina, porPagina: filtros.porPagina, noLeidas };
+      return { items, total, pagina: filtros.pagina, porPagina: filtros.porPagina, noLeidas, noLeidasPorCategoria };
     },
 
     conteo,

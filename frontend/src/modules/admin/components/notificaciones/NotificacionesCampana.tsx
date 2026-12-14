@@ -10,10 +10,11 @@ import { focusRing } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
 import type { NotificacionesTexts } from '@modules/admin/data/admin.notificaciones.data';
 import { useCampana } from '@modules/admin/services/useCampana';
+import { claseNotificacion } from '@modules/admin/lib/categoriasNotificacion';
 import { NotificacionResumen } from './NotificacionResumen';
 
 export interface NotificacionesCampanaProps {
-  readonly texts: Pick<NotificacionesTexts, 'campana' | 'prioridades' | 'bandeja'>;
+  readonly texts: Pick<NotificacionesTexts, 'campana' | 'prioridades' | 'bandeja' | 'categorias'>;
   /** `/admin/notificaciones`. */
   readonly verTodasHref: string;
 }
@@ -54,7 +55,7 @@ function ListaCampana({
           <button
             type="button"
             onClick={() => onAbrir(n)}
-            className={cn('w-full px-4 py-3 text-left hover:bg-surface-subtle', focusRing, n.leidaEn === null && 'bg-surface-subtle/60')}
+            className={cn('w-full px-4 py-3 text-left hover:brightness-[0.98]', claseNotificacion(n.evento, n.leidaEn !== null), focusRing)}
           >
             <NotificacionResumen notificacion={n} texts={texts} compacta />
           </button>

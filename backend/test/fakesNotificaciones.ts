@@ -1,4 +1,5 @@
 import type { EventoNotificacion, Notificacion, RolAdmin } from '@volador/shared';
+import { categoriaDe } from '@volador/shared/notificaciones/categorias-reglas';
 import type { AdminCuenta } from '../src/puertos/admin.ts';
 import type { TrabajadorCertificado } from '../src/puertos/certificados.ts';
 import type { SituacionesEnMemoria } from './fakesSituacion.ts';
@@ -191,6 +192,7 @@ export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
       const filtradas = delAdmin(adminId)
         .filter((n) => !filtros.noLeidas || n.leidaEn === null)
         .filter((n) => !filtros.prioridad || n.prioridad === filtros.prioridad)
+        .filter((n) => !filtros.categoria || categoriaDe(n.evento) === filtros.categoria)
         .sort((a, b) => b.creadaEn.localeCompare(a.creadaEn));
       const desde = (filtros.pagina - 1) * filtros.porPagina;
       const items = filtradas
@@ -198,9 +200,9 @@ export function crearNotificacionesEnMemoria(fuentes: Fuentes) {
         .map(({ adminId: _a, empresaId: _e, reglaId: _r, clave: _c, ...publica }) => publica);
       return { items, total: filtradas.length };
     },
-    async contarNoLeidas(adminId) {
+    async contarNoLeidas(adminId, eventos) {
       comprobar();
-      return delAdmin(adminId).filter((n) => n.leidaEn === null).length;
+      return delAdmin(adminId).filter((n) => n.leidaEn === null && (!eventos || eventos.includes(n.evento))).length;
     },
     async marcarLeida(adminId, id, momento) {
       comprobar();

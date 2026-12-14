@@ -320,6 +320,22 @@ describe('API de notificaciones', () => {
     expect(alta).toMatchObject({ total: 1, porPagina: 1 });
   });
 
+  it('tab por categoría: solo sus eventos, contador de no leídas por tab y categoría inválida ignorada', async () => {
+    const { request, cookieDe, reportarPeligros } = montar();
+    await reportarPeligros();
+    const cookie = await cookieDe(ADMIN.email);
+    const pedir = async (query: string) =>
+      (await (await request(`/api/admin/notificaciones${query}`, { headers: { cookie } })).json()) as ListaNotificaciones;
+
+    const reportes = await pedir('?categoria=reportes');
+    expect(reportes.items.map((n) => n.evento)).toEqual(['reporte_riesgo_nuevo']);
+    expect(reportes.noLeidasPorCategoria).toEqual({ reportes: 1, capacitacion: 0, certificados: 0, otras: 0 });
+    expect((await pedir('?categoria=certificados')).total).toBe(0);
+    expect((await pedir('?categoria=otras')).total).toBe(0);
+    // Un valor desconocido no filtra (como el resto de la query de la bandeja).
+    expect((await pedir('?categoria=nada')).total).toBe(1);
+  });
+
   it('consulta no puede ver ni editar las reglas (403) y no cambia nada', async () => {
     const { request, cookieDe, enviar, notificaciones, auditoria } = montar();
     const cookie = await cookieDe(CONSULTA.email);

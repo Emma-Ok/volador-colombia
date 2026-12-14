@@ -15,7 +15,7 @@ interface Props {
 
 const { admin, active } = Astro.props;
 const { routes, nav, shell, qr } = adminContent;
-const { campana, prioridades, bandeja } = adminNotificacionesContent;
+const { campana, prioridades, bandeja, categorias } = adminNotificacionesContent;
 const tabs = [
   { id: 'resumen', label: nav.resumen, href: routes.inicio },
   { id: 'contratistas', label: nav.contratistas, href: routes.contratistas },
@@ -65,7 +65,7 @@ const tabs = [
     </div>
     <div class="flex items-center justify-between gap-3 pb-2">
       <p class="min-w-0 truncate text-xs text-ink-subtle sm:max-w-56">{admin.email}</p>
-      <NotificacionesCampana client:load verTodasHref={routes.notificaciones} texts={{ campana, prioridades, bandeja }} />
+      <NotificacionesCampana client:load verTodasHref={routes.notificaciones} texts={{ campana, prioridades, bandeja, categorias }} />
       <AdminActions client:load urlAcceso={admin.urlAcceso} codigoEmpresa={admin.codigoEmpresa} texts={{ shell, qr, routes }} />
     </div>
   </Container>

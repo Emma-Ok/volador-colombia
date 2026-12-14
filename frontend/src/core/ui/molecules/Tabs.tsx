@@ -31,11 +31,22 @@ function useTabActivo({ tabs, inicial, parametroUrl, onCambiar }: Pick<TabsProps
   const primero = ids[0] ?? '';
   const [activo, setActivo] = useState(inicial !== undefined && ids.includes(inicial) ? inicial : primero);
   const clave = ids.join('|');
+  // Lo leen los oyentes de la URL sin volver a suscribirse en cada dibujo.
+  const actual = useRef(activo);
+  actual.current = activo;
+  const avisar = useRef(onCambiar);
+  avisar.current = onCambiar;
 
   useEffect(() => {
     if (!parametroUrl) return;
     const lista = clave.split('|');
-    const leer = () => setActivo(tabDeUrl(window.location.search, parametroUrl, lista, lista[0] ?? ''));
+    // "Atrás"/"adelante" también cambian de tab y avisan (quien carga datos por tab los vuelve a pedir).
+    const leer = () => {
+      const id = tabDeUrl(window.location.search, parametroUrl, lista, lista[0] ?? '');
+      if (id === actual.current) return;
+      setActivo(id);
+      avisar.current?.(id);
+    };
     leer();
     window.addEventListener('popstate', leer);
     return () => window.removeEventListener('popstate', leer);

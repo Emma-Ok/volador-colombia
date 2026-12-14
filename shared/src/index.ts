@@ -22,3 +22,4 @@ export * from './empresa.ts';
 export * from './empresaReglas.ts';
 export * from './ui/estadoCarga.ts';
 export * from './administrados/filtros.ts';
+export * from './notificaciones/categorias.ts';
