@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
@@ -20,7 +21,7 @@ Astro.response.status = 403;
 const { sinPermiso, meta, routes } = adminContent;
 ---
 
-<BaseLayout title={`${sinPermiso.title} · ${meta.title}`} description={meta.description} navItems={[]} noindex>
+<BaseLayout title={`${sinPermiso.title} · ${meta.title}`} description={meta.description} navItems={[]} account={accountMenu} noindex>
   <Container class="max-w-xl py-10 sm:py-16">
     <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} data-sin-permiso>
       <span class="flex size-9 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-secondary">

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
@@ -38,7 +39,7 @@ const retirada = d?.situacion.situacion === 'retirado';
 const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'success', certificado: 'success', vencido: 'danger' } as const;
 ---
 
-<BaseLayout title={d ? `${d.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
+<BaseLayout title={d ? `${d.nombre} · ${meta.title}` : meta.title} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="contratistas" />}
   {
     d && admin ? (

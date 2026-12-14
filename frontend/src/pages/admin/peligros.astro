@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { ingresarAdminHref } from '@modules/admin/lib/admin';
@@ -19,7 +20,7 @@ if (consolidado.kind !== 'ok') Astro.response.status = 503;
 const { meta, peligros, errores } = adminContent;
 ---
 
-<BaseLayout title={`${peligros.title} · ${meta.title}`} navItems={[]} noindex>
+<BaseLayout title={`${peligros.title} · ${meta.title}`} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="peligros" />}
   {
     consolidado.kind === 'ok' ? (

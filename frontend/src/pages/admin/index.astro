@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { filtrosDesdeUrl, ingresarAdminHref } from '@modules/admin/lib/admin';
@@ -23,7 +24,7 @@ if (resumen.kind !== 'ok' || lista.kind !== 'ok') Astro.response.status = 503;
 const { meta, errores } = adminContent;
 ---
 
-<BaseLayout title={meta.title} description={meta.description} navItems={[]} noindex>
+<BaseLayout title={meta.title} description={meta.description} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="resumen" />}
   {
     resumen.kind === 'ok' && lista.kind === 'ok' ? (

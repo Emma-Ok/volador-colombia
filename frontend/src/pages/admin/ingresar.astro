@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
@@ -14,7 +15,7 @@ const next = safeAdminNext(Astro.url.searchParams.get('next'));
 const { login, meta, errores } = adminContent;
 ---
 
-<BaseLayout title={login.title} description={meta.description} navItems={[]} noindex>
+<BaseLayout title={login.title} description={meta.description} navItems={[]} account={accountMenu} noindex>
   <Container class="max-w-md py-10 sm:py-16">
     <section class={cn(cardSurface, 'flex flex-col gap-5 p-5 sm:p-6')}>
       <header class="flex flex-col gap-1.5">
