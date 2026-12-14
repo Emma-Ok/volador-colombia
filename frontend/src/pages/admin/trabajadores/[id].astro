@@ -115,7 +115,7 @@ const edita = admin?.rol === 'sst';
     ) : detalle.kind === 'not-found' ? (
       <AdminNotice title={errores.notFoundTitle} message={errores.notFoundMessage} back />
     ) : (
-      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back />
+      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back reintentar />
     )
   }
 </BaseLayout>

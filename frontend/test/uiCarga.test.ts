@@ -10,6 +10,7 @@ import { EstadoCarga, TEXTOS_ESTADO_CARGA } from '@core/ui/molecules/EstadoCarga
 import { puedeCerrar } from '@core/ui/molecules/Modal';
 import { Tabs } from '@core/ui/molecules/Tabs';
 import { indiceTrasTecla, tabDeUrl, urlConTab } from '@core/ui/tabs';
+import { ReintentarCarga } from '@modules/admin/components/ReintentarCarga';
 
 /**
  * Componentes de carga, Modal y Tabs. El frontend prueba sin DOM (vitest en `node` + `renderToStaticMarkup`): lo
@@ -142,5 +143,14 @@ describe('Tabs', () => {
     expect(h.match(/role="tabpanel"/g)).toHaveLength(2);
     expect(h).toMatch(/aria-selected="true" [^>]*tabindex="0"[^>]*>Formatos<span[^>]*>3<\/span>/);
     expect(h).toMatch(/aria-selected="false" [^>]*tabindex="-1"/);
+  });
+});
+
+describe('ficha del panel con error de carga', () => {
+  it('muestra el mensaje y "Reintentar" (EstadoCarga), no un panel en blanco', () => {
+    const h = html(createElement(ReintentarCarga, { mensaje: 'No pudimos cargar la ficha.' }));
+    expect(h).toContain('role="alert"');
+    expect(h).toContain('No pudimos cargar la ficha.');
+    expect(h).toContain(TEXTOS_ESTADO_CARGA.reintentar);
   });
 });

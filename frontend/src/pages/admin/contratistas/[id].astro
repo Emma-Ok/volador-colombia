@@ -113,6 +113,7 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
         title={detalle.kind === 'not-found' ? errores.notFoundTitle : errores.unavailableTitle}
         message={detalle.kind === 'not-found' ? errores.notFoundMessage : errores.unavailableMessage}
         back
+        reintentar={detalle.kind !== 'not-found'}
       />
     )
   }
