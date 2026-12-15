@@ -184,6 +184,11 @@ export const errores = {
   sinCurso: () => new ErrorNoEncontrado('sin_curso', 'Tu empresa aún no tiene una inducción activa.'),
   // ── Panel de contratistas (0014) ──
   contratistaNoEncontrado: () => new ErrorNoEncontrado('contratista_no_encontrado', 'Este contratista no existe en tu empresa.'),
+  aptitudConRestriccion: () =>
+    new ErrorConflicto(
+      'aptitud_requiere_revision',
+      'El concepto médico de este soporte no permite aprobarlo. Revísalo y recházalo con un motivo, o espera un certificado nuevo.',
+    ),
   requisitoSinEnvio: () =>
     new ErrorConflicto('requisito_sin_envio', 'El contratista aún no ha enviado este documento ni registrado una novedad.'),
   requisitoSinNovedad: () => new ErrorConflicto('requisito_sin_novedad', 'Este requisito no tiene una novedad por aceptar.'),

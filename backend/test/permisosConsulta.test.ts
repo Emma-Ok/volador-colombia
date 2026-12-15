@@ -259,6 +259,31 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
       return { ruta: `/api/admin/contratistas/archivos/${m.archivosContratistas[0]?.id}/enlace`, cuerpo: {} };
     },
   ],
+  'POST /api/admin/contratistas/archivos/:archivoId/concepto': [
+    async (m) => {
+      const archivo = await m.repos.contratistas.crearArchivo({
+        trabajadorId: CONTRATISTA.id,
+        requisito: 'aptitud_medica',
+        dosis: null,
+        fechaDosis: null,
+        path: 'sensibles/x.pdf',
+        mime: 'application/pdf',
+        bytes: 9,
+        sha256: 'a'.repeat(64),
+        nombreOriginal: 'aptitud.pdf',
+        claveIdempotencia: null,
+        metadatos: {
+          requisito: 'aptitud_medica',
+          fechaExamen: '2026-11-20',
+          tipoExamen: 'ingreso',
+          concepto: 'apto',
+          autorizacion: { version: '2026-12', fecha: '2026-12-06T15:00:00.000Z' },
+        },
+      });
+      if (archivo === 'clave_duplicada') throw new Error('sin archivo');
+      return { ruta: `/api/admin/contratistas/archivos/${archivo.id}/concepto`, cuerpo: {} };
+    },
+  ],
 
   // Reportes de actos y condiciones inseguras
   'PATCH /api/admin/reportes/:id': [

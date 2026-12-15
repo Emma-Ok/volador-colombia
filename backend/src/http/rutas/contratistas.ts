@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { ClaveIdempotenciaSchema, NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
+import { CABECERA_METADATOS, ClaveIdempotenciaSchema, NoPoseePayloadSchema, REGLAS_DOCUMENTOS, SubidaQuerySchema } from '@volador/shared';
 import type { AppEnv } from '../../env.ts';
 import { errores } from '../../dominio/errores.ts';
 import { cabecerasArchivoSubido, responderResultado } from '../respuestas.ts';
@@ -25,6 +25,16 @@ function nombreDe(raw: string | undefined): string | null {
     return decodeURIComponent(raw);
   } catch {
     return null;
+  }
+}
+
+/** Datos del soporte (cabecera, JSON con `encodeURIComponent`); los valida el servicio según el requisito. */
+function metadatosDe(raw: string | undefined): unknown {
+  if (raw === undefined) return null;
+  try {
+    return JSON.parse(decodeURIComponent(raw));
+  } catch {
+    throw errores.datosDocumentoInvalidos('Los datos del documento no son válidos.');
   }
 }
 
@@ -60,7 +70,13 @@ export const contratistasRoutes = new Hono<AppEnv>()
       const resultado = await c.var.services.contratistas.subir(
         c.var.sesion,
         requisitoDe(c.req.param('requisito')),
-        { contenido, tipoDeclarado: tipo, nombre: nombreDe(c.req.header('x-nombre-archivo')), clave: clave?.data ?? null },
+        {
+          contenido,
+          tipoDeclarado: tipo,
+          nombre: nombreDe(c.req.header('x-nombre-archivo')),
+          clave: clave?.data ?? null,
+          metadatos: metadatosDe(c.req.header(CABECERA_METADATOS)),
+        },
         query.data,
       );
       return responderResultado(c, resultado);

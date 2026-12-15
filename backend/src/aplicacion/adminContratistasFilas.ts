@@ -10,7 +10,13 @@ import {
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import type { ContratistaBase } from '../puertos/contratistas.ts';
 import { diasEntre } from '../dominio/certificados.ts';
-import { aCertificadoIngreso, combinarSemaforos, estadoContratista, semaforoRequisito } from '../dominio/contratistas.ts';
+import {
+  aCertificadoIngreso,
+  combinarSemaforos,
+  documentosPendientes,
+  estadoContratista,
+  semaforoRequisito,
+} from '../dominio/contratistas.ts';
 import type { ContextoAdminContratistas } from './adminContratistas.ts';
 import { ahoraHoy, clavesDe, COLUMNA_DE, type Contexto } from './adminContratistasComun.ts';
 
@@ -23,13 +29,14 @@ export async function filasContratistas(
   const { contratistas, programas, ahora } = ctx;
   const hoy = ahoraHoy(ahora);
   const formatoIds = [...new Set(info?.formatosRequeridos.map((f) => f.formatoId))];
-  const [personas, registros, progreso, certs, respuestas] = await Promise.all([
+  const [personas, registros, progreso, certs, respuestas, clases] = await Promise.all([
     contratistas.listContratistasEmpresa(admin.empresaId),
     contratistas.listRequisitosEmpresa(admin.empresaId),
     // La evaluación en cualquier versión (misma clave) y los certificados de todas las versiones.
     info?.evaluacionActividadId ? programas.listProgresoDeClaves(clavesDe(info, [info.evaluacionActividadId])) : Promise.resolve([]),
     contratistas.listCertificadosContratistas(admin.empresaId),
     contratistas.listFormatosEnviados(formatoIds),
+    contratistas.listClasesRiesgoEmpresa(admin.empresaId),
   ]);
   const completadas = progreso.filter((p) => p.estado === 'completada');
   const requisitos = info?.requisitos ?? [];
@@ -43,9 +50,7 @@ export async function filasContratistas(
     const formatosCompletos = enviados >= formatoIds.length;
     const cert = aCertificadoIngreso(certs.find((c) => c.trabajadorId === p.id) ?? null, hoy);
     const semaforo = semaforoDe(induccion, formatosCompletos, requisitos, propios, hoy);
-    const seguridad = propios.get('seguridad_social');
-    const seguridadVence = seguridad && seguridad.estado !== 'no_posee' ? seguridad.fechaVigencia : null;
-    alertas.push(...alertasDe(p, cert?.revocado ? null : (cert?.venceEl ?? null), seguridadVence, hoy));
+    alertas.push(...alertasDe(p, cert?.revocado ? null : (cert?.venceEl ?? null), propios, hoy));
     return {
       id: p.id,
       nombre: p.nombre,
@@ -57,7 +62,9 @@ export async function filasContratistas(
       novedades: [...propios.values()].filter((r) => r.estado === 'no_posee' && r.novedadAceptadaAt === null).length,
       formatos: { enviados, total: formatoIds.length },
       certificado: cert,
-      seguridadSocialVence: seguridadVence,
+      seguridadSocialVence: venceDe(propios, 'seguridad_social'),
+      claseRiesgo: clases.get(p.id) ?? null,
+      documentosPendientes: documentosPendientes(requisitos, propios, hoy).length,
     };
   });
   alertas.sort((a, b) => a.dias - b.dias);
@@ -79,6 +86,8 @@ function semaforoDe(
     formatos: formatosCompletos ? 'ok' : 'pendiente',
     cedula: 'pendiente',
     seguridad_social: 'pendiente',
+    arl_afiliacion: 'pendiente',
+    aptitud_medica: 'pendiente',
     entrega_epp: 'pendiente',
     induccion_empresa: 'pendiente',
     vacunas: 'pendiente',
@@ -92,17 +101,23 @@ function semaforoDe(
   return semaforo;
 }
 
-/** Alertas de vencimiento próximo (≤ `diasAlerta`) del certificado de ingreso (no revocado) y de la seguridad social. */
+/** Documentos con fecha de vencimiento que entran a las alertas. */
+const DOCUMENTOS_CON_ALERTA = ['seguridad_social', 'arl_afiliacion', 'aptitud_medica'] as const;
+
+/** Último día de vigencia del documento (`null` si no tiene o declaró que no lo posee). */
+function venceDe(propios: Registros, requisito: RequisitoContratista): string | null {
+  const registro = propios.get(requisito);
+  return registro && registro.estado !== 'no_posee' ? registro.fechaVigencia : null;
+}
+
+/** Alertas de vencimiento próximo (≤ `diasAlerta`) del certificado de ingreso (no revocado) y de los documentos. */
 function alertasDe(
   p: { readonly id: string; readonly nombre: string },
   certificadoVence: string | null,
-  seguridadVence: string | null,
+  propios: Registros,
   hoy: string,
 ): AlertaVencimiento[] {
-  const fechas = [
-    ['certificado', certificadoVence],
-    ['seguridad_social', seguridadVence],
-  ] as const;
+  const fechas = [['certificado', certificadoVence] as const, ...DOCUMENTOS_CON_ALERTA.map((r) => [r, venceDe(propios, r)] as const)];
   return fechas.flatMap(([tipo, venceEl]) => {
     if (!venceEl) return [];
     const dias = diasEntre(hoy, venceEl);

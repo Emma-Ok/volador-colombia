@@ -334,7 +334,7 @@ describe('API /api/admin/contratistas', () => {
     cookie = await m.admin();
     const vencido = (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
     expect(vencido).toMatchObject({ estado: 'vencido', certificado: { codigo: primero, vigente: false } });
-    expect(vencido.faltantes).toEqual(['Seguridad social / ARL']);
+    expect(vencido.faltantes).toEqual(['Seguridad social']);
     expect((await generar(cookie)).status).toBe(409);
     expect(m.memoria.certificados.filter((c) => c.archivadoAt !== null)).toHaveLength(0);
 

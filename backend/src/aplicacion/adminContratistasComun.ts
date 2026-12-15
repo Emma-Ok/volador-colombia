@@ -16,6 +16,8 @@ import type { ProgramaEmpresa } from '../puertos/programa.ts';
 export const COLUMNA_DE: Readonly<Record<RequisitoContratista, ColumnaContratista>> = {
   cedula: 'cedula',
   seguridad_social: 'seguridad_social',
+  arl_afiliacion: 'arl_afiliacion',
+  aptitud_medica: 'aptitud_medica',
   entrega_epp: 'entrega_epp',
   induccion_empresa: 'induccion_empresa',
   vacuna_tetano: 'vacunas',

@@ -250,6 +250,13 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(await c.var.services.adminContratistas.enlaceArchivo(c.var.admin, id));
   })
 
+  .post('/contratistas/archivos/:archivoId/concepto', requireAdmin, async (c) => {
+    const id = idDe(c.req.param('archivoId'), errores.archivoNoEncontrado);
+    await leerJson(c, SinDatosPayloadSchema);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.adminContratistas.conceptoMedico(c.var.admin, id));
+  })
+
   .get('/contratistas/:id', requireAdmin, async (c) =>
     c.json(await c.var.services.adminContratistas.detalle(c.var.admin, contratistaId(c.req.param('id')))),
   )

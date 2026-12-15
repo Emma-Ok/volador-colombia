@@ -13,6 +13,8 @@ import { errores, type ErrorConflicto } from '../dominio/errores.ts';
 import { err, ok, type Result } from '../dominio/resultado.ts';
 import type { ContratistasRepository } from '../puertos/contratistas.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import { carpetaSoporte, tieneRestriccion } from '../dominio/soportesContratista.ts';
+import { notificadorNulo, type Notificador } from './notificaciones.ts';
 import type { Persona, ProgramaService } from './programa.ts';
 import {
   tipoPorFirma,
@@ -44,6 +46,8 @@ export interface ArchivoSubido {
    * Si ya hay un archivo del trabajador con esa clave, la subida no guarda otro y responde el estado actual.
    */
   readonly clave: string | null;
+  /** Datos del soporte (cabecera `CABECERA_METADATOS`, JSON sin validar); `null` si no vino. */
+  readonly metadatos?: unknown;
 }
 
 export interface ContratistasService {
@@ -67,6 +71,7 @@ export interface ContratistasService {
 export interface ContratistasServiceDeps {
   readonly contratistas: ContratistasRepository;
   readonly programa: Pick<ProgramaService, 'consultar' | 'sincronizar'>;
+  readonly notificador?: Pick<Notificador, 'avisarRestriccionMedica'>;
   readonly ahora: () => Date;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
 }
@@ -74,6 +79,7 @@ export interface ContratistasServiceDeps {
 /** Dependencias y ayudantes compartidos por los casos de uso de ContratistasService. */
 function contextoContratistas(deps: ContratistasServiceDeps) {
   const { contratistas, programa, ahora } = deps;
+  const notificador = deps.notificador ?? notificadorNulo;
   const aleatorios = deps.bytesAleatorios ?? ((n: number) => crypto.getRandomValues(new Uint8Array(n)));
 
   /** Requisitos que pide el programa de la persona, en el orden de sus actividades. */
@@ -100,7 +106,7 @@ function contextoContratistas(deps: ContratistasServiceDeps) {
     return (await contratistas.listRequisitos(trabajadorId)).find((r) => r.requisito === requisito);
   }
 
-  return { deps, contratistas, programa, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe };
+  return { deps, contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe };
 }
 
 type ContextoContratistas = ReturnType<typeof contextoContratistas>;
@@ -158,7 +164,7 @@ async function subir(
   ctx: ContextoContratistas,
   ...[sesion, valor, archivo, query]: Parameters<ContratistasService['subir']>
 ): ReturnType<ContratistasService['subir']> {
-  const { contratistas, programa, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
+  const { contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
   const regla = await requisitoDelPrograma(sesion, valor);
   const { requisito } = regla;
   const { contenido, clave } = archivo;
@@ -175,12 +181,13 @@ async function subir(
   // Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo.
   if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento)))
     return err(errores.requisitoAprobado());
-  const validados = validarSubida(regla, query, fechaBogota(momento));
+  const iso = momento.toISOString();
+  const validados = validarSubida(regla, { query, metadatos: archivo.metadatos ?? null }, { hoy: fechaBogota(momento), iso });
   if (!validados.ok) return validados;
   const datos = validados.valor;
 
   const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
-  const path = `${sesion.empresaId}/${sesion.trabajadorId}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
+  const path = `${carpetaSoporte(requisito, sesion.empresaId, sesion.trabajadorId)}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
   await contratistas.subirArchivo(path, contenido, real);
   const creado = await contratistas.crearArchivo({
     trabajadorId: sesion.trabajadorId,
@@ -193,6 +200,7 @@ async function subir(
     sha256: await sha256Bytes(contenido),
     nombreOriginal: limpiarNombre(archivo.nombre, real),
     claveIdempotencia: clave,
+    metadatos: datos.metadatos,
   });
   if (creado === 'clave_duplicada') {
     // Dos envíos simultáneos con la misma clave: el otro ya registró el archivo y actualizó el requisito.
@@ -201,9 +209,11 @@ async function subir(
   }
 
   const estado = estadoTrasSubir(regla, await contratistas.listArchivos(sesion.trabajadorId));
-  const iso = momento.toISOString();
   // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión.
   await contratistas.guardarRequisito(sesion.trabajadorId, requisito, requisitoTrasSubir(estado, datos.vigencia, iso), iso);
+  if (tieneRestriccion(datos.metadatos)) {
+    await notificador.avisarRestriccionMedica({ trabajadorId: sesion.trabajadorId, archivoId: creado.id });
+  }
   await programa.sincronizar(sesion);
   return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
 }
