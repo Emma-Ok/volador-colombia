@@ -21,7 +21,12 @@ export const erroresAsistencia = {
   soloResponsableSst: () =>
     new ErrorSinPermiso(
       'solo_responsable_sst',
-      'Tu rol es de consulta: solo el responsable SST puede ver y descargar las asistencias y configurar las empresas.',
+      'Tu rol es de consulta: solo el responsable SST puede ver y descargar las asistencias, corregir el pre-registro y configurar las empresas.',
+    ),
+  empresaDeContratista: () =>
+    new ErrorConflicto(
+      'empresa_contratista',
+      'La empresa de un contratista es su empresa contratista: no se cambia desde el pre-registro.',
     ),
   empresaNoEncontrada: () => new ErrorNoEncontrado('empresa_origen_no_encontrada', 'Esta empresa no existe en la lista.'),
   empresaDuplicada: () => new ErrorConflicto('empresa_origen_duplicada', 'Ya hay una empresa con ese nombre.'),

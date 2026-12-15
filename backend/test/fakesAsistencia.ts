@@ -56,6 +56,9 @@ export function crearAsistenciasEnMemoria(fuentes: {
         documento: t.cedula,
         empresa:
           fuentes.empresaContratistaDe(t.id) ?? empresas.find((e) => e.id === p.empresaOrigenId)?.nombre ?? p.empresaOrigenOtro ?? null,
+        empresaContratista: fuentes.empresaContratistaDe(t.id),
+        empresaOrigenId: p.empresaOrigenId ?? null,
+        empresaOrigenOtro: p.empresaOrigenOtro ?? null,
         cargo: t.cargo,
         correo: p.correo ?? null,
         modalidad: null,
@@ -71,6 +74,21 @@ export function crearAsistenciasEnMemoria(fuentes: {
       if (cargo !== undefined) trabajadores[i] = { ...t, cargo };
       preregistros.set(trabajadorId, { ...actual, ...cambios });
       return true;
+    },
+    async corregirFicha(trabajadorId, empresaId, { cargo, correo, empresaOrigenId, empresaOrigenOtro }) {
+      const i = trabajadores.findIndex((t) => t.id === trabajadorId && t.empresaId === empresaId);
+      const t = trabajadores[i];
+      if (!t) return;
+      if (cargo !== undefined) trabajadores[i] = { ...t, cargo };
+      const actual = preregistros.get(t.id) ?? {};
+      const empresa = empresaOrigenId ?? empresaOrigenOtro;
+      const { empresaOrigenId: _id, empresaOrigenOtro: _otro, ...sinEmpresa } = actual;
+      preregistros.set(t.id, {
+        ...(empresa === undefined ? actual : sinEmpresa),
+        ...(empresaOrigenId === undefined ? {} : { empresaOrigenId }),
+        ...(empresaOrigenOtro === undefined ? {} : { empresaOrigenOtro }),
+        ...(correo === undefined ? {} : { correo }),
+      });
     },
     async listIntentos(trabajadorId, actividadIds) {
       const { ciclo } = ciclos.de(trabajadorId);

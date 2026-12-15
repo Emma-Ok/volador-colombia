@@ -20,6 +20,7 @@ import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacit
 import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
 import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
 import { AsistenciasPersona } from '@modules/admin/components/asistencias/AsistenciasPersona';
+import { PreregistroFicha } from '@modules/admin/components/asistencias/PreregistroFicha';
 import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
 
 /** Detalle del trabajador: datos, línea de tiempo (video → evaluación → peligros → certificado) y acciones. */
@@ -86,6 +87,7 @@ const edita = admin?.rol === 'sst';
             )}
             {d.revision.length > 0 && <TrabajadorRevision detalle={d} />}
             {edita && <RespuestasEvaluacion client:visible personaId={d.trabajador.id} texts={respuestasEvaluacionTexts} />}
+            {edita && !retirada && <PreregistroFicha client:visible personaId={d.trabajador.id} texts={adminAsistenciaContent.preregistro} />}
             {edita && <AsistenciasPersona client:visible personaId={d.trabajador.id} texts={adminAsistenciaContent.ficha} />}
             <TrabajadorTimeline detalle={d} />
           </div>

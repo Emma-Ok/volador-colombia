@@ -165,6 +165,27 @@ export const PreregistroPayload = z
   .strict();
 export type PreregistroPayload = z.infer<typeof PreregistroPayload>;
 
+/** `PATCH /api/admin/personas/:id/preregistro`: SST corrige lo que la persona ya no puede cambiar. */
+export const EditarPreregistroPayload = PreregistroPayload.refine(
+  (c) => Object.values(c).some((v) => v !== undefined),
+  'No hay cambios para guardar.',
+);
+export type EditarPreregistroPayload = z.infer<typeof EditarPreregistroPayload>;
+
+/** `GET` y `PATCH /api/admin/personas/:id/preregistro` (solo rol sst). */
+export const PreregistroPersona = z.object({
+  personaId: z.uuid(),
+  cargo: z.string().nullable(),
+  correo: z.string().nullable(),
+  /** Nombre de la empresa contratista (0012): si la tiene, manda sobre la de origen y no se cambia aquí. */
+  empresaContratista: z.string().nullable(),
+  empresaOrigenId: z.uuid().nullable(),
+  empresaOrigenOtro: z.string().nullable(),
+  /** Las activas, más la de la persona aunque ya no lo esté. */
+  empresas: z.array(z.object({ id: z.uuid(), nombre: z.string() })),
+});
+export type PreregistroPersona = z.infer<typeof PreregistroPersona>;
+
 export const RegistrarAsistenciaPayload = z
   .object({ respuestas: RespuestaAsistencia, preregistro: PreregistroPayload.optional() })
   .strict();

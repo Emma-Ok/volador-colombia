@@ -10,6 +10,9 @@ export interface FichaPersona {
   readonly documento: string;
   /** La empresa contratista (0012) si la tiene; si no, la de origen (catálogo u "Otro"). */
   readonly empresa: string | null;
+  readonly empresaContratista: string | null;
+  readonly empresaOrigenId: string | null;
+  readonly empresaOrigenOtro: string | null;
   readonly cargo: string | null;
   readonly correo: string | null;
   readonly modalidad: string | null;
@@ -19,7 +22,7 @@ export interface FichaPersona {
   readonly proyecto: string;
 }
 
-/** Lo que la persona completa una sola vez (solo lo que le falta). */
+/** Lo que la persona completa una sola vez (solo lo que le falta) o SST corrige en su ficha. */
 export interface CambiosFicha {
   readonly empresaOrigenId?: string;
   readonly empresaOrigenOtro?: string;
@@ -76,6 +79,8 @@ export interface AsistenciaRepository {
   findFicha(trabajadorId: string): Promise<FichaPersona | null>;
   /** Solo si esos datos siguen vacíos; `false` si ya no lo están. */
   completarFicha(trabajadorId: string, cambios: CambiosFicha): Promise<boolean>;
+  /** Corrección de SST: reemplaza lo que haya (elegir empresa del catálogo borra la escrita, y al revés). */
+  corregirFicha(trabajadorId: string, empresaId: string, cambios: CambiosFicha): Promise<void>;
   /** Ciclo actual de la persona. */
   listIntentos(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly IntentoAsistencia[]>;
   /** `'duplicada'`: otro envío guardó ese intento o ya hay una respuesta válida. */

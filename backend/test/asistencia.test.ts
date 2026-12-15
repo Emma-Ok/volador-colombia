@@ -1,4 +1,4 @@
-import { AsistenciaModulo, AsistenciasPersona, FormularioAsistencia } from '@volador/shared';
+import { AsistenciaModulo, AsistenciasPersona, FormularioAsistencia, PreregistroPersona } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -9,6 +9,7 @@ import {
   CODIGO,
   CODIGO_OTP_VALIDO,
   CONFIG_PRUEBAS,
+  CONTRATISTA,
   CURSO_POLITICAS,
   EMPRESA,
   FECHA,
@@ -354,6 +355,76 @@ describe('panel', () => {
     ]);
     expect((await m.pedir('GET', '/api/admin/personas/no-es-uuid/asistencias', m.sst)).status).toBe(400);
     expect((await m.pedir('GET', `/api/admin/personas/${TRABAJADOR_OTRA_EMPRESA.id}/asistencias`, m.sst)).status).toBe(404);
+  });
+
+  describe('corregir el pre-registro', () => {
+    const DATOS_PERSONA = `/api/admin/personas/${TRABAJADOR.id}/preregistro`;
+
+    it('sst corrige correo, cargo y empresa, queda auditado y la asistencia anterior no cambia', async () => {
+      const m = await conRespuesta();
+      const copia = structuredClone(m.asistencias.guardadas[0]);
+      expect(PreregistroPersona.parse(await (await m.pedir('GET', DATOS_PERSONA, m.sst)).json())).toMatchObject({
+        cargo: TRABAJADOR.cargo,
+        correo: 'ana@acme.co',
+        empresaOrigenId: null,
+        empresaOrigenOtro: 'Acme SAS',
+        empresaContratista: null,
+      });
+      const kluane = m.asistencias.empresas[1]?.id ?? '';
+      const cambios = { correo: 'Ana.Nueva@acme.co', cargo: 'Geóloga', empresa: { empresaOrigenId: kluane } };
+      const res = await m.pedir('PATCH', DATOS_PERSONA, m.sst, cambios);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        correo: 'ana.nueva@acme.co',
+        cargo: 'Geóloga',
+        empresaOrigenId: kluane,
+        empresaOrigenOtro: null,
+      });
+      const [fila] = m.acciones('editar_datos_preregistro');
+      expect(fila).toMatchObject({ adminId: ADMIN.id, entidad: 'trabajadores', entidadId: TRABAJADOR.id });
+      expect([fila?.detalle['antes'], fila?.detalle['despues']]).toEqual([
+        JSON.stringify({ empresa: 'Acme SAS', cargo: TRABAJADOR.cargo, correo: 'ana@acme.co' }),
+        JSON.stringify({ empresa: 'Kluane', cargo: 'Geóloga', correo: 'ana.nueva@acme.co' }),
+      ]);
+      expect(m.asistencias.guardadas).toEqual([copia]);
+      // El portal ya muestra lo corregido.
+      expect(await (await m.pedir('GET', RUTA, m.persona)).json()).toMatchObject({ precargados: { empresa: 'Kluane', cargo: 'Geóloga' } });
+
+      // «Otro» reemplaza la del catálogo; guardar lo mismo no escribe ni audita.
+      const otra = { empresa: { otro: 'Temporal X' } };
+      expect(await (await m.pedir('PATCH', DATOS_PERSONA, m.sst, otra)).json()).toMatchObject({
+        empresaOrigenId: null,
+        empresaOrigenOtro: 'Temporal X',
+      });
+      expect((await m.pedir('PATCH', DATOS_PERSONA, m.sst, otra)).status).toBe(200);
+      expect(m.acciones('editar_datos_preregistro')).toHaveLength(2);
+    });
+
+    it('consulta → 403 al ver y al corregir, sin cambios; datos inválidos → 400; persona ajena → 404', async () => {
+      const m = await conRespuesta();
+      const antes = m.preregistros();
+      for (const [metodo, cuerpo] of [['GET'], ['PATCH', { correo: 'x@y.co' }]] as const) {
+        expect(await codigoDe(await m.pedir(metodo, DATOS_PERSONA, m.consulta, cuerpo))).toEqual([403, 'solo_responsable_sst']);
+      }
+      for (const cuerpo of [{}, { correo: 'no-es-correo' }, { nombre: 'Otro' }, { empresa: { empresaOrigenId: uuid(1) } }]) {
+        expect((await m.pedir('PATCH', DATOS_PERSONA, m.sst, cuerpo)).status).toBe(400);
+      }
+      const ajena = `/api/admin/personas/${TRABAJADOR_OTRA_EMPRESA.id}/preregistro`;
+      expect((await m.pedir('PATCH', ajena, m.sst, { correo: 'x@y.co' })).status).toBe(404);
+      expect(m.preregistros()).toEqual(antes);
+      expect(m.acciones('editar_datos_preregistro')).toEqual([]);
+    });
+
+    it('la empresa de un contratista es la contratista: 409; el correo sí se corrige', async () => {
+      const m = await montar();
+      const empresa = await m.repos.empresasContratistas.asegurar(EMPRESA.id, [{ nombre: 'Perforaciones SAS', nit: '900111222' }]);
+      m.empresaContratistaDe.set(CONTRATISTA.id, empresa.get('900111222') ?? '');
+      const ruta = `/api/admin/personas/${CONTRATISTA.id}/preregistro`;
+      const ficha = PreregistroPersona.parse(await (await m.pedir('GET', ruta, m.sst)).json());
+      expect(ficha.empresaContratista).toBe('Perforaciones SAS');
+      expect(await codigoDe(await m.pedir('PATCH', ruta, m.sst, { empresa: { otro: 'Otra SAS' } }))).toEqual([409, 'empresa_contratista']);
+      expect(await (await m.pedir('PATCH', ruta, m.sst, { correo: 'c@obra.co' })).json()).toMatchObject({ correo: 'c@obra.co' });
+    });
   });
 
   it('CSV del módulo con BOM, una fila por respuesta y los campos del formulario', async () => {

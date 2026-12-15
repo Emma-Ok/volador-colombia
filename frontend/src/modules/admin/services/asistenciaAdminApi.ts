@@ -2,19 +2,25 @@ import type {
   AsistenciasPersona,
   Audiencia,
   CrearEmpresaOrigenPayload,
+  EditarPreregistroPayload,
   EmpresaOrigenCambios,
   EmpresasOrigen,
+  PreregistroPersona,
   ProgramaContenido,
 } from '@volador/shared';
 import { API_ASISTENCIA } from '@volador/shared/asistencia/reglas';
 import { esBlob, json, obtener, pedir, type ApiResult } from '@core/api/cliente';
 import { isProgramaContenido } from '@modules/admin/lib/admin';
-import { isAsistenciasPersona, isEmpresasOrigen } from '@modules/admin/lib/asistencia';
+import { isAsistenciasPersona, isEmpresasOrigen, isPreregistroPersona } from '@modules/admin/lib/asistencia';
 
 /** Asistencia con formulario en el panel (solo rol sst; el backend responde 403 al de consulta). */
 export const asistenciaAdminApi = {
   dePersona: (personaId: string): Promise<ApiResult<AsistenciasPersona>> =>
     obtener(API_ASISTENCIA.dePersona(personaId), isAsistenciasPersona),
+  preregistro: (personaId: string): Promise<ApiResult<PreregistroPersona>> =>
+    obtener(API_ASISTENCIA.preregistro(personaId), isPreregistroPersona),
+  corregirPreregistro: (personaId: string, cambios: EditarPreregistroPayload): Promise<ApiResult<PreregistroPersona>> =>
+    pedir(API_ASISTENCIA.preregistro(personaId), json('PATCH', cambios), isPreregistroPersona),
   /** Sin reintentos: cada descarga queda en la auditoría. */
   csv: (cursoId: string, desde: string, hasta: string): Promise<ApiResult<Blob>> =>
     pedir(API_ASISTENCIA.csv(cursoId, desde, hasta), { method: 'GET' }, esBlob, { leer: 'blob', timeoutMs: 60_000, reintentos: 0 }),

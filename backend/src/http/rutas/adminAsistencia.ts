@@ -1,4 +1,4 @@
-import { CrearEmpresaOrigenPayload, EmpresaOrigenCambios, RangoAsistencias } from '@volador/shared';
+import { CrearEmpresaOrigenPayload, EditarPreregistroPayload, EmpresaOrigenCambios, RangoAsistencias } from '@volador/shared';
 import { Hono } from 'hono';
 import type { AppEnv } from '../../env.ts';
 import { erroresAsistencia } from '../../dominio/asistencia.ts';
@@ -15,6 +15,18 @@ export const adminAsistenciaRoutes = new Hono<AppEnv>()
   .get('/personas/:id/asistencias', requireAdmin, async (c) => {
     c.header('Cache-Control', 'no-store');
     return c.json(await c.var.services.adminAsistencia.dePersona(c.var.admin, idDe(c.req.param('id'), errores.idInvalido)));
+  })
+
+  .get('/personas/:id/preregistro', requireAdmin, async (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.adminPreregistro.ver(c.var.admin, idDe(c.req.param('id'), errores.idInvalido)));
+  })
+
+  .patch('/personas/:id/preregistro', requireAdmin, async (c) => {
+    const id = idDe(c.req.param('id'), errores.idInvalido);
+    const cambios = await leerJson(c, EditarPreregistroPayload);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.adminPreregistro.corregir(c.var.admin, id, cambios));
   })
 
   .get('/modulos/:id/asistencias.csv', requireAdmin, async (c) => {

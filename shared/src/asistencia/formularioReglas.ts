@@ -25,6 +25,8 @@ export const API_ASISTENCIA = {
   modulo: (api: string, actividadId: string) => `${api}/modulos/${encodeURIComponent(actividadId)}/asistencia`,
   /** Solo rol sst, auditado. */
   dePersona: (personaId: string) => `/api/admin/personas/${encodeURIComponent(personaId)}/asistencias`,
+  /** GET y PATCH (correo, cargo y empresa de origen). Solo rol sst, auditado. */
+  preregistro: (personaId: string) => `/api/admin/personas/${encodeURIComponent(personaId)}/preregistro`,
   /** Solo rol sst, auditado. El id es el del curso: el mismo módulo en todas las versiones. */
   csv: (cursoId: string, desde: string, hasta: string) =>
     `/api/admin/modulos/${encodeURIComponent(cursoId)}/asistencias.csv?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`,

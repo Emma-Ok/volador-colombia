@@ -64,13 +64,13 @@ function aGuardadas(filas: readonly unknown[], origen: string): AsistenciaGuarda
 }
 
 /** AsistenciaRepository: la ficha de la persona (pre-registro). */
-function fichaRepository(db: Db): Pick<AsistenciaRepository, 'findFicha' | 'completarFicha'> {
+function fichaRepository(db: Db): Pick<AsistenciaRepository, 'findFicha' | 'completarFicha' | 'corregirFicha'> {
   return {
     async findFicha(trabajadorId) {
       const { data, error } = await db
         .from('trabajadores')
         .select(
-          'id, empresa_id, nombre, cedula, cargo, correo, modalidad_vinculacion, ciclo, empresa_origen_otro, empresas(proyecto_nombre), empresas_contratistas(nombre), empresas_origen(nombre)',
+          'id, empresa_id, nombre, cedula, cargo, correo, modalidad_vinculacion, ciclo, empresa_origen_id, empresa_origen_otro, empresas(proyecto_nombre), empresas_contratistas(nombre), empresas_origen(nombre)',
         )
         .eq('id', trabajadorId)
         .maybeSingle();
@@ -82,6 +82,9 @@ function fichaRepository(db: Db): Pick<AsistenciaRepository, 'findFicha' | 'comp
           nombre: data.nombre,
           documento: data.cedula,
           empresa: data.empresas_contratistas?.nombre ?? data.empresas_origen?.nombre ?? data.empresa_origen_otro,
+          empresaContratista: data.empresas_contratistas?.nombre ?? null,
+          empresaOrigenId: data.empresa_origen_id,
+          empresaOrigenOtro: data.empresa_origen_otro,
           cargo: data.cargo,
           correo: data.correo,
           modalidad: data.modalidad_vinculacion,
@@ -107,6 +110,19 @@ function fichaRepository(db: Db): Pick<AsistenciaRepository, 'findFicha' | 'comp
       const { data, error } = await consulta.select('id');
       if (error) fallo('asistencia.completarFicha', error);
       return data.length > 0;
+    },
+    async corregirFicha(trabajadorId, empresaId, { empresaOrigenId, empresaOrigenOtro, cargo, correo }) {
+      const cambiaEmpresa = empresaOrigenId !== undefined || empresaOrigenOtro !== undefined;
+      const { error } = await db
+        .from('trabajadores')
+        .update({
+          ...(cambiaEmpresa ? { empresa_origen_id: empresaOrigenId ?? null, empresa_origen_otro: empresaOrigenOtro ?? null } : {}),
+          ...(cargo === undefined ? {} : { cargo }),
+          ...(correo === undefined ? {} : { correo }),
+        })
+        .eq('id', trabajadorId)
+        .eq('empresa_id', empresaId);
+      if (error) fallo('asistencia.corregirFicha', error);
     },
   };
 }

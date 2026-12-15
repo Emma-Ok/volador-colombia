@@ -26,6 +26,7 @@ import { createPlazoCapacitacionService, type PlazoCapacitacionService } from '.
 import { createTareasDiariasService, type TareasDiariasService } from './tareasDiarias.ts';
 import { createAsistenciaService, type AsistenciaService } from './asistencia.ts';
 import { createAdminAsistenciaService, type AdminAsistenciaService } from './adminAsistencia.ts';
+import { createAdminPreregistroService, type AdminPreregistroService } from './adminPreregistro.ts';
 import { createContenidoFormularioService, type ContenidoFormularioService } from './contenidoFormulario.ts';
 import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
@@ -64,6 +65,8 @@ export interface Services {
   readonly asistencia: AsistenciaService;
   /** Asistencias de una persona, CSV por módulo y empresas de origen (solo rol sst, auditado). */
   readonly adminAsistencia: AdminAsistenciaService;
+  /** Corrección del pre-registro de una persona (solo rol sst, auditado). */
+  readonly adminPreregistro: AdminPreregistroService;
   /** Formulario de asistencia del módulo en el borrador del programa. */
   readonly contenidoFormulario: ContenidoFormularioService;
   /** Bandeja del trabajador y del contratista. */
@@ -357,6 +360,12 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     ...serviciosDeReportes(repos, config, comunes),
     ...serviciosDePlazos(repos, comunes),
     ...serviciosDeAsistencia(repos, comunes),
+    adminPreregistro: createAdminPreregistroService({
+      asistencias: repos.asistencias,
+      empresasOrigen: repos.empresasOrigen,
+      situacion: panel.situacion,
+      auditoria: repos.auditoria,
+    }),
     respuestasEvaluacion: createRespuestasEvaluacionService({
       respuestasEvaluacion: repos.respuestasEvaluacion,
       situaciones: repos.situaciones,

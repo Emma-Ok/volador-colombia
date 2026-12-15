@@ -302,6 +302,9 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
   'POST /api/admin/empresa/vista-previa': [
     () => ({ ruta: '/api/admin/empresa/vista-previa', cuerpo: { cargoResponsableSst: 'Coordinación SST' } }),
   ],
+  'PATCH /api/admin/personas/:id/preregistro': [
+    () => ({ ruta: `/api/admin/personas/${TRABAJADOR.id}/preregistro`, cuerpo: { correo: 'nuevo@volador.test' } }),
+  ],
   'POST /api/admin/empresas-origen': [() => ({ ruta: '/api/admin/empresas-origen', cuerpo: { nombre: 'Proyectamos' } })],
   'PATCH /api/admin/empresas-origen/:id': [
     (m) => ({ ruta: `/api/admin/empresas-origen/${m.asistencias.empresas[0]?.id ?? ''}`, cuerpo: { activo: false } }),

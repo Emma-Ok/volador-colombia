@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { AsistenciaRegistrada, EstadoPaso, FormularioPublico } from '@volador/shared';
+import type { AsistenciaRegistrada, EstadoPaso, FormularioPublico, PreregistroPersona } from '@volador/shared';
 import { leerFormularioAsistencia } from '@volador/shared/asistencia';
 import { FORMULARIO_EJEMPLO } from '../src/modules/admin/data/admin.asistencia.data';
-import { asistenciasPorModulo, leerFormularioEscrito, nuevoOrden, problemaRango, rangoDelMes } from '../src/modules/admin/lib/asistencia';
+import {
+  asistenciasPorModulo,
+  borradorDeFicha,
+  cambiosDeFicha,
+  leerFormularioEscrito,
+  nuevoOrden,
+  problemaRango,
+  rangoDelMes,
+} from '../src/modules/admin/lib/asistencia';
 import { asistenciaContent as texts } from '../src/modules/sst/data/asistencia.data';
 import { induccionContent } from '../src/modules/sst/data/induccion.data';
 import {
@@ -106,5 +114,27 @@ describe('asistencia en el panel', () => {
     const empresas = ['a', 'b', 'c'].map((id, i) => ({ id, nombre: id, orden: i + 1, activo: true }));
     expect(nuevoOrden(empresas, 'b', -1)).toBe(1);
     expect(nuevoOrden(empresas, 'b', 1)).toBe(3);
+  });
+
+  it('corregir el pre-registro envía solo lo que cambió y no deja vaciar un dato', () => {
+    const persona: PreregistroPersona = {
+      personaId: 'p1',
+      cargo: 'Guía',
+      correo: null,
+      empresaContratista: null,
+      empresaOrigenId: null,
+      empresaOrigenOtro: 'Acme',
+      empresas: [{ id: 'e1', nombre: 'Volador' }],
+    };
+    const b = borradorDeFicha(persona);
+    expect(b).toEqual({ empresa: OTRA_EMPRESA, otraEmpresa: 'Acme', cargo: 'Guía', correo: '' });
+    expect(cambiosDeFicha(persona, b)).toEqual({ cambios: null });
+    expect(cambiosDeFicha(persona, { ...b, empresa: 'e1', correo: ' a@b.co ' })).toEqual({
+      cambios: { empresa: { empresaOrigenId: 'e1' }, correo: 'a@b.co' },
+    });
+    expect(cambiosDeFicha(persona, { ...b, otraEmpresa: 'Acme SAS' })).toEqual({ cambios: { empresa: { otro: 'Acme SAS' } } });
+    expect(cambiosDeFicha(persona, { ...b, empresa: '', cargo: ' ', correo: 'x' })).toEqual({
+      errores: { empresa: true, cargo: true, correo: true },
+    });
   });
 });
