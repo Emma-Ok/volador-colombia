@@ -18,6 +18,7 @@
     "./utilidades": "./src/utilidades.ts",
     "./formatos": "./src/formatos.ts",
     "./contratistas": "./src/contratistas.ts",
+    "./contratistas/documentos": "./src/contratistas/documentos.ts",
     "./contenido": "./src/contenido.ts",
     "./contenido-reglas": "./src/contenidoReglas.ts",
     "./formatos-reglas": "./src/formatosReglas.ts",

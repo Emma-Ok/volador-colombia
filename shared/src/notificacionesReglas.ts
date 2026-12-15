@@ -22,8 +22,9 @@ export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 /**
  * Avisos del sistema: no tienen regla, así que no se pueden apagar ni bajar de prioridad.
  * `certificado_sin_imagen`: un certificado salió sin el logo o sin alguna firma.
+ * `aptitud_medica_restriccion`: un soporte de aptitud médica que no se puede aprobar (el texto no dice el concepto).
  */
-export const EVENTOS_SISTEMA = ['certificado_sin_imagen'] as const;
+export const EVENTOS_SISTEMA = ['certificado_sin_imagen', 'aptitud_medica_restriccion'] as const;
 export type EventoSistema = (typeof EVENTOS_SISTEMA)[number];
 
 export const PRIORIDADES_NOTIFICACION = ['alta', 'media', 'baja'] as const;
