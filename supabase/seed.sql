@@ -561,10 +561,12 @@ begin
   insert into public.actividades (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
   select * from (values
     (v_s3, 'documento', null, 'Cédula', 'Documento de identidad por ambas caras.', 1, true, '{"requisito": "cedula"}'::jsonb),
-    (v_s3, 'documento', null, 'Seguridad social / ARL', 'Certificado de afiliación vigente, con su fecha de vigencia.', 2, true, '{"requisito": "seguridad_social"}'::jsonb),
-    (v_s3, 'documento', null, 'Entrega de EPP', 'Registro de entrega de elementos de protección personal.', 3, true, '{"requisito": "entrega_epp"}'::jsonb),
-    (v_s3, 'documento', null, 'Inducción de tu empresa', 'Registro de asistencia a la inducción propia de la empresa contratista.', 4, true, '{"requisito": "induccion_empresa"}'::jsonb),
-    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 5, true, '{"requisito": "vacunas"}'::jsonb)
+    (v_s3, 'documento', null, 'Seguridad social', 'Certificado de afiliación vigente, con su fecha de vigencia.', 2, true, '{"requisito": "seguridad_social"}'::jsonb),
+    (v_s3, 'documento', null, 'Certificado de afiliación ARL', 'Certificado de tu ARL con la clase de riesgo y la fecha de expedición.', 3, true, '{"requisito": "arl_afiliacion", "vigencia_dias": 30, "permite_no_posee": false}'::jsonb),
+    (v_s3, 'documento', null, 'Concepto de aptitud médica laboral', 'Solo el certificado de aptitud que te entregó el médico, sin historia clínica ni exámenes.', 4, true, '{"requisito": "aptitud_medica", "vigencia_dias": 365, "permite_no_posee": false}'::jsonb),
+    (v_s3, 'documento', null, 'Entrega de EPP', 'Registro de entrega de elementos de protección personal.', 5, true, '{"requisito": "entrega_epp"}'::jsonb),
+    (v_s3, 'documento', null, 'Inducción de tu empresa', 'Registro de asistencia a la inducción propia de la empresa contratista.', 6, true, '{"requisito": "induccion_empresa"}'::jsonb),
+    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 7, true, '{"requisito": "vacunas"}'::jsonb)
   ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
   where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
 end;
@@ -572,8 +574,8 @@ $$;
 
 -- ── Estado de los contratistas de prueba (0014) ─────────────────────────────────────────────────────────────
 -- El primero (Perforador) tiene la inducción aprobada y los documentos aprobados (la seguridad social vence en 10
--- días: aparece en las alertas); le faltan solo los 4 formatos digitales, que se firman en la app (un seed no puede
--- generar su PDF firmado) y con ellos queda LISTO PARA CERTIFICAR. El segundo (Ayudante de sondeo) tiene NOVEDADES: dos "No poseo
+-- días: aparece en las alertas); le faltan los 4 formatos digitales, que se firman en la app (un seed no puede
+-- generar su PDF firmado), y los certificados de ARL y de aptitud médica (0036). El segundo (Ayudante de sondeo) tiene NOVEDADES: dos "No poseo
 -- este documento" y la seguridad social rechazada. Sin archivos en Storage (un seed SQL no puede subirlos): los
 -- soportes se suben desde la app. Idempotente: vuelve a dejar ese estado.
 do $$
