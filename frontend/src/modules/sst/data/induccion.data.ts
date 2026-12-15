@@ -113,6 +113,7 @@ export const induccionContent = {
       asistenciaRegistrada: 'Asistencia registrada',
       pasoAria: 'Paso {n} de {total}: {paso}, {estado}',
       estadoPaso: { completada: 'completado', en_progreso: 'en curso', pendiente: 'pendiente', actual: 'paso actual' },
+      continuarAsistencia: 'Continuar al registro de asistencia',
       continuarEvaluacion: 'Continuar a la evaluación',
       continuarPeligros: 'Continuar a la identificación de peligros',
       verResultado: 'Terminar el módulo',

@@ -28,6 +28,12 @@ export const adminEmpresaContent = {
   quitar: 'Quitar',
   deshacer: 'Deshacer',
   formatos: 'PNG o JPG, hasta 500 KB.',
+  proyecto: {
+    titulo: 'Proyecto',
+    nombre: 'Nombre del proyecto',
+    ayuda: 'Reemplaza {proyecto} en los formularios de asistencia. Aplica de inmediato.',
+    falta: 'Escribe el nombre del proyecto.',
+  },
   firmante: 'Nombre en el certificado',
   sinNombre: 'Sin registrar',
   cargo: 'Cargo',

@@ -169,6 +169,11 @@ export function formatFechaHora(iso: string): string {
 
 const FECHA_BOGOTA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' });
 
+/** Hoy en Bogotá, `aaaa-mm-dd`. */
+export function hoyBogota(ahora: Date = new Date()): string {
+  return FECHA_BOGOTA.format(ahora);
+}
+
 /** Instante ISO → `dd/mm/aaaa` (día de Bogotá). */
 export function formatDiaBogota(iso: string): string {
   const date = new Date(iso);

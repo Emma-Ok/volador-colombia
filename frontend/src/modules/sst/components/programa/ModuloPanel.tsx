@@ -1,5 +1,5 @@
 import type { ActividadModulo, CursoDetalle, EstadoPaso, PeligroCatalogo } from '@volador/shared';
-import { pasoActual } from '@volador/shared/reglas';
+import { pasoActual, type PasoModulo } from '@volador/shared/reglas';
 import { useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
@@ -9,7 +9,8 @@ import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
 import { EstadoCard } from '@modules/sst/components/programa/ActividadPaneles';
-import { fechaCorta, type PasoTrabajador } from '@modules/sst/lib/programa';
+import { AsistenciaPanel } from '@modules/sst/components/programa/asistencia/AsistenciaPanel';
+import { esPasoPropio, fechaCorta } from '@modules/sst/lib/programa';
 import { formatTemplate } from '@modules/sst/services/progress';
 
 export interface ModuloPanelProps {
@@ -33,11 +34,11 @@ export interface ModuloPanelProps {
   readonly continuar: ReactNode;
 }
 
-type Vista = PasoTrabajador | 'completado';
+type Vista = PasoModulo | 'completado';
 
 /**
  * Módulo del recorrido: stepper (1 Video · 2 Evaluación · 3 Peligros · ✓ Asistencia) y un solo paso a la vez en la
- * misma página. Al llegar al mínimo del video aparece "Continuar a la evaluación"; al aprobar, "Continuar a la
+ * misma página. Con formulario de asistencia, esta se llena después del video; sin él, se registra sola al final. Al llegar al mínimo del video aparece "Continuar a la evaluación"; al aprobar, "Continuar a la
  * identificación de peligros" (o el cierre); al terminar, "Módulo completado ✓ · Asistencia registrada". Recargar
  * retoma el paso exacto: el primero sin completar según el servidor.
  */
@@ -55,12 +56,11 @@ export function ModuloPanel({
   continuar,
 }: ModuloPanelProps) {
   const [vista, setVista] = useState<Vista>(() => pasoActual(pasosAlCargar));
-  const visibles = pasos.filter((p) => p.paso !== 'asistencia');
+  const visibles = pasos.filter(esPasoPropio);
   /** Paso siguiente al indicado dentro del módulo (o el cierre). */
-  const despuesDe = (paso: PasoTrabajador): Vista => {
+  const despuesDe = (paso: PasoModulo): Vista => {
     const i = visibles.findIndex((p) => p.paso === paso);
-    const siguiente = visibles[i + 1];
-    return siguiente && siguiente.paso !== 'asistencia' ? siguiente.paso : 'completado';
+    return visibles[i + 1]?.paso ?? 'completado';
   };
   const botonA = (destino: Vista) => (
     <Button icon="arrow-right" iconPosition="end" onClick={() => setVista(destino)} data-modulo-siguiente={destino}>
@@ -100,11 +100,12 @@ interface Modulo extends Omit<ModuloPanelProps, 'continuar'> {
   readonly visibles: readonly EstadoPaso[];
   readonly setVista: (vista: Vista) => void;
   readonly botonA: (destino: Vista) => ReactNode;
-  readonly despuesDe: (paso: PasoTrabajador) => Vista;
-  readonly estadoDe: (paso: PasoTrabajador) => EstadoPaso['estado'];
+  readonly despuesDe: (paso: PasoModulo) => Vista;
+  readonly estadoDe: (paso: PasoModulo) => EstadoPaso['estado'];
 }
 
 function etiquetaContinuar(destino: Vista, texts: ModuloTexts): string {
+  if (destino === 'asistencia') return texts.continuarAsistencia;
   if (destino === 'evaluacion') return texts.continuarEvaluacion;
   if (destino === 'peligros') return texts.continuarPeligros;
   return texts.verResultado;
@@ -152,7 +153,7 @@ interface PasoStepperProps {
 function PasoStepper({ p, i, total, actual, texts, onVista }: PasoStepperProps) {
   const hecho = p.estado === 'completada';
   const estado = actual ? texts.estadoPaso.actual : texts.estadoPaso[p.estado];
-  const navegable = p.paso !== 'asistencia' && (hecho || actual);
+  const navegable = esPasoPropio(p) && (hecho || actual);
   const ariaLabel = formatTemplate(texts.pasoAria, { n: i + 1, total, paso: texts.pasos[p.paso], estado });
   const contenido = (
     <>
@@ -175,10 +176,10 @@ function PasoStepper({ p, i, total, actual, texts, onVista }: PasoStepperProps) 
           ·
         </span>
       )}
-      {navegable && p.paso !== 'asistencia' ? (
+      {navegable ? (
         <button
           type="button"
-          onClick={() => onVista(p.paso === 'asistencia' ? 'completado' : p.paso)}
+          onClick={() => onVista(p.paso)}
           aria-current={actual ? 'step' : undefined}
           aria-label={ariaLabel}
           className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 hover:bg-surface-muted desk:min-h-9 desk:px-1.5"
@@ -194,7 +195,7 @@ function PasoStepper({ p, i, total, actual, texts, onVista }: PasoStepperProps) 
   );
 }
 
-/** El paso que se ve: cierre, video, evaluación o peligros (los dos últimos exigen el anterior). */
+/** El paso que se ve: cierre, video, asistencia, evaluación o peligros (desde el segundo, cada uno exige el anterior). */
 function CuerpoPaso({ m, vista }: { readonly m: Modulo; readonly vista: Vista }) {
   if (vista === 'completado') return <PasoCompletado m={m} />;
   if (vista === 'video') {
@@ -209,21 +210,26 @@ function CuerpoPaso({ m, vista }: { readonly m: Modulo; readonly vista: Vista })
       />
     );
   }
-  // Evaluación y peligros exigen el paso anterior: si aún no está, se ofrece volver.
+  // Los demás exigen el paso anterior: si aún no está, se ofrece volver.
   const anterior = m.visibles[m.visibles.findIndex((p) => p.paso === vista) - 1];
   if (anterior && anterior.estado !== 'completada' && m.estadoDe(vista) !== 'completada') {
     return (
       <EstadoCard icon="lock" tone="locked" title={m.texts.pasoBloqueado}>
-        {anterior.paso !== 'asistencia' && (
-          <Button
-            icon="arrow-right"
-            iconPosition="end"
-            onClick={() => m.setVista(anterior.paso === 'asistencia' ? 'completado' : anterior.paso)}
-          >
-            {m.texts.pasos[anterior.paso]}
-          </Button>
-        )}
+        <Button icon="arrow-right" iconPosition="end" onClick={() => m.setVista(anterior.paso)}>
+          {m.texts.pasos[anterior.paso]}
+        </Button>
       </EstadoCard>
+    );
+  }
+  if (vista === 'asistencia') {
+    return (
+      <AsistenciaPanel
+        actividadId={m.modulo.id}
+        yaRegistrada={m.estadoDe('asistencia') === 'completada'}
+        loginHref={m.loginHref}
+        onRegistrada={m.onLogro}
+        accion={m.botonA(m.despuesDe('asistencia'))}
+      />
     );
   }
   if (vista === 'evaluacion') return <PasoEvaluacion m={m} />;
@@ -235,7 +241,8 @@ function PasoCompletado({ m }: { readonly m: Modulo }) {
   const { texts, pasos, setVista } = m;
   const asistencia = pasos.find((p) => p.paso === 'asistencia');
   const falta = pasoActual(pasos);
-  if (asistencia?.estado !== 'completada' && falta !== 'completado') {
+  const sinCerrar = asistencia?.conFormulario === true || asistencia?.estado !== 'completada';
+  if (sinCerrar && falta !== 'completado') {
     return (
       <EstadoCard icon="clock" tone="neutral" title={texts.pasoBloqueado}>
         <Button icon="arrow-right" iconPosition="end" onClick={() => setVista(falta)}>

@@ -30,6 +30,13 @@ describe('logo y firmas: borrador', () => {
     });
   });
 
+  it('guarda el nombre del proyecto solo si cambió y no quedó vacío', () => {
+    const borrador = borradorDe(config);
+    expect(cambiosDe(config, { ...borrador, proyectoNombre: ' Cobrasco 2 ' })).toEqual({ proyectoNombre: 'Cobrasco 2' });
+    expect(cambiosDe(config, { ...borrador, proyectoNombre: ' Cobrasco ' })).toBeNull();
+    expect(cambiosDe(config, { ...borrador, proyectoNombre: '  ' })).toBeNull();
+  });
+
   it('avisa mientras falte alguna imagen', () => {
     expect(avisosDeFaltantes(config, texts.faltan)).toEqual([
       'Falta cargar: firma del representante legal.',

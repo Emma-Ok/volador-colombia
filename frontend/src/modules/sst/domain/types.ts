@@ -262,6 +262,7 @@ export interface ModuloTexts {
   readonly pasoAria: string;
   readonly estadoPaso: Readonly<Record<'completada' | 'en_progreso' | 'pendiente' | 'actual', string>>;
   /** Botones para avanzar en la misma página. */
+  readonly continuarAsistencia: string;
   readonly continuarEvaluacion: string;
   readonly continuarPeligros: string;
   readonly verResultado: string;

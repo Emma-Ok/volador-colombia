@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type {
   Actividad,
   ActividadCambios,
+  ActividadModulo,
   AgregarActividadPayload,
   FormatoAyudas,
   ProgramaContenido,
@@ -10,6 +11,7 @@ import type {
 import type { EstadoVersion } from '@volador/shared/reglas';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import { programasApi, type AdminResult } from '@modules/admin/services/adminApi';
+import { asistenciaAdminApi } from '@modules/admin/services/asistenciaAdminApi';
 import { mensajeDeError } from '@core/api/mensajes';
 
 export type TextsProgramaEditor = AdminProgramasTexts & {
@@ -21,6 +23,8 @@ export type Modal =
   | { readonly tipo: 'editar'; readonly actividad: Actividad }
   | { readonly tipo: 'quitar'; readonly actividad: Actividad }
   | { readonly tipo: 'agregar' }
+  | { readonly tipo: 'formulario'; readonly actividad: ActividadModulo }
+  | { readonly tipo: 'asistencias'; readonly actividad: ActividadModulo }
   | { readonly tipo: 'ayudas'; readonly formato: FormatoAyudas }
   | { readonly tipo: 'publicar'; readonly resumen: ResumenCambios | null }
   | { readonly tipo: 'descartar' }
@@ -91,6 +95,8 @@ export function useProgramaEditor(inicial: ProgramaContenido, t: TextsProgramaEd
     agregar: (payload: AgregarActividadPayload) => void ejecutar(() => programasApi.agregar(audiencia, payload), actualizar(t.guardado)),
     guardarAyudas: (formatoId: string, ayudas: AyudasCambiadas) =>
       void ejecutar(() => programasApi.ayudas(formatoId, ayudas), ayudasGuardadas),
+    guardarFormulario: (actividadId: string, formulario: unknown) =>
+      void ejecutar(() => asistenciaAdminApi.guardarFormulario(audiencia, actividadId, formulario), actualizar(t.guardado)),
     quitar: (actividadId: string) => void ejecutar(() => programasApi.quitar(audiencia, actividadId), actualizar(t.guardado)),
     publicar: () => void ejecutar(() => programasApi.publicar(audiencia), actualizar(t.publicado)),
     descartar: () => void ejecutar(() => programasApi.descartar(audiencia), actualizar(null)),

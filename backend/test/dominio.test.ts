@@ -87,6 +87,14 @@ describe('pasoActual (shared/reglas: retoma de un módulo en el servidor y en el
     expect(pasoActual([paso('video', 'completada'), paso('asistencia', 'completada')])).toBe('completado');
     expect(pasoActual([])).toBe('completado');
   });
+
+  it('con formulario, la asistencia es un paso más: se retoma después del video', () => {
+    const asistencia = (estado: 'pendiente' | 'completada') => ({ ...paso('asistencia', estado), conFormulario: true as const });
+    const video = paso('video', 'completada');
+    expect(pasoActual([video, asistencia('pendiente'), paso('evaluacion', 'pendiente')])).toBe('asistencia');
+    expect(pasoActual([video, asistencia('completada'), paso('evaluacion', 'pendiente')])).toBe('evaluacion');
+    expect(pasoActual([video, asistencia('completada')])).toBe('completado');
+  });
 });
 
 describe('resumirPrograma: cambios de módulos y documentos entre versiones', () => {

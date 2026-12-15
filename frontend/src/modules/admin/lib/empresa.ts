@@ -12,6 +12,7 @@ import type { AdminEmpresaTexts } from '@modules/admin/data/admin.empresa.data';
 /** Imagen elegida y aún sin guardar, como `data:`; `null` = quitarla al guardar; sin la clave no cambia. */
 export interface BorradorEmpresa {
   readonly imagenes: Partial<Record<ImagenEmpresa, string | null>>;
+  readonly proyectoNombre: string;
   readonly cargoResponsableSst: string;
   readonly cargoRepresentanteLegal: string;
 }
@@ -23,6 +24,7 @@ export function esConfiguracionEmpresa(v: unknown): v is ConfiguracionEmpresa {
 export function borradorDe(config: ConfiguracionEmpresa): BorradorEmpresa {
   return {
     imagenes: {},
+    proyectoNombre: config.proyectoNombre,
     cargoResponsableSst: config.responsableSst.cargo ?? '',
     cargoRepresentanteLegal: config.representanteLegal.cargo ?? '',
   };
@@ -35,10 +37,13 @@ export function cambiosDe(config: ConfiguracionEmpresa, borrador: BorradorEmpres
   const imagenes = Object.fromEntries(
     Object.entries(borrador.imagenes).map(([tipo, dataUrl]) => [tipo, dataUrl === null ? null : sinPrefijo(dataUrl)]),
   );
+  const proyecto = borrador.proyectoNombre.trim();
   const sst = borrador.cargoResponsableSst.trim();
   const representante = borrador.cargoRepresentanteLegal.trim();
   const cambios: MarcaEmpresaPayload = {
     ...(Object.keys(imagenes).length > 0 ? { imagenes } : {}),
+    // Vacío no se guarda: los formularios siempre nombran el proyecto.
+    ...(proyecto && proyecto !== config.proyectoNombre ? { proyectoNombre: proyecto } : {}),
     ...(sst !== (config.responsableSst.cargo ?? '') ? { cargoResponsableSst: sst } : {}),
     ...(representante !== (config.representanteLegal.cargo ?? '') ? { cargoRepresentanteLegal: representante } : {}),
   };
