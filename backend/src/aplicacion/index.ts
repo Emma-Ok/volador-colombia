@@ -182,6 +182,7 @@ function serviciosDelTrabajador(
     contratistas: createContratistasService({
       contratistas: repos.contratistas,
       programa,
+      notificador: notificaciones,
       ahora,
       ...(config.bytesAleatorios ? { bytesAleatorios: config.bytesAleatorios } : {}),
     }),

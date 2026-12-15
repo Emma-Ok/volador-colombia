@@ -6,6 +6,7 @@ import type {
   IdentificacionPayload,
   IntentoActivo,
   LoginPayload,
+  MetadatosSoporte,
   ProgramaTrabajador,
   ProgresoVideo,
   RegistroPeligrosResultado,
@@ -14,7 +15,7 @@ import type {
   SesionTrabajador,
   VistaPreviaFormatoPayload,
 } from '@volador/shared';
-import { API_CONTRATISTAS, API_SST, REGLAS_DOCUMENTOS, type ApiRecorrido } from '@volador/shared/reglas';
+import { API_CONTRATISTAS, API_SST, CABECERA_METADATOS, REGLAS_DOCUMENTOS, type ApiRecorrido } from '@volador/shared/reglas';
 import { nuevoUuid } from '@core/lib/uuid';
 import { esBlob, json, obtener, pedir, type ApiResult } from '@core/api/cliente';
 import { subirArchivo, type OpcionesSubida } from '@core/api/subida';
@@ -87,18 +88,27 @@ export function enviarFormato(
 /** Clave de idempotencia de una subida (UUID v4). */
 export const nuevaClaveSubida = nuevoUuid;
 
+/** Lo que acompaña al archivo: dosis y fecha (vacunas), vigencia (seguridad social) o datos del soporte (ARL y aptitud). */
+export interface ExtraSubida {
+  readonly dosis?: number;
+  readonly fecha?: string;
+  readonly vigencia?: string;
+  readonly metadatos?: MetadatosSoporte;
+}
+
 /**
- * Sube el soporte de un requisito. Vacunas: `dosis` y `fecha`; seguridad social: `vigencia`. Avance, cortes y
+ * Sube el soporte de un requisito. Los datos del soporte van en una cabecera, no en la URL. Avance, cortes y
  * cancelación: ver `subirArchivo`.
  */
 export function subirDocumento(
   requisito: string,
   archivo: File,
-  extra: { readonly dosis?: number; readonly fecha?: string; readonly vigencia?: string },
+  { metadatos, ...extra }: ExtraSubida,
   { clave, ...opciones }: OpcionesSubida = {},
 ): Promise<ApiResult<DocumentosContratista>> {
   const cabeceras = {
     'x-nombre-archivo': encodeURIComponent(archivo.name),
+    ...(metadatos ? { [CABECERA_METADATOS]: encodeURIComponent(JSON.stringify(metadatos)) } : {}),
     ...(clave ? { [REGLAS_DOCUMENTOS.cabeceraIdempotencia]: clave } : {}),
   };
   return subirArchivo(API_CONTRATISTAS.subirDocumento(requisito, extra), archivo, isDocumentosContratista, cabeceras, opciones);

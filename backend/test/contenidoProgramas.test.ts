@@ -110,7 +110,12 @@ describe('editor de programas', () => {
   it('requisitos del contratista: agregar, quitar, vigencia en días, sin "No poseo" y dosis de vacunas', async () => {
     const { editor, services } = montar();
     const inicial = await editor.crearBorrador(SST, 'contratista');
-    expect(inicial.requisitosDisponibles.map((r) => r.requisito)).toEqual(['entrega_epp', 'induccion_empresa']);
+    expect(inicial.requisitosDisponibles.map((r) => r.requisito)).toEqual([
+      'arl_afiliacion',
+      'aptitud_medica',
+      'entrega_epp',
+      'induccion_empresa',
+    ]);
     const docs = actividadesDe(inicial.borrador?.secciones ?? []).filter((a) => a.tipo === 'documento');
     const cedula = docs.find((a) => a.tipo === 'documento' && a.config.requisito === 'cedula');
     const seguridad = docs.find((a) => a.tipo === 'documento' && a.config.requisito === 'seguridad_social');
@@ -141,7 +146,12 @@ describe('editor de programas', () => {
         requisito: 'entrega_epp',
       }),
     );
-    expect(conEpp.requisitosDisponibles.map((r) => r.requisito)).toEqual(['seguridad_social', 'induccion_empresa']);
+    expect(conEpp.requisitosDisponibles.map((r) => r.requisito)).toEqual([
+      'seguridad_social',
+      'arl_afiliacion',
+      'aptitud_medica',
+      'induccion_empresa',
+    ]);
     expect(
       await codigoDeError(
         editor.agregarActividad(SST, 'contratista', { tipo: 'documento', seccionId: cedula.seccionId, requisito: 'entrega_epp' }),
@@ -155,7 +165,7 @@ describe('editor de programas', () => {
 
     const resumen = await editor.resumen(SST, 'contratista');
     expect(resumen.agregadas).toEqual(['Entrega de EPP']);
-    expect(resumen.quitadas).toEqual(['Seguridad social / ARL']);
+    expect(resumen.quitadas).toEqual(['Seguridad social']);
     await editor.publicar(SST, 'contratista');
 
     // El contratista (nuevo) recibe las reglas de la versión 2.

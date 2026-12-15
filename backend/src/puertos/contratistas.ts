@@ -1,4 +1,4 @@
-import type { EstadoRequisito, RequisitoContratista, TipoArchivoDocumento } from '@volador/shared';
+import type { ConceptoMedico, EstadoRequisito, MetadatosARL, RequisitoContratista, TipoArchivoDocumento } from '@volador/shared';
 import type { Certificado } from './certificados.ts';
 
 /** Empresa contratista (0012). */
@@ -22,7 +22,7 @@ export interface RequisitoRegistro {
   readonly trabajadorId: string;
   readonly requisito: RequisitoContratista;
   readonly estado: EstadoRequisito;
-  /** `aaaa-mm-dd`: solo seguridad social. */
+  /** `aaaa-mm-dd`: último día de vigencia, si el documento vence. */
   readonly fechaVigencia: string | null;
   readonly noPoseeMotivo: string | null;
   /** ISO 8601: cuándo declaró "No poseo este documento". */
@@ -48,6 +48,10 @@ export interface CambioRequisito {
   readonly enviadoAt?: string | null;
 }
 
+/** Datos del soporte (0036): solo el certificado de ARL y el concepto de aptitud médica (dato de salud). */
+export type MetadatosArchivo =
+  ({ readonly requisito: 'arl_afiliacion' } & MetadatosARL) | ({ readonly requisito: 'aptitud_medica' } & ConceptoMedico);
+
 export interface ArchivoContratista {
   readonly id: string;
   readonly trabajadorId: string;
@@ -62,6 +66,7 @@ export interface ArchivoContratista {
   readonly nombreOriginal: string;
   /** `Idempotency-Key` de la subida (0022): un reintento con la misma clave no crea otro archivo. */
   readonly claveIdempotencia: string | null;
+  readonly metadatos: MetadatosArchivo | null;
   readonly createdAt: string;
 }
 
@@ -89,7 +94,8 @@ export interface ContratistasRepository {
   listContratistasEmpresa(empresaId: string): Promise<readonly ContratistaBase[]>;
   /** Requisitos de todos los contratistas de la empresa. */
   listRequisitosEmpresa(empresaId: string): Promise<readonly RequisitoRegistro[]>;
-  /** Certificados emitidos de un programa. */
+  /** Clase de riesgo del certificado de ARL más reciente de cada contratista de la empresa (por trabajador). */
+  listClasesRiesgoEmpresa(empresaId: string): Promise<ReadonlyMap<string, number>>;
   /** Certificados de cualquier versión del programa de contratistas de la empresa (0016). */
   listCertificadosContratistas(empresaId: string): Promise<readonly Certificado[]>;
   /** Respuestas de contratistas a esos formatos (de la empresa: los formatos son por empresa). Paginadas. */

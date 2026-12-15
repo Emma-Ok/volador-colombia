@@ -2,6 +2,7 @@ import {
   PLAZOS_POR_DEFECTO,
   audienciaDeTipo,
   type Actividad,
+  type ActividadDocumentoRequisito,
   type Audiencia,
   type DatosFormato,
   type EsquemaFormato,
@@ -401,7 +402,34 @@ export const CTR_FORMATOS = [
   { actividadId: ctr(11), formatoId: ctr(21), codigo: 'SST-FOR-106' },
 ] as const;
 
-const documento = (id: string, orden: number, titulo: string, requisito: 'cedula' | 'seguridad_social' | 'vacunas') => ({
+/** Programa de contratistas con los dos documentos de la 0036, en el orden de la migración. */
+export function conDocumentos0036(programa: ProgramaEmpresa): ProgramaEmpresa {
+  return {
+    ...programa,
+    secciones: programa.secciones.map((s) => {
+      if (s.id !== CTR.documentos) return s;
+      const [cedula, seguridad, ...resto] = s.actividades;
+      const nuevos = [
+        { ...documento(ctr(30), 0, 'Certificado de afiliación ARL', 'arl_afiliacion'), config: configDocumento('arl_afiliacion', 30) },
+        {
+          ...documento(ctr(31), 0, 'Concepto de aptitud médica laboral', 'aptitud_medica'),
+          config: configDocumento('aptitud_medica', 365),
+        },
+      ];
+      const todas = [cedula, seguridad, ...nuevos, ...resto].filter((a) => a !== undefined);
+      return { ...s, actividades: todas.map((a, i) => ({ ...a, orden: i + 1 })) };
+    }),
+  };
+}
+
+const configDocumento = (requisito: ActividadDocumentoRequisito, vigenciaDias: number) => ({
+  requisito,
+  vigenciaDias,
+  permiteNoPosee: false,
+  dosis: null,
+});
+
+const documento = (id: string, orden: number, titulo: string, requisito: ActividadDocumentoRequisito) => ({
   id,
   seccionId: CTR.documentos,
   codigo: null,
@@ -478,7 +506,7 @@ export const PROGRAMA_CONTRATISTAS: ProgramaEmpresa = {
       orden: 3,
       actividades: [
         documento(CTR.cedula, 1, 'Cédula', 'cedula'),
-        documento(CTR.seguridadSocial, 2, 'Seguridad social / ARL', 'seguridad_social'),
+        documento(CTR.seguridadSocial, 2, 'Seguridad social', 'seguridad_social'),
         documento(CTR.vacunas, 3, 'Esquema de vacunación', 'vacunas'),
       ],
     },
@@ -1490,6 +1518,16 @@ export function crearRepositoriosEnMemoria(
               empresaContratista: e ? { id: e.id, nombre: e.nombre, nit: e.nit } : null,
             };
           });
+      },
+      async listClasesRiesgoEmpresa(empresaId) {
+        const ids = new Set(trabajadores.filter((t) => t.empresaId === empresaId).map((t) => t.id));
+        return new Map(
+          archivosContratistas.flatMap((a) =>
+            ids.has(a.trabajadorId) && a.metadatos?.requisito === 'arl_afiliacion'
+              ? [[a.trabajadorId, a.metadatos.claseRiesgo] as const]
+              : [],
+          ),
+        );
       },
       async listRequisitosEmpresa(empresaId) {
         const ids = new Set(trabajadores.filter((t) => t.empresaId === empresaId).map((t) => t.id));

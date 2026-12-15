@@ -100,7 +100,9 @@ export function resumirCambios(publicada: EvaluacionVersionAdmin | null, borrado
 /** Título de un requisito al activarlo (el admin puede cambiarlo después). */
 export const TITULOS_REQUISITO: Readonly<Record<ActividadDocumentoRequisito, string>> = {
   cedula: 'Cédula',
-  seguridad_social: 'Seguridad social / ARL',
+  seguridad_social: 'Seguridad social',
+  arl_afiliacion: 'Certificado de afiliación ARL',
+  aptitud_medica: 'Concepto de aptitud médica laboral',
   entrega_epp: 'Entrega de EPP',
   induccion_empresa: 'Inducción de tu empresa',
   vacunas: 'Esquema de vacunación',

@@ -1,6 +1,13 @@
 import { useId, useState } from 'react';
 import type { ContratistaDetalle, RequisitoAdmin } from '@volador/shared';
-import { type AccionRequisito, type EstadoRequisito, REGLAS_CONTRATISTAS, type RolAdmin } from '@volador/shared/reglas';
+import {
+  type AccionRequisito,
+  type EstadoRequisito,
+  REGLAS_CONTRATISTAS,
+  type RolAdmin,
+  claseRiesgoRomana,
+  esRequisitoSensible,
+} from '@volador/shared/reglas';
 import { toast } from 'sonner';
 import { cn } from '@core/lib/cn';
 import { formatFileSize } from '@core/lib/format';
@@ -11,6 +18,7 @@ import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import type { AdminContratistaDetalleTexts } from '@modules/admin/domain/types';
 import { formatFecha, formatFechaHora, formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { type AdminResult, enlaceArchivoContratista, revisarRequisito } from '@modules/admin/services/adminApi';
+import { ConceptoMedico } from '@modules/admin/components/contratistas/ConceptoMedico';
 import { CertificadoIngresoCard } from '@modules/admin/components/CertificadoIngreso';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
@@ -67,6 +75,11 @@ function ContratistaRevisionIsla({ detalle: inicial, rol, texts }: ContratistaRe
         <p className="mt-1 text-sm text-ink-secondary" data-solo-lectura={revisa ? undefined : true}>
           {introDe(texts, revisa, retirada)}
         </p>
+        {detalle.documentosPendientes.length > 0 && (
+          <p className="mt-2 text-sm font-medium text-warning" data-documentos-pendientes>
+            {formatTemplate(texts.documentosPendientes, { documentos: detalle.documentosPendientes.join(', ') })}
+          </p>
+        )}
         <ul className="mt-3 flex flex-col">
           {detalle.requisitos.map((r) => (
             <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} revisa={revisa} edita={edita} />
@@ -231,8 +244,18 @@ interface ArchivosRequisitoProps extends PiezaRequisitoProps {
   readonly onAbrir: (archivoId: string) => void;
 }
 
+/** Fecha de la dosis (vacunas) o clase de riesgo y expedición (ARL). */
+function detalleArchivo({ fecha, arl }: RequisitoAdmin['archivos'][number], texts: AdminContratistaDetalleTexts): string {
+  if (fecha) return ` · ${formatTemplate(texts.aplicada, { fecha: formatFecha(fecha) })}`;
+  if (!arl) return '';
+  const datos = { clase: claseRiesgoRomana(arl.claseRiesgo), fecha: formatFecha(arl.fechaExpedicion) };
+  return ` · ${formatTemplate(texts.claseExpedida, datos)}`;
+}
+
 /** Soportes subidos; el rol SST los abre con un enlace firmado de 60 s. */
 function ArchivosRequisito({ r, texts, revisa, abriendo, onAbrir }: ArchivosRequisitoProps) {
+  const sensible = esRequisitoSensible(r.requisito);
+  if (sensible && !revisa) return <p className="text-xs text-ink-subtle">{texts.soloSst}</p>;
   if (r.archivos.length === 0) {
     return r.estado === 'no_posee' ? null : <p className="text-xs text-ink-subtle">{texts.sinArchivos}</p>;
   }
@@ -245,13 +268,14 @@ function ArchivosRequisito({ r, texts, revisa, abriendo, onAbrir }: ArchivosRequ
           <span className="min-w-0 truncate text-ink-secondary">{a.nombre}</span>
           <span className="font-mono text-xs text-ink-subtle">
             {formatFileSize(a.bytes)} · {formatFechaHora(a.subidoAt)}
-            {a.fecha ? ` · ${formatTemplate(texts.aplicada, { fecha: formatFecha(a.fecha) })}` : ''}
+            {detalleArchivo(a, texts)}
           </span>
           {revisa && (
             <Button variant="ghost" size="sm" icon="eye" disabled={abriendo !== null} onClick={() => onAbrir(a.id)}>
               {abriendo === a.id ? texts.abriendo : texts.ver}
             </Button>
           )}
+          {sensible && <ConceptoMedico archivoId={a.id} texts={texts} problemaDe={(fallo) => problemaDe(fallo, texts)} />}
         </li>
       ))}
     </ul>

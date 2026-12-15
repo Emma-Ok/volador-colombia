@@ -1,7 +1,7 @@
 import { omitir } from '@volador/shared/utilidades';
 import { useId, type ReactNode } from 'react';
 import type { Actividad, ActividadCambios, ProgramaContenido } from '@volador/shared';
-import { REGLAS_REQUISITO, VACUNAS, VACUNAS_CONTRATISTA, type VacunaContratista } from '@volador/shared/reglas';
+import { REGLAS_REQUISITO, VACUNAS, VACUNAS_CONTRATISTA, VIGENCIA_INICIAL_DIAS, type VacunaContratista } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
@@ -71,7 +71,7 @@ export function ActividadForm({
           e={e}
           documento={documento}
           esVacunas={esVacunas}
-          seguridadSocial={a.tipo === 'documento' && a.config.requisito === 'seguridad_social'}
+          pistaVigencia={pistaVigencia(a, e)}
           onDocumento={setDocumento}
         />
       )}
@@ -214,15 +214,15 @@ function CamposDocumento({
   e,
   documento,
   esVacunas,
-  seguridadSocial,
+  pistaVigencia,
   onDocumento,
-}: DocumentoProps & { readonly esVacunas: boolean; readonly seguridadSocial: boolean }) {
+}: DocumentoProps & { readonly esVacunas: boolean; readonly pistaVigencia: string }) {
   return (
     <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
       {esVacunas ? (
         <DosisVacunas id={id} e={e} documento={documento} onDocumento={onDocumento} />
       ) : (
-        <VigenciaCampo id={id} e={e} documento={documento} seguridadSocial={seguridadSocial} onDocumento={onDocumento} />
+        <VigenciaCampo id={id} e={e} documento={documento} pista={pistaVigencia} onDocumento={onDocumento} />
       )}
       <Casilla
         id={`${id}-np`}
@@ -268,8 +268,15 @@ function DosisVacunas({ id, e, documento, onDocumento }: DocumentoProps) {
   );
 }
 
-/** Vigencia en días del documento (la seguridad social tiene su propia pista). */
-function VigenciaCampo({ id, e, documento, seguridadSocial, onDocumento }: DocumentoProps & { readonly seguridadSocial: boolean }) {
+/** Desde cuándo cuenta la vigencia, según el documento. */
+function pistaVigencia(a: Actividad, e: DocumentoProps['e']): string {
+  const requisito = a.tipo === 'documento' ? a.config.requisito : null;
+  if (requisito === 'seguridad_social') return e.vigenciaSeguridadSocial;
+  return requisito !== null && requisito in VIGENCIA_INICIAL_DIAS ? e.vigenciaDesdeDocumento : e.vigenciaHint;
+}
+
+/** Vigencia en días del documento. */
+function VigenciaCampo({ id, e, documento, pista, onDocumento }: DocumentoProps & { readonly pista: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={`${id}-vd`} className={fieldLabel}>
@@ -285,7 +292,7 @@ function VigenciaCampo({ id, e, documento, seguridadSocial, onDocumento }: Docum
         onChange={(x) => onDocumento({ ...documento, vigencia: x.target.value })}
         className={cn(fieldControl, 'w-32 font-mono')}
       />
-      <p className={fieldHint}>{seguridadSocial ? e.vigenciaSeguridadSocial : e.vigenciaHint}</p>
+      <p className={fieldHint}>{pista}</p>
     </div>
   );
 }

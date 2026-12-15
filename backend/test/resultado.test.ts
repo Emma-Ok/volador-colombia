@@ -44,7 +44,11 @@ describe('Result<T, E> (errores esperados)', () => {
     expect(csv.ok).toBe(false);
     if (!csv.ok) expect(csv.error).toBeInstanceOf(ErrorValidacion);
     expect(prepararImportacion(`cedula,nombre,tipo\n${'1,A,Trabajador\n'.repeat(2)}`)).toMatchObject({ ok: true });
-    const vacuna = validarSubida(reglaPorDefecto('vacuna_tetano'), { dosis: 1, fecha: '2030-01-01' }, '2026-12-07');
+    const vacuna = validarSubida(
+      reglaPorDefecto('vacuna_tetano'),
+      { query: { dosis: 1, fecha: '2030-01-01' }, metadatos: null },
+      { hoy: '2026-12-07', iso: '2026-12-07T15:00:00.000Z' },
+    );
     expect(vacuna).toMatchObject({ ok: false, error: { codigo: 'datos_documento_invalidos' } });
   });
 

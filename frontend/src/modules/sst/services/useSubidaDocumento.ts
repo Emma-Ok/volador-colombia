@@ -2,9 +2,11 @@ import { useEffect, useReducer, useRef } from 'react';
 import type { DocumentosContratista } from '@volador/shared';
 import { REGLAS_DOCUMENTOS, type RequisitoContratista } from '@volador/shared/reglas';
 import type { DocumentosTexts } from '@modules/sst/domain/types';
+import { DATOS_SOPORTE_VACIOS, armarMetadatos, llevaDatos, type DatosSoporte } from '@modules/sst/lib/datosSoporte';
+import { hoyBogota } from '@modules/sst/lib/programa';
 import { reducirFoto } from '@modules/sst/lib/comprimirImagen';
 import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
-import { nuevaClaveSubida, subirDocumento, type ApiResult } from '@modules/sst/services/capacitacionApi';
+import { nuevaClaveSubida, subirDocumento, type ApiResult, type ExtraSubida } from '@modules/sst/services/capacitacionApi';
 import { isDocumentosContratista } from '@modules/sst/lib/capacitacion';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 import { encolarSst } from '@modules/sst/services/cola/colaSst';
@@ -19,6 +21,7 @@ export interface EstadoSubida {
   readonly original: number | null;
   readonly preparando: boolean;
   readonly fecha: string;
+  readonly datos: DatosSoporte;
   readonly error: string | null;
   readonly aviso: string | null;
   readonly enviando: boolean;
@@ -32,6 +35,7 @@ export const SUBIDA_INICIAL: EstadoSubida = {
   original: null,
   preparando: false,
   fecha: '',
+  datos: DATOS_SOPORTE_VACIOS,
   error: null,
   aviso: null,
   enviando: false,
@@ -43,6 +47,7 @@ export type AccionSubida =
   | { readonly tipo: 'elegido'; readonly archivo: File | null }
   | { readonly tipo: 'preparado'; readonly archivo: File; readonly original: number | null }
   | { readonly tipo: 'fecha'; readonly fecha: string }
+  | { readonly tipo: 'datos'; readonly cambio: Partial<DatosSoporte> }
   | { readonly tipo: 'invalido'; readonly error: string | null }
   | { readonly tipo: 'enviando' }
   | { readonly tipo: 'progreso'; readonly progreso: number }
@@ -61,6 +66,8 @@ export function reducirSubida(s: EstadoSubida, a: AccionSubida): EstadoSubida {
       return { ...s, archivo: a.archivo, original: a.original, preparando: false };
     case 'fecha':
       return { ...s, fecha: a.fecha, error: null };
+    case 'datos':
+      return { ...s, datos: { ...s.datos, ...a.cambio }, error: null };
     case 'invalido':
       return { ...s, error: a.error, aviso: null };
     case 'enviando':
@@ -88,11 +95,30 @@ export function problemaSubida(archivo: File | null, faltaFecha: boolean, texts:
   return null;
 }
 
+function pideFechaDe(requisito: RequisitoContratista, dosis: number | null): boolean {
+  return dosis !== null || requisito === 'seguridad_social' || llevaDatos(requisito);
+}
+
 /** Datos extra de la subida: la dosis y su fecha (vacunas) o la vigencia (seguridad social). */
-function extraDe(dosis: number | null, pideVigencia: boolean, fecha: string) {
+function extraDe(dosis: number | null, pideVigencia: boolean, fecha: string): ExtraSubida {
   if (dosis !== null) return { dosis, fecha };
   if (pideVigencia) return { vigencia: fecha };
   return {};
+}
+
+type Envio = { readonly ok: true; readonly archivo: File; readonly extra: ExtraSubida } | { readonly ok: false; readonly error: string };
+
+/** El archivo con sus datos, o lo primero que falta. */
+function prepararEnvio(
+  { archivo, fecha, datos }: EstadoSubida,
+  { requisito, dosis, texts }: Pick<UseSubidaOptions, 'requisito' | 'dosis' | 'texts'>,
+): Envio {
+  const problema = problemaSubida(archivo, pideFechaDe(requisito, dosis) && fecha === '', texts);
+  if (problema || !archivo) return { ok: false, error: problema ?? texts.faltaArchivo };
+  const armados = armarMetadatos(requisito, fecha, datos, { hoy: hoyBogota(), texts: texts.datos });
+  if (!armados.ok) return armados;
+  const extra = extraDe(dosis, requisito === 'seguridad_social', fecha);
+  return { ok: true, archivo, extra: armados.metadatos ? { ...extra, metadatos: armados.metadatos } : extra };
 }
 
 /** Qué hacer con la respuesta del servidor; `null` = enviado (el panel ya se actualizó con `aplicar`). */
@@ -103,8 +129,6 @@ function accionTrasSubir(result: ApiResult<DocumentosContratista>, texts: Docume
   if (fallo === null) return null;
   return { tipo: 'fallo', error: fallo, reintentable: !result.ok && result.status === 0 };
 }
-
-type Extra = ReturnType<typeof extraDe>;
 
 /**
  * Sin señal, el archivo (y su fecha) queda en la cola con la **misma** clave de idempotencia del intento: si el
@@ -117,7 +141,7 @@ function useSubidaEnCola({ requisito, dosis, aplicar, onEnviado }: UseSubidaOpti
     aplicar({ ok: true, data: desenlace.data }, '');
     onEnviado?.();
   });
-  const encolar = async (archivo: File, extra: Extra, clave: string) => {
+  const encolar = async (archivo: File, extra: ExtraSubida, clave: string) => {
     const datos = { tipo: 'subida', requisito, extra, archivo, nombre: archivo.name } as const;
     return (await encolarSst({ datos, ref, etiqueta: archivo.name, id: clave })) !== null;
   };
@@ -135,7 +159,7 @@ interface UseSubidaOptions {
 
 /**
  * Subida de un soporte: foto reducida antes de subir, XHR con avance y Cancelar, y clave de idempotencia (nueva al
- * elegir otro archivo o cambiar la fecha, la misma en cada reintento: si el servidor ya lo guardó y la respuesta se
+ * elegir otro archivo o cambiar un dato, la misma en cada reintento: si el servidor ya lo guardó y la respuesta se
  * perdió, no queda duplicado).
  */
 export function useSubidaDocumento(opciones: UseSubidaOptions) {
@@ -146,8 +170,7 @@ export function useSubidaDocumento(opciones: UseSubidaOptions) {
   const eleccion = useRef(0);
   const claveRef = useRef<string | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
-  const pideVigencia = requisito === 'seguridad_social';
-  const pideFecha = dosis !== null || pideVigencia;
+  const pideFecha = pideFechaDe(requisito, dosis);
   useTrabajoEnCurso(estado.archivo !== null || estado.preparando || estado.enviando);
 
   // Al salir de la página a mitad de una subida, se corta (no queda una petición huérfana).
@@ -163,35 +186,36 @@ export function useSubidaDocumento(opciones: UseSubidaOptions) {
     dispatch({ tipo: 'preparado', archivo: listo, original: listo !== elegido ? elegido.size : null });
   };
 
-  const cambiarFecha = (fecha: string) => {
+  /** Otro dato = otro envío: clave nueva. */
+  const cambiar = (accion: AccionSubida) => {
     claveRef.current = null;
-    dispatch({ tipo: 'fecha', fecha });
+    dispatch(accion);
   };
+  const cambiarFecha = (fecha: string) => cambiar({ tipo: 'fecha', fecha });
+  const cambiarDatos = (cambio: Partial<DatosSoporte>) => cambiar({ tipo: 'datos', cambio });
 
   /** Enviado o en la cola: formulario limpio y clave nueva para el próximo archivo. */
   const limpiarFormulario = (accion: AccionSubida) => {
-    claveRef.current = null;
     formRef.current?.reset();
-    dispatch(accion);
+    cambiar(accion);
   };
 
   /** Sin red: a la cola con la misma clave. `true` si quedó guardada. */
-  const encolarSinRed = async (result: ApiResult<DocumentosContratista>, archivo: File, extra: Extra, clave: string) => {
+  const encolarSinRed = async (result: ApiResult<DocumentosContratista>, archivo: File, extra: ExtraSubida, clave: string) => {
     if (result.ok || result.codigo !== 'sin_red' || !(await cola.encolar(archivo, extra, clave))) return false;
     limpiarFormulario({ tipo: 'encolada', aviso: sinConexionContent.encolado });
     return true;
   };
 
   const enviar = async () => {
-    const { archivo, fecha } = estado;
     if (estado.enviando || estado.preparando) return;
-    const problema = problemaSubida(archivo, pideFecha && fecha === '', texts);
-    dispatch({ tipo: 'invalido', error: problema });
-    if (problema || !archivo) return;
+    const envio = prepararEnvio(estado, { requisito, dosis, texts });
+    dispatch({ tipo: 'invalido', error: envio.ok ? null : envio.error });
+    if (!envio.ok) return;
+    const { archivo, extra } = envio;
     const controlador = new AbortController();
     cancelarRef.current = controlador;
     const clave = (claveRef.current ??= nuevaClaveSubida());
-    const extra = extraDe(dosis, pideVigencia, fecha);
     dispatch({ tipo: 'enviando' });
     const result = await subirDocumento(requisito, archivo, extra, {
       onProgreso: (progreso) => dispatch({ tipo: 'progreso', progreso }),
@@ -210,5 +234,5 @@ export function useSubidaDocumento(opciones: UseSubidaOptions) {
 
   // Recargada la página con la subida en espera: el aviso sigue a la vista.
   const visible = cola.enCola && !estado.aviso ? { ...estado, aviso: sinConexionContent.enCola } : estado;
-  return { estado: visible, enCola: cola.enCola, formRef, pideFecha, pideVigencia, elegir, cambiarFecha, enviar, cancelar };
+  return { estado: visible, enCola: cola.enCola, formRef, pideFecha, elegir, cambiarFecha, cambiarDatos, enviar, cancelar };
 }

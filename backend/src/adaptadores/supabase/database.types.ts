@@ -524,6 +524,7 @@ export type Database = {
           dosis: number | null;
           fecha_dosis: string | null;
           id: string;
+          metadatos: Json;
           mime: string;
           nombre_original: string;
           path: string;
@@ -539,6 +540,7 @@ export type Database = {
           dosis?: number | null;
           fecha_dosis?: string | null;
           id?: string;
+          metadatos?: Json;
           mime: string;
           nombre_original: string;
           path: string;
@@ -553,6 +555,7 @@ export type Database = {
           dosis?: number | null;
           fecha_dosis?: string | null;
           id?: string;
+          metadatos?: Json;
           mime?: string;
           nombre_original?: string;
           path?: string;
@@ -585,6 +588,7 @@ export type Database = {
           requisito: string;
           revisado_at: string | null;
           revisado_por: string | null;
+          sensible: boolean;
           trabajador_id: string;
           updated_at: string;
         };
@@ -603,6 +607,7 @@ export type Database = {
           requisito: string;
           revisado_at?: string | null;
           revisado_por?: string | null;
+          sensible?: boolean;
           trabajador_id: string;
           updated_at?: string;
         };
@@ -620,6 +625,7 @@ export type Database = {
           requisito?: string;
           revisado_at?: string | null;
           revisado_por?: string | null;
+          sensible?: boolean;
           trabajador_id?: string;
           updated_at?: string;
         };

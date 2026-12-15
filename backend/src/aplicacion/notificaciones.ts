@@ -13,12 +13,14 @@ import {
 import { ErrorNoEncontrado, ErrorSinPermiso, ErrorValidacion } from '../dominio/errores.ts';
 import {
   construirAvisoRefuerzo,
+  construirAvisoRestriccionMedica,
   construirAvisoSinImagen,
   construirNotificaciones,
   destinatariosDe,
   enlaceDePersona,
   valoresPlantilla,
   type AvisoRefuerzo,
+  type AvisoRestriccionMedica,
   type AvisoSinImagen,
   type EntidadNotificacion,
   type ValoresEvento,
@@ -62,6 +64,8 @@ export interface Notificador {
   avisarSinImagen(aviso: AvisoSinImagen): Promise<void>;
   /** Alertas en un registro de asistencia: a los responsables SST activos, sin las respuestas. Nunca lanza. */
   avisarRefuerzo(aviso: AvisoRefuerzo): Promise<void>;
+  /** Aptitud médica que no se puede aprobar: a los responsables SST, sin el concepto. Nunca lanza. */
+  avisarRestriccionMedica(aviso: AvisoRestriccionMedica): Promise<void>;
 }
 
 /** Sin notificaciones (servicios que se arman sin la bandeja, p. ej. en pruebas aisladas). */
@@ -69,6 +73,7 @@ export const notificadorNulo: Notificador = {
   notificar: async () => {},
   avisarSinImagen: async () => {},
   avisarRefuerzo: async () => {},
+  avisarRestriccionMedica: async () => {},
 };
 
 export interface NotificacionesService extends Notificador {
@@ -180,7 +185,7 @@ async function avisarSistema(
     }
     await notificaciones.crear(construir(persona, await notificaciones.listAdminsActivos(persona.empresaId)));
   } catch (error) {
-    // Lo que se avisa (certificado emitido, asistencia registrada) ya quedó guardado.
+    // Lo que se avisa (certificado emitido, asistencia registrada, soporte subido) ya quedó guardado.
     log.error('notificacion_fallida', { notificacion: evento, ...describirError(error) });
   }
 }
@@ -237,6 +242,10 @@ export function createNotificacionesService(deps: NotificacionesServiceDeps): No
     avisarSinImagen: (aviso) => avisarSinImagen(ctx, aviso),
     avisarRefuerzo: (aviso) =>
       avisarSistema(ctx, 'asistencia_refuerzo', aviso.trabajadorId, (p, admins) => construirAvisoRefuerzo(p, admins, aviso)),
+    avisarRestriccionMedica: (aviso) =>
+      avisarSistema(ctx, 'aptitud_medica_restriccion', aviso.trabajadorId, (p, admins) =>
+        construirAvisoRestriccionMedica(p, admins, aviso),
+      ),
 
     async listar(admin, filtros) {
       const [{ items, total }, noLeidas] = await Promise.all([

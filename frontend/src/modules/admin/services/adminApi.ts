@@ -1,5 +1,6 @@
 import type {
   AdminSesion,
+  ConceptoMedico,
   ContratistaDetalle,
   ConfigEvaluacion,
   EnlaceFormato,
@@ -30,6 +31,7 @@ import { API_ADMIN, type AccionRequisito, type Direccion } from '@volador/shared
 import { json, obtener, pedir, type ApiResult } from '@core/api/cliente';
 import {
   isAdminSesion,
+  isConceptoMedico,
   isContratistaDetalle,
   isEnlaceFormato,
   isEnvioCertificado,
@@ -128,6 +130,11 @@ export function revisarRequisito(
 /** Enlace firmado (60 s) a un archivo adjunto del contratista (queda en la auditoría). */
 export function enlaceArchivoContratista(archivoId: string): Promise<AdminResult<EnlaceFormato>> {
   return pedir(API_ADMIN.contratistaArchivoEnlace(archivoId), json('POST', {}), isEnlaceFormato);
+}
+
+/** Concepto de aptitud médica de un soporte: solo el responsable SST; cada consulta queda en la auditoría. */
+export function conceptoMedico(archivoId: string): Promise<AdminResult<ConceptoMedico>> {
+  return pedir(API_ADMIN.contratistaArchivoConcepto(archivoId), json('POST', {}), isConceptoMedico);
 }
 
 export function generarCertificadoIngreso(contratistaId: string, vigenciaMeses: number): Promise<AdminResult<ContratistaDetalle>> {

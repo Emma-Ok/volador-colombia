@@ -17,7 +17,8 @@ import {
 } from '@volador/shared';
 import { ErrorValidacion, errores } from './errores.ts';
 import { err, ok, type Result } from './resultado.ts';
-import type { ArchivoContratista, RequisitoRegistro } from '../puertos/contratistas.ts';
+import { inicioVigencia, validarMetadatos } from './soportesContratista.ts';
+import type { ArchivoContratista, MetadatosArchivo, RequisitoRegistro } from '../puertos/contratistas.ts';
 import type { Certificado } from '../puertos/certificados.ts';
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -107,8 +108,19 @@ function estadoDelRegistro(registro: RequisitoRegistro | undefined) {
   };
 }
 
+/** Sin el concepto médico: es dato de salud y se pide aparte (`conceptoMedico`, auditado). */
 function aArchivoPublico(a: ArchivoContratista): ArchivoRequisito {
-  return { id: a.id, dosis: a.dosis, fecha: a.fechaDosis, nombre: a.nombreOriginal, tipo: a.mime, bytes: a.bytes, subidoAt: a.createdAt };
+  const { metadatos: m } = a;
+  return {
+    id: a.id,
+    dosis: a.dosis,
+    fecha: a.fechaDosis,
+    nombre: a.nombreOriginal,
+    tipo: a.mime,
+    bytes: a.bytes,
+    subidoAt: a.createdAt,
+    arl: m?.requisito === 'arl_afiliacion' ? { claseRiesgo: m.claseRiesgo, fechaExpedicion: m.fechaExpedicion } : null,
+  };
 }
 
 /** Nombre del archivo para guardar en la base: sin rutas ni caracteres de control, máx. 200. */
@@ -121,17 +133,43 @@ export function limpiarNombre(nombre: string | null, tipo: TipoArchivoDocumento)
   return limpio || `documento.${EXTENSION[tipo]}`;
 }
 
-type DatosSubida = { readonly dosis: number | null; readonly fechaDosis: string | null; readonly vigencia: string | null };
+interface DatosSubida {
+  readonly dosis: number | null;
+  readonly fechaDosis: string | null;
+  readonly vigencia: string | null;
+  readonly metadatos: MetadatosArchivo | null;
+}
 
-/** Datos de la subida según el requisito: dosis y fecha (vacunas), vigencia (seguridad social). */
-export function validarSubida(regla: ReglaRequisito, query: SubidaQuery, hoy: string): Result<DatosSubida, ErrorValidacion> {
+/** Lo que llega con el archivo: la query y los datos del soporte (cabecera `CABECERA_METADATOS`, `null` si no vino). */
+export interface DatosEnviados {
+  readonly query: SubidaQuery;
+  readonly metadatos: unknown;
+}
+
+/**
+ * Datos de la subida según el requisito: dosis y fecha (vacunas), vigencia (seguridad social), clase de riesgo y
+ * expedición (ARL) o examen, concepto y autorización (aptitud médica).
+ */
+export function validarSubida(
+  regla: ReglaRequisito,
+  { query, metadatos }: DatosEnviados,
+  momento: { readonly hoy: string; readonly iso: string },
+): Result<DatosSubida, ErrorValidacion> {
   const { requisito } = regla;
+  const { hoy } = momento;
+  const leidos = validarMetadatos(requisito, metadatos, momento);
+  if (!leidos.ok) return leidos;
   if (esVacuna(requisito)) return subidaDeVacuna(regla.dosis ?? VACUNAS_CONTRATISTA[requisito], query, hoy);
   if (query.dosis !== undefined || query.fecha) return err(errores.datosDocumentoInvalidos('Este documento no lleva dosis.'));
   if (requisito === 'seguridad_social') return subidaDeSeguridadSocial(query, hoy);
   if (query.vigencia) return err(errores.datosDocumentoInvalidos('Este documento no lleva fecha de vigencia.'));
-  // Vigencia configurada en el programa: vence tantos días después del envío.
-  return ok({ dosis: null, fechaDosis: null, vigencia: regla.vigenciaDias !== null ? sumarDias(hoy, regla.vigenciaDias) : null });
+  // Vigencia configurada en el programa: desde la expedición o el examen; en los demás documentos, desde el envío.
+  const desde = leidos.valor ? inicioVigencia(leidos.valor) : hoy;
+  const vigencia = regla.vigenciaDias !== null ? sumarDias(desde, regla.vigenciaDias) : null;
+  if (vigencia !== null && vigencia < hoy) {
+    return err(errores.datosDocumentoInvalidos(`Este documento ya venció (dura ${regla.vigenciaDias} días): sube uno vigente.`));
+  }
+  return ok({ dosis: null, fechaDosis: null, vigencia, metadatos: leidos.valor });
 }
 
 /** Vacuna: dosis entre 1 y las requeridas, fecha de aplicación real y no futura, sin vigencia. */
@@ -143,17 +181,16 @@ function subidaDeVacuna(requeridas: number, query: SubidaQuery, hoy: string): Re
     return err(errores.datosDocumentoInvalidos('Indica la fecha de aplicación de la dosis (no puede ser futura).'));
   }
   if (query.vigencia) return err(errores.datosDocumentoInvalidos('Las vacunas no llevan fecha de vigencia.'));
-  return ok({ dosis: query.dosis, fechaDosis: query.fecha, vigencia: null });
+  return ok({ dosis: query.dosis, fechaDosis: query.fecha, vigencia: null, metadatos: null });
 }
 
-/** Seguridad social / ARL: vigencia real y no vencida. */
+/** Seguridad social: vigencia real y no vencida. */
 function subidaDeSeguridadSocial(query: SubidaQuery, hoy: string): Result<DatosSubida, ErrorValidacion> {
   if (!query.vigencia || !fechaReal(query.vigencia)) {
-    return err(errores.datosDocumentoInvalidos('Indica hasta qué fecha está vigente tu seguridad social / ARL.'));
+    return err(errores.datosDocumentoInvalidos('Indica hasta qué fecha está vigente tu seguridad social.'));
   }
-  if (query.vigencia < hoy)
-    return err(errores.datosDocumentoInvalidos('Tu seguridad social / ARL está vencida: sube un certificado vigente.'));
-  return ok({ dosis: null, fechaDosis: null, vigencia: query.vigencia });
+  if (query.vigencia < hoy) return err(errores.datosDocumentoInvalidos('Tu seguridad social está vencida: sube un certificado vigente.'));
+  return ok({ dosis: null, fechaDosis: null, vigencia: query.vigencia, metadatos: null });
 }
 
 function fechaReal(fecha: string): boolean {
@@ -173,7 +210,9 @@ export function estadoTrasSubir(regla: ReglaRequisito, archivos: readonly Archiv
 /** Nombres para el CSV y para "qué falta" (el panel usa los mismos). */
 export const NOMBRES_REQUISITO: Readonly<Record<RequisitoContratista, string>> = {
   cedula: 'Cédula',
-  seguridad_social: 'Seguridad social / ARL',
+  seguridad_social: 'Seguridad social',
+  arl_afiliacion: 'Certificado de afiliación ARL',
+  aptitud_medica: 'Concepto de aptitud médica laboral',
   entrega_epp: 'Entrega de EPP',
   induccion_empresa: 'Inducción de la empresa contratista',
   vacuna_tetano: 'Vacuna tétano',
@@ -209,6 +248,18 @@ export function semaforoRequisito(r: RequisitoRegistro | undefined, hoy: string)
 export function combinarSemaforos(valores: readonly Semaforo[]): Semaforo {
   for (const s of ['alerta', 'pendiente', 'revision'] as const) if (valores.includes(s)) return s;
   return valores.length > 0 ? 'ok' : 'pendiente';
+}
+
+/** Documentos que el contratista debe subir o corregir: sin enviar, rechazados o vencidos. */
+export function documentosPendientes(
+  requisitos: readonly RequisitoContratista[],
+  registros: ReadonlyMap<RequisitoContratista, RequisitoRegistro>,
+  hoy: string,
+): RequisitoContratista[] {
+  return requisitos.filter((requisito) => {
+    const r = registros.get(requisito);
+    return r?.estado !== 'no_posee' && ['pendiente', 'alerta'].includes(semaforoRequisito(r, hoy));
+  });
 }
 
 /** Espera al responsable SST: documento enviado o novedad sin aceptar. */

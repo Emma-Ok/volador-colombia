@@ -80,6 +80,8 @@ export interface AdminProgramasTexts {
     readonly vigencia: string;
     readonly vigenciaHint: string;
     readonly vigenciaSeguridadSocial: string;
+    /** ARL y aptitud médica: la vigencia cuenta desde la fecha del documento. */
+    readonly vigenciaDesdeDocumento: string;
     readonly permiteNoPosee: string;
     readonly permiteNoPoseeHint: string;
     readonly vacunas: string;
