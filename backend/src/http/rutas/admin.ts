@@ -35,6 +35,7 @@ import {
 import { borrarCookieAdmin, escribirCookieAdmin, estadoSesionAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { Context } from 'hono';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
+import { adminAsistenciaRoutes } from './adminAsistencia.ts';
 import { adminEmpresaRoutes } from './adminEmpresa.ts';
 import { adminPlazosRoutes } from './adminPlazos.ts';
 import { adminReportesRoutes } from './adminReportes.ts';
@@ -289,6 +290,7 @@ export const adminRoutes = new Hono<AppEnv>()
     return responderDescarga(c, contenido, CSV, nombreArchivo);
   })
 
+  .route('/', adminAsistenciaRoutes)
   .route('/contenido', contenidoRoutes)
   .route('/notificaciones', notificacionesRoutes)
   .route('/reportes', adminReportesRoutes)

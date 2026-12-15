@@ -90,6 +90,40 @@ export function construirNotificaciones(
   }));
 }
 
+/** Alguien falló preguntas o marcó una respuesta de alerta en el registro de asistencia (0034). */
+export interface AvisoRefuerzo {
+  readonly trabajadorId: string;
+  readonly modulo: string;
+  readonly asistenciaId: string;
+  readonly clave: string;
+}
+
+/** Una por responsable SST activo: solo la persona y el módulo, nunca lo que respondió. */
+export function construirAvisoRefuerzo(
+  persona: Pick<PersonaNotificable, 'empresaId' | 'nombre' | 'tipo'>,
+  admins: readonly AdminActivo[],
+  { trabajadorId, modulo, asistenciaId, clave }: AvisoRefuerzo,
+): NotificacionNueva[] {
+  return admins
+    .filter((a) => a.rol === 'sst')
+    .map((a) => ({
+      empresaId: persona.empresaId,
+      adminId: a.id,
+      reglaId: null,
+      evento: 'asistencia_refuerzo',
+      prioridad: 'media',
+      titulo: `Refuerzo en capacitación: ${persona.nombre}`.slice(0, LIMITES_NOTIFICACION.tituloRenderizado),
+      mensaje: `${persona.nombre} necesita refuerzo en ${modulo}. Revisa su registro de asistencia en la ficha.`.slice(
+        0,
+        LIMITES_NOTIFICACION.mensajeRenderizado,
+      ),
+      enlace: enlaceDePersona(trabajadorId, persona.tipo),
+      entidadTipo: 'asistencia',
+      entidadId: asistenciaId,
+      clave,
+    }));
+}
+
 /** Certificado que salió sin alguna imagen, y por qué. */
 export interface AvisoSinImagen {
   readonly trabajadorId: string;

@@ -253,17 +253,18 @@ export const PASOS_MODULO = ['video', 'evaluacion', 'peligros', 'asistencia'] as
 export type PasoModulo = (typeof PASOS_MODULO)[number];
 
 /**
- * Paso en el que se retoma un módulo: el primero sin completar antes de la asistencia (que se registra sola).
- * `'completado'` si solo falta la asistencia o ya está todo. Misma regla en el servidor y en el navegador.
+ * Paso en el que se retoma un módulo: el primero sin completar. La asistencia solo cuenta si lleva formulario
+ * (`conFormulario`); si no, se registra sola. `'completado'` si no queda nada por hacer. Misma regla en el servidor
+ * y en el navegador.
  */
 export function pasoActual(
-  pasos: readonly { readonly paso: PasoModulo; readonly estado: (typeof ESTADOS_ACTIVIDAD)[number] }[],
-): Exclude<PasoModulo, 'asistencia'> | 'completado' {
-  for (const p of pasos) {
-    if (p.paso === 'asistencia') break;
-    if (p.estado !== 'completada') return p.paso;
-  }
-  return 'completado';
+  pasos: readonly {
+    readonly paso: PasoModulo;
+    readonly estado: (typeof ESTADOS_ACTIVIDAD)[number];
+    readonly conFormulario?: true | undefined;
+  }[],
+): PasoModulo | 'completado' {
+  return pasos.find((p) => p.estado !== 'completada' && (p.paso !== 'asistencia' || p.conFormulario))?.paso ?? 'completado';
 }
 
 /**

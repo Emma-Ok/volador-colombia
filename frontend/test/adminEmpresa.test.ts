@@ -6,6 +6,7 @@ import { avisosDeFaltantes, borradorDe, cambiosDe, medidasImagen } from '../src/
 const config: ConfiguracionEmpresa = {
   nombre: 'Volador',
   nit: null,
+  proyectoNombre: 'Cobrasco',
   responsableSst: { nombre: 'Responsable', cargo: 'Coordinadora SG-SST' },
   representanteLegal: { nombre: 'Representante', cargo: null },
   imagenes: {
@@ -27,6 +28,13 @@ describe('logo y firmas: borrador', () => {
       cargoResponsableSst: '',
       cargoRepresentanteLegal: 'Gerente',
     });
+  });
+
+  it('guarda el nombre del proyecto solo si cambió y no quedó vacío', () => {
+    const borrador = borradorDe(config);
+    expect(cambiosDe(config, { ...borrador, proyectoNombre: ' Cobrasco 2 ' })).toEqual({ proyectoNombre: 'Cobrasco 2' });
+    expect(cambiosDe(config, { ...borrador, proyectoNombre: ' Cobrasco ' })).toBeNull();
+    expect(cambiosDe(config, { ...borrador, proyectoNombre: '  ' })).toBeNull();
   });
 
   it('avisa mientras falte alguna imagen', () => {

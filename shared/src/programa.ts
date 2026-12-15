@@ -72,12 +72,13 @@ export const ActividadAsistenciaSchema = ActividadBaseSchema.extend({
 
 /**
  * Módulo (0008): un curso recorrido en una sola actividad. Video (siempre) → evaluación (si `evaluacion`) →
- * identificación de peligros (si `peligros`) → asistencia automática. Cuenta como UNA actividad del programa.
+ * identificación de peligros (si `peligros`) → asistencia automática. Con `formularioAsistencia` (0034) la asistencia
+ * es un formulario que la persona responde justo después del video. Cuenta como UNA actividad del programa.
  */
 export const ActividadModuloSchema = ActividadBaseSchema.extend({
   tipo: z.literal('modulo'),
   cursoId: z.uuid(),
-  config: z.object({ evaluacion: z.boolean(), peligros: z.boolean() }),
+  config: z.object({ evaluacion: z.boolean(), peligros: z.boolean(), formularioAsistencia: z.boolean().optional() }),
 });
 
 /**
@@ -137,12 +138,14 @@ export type Programa = z.infer<typeof ProgramaSchema>;
 
 // ── Estado del trabajador ────────────────────────────────────────────────────────────────────────────────────
 
-/** Un paso de un módulo con su estado (la asistencia se completa sola al terminar los anteriores). */
+/** Un paso de un módulo con su estado. La asistencia se completa sola al terminar los demás, salvo `conFormulario`. */
 export const EstadoPasoSchema = z.object({
   paso: z.enum(PASOS_MODULO),
   estado: z.enum(ESTADOS_ACTIVIDAD),
   /** ISO 8601. */
   completadaAt: z.string().nullable(),
+  /** Solo la asistencia: la responde la persona en un formulario (0034). */
+  conFormulario: z.literal(true).optional(),
 });
 export type EstadoPaso = z.infer<typeof EstadoPasoSchema>;
 

@@ -302,6 +302,13 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
   'POST /api/admin/empresa/vista-previa': [
     () => ({ ruta: '/api/admin/empresa/vista-previa', cuerpo: { cargoResponsableSst: 'Coordinación SST' } }),
   ],
+  'PATCH /api/admin/personas/:id/preregistro': [
+    () => ({ ruta: `/api/admin/personas/${TRABAJADOR.id}/preregistro`, cuerpo: { correo: 'nuevo@volador.test' } }),
+  ],
+  'POST /api/admin/empresas-origen': [() => ({ ruta: '/api/admin/empresas-origen', cuerpo: { nombre: 'Proyectamos' } })],
+  'PATCH /api/admin/empresas-origen/:id': [
+    (m) => ({ ruta: `/api/admin/empresas-origen/${m.asistencias.empresas[0]?.id ?? ''}`, cuerpo: { activo: false } }),
+  ],
 
   // Evaluaciones
   'POST /api/admin/contenido/evaluaciones/:cursoId/borrador': [() => ({ ruta: EV, cuerpo: {} })],
@@ -362,6 +369,14 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
   ],
   'POST /api/admin/contenido/programas/:audiencia/borrador/actividades/:actividadId/mover': [
     async (m) => ({ ruta: `${PR}/actividades/${(await documento(m, 'cedula')).id}/mover`, cuerpo: { direccion: 'bajar' } }),
+  ],
+  'PUT /api/admin/contenido/programas/:audiencia/borrador/actividades/:actividadId/formulario-asistencia': [
+    async (m) => {
+      await conPrograma(m);
+      const borrador = m.programas.find((p) => p.estado === 'borrador' && p.audiencia === 'contratista');
+      const modulo = borrador?.secciones.flatMap((s) => s.actividades).find((a) => a.tipo === 'modulo');
+      return { ruta: `${PR}/actividades/${modulo?.id ?? ''}/formulario-asistencia`, cuerpo: { formulario: null } };
+    },
   ],
   'POST /api/admin/contenido/programas/:audiencia/borrador/publicar': [
     async (m) => {

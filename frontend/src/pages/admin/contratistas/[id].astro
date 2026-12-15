@@ -18,6 +18,9 @@ import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
 import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
 import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
+import { AsistenciasPersona } from '@modules/admin/components/asistencias/AsistenciasPersona';
+import { PreregistroFicha } from '@modules/admin/components/asistencias/PreregistroFicha';
+import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
 
 /** Detalle del contratista: inducción, formatos firmados, documentos y vacunas (revisión) y certificado de ingreso. */
 export const prerender = false;
@@ -102,6 +105,8 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
 
         {/* Dato sensible: el rol consulta no ve la sección (el backend además responde 403). */}
         {admin.rol === 'sst' && <RespuestasEvaluacion client:visible personaId={d.id} texts={respuestasEvaluacionTexts} />}
+        {admin.rol === 'sst' && !retirada && <PreregistroFicha client:visible personaId={d.id} texts={adminAsistenciaContent.preregistro} />}
+        {admin.rol === 'sst' && <AsistenciasPersona client:visible personaId={d.id} texts={adminAsistenciaContent.ficha} />}
 
         <ContratistaRevision client:load detalle={d} rol={admin.rol} texts={texts} />
 

@@ -856,4 +856,16 @@ select c.id, 1, 'publicado', 10, 8, 3, now()
 from public.cursos c
 where not exists (select 1 from public.evaluacion_versiones v where v.curso_id = c.id);
 
+-- ── Empresas de origen (migración 0034; mismo bloque) ────────────────────────────────────────────────────────
+-- En una base nueva la 0034 corre antes que este seed (sin empresas), así que se repite aquí. Idempotente.
+insert into public.empresas_origen (empresa_id, nombre, orden)
+select e.id, x.nombre, x.orden::integer
+from public.empresas e
+cross join unnest(array[
+  'Volador Colombia S.A.S.', 'A Tiempo Servicios Temporales', 'Proyectamos', 'Kluane', 'Volar',
+  'Contratista independiente', 'Consultor', 'Visitante'
+]) with ordinality as x (nombre, orden)
+where e.codigo_acceso = 'VOLADOR'
+on conflict do nothing;
+
 reset volador.carga_inicial;

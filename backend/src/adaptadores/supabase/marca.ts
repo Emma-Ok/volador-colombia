@@ -7,13 +7,14 @@ import type { CambiosMarca, MarcaRepository } from '../../puertos/marca.ts';
 
 const BUCKET_MARCA = 'empresa-marca';
 
-function aFila({ imagenes, responsableSstCargo, representanteLegalCargo }: CambiosMarca): TablesUpdate<'empresas'> {
+function aFila({ imagenes, responsableSstCargo, representanteLegalCargo, proyectoNombre }: CambiosMarca): TablesUpdate<'empresas'> {
   return {
     ...(imagenes.logo !== undefined ? { logo_path: imagenes.logo } : {}),
     ...(imagenes.firma_sst !== undefined ? { firma_sst_path: imagenes.firma_sst } : {}),
     ...(imagenes.firma_representante !== undefined ? { firma_representante_path: imagenes.firma_representante } : {}),
     ...(responsableSstCargo !== undefined ? { responsable_sst_cargo: responsableSstCargo } : {}),
     ...(representanteLegalCargo !== undefined ? { representante_legal_cargo: representanteLegalCargo } : {}),
+    ...(proyectoNombre !== undefined ? { proyecto_nombre: proyectoNombre } : {}),
   };
 }
 
