@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { AsistenciaModulo, FormularioAsistencia, calificarAsistencia, type RespuestaAsistencia } from '@volador/shared';
 import { actosCondiciones, evaluacionPoliticas, induccionGeneral } from '@volador/shared/asistencia/plantillas';
 import { describe, expect, it } from 'vitest';
@@ -100,6 +101,12 @@ describe('plantillas oficiales', () => {
     expect(FormularioAsistencia.parse(structuredClone(plantilla))).toEqual(plantilla);
     const opciones = plantilla.campos.flatMap((c) => ('opciones' in c ? c.opciones : []));
     expect(opciones.filter((o) => /^[a-c][.)]\s/i.test(o) || o !== o.trim())).toEqual([]);
+  });
+
+  it('la migración 0035 siembra exactamente estas plantillas', () => {
+    const sql = readFileSync(new URL('../../supabase/migrations/0035_formularios_asistencia_oficiales.sql', import.meta.url), 'utf8');
+    const sembrados = [...sql.matchAll(/\$form\$(.*?)\$form\$/gs)].map((m) => JSON.parse(m[1] ?? '') as unknown);
+    expect(sembrados).toEqual([induccionGeneral, evaluacionPoliticas]);
   });
 
   it('la empresa siempre sale del pre-registro, nunca de una lista del formulario', () => {
