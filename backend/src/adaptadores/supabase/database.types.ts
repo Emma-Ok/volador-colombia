@@ -25,6 +25,7 @@ export type Database = {
           depende_de: string | null
           descripcion: string | null
           formato_id: string | null
+          formulario_asistencia: Json | null
           id: string
           obligatoria: boolean
           orden: number
@@ -41,6 +42,7 @@ export type Database = {
           depende_de?: string | null
           descripcion?: string | null
           formato_id?: string | null
+          formulario_asistencia?: Json | null
           id?: string
           obligatoria?: boolean
           orden: number
@@ -56,6 +58,7 @@ export type Database = {
           depende_de?: string | null
           descripcion?: string | null
           formato_id?: string | null
+          formulario_asistencia?: Json | null
           id?: string
           obligatoria?: boolean
           orden?: number
@@ -213,37 +216,118 @@ export type Database = {
           },
         ]
       }
+      asistencia_respuestas: {
+        Row: {
+          actividad_id: string
+          alertas: string[]
+          calificacion: Json | null
+          ciclo: number
+          creado_en: string
+          curso_id: string
+          datos_precargados: NonNullable<Json>
+          empresa_id: string
+          id: string
+          intento: number
+          respuestas: NonNullable<Json>
+          trabajador_id: string
+          valida: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          actividad_id: string
+          alertas?: string[]
+          calificacion?: Json | null
+          ciclo?: number
+          creado_en?: string
+          curso_id: string
+          datos_precargados: NonNullable<Json>
+          empresa_id: string
+          id?: string
+          intento?: number
+          respuestas: NonNullable<Json>
+          trabajador_id: string
+          valida: boolean
+        }
+        Update: {
+          actividad_id?: string
+          alertas?: string[]
+          calificacion?: Json | null
+          ciclo?: number
+          creado_en?: string
+          curso_id?: string
+          datos_precargados?: NonNullable<Json>
+          empresa_id?: string
+          id?: string
+          intento?: number
+          respuestas?: NonNullable<Json>
+          trabajador_id?: string
+          valida?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asistencia_respuestas_actividad_id_fkey"
+            columns: ["actividad_id"]
+            isOneToOne: false
+            referencedRelation: "actividades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asistencia_respuestas_curso_id_fkey"
+            columns: ["curso_id"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asistencia_respuestas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asistencia_respuestas_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           accion: string
-          admin_id: string
+          admin_id: string | null
           created_at: string
           detalle: NonNullable<Json>
           empresa_id: string
           entidad: string
           entidad_id: string | null
           id: string
+          trabajador_id: string | null
         }
         ComputedFields: never
         Insert: {
           accion: string
-          admin_id: string
+          admin_id?: string | null
           created_at?: string
           detalle?: NonNullable<Json>
           empresa_id: string
           entidad: string
           entidad_id?: string | null
           id?: string
+          trabajador_id?: string | null
         }
         Update: {
           accion?: string
-          admin_id?: string
+          admin_id?: string | null
           created_at?: string
           detalle?: NonNullable<Json>
           empresa_id?: string
           entidad?: string
           entidad_id?: string | null
           id?: string
+          trabajador_id?: string | null
         }
         Relationships: [
           {
@@ -258,6 +342,13 @@ export type Database = {
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_log_trabajador_id_fkey"
+            columns: ["trabajador_id"]
+            isOneToOne: false
+            referencedRelation: "trabajadores"
             referencedColumns: ["id"]
           },
         ]
@@ -691,6 +782,7 @@ export type Database = {
           logo_url: string | null
           nit: string | null
           nombre: string
+          proyecto_nombre: string
           representante_legal: string | null
           representante_legal_cargo: string | null
           responsable_sst: string | null
@@ -709,6 +801,7 @@ export type Database = {
           logo_url?: string | null
           nit?: string | null
           nombre: string
+          proyecto_nombre?: string
           representante_legal?: string | null
           representante_legal_cargo?: string | null
           responsable_sst?: string | null
@@ -726,6 +819,7 @@ export type Database = {
           logo_url?: string | null
           nit?: string | null
           nombre?: string
+          proyecto_nombre?: string
           representante_legal?: string | null
           representante_legal_cargo?: string | null
           responsable_sst?: string | null
@@ -759,6 +853,42 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "empresas_contratistas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      empresas_origen: {
+        Row: {
+          activo: boolean
+          creado_en: string
+          empresa_id: string
+          id: string
+          nombre: string
+          orden: number
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          creado_en?: string
+          empresa_id: string
+          id?: string
+          nombre: string
+          orden?: number
+        }
+        Update: {
+          activo?: boolean
+          creado_en?: string
+          empresa_id?: string
+          id?: string
+          nombre?: string
+          orden?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "empresas_origen_empresa_id_fkey"
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"
@@ -2007,9 +2137,12 @@ export type Database = {
           cedula: string
           ciclo: number
           ciclo_formatos: number
+          correo: string | null
           created_at: string
           empresa_contratista_id: string | null
           empresa_id: string
+          empresa_origen_id: string | null
+          empresa_origen_otro: string | null
           es_prueba: boolean
           estado: string
           fecha_expedicion: string | null
@@ -2034,9 +2167,12 @@ export type Database = {
           cedula: string
           ciclo?: number
           ciclo_formatos?: number
+          correo?: string | null
           created_at?: string
           empresa_contratista_id?: string | null
           empresa_id: string
+          empresa_origen_id?: string | null
+          empresa_origen_otro?: string | null
           es_prueba?: boolean
           estado?: string
           fecha_expedicion?: string | null
@@ -2060,9 +2196,12 @@ export type Database = {
           cedula?: string
           ciclo?: number
           ciclo_formatos?: number
+          correo?: string | null
           created_at?: string
           empresa_contratista_id?: string | null
           empresa_id?: string
+          empresa_origen_id?: string | null
+          empresa_origen_otro?: string | null
           es_prueba?: boolean
           estado?: string
           fecha_expedicion?: string | null
@@ -2093,6 +2232,13 @@ export type Database = {
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trabajadores_empresa_origen_id_fkey"
+            columns: ["empresa_origen_id"]
+            isOneToOne: false
+            referencedRelation: "empresas_origen"
             referencedColumns: ["id"]
           },
           {
@@ -2520,6 +2666,10 @@ export type Database = {
           p_obligatoria: boolean
           p_titulo: string
         }
+        Returns: undefined
+      }
+      contenido_formulario_asistencia: {
+        Args: { p_actividad_id: string; p_formulario: Json }
         Returns: undefined
       }
       contenido_guardar_pregunta: {
