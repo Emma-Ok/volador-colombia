@@ -28,6 +28,9 @@
     "./plazos": "./src/plazos.ts",
     "./plazos/plazo-capacitacion": "./src/plazos/plazoCapacitacion.ts",
     "./avisos": "./src/avisos.ts",
+    "./asistencia": "./src/asistencia/formulario.ts",
+    "./asistencia/reglas": "./src/asistencia/formularioReglas.ts",
+    "./asistencia/empresas": "./src/asistencia/empresas.ts",
     "./empresa": "./src/empresa.ts",
     "./empresa-reglas": "./src/empresaReglas.ts"
   },
