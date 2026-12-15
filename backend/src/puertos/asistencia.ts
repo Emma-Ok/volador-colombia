@@ -60,6 +60,7 @@ export interface AsistenciaNueva {
 export interface AsistenciaGuardada extends Omit<AsistenciaNueva, 'empresaId' | 'trabajadorId'> {
   readonly id: string;
   readonly ciclo: number;
+  /** Como lo ve la persona en el recorrido (el título del curso puede ser otro). */
   readonly moduloTitulo: string;
   readonly programaVersion: number;
   /** Campos del formulario que respondió (para las etiquetas). */

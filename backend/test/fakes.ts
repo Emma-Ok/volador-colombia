@@ -649,7 +649,6 @@ export function crearRepositoriosEnMemoria(
     situaciones,
     ciclos,
     programas,
-    tituloDe: (cursoId) => cursos.find((c) => c.id === cursoId)?.titulo ?? '',
     empresaContratistaDe: (id) => empresasContratistas.find((e) => e.id === empresaContratistaDe.get(id))?.nombre ?? null,
     proyecto: () => marca.empresa.proyectoNombre,
   });

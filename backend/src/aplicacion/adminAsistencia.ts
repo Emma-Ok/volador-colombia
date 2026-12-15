@@ -85,7 +85,7 @@ async function csvDeModulo(
     accion: 'exportar_asistencia',
     entidad: 'cursos',
     entidadId: curso.id,
-    detalle: { antes: null, despues: json({ registros: filas.length, modulo: curso.titulo, ...rango }) },
+    detalle: { antes: null, despues: json({ registros: filas.length, modulo: filas.at(-1)?.moduloTitulo ?? curso.titulo, ...rango }) },
   });
   return { contenido: escribirCsv(tabla.encabezado, tabla.filas), nombreArchivo: `asistencia-${rango.desde}-a-${rango.hasta}.csv` };
 }

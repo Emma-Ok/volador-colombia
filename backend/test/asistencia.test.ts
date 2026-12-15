@@ -437,10 +437,10 @@ describe('panel', () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const [encabezado, fila, resto] = new TextDecoder().decode(bytes).split('\r\n');
     expect(encabezado).toBe(
-      'Fecha;Nombre;Documento;Empresa;Cargo;Correo;Modalidad;Puntaje;Aprobado;Alertas;Fecha;¿Qué haces en Cobrasco?;¿Quedó claro?;EPP;Declaración',
+      'Fecha;Nombre;Documento;Empresa;Cargo;Correo;Modalidad;Cuenta como asistencia;Puntaje;Aprobado;Alertas;Fecha;¿Qué haces en Cobrasco?;¿Quedó claro?;EPP;Declaración',
     );
     expect(fila).toBe(
-      `2026-12-15 10:00;${TRABAJADOR.nombre};${TRABAJADOR.cedula};Acme SAS;${TRABAJADOR.cargo ?? ''};ana@acme.co;;100;Sí;¿Quedó claro?: No;2026-12-15;Avisar;No;Casco, Botas;Sí`,
+      `2026-12-15 10:00;${TRABAJADOR.nombre};${TRABAJADOR.cedula};Acme SAS;${TRABAJADOR.cargo ?? ''};ana@acme.co;;Sí;100;Sí;¿Quedó claro?: No;2026-12-15;Avisar;No;Casco, Botas;Sí`,
     );
     expect(resto).toBe('');
     expect(m.acciones('exportar_asistencia')[0]?.detalle['despues']).toBe(

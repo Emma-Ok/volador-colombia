@@ -24,15 +24,15 @@ const FilaSchema = z.object({
   alertas: z.array(z.string()),
   valida: z.boolean(),
   creado_en: z.string(),
-  cursos: z.object({ titulo: z.string() }),
   actividades: z.object({
+    titulo: z.string(),
     formulario_asistencia: FormularioAsistencia.nullable(),
     secciones: z.object({ programas: z.object({ version: z.number().int() }) }),
   }),
 });
 
 const COLUMNAS =
-  'id, curso_id, actividad_id, ciclo, intento, datos_precargados, respuestas, calificacion, alertas, valida, creado_en, cursos(titulo), actividades(formulario_asistencia, secciones(programas(version)))' as const;
+  'id, curso_id, actividad_id, ciclo, intento, datos_precargados, respuestas, calificacion, alertas, valida, creado_en, actividades(titulo, formulario_asistencia, secciones(programas(version)))' as const;
 
 function aGuardadas(filas: readonly unknown[], origen: string): AsistenciaGuardada[] {
   const r = z.array(FilaSchema).safeParse(filas);
@@ -57,7 +57,7 @@ function aGuardadas(filas: readonly unknown[], origen: string): AsistenciaGuarda
     alertas: f.alertas,
     valida: f.valida,
     creadoEn: f.creado_en,
-    moduloTitulo: f.cursos.titulo,
+    moduloTitulo: f.actividades.titulo,
     programaVersion: f.actividades.secciones.programas.version,
     campos: f.actividades.formulario_asistencia?.campos ?? [],
   }));

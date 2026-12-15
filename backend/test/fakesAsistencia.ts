@@ -18,7 +18,6 @@ export function crearAsistenciasEnMemoria(fuentes: {
   readonly situaciones: SituacionesEnMemoria;
   readonly ciclos: CiclosEnMemoria;
   readonly programas: readonly ProgramaEmpresa[];
-  readonly tituloDe: (cursoId: string) => string;
   readonly empresaContratistaDe: (trabajadorId: string) => string | null;
   readonly proyecto: () => string;
 }) {
@@ -38,7 +37,7 @@ export function crearAsistenciasEnMemoria(fuentes: {
     const programa = programas.find((p) => p.claves[g.actividadId] !== undefined);
     return {
       ...g,
-      moduloTitulo: fuentes.tituloDe(g.cursoId),
+      moduloTitulo: programa?.secciones.flatMap((s) => s.actividades).find((a) => a.id === g.actividadId)?.titulo ?? '',
       programaVersion: programa?.version ?? 1,
       campos: programa?.formularios[g.actividadId]?.campos ?? [],
     };

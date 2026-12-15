@@ -73,7 +73,19 @@ export function aRegistrada(a: AsistenciaGuardada, proyecto: string): Asistencia
 
 const FECHA_HORA = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' });
 
-const ENCABEZADO = ['Fecha', 'Nombre', 'Documento', 'Empresa', 'Cargo', 'Correo', 'Modalidad', 'Puntaje', 'Aprobado', 'Alertas'];
+const ENCABEZADO = [
+  'Fecha',
+  'Nombre',
+  'Documento',
+  'Empresa',
+  'Cargo',
+  'Correo',
+  'Modalidad',
+  'Cuenta como asistencia',
+  'Puntaje',
+  'Aprobado',
+  'Alertas',
+];
 
 /**
  * Una fila por respuesta. Las columnas de los campos salen de todas las versiones que se respondieron en el rango
@@ -95,6 +107,7 @@ export function tablaAsistencias(filas: readonly AsistenciaGuardada[], proyecto:
         d.cargo,
         d.correo,
         d.modalidad,
+        f.valida,
         f.calificacion?.puntaje ?? null,
         f.calificacion?.aprobado ?? null,
         f.alertas.join(' | '),
