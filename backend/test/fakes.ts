@@ -31,6 +31,7 @@ import { crearNotificacionesEnMemoria, type AdminPrueba } from './fakesNotificac
 import { crearSituacionesEnMemoria } from './fakesSituacion.ts';
 import { crearCiclosEnMemoria } from './fakesCiclos.ts';
 import { crearTareasEnMemoria, type AvancePersona } from './fakesTareas.ts';
+import { crearAsistenciasEnMemoria } from './fakesAsistencia.ts';
 import { crearMarcaEnMemoria } from './fakesMarca.ts';
 import { crearReportesEnMemoria } from './fakesReportes.ts';
 import { crearRespuestasEvaluacionEnMemoria } from './fakesRespuestas.ts';
@@ -40,6 +41,7 @@ export const EMPRESA: EmpresaCertificado = {
   id: '11111111-1111-4111-8111-111111111111',
   nombre: 'Volador Colombia SAS',
   nit: '900.123.456-7',
+  proyectoNombre: 'Cobrasco',
   responsableSst: 'Carolina Muñoz Peña',
   representanteLegal: 'Jorge Iván Rodríguez',
   responsableSstCargo: null,
@@ -180,7 +182,7 @@ export const ACT = {
 const base = { descripcion: null, obligatoria: true, dependeDe: null, codigo: null } as const;
 
 /** Versión 1 publicada (las claves vacías se completan en el doble: clave = id de la actividad). */
-const VERSION_1 = { version: 1, estado: 'publicado', publicadoAt: null, claves: {} } as const;
+const VERSION_1 = { version: 1, estado: 'publicado', publicadoAt: null, claves: {}, formularios: {} } as const;
 
 /**
  * Programa de prueba con la forma del real: formatos, videos, peligros (depende de la evaluación), un enlace
@@ -640,6 +642,17 @@ export function crearRepositoriosEnMemoria(
   const notificaciones = crearNotificacionesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones });
   /** Reportes de actos y condiciones inseguras (0029): categorías y canal por defecto, reportes, historial y fotos. */
   const marca = crearMarcaEnMemoria(EMPRESA);
+  /** Formularios de asistencia y empresas de origen (0034). */
+  const asistencias = crearAsistenciasEnMemoria({
+    empresaId: EMPRESA.id,
+    trabajadores,
+    situaciones,
+    ciclos,
+    programas,
+    tituloDe: (cursoId) => cursos.find((c) => c.id === cursoId)?.titulo ?? '',
+    empresaContratistaDe: (id) => empresasContratistas.find((e) => e.id === empresaContratistaDe.get(id))?.nombre ?? null,
+    proyecto: () => marca.empresa.proyectoNombre,
+  });
   const reportes = crearReportesEnMemoria({ ahora, empresas, trabajadores, admins, perfiles, situaciones });
   /** Plazo de la capacitación (0033): la fecha se fija al inscribir, como el trigger de la base. */
   const plazoCapacitacion = crearPlazoCapacitacionEnMemoria({
@@ -800,6 +813,8 @@ export function crearRepositoriosEnMemoria(
     notificaciones: notificaciones.repo,
     reportes: reportes.repo,
     marca: marca.repo,
+    asistencias: asistencias.repo,
+    empresasOrigen: asistencias.empresasRepo,
     plazos: tareas.plazosRepo,
     avisos: tareas.avisosRepo,
     tareas: { ...tareas.tareasRepo, plazos: plazoCapacitacion.tareasPlazos },
@@ -1694,12 +1709,26 @@ export function crearRepositoriosEnMemoria(
             return {
               ...base,
               cursoId: d.cursoId ?? base.cursoId,
-              config: { evaluacion: d.config['evaluacion'] === true, peligros: d.config['peligros'] === true },
+              // El formulario vive en su columna: editar la configuración no lo toca.
+              config: { ...base.config, evaluacion: d.config['evaluacion'] === true, peligros: d.config['peligros'] === true },
             };
           }
           if (base.tipo === 'documento' && d.config) return { ...base, config: configDocumento(d.config) };
           return base;
         });
+      },
+      async guardarFormularioAsistencia(actividadId, formulario) {
+        const guardado = enBorrador(actividadId, (a) => {
+          if (a.tipo !== 'modulo') return a;
+          const { evaluacion, peligros } = a.config;
+          return { ...a, config: { evaluacion, peligros, ...(formulario ? { formularioAsistencia: true } : {}) } };
+        });
+        const i = programas.findIndex((p) => p.claves[actividadId] !== undefined);
+        const p = programas[i];
+        if (!guardado || !p) return false;
+        const formularios = Object.fromEntries(Object.entries(p.formularios).filter(([id]) => id !== actividadId));
+        programas[i] = { ...p, formularios: formulario ? { ...formularios, [actividadId]: formulario } : formularios };
+        return true;
       },
       async moverActividad(actividadId, direccion) {
         const lugar = ubicar(actividadId);
@@ -1852,6 +1881,7 @@ export function crearRepositoriosEnMemoria(
       estado: 'borrador',
       publicadoAt: null,
       claves: Object.fromEntries(Object.entries(origen.claves).map(([id, clave]) => [nuevoId(id), clave])),
+      formularios: Object.fromEntries(Object.entries(origen.formularios).map(([id, f]) => [nuevoId(id), f])),
       secciones: origen.secciones.map((s) => {
         const seccionId = crypto.randomUUID();
         return {
@@ -1941,6 +1971,7 @@ export function crearRepositoriosEnMemoria(
     auditoria,
     notificaciones,
     reportes,
+    asistencias,
     marca,
     ciclos,
     tareas,

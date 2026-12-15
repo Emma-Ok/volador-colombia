@@ -32,7 +32,9 @@ export interface AdminSesionActiva {
 export type TipoEventoOtp = 'solicitud' | 'fallo';
 
 export interface EntradaAuditoria {
-  readonly adminId: string;
+  /** `null` solo si lo hizo la propia persona (`trabajadorId`): la base exige exactamente un actor. */
+  readonly adminId: string | null;
+  readonly trabajadorId?: string;
   readonly empresaId: string;
   readonly accion: string;
   readonly entidad: string;

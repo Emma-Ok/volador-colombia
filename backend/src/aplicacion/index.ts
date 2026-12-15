@@ -24,6 +24,9 @@ import { createAvisosService, type AvisosService } from './avisos.ts';
 import { createPlazosService, type PlazosService } from './plazos.ts';
 import { createPlazoCapacitacionService, type PlazoCapacitacionService } from './plazoCapacitacion.ts';
 import { createTareasDiariasService, type TareasDiariasService } from './tareasDiarias.ts';
+import { createAsistenciaService, type AsistenciaService } from './asistencia.ts';
+import { createAdminAsistenciaService, type AdminAsistenciaService } from './adminAsistencia.ts';
+import { createContenidoFormularioService, type ContenidoFormularioService } from './contenidoFormulario.ts';
 import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
 export interface Services {
@@ -57,6 +60,12 @@ export interface Services {
   readonly adminReportes: AdminReportesService;
   /** Logo, firmas y cargos de los certificados (solo rol sst). */
   readonly adminEmpresa: AdminEmpresaService;
+  /** Formulario de asistencia de cada módulo (portal). */
+  readonly asistencia: AsistenciaService;
+  /** Asistencias de una persona, CSV por módulo y empresas de origen (solo rol sst, auditado). */
+  readonly adminAsistencia: AdminAsistenciaService;
+  /** Formulario de asistencia del módulo en el borrador del programa. */
+  readonly contenidoFormulario: ContenidoFormularioService;
   /** Bandeja del trabajador y del contratista. */
   readonly avisos: AvisosService;
   /** Recordatorios, vigencia del certificado y reinducción (solo rol sst). */
@@ -116,6 +125,7 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
     peligros: repos.peligros,
     formatos: repos.formatos,
     contratistas: repos.contratistas,
+    asistencias: repos.asistencias,
     certificados: repos.certificados,
     certificado,
     ahora,
@@ -193,17 +203,19 @@ function serviciosDeContenido(
   repos: Repositories,
   config: ServicesConfig,
   { aleatorio }: Comunes,
-): Pick<Services, 'contenidoProgramas' | 'contenido'> {
+): Pick<Services, 'contenidoProgramas' | 'contenidoFormulario' | 'contenido'> {
+  const contenidoProgramas = createContenidoProgramasService({
+    programas: repos.programas,
+    contenido: repos.contenido,
+    cursos: repos.cursos,
+    evaluacion: repos.evaluacion,
+    videos: repos.videos,
+    formatos: repos.formatos,
+    auditoria: repos.auditoria,
+  });
   return {
-    contenidoProgramas: createContenidoProgramasService({
-      programas: repos.programas,
-      contenido: repos.contenido,
-      cursos: repos.cursos,
-      evaluacion: repos.evaluacion,
-      videos: repos.videos,
-      formatos: repos.formatos,
-      auditoria: repos.auditoria,
-    }),
+    contenidoProgramas,
+    contenidoFormulario: createContenidoFormularioService({ contenidoProgramas, contenido: repos.contenido, auditoria: repos.auditoria }),
     contenido: createContenidoService({
       cursos: repos.cursos,
       evaluacion: repos.evaluacion,
@@ -315,6 +327,18 @@ function serviciosDePlazos(repos: Repositories, { ahora }: Comunes): Pick<Servic
   };
 }
 
+/** Registro de asistencia (0034): portal y panel. */
+function serviciosDeAsistencia(
+  repos: Repositories,
+  { ahora, programa, notificaciones }: Comunes,
+): Pick<Services, 'asistencia' | 'adminAsistencia'> {
+  const { asistencias, empresasOrigen, empresas, situaciones, cursos, auditoria } = repos;
+  return {
+    asistencia: createAsistenciaService({ asistencias, empresasOrigen, programa, auditoria, notificador: notificaciones, ahora }),
+    adminAsistencia: createAdminAsistenciaService({ asistencias, empresasOrigen, empresas, situaciones, cursos, auditoria }),
+  };
+}
+
 /** Composición de servicios sobre cualquier implementación de los repositorios (Supabase o dobles de prueba). */
 export function createServices(repos: Repositories, config: ServicesConfig): Services {
   const comunes = serviciosComunes(repos, config);
@@ -332,6 +356,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
     ...serviciosDeContenido(repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
     ...serviciosDePlazos(repos, comunes),
+    ...serviciosDeAsistencia(repos, comunes),
     respuestasEvaluacion: createRespuestasEvaluacionService({
       respuestasEvaluacion: repos.respuestasEvaluacion,
       situaciones: repos.situaciones,

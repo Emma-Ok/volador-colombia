@@ -11,6 +11,7 @@ import type { FormatosRepository } from './formatos.ts';
 import type { EmpresasContratistasRepository, ContratistasRepository } from './contratistas.ts';
 import type { NotificacionesRepository } from './notificaciones.ts';
 import type { ReportesRepository } from './reportes.ts';
+import type { AsistenciaRepository, EmpresasOrigenRepository } from './asistencia.ts';
 import type { MarcaRepository } from './marca.ts';
 import type { PlazosRepository } from './plazos.ts';
 import type { PlazoCapacitacionRepository } from './plazoCapacitacion.ts';
@@ -65,6 +66,9 @@ export interface Repositories {
   readonly notificaciones: NotificacionesRepository;
   /** Reportes de actos y condiciones inseguras (0029): categorías, canal, reportes, historial y fotos. */
   readonly reportes: ReportesRepository;
+  /** Registro de asistencia por módulo y catálogo de empresas de origen (0034). */
+  readonly asistencias: AsistenciaRepository;
+  readonly empresasOrigen: EmpresasOrigenRepository;
   /** Logo, firmas y cargos de los firmantes (0030). */
   readonly marca: MarcaRepository;
   /** Recordatorios, vigencia del certificado y reinducción (0032). */

@@ -64,7 +64,7 @@ describe('calificarAsistencia', () => {
     expect(calificarAsistencia(SIN_NOTA, { ...BIEN, p1: 'Seguir', claro: 'No' })).toEqual({
       puntaje: null,
       aprobado: null,
-      alertas: ['Respuesta incorrecta: ¿Qué haces en {proyecto}?', '¿Quedó claro?: No'],
+      alertas: ['Por reforzar: ¿Qué haces en {proyecto}?', '¿Quedó claro?: No'],
     });
   });
 

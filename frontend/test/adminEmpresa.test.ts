@@ -6,6 +6,7 @@ import { avisosDeFaltantes, borradorDe, cambiosDe, medidasImagen } from '../src/
 const config: ConfiguracionEmpresa = {
   nombre: 'Volador',
   nit: null,
+  proyectoNombre: 'Cobrasco',
   responsableSst: { nombre: 'Responsable', cargo: 'Coordinadora SG-SST' },
   representanteLegal: { nombre: 'Representante', cargo: null },
   imagenes: {

@@ -108,6 +108,7 @@ describe('resumirPrograma: cambios de módulos y documentos entre versiones', ()
     publicadoAt: null,
     secciones: [{ id: 's', nombre: 'Sección', descripcion: null, orden: 1, actividades }],
     claves: Object.fromEntries(actividades.map((a) => [a.id, a.id.slice(1)])),
+    formularios: {},
   });
 
   it('módulo: otro curso, con/sin evaluación y peligros', () => {

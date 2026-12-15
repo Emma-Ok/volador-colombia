@@ -215,6 +215,7 @@ export function auditoriaRepository(db: Db): AuditoriaRepository {
     async registrar(entrada) {
       const { error } = await db.from('audit_log').insert({
         admin_id: entrada.adminId,
+        trabajador_id: entrada.trabajadorId ?? null,
         empresa_id: entrada.empresaId,
         accion: entrada.accion,
         entidad: entrada.entidad,

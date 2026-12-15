@@ -37,6 +37,8 @@ export interface FuentesLogros {
   readonly registros: ReadonlyMap<string, RegistroActividad>;
   /** Por formato digital: fecha de envío (`formatos_respuestas`). */
   readonly formatos: ReadonlyMap<string, string>;
+  /** Por actividad: fecha de la respuesta válida del formulario de asistencia (0034), del ciclo actual. */
+  readonly asistencias?: ReadonlyMap<string, string>;
   /** Contratistas (0013): estado de cada requisito documental (`contratista_requisitos`). */
   readonly requisitos?: ReadonlyMap<RequisitoContratista, Pick<RequisitoRegistro, 'estado' | 'updatedAt'>>;
 }
@@ -95,6 +97,11 @@ function estadoPeligros(cursoId: string, fuentes: FuentesLogros): Estado {
   return fecha ? { estado: 'completada', completadaAt: fecha } : PENDIENTE;
 }
 
+function estadoAsistencia(actividadId: string, fuentes: FuentesLogros): Estado {
+  const fecha = fuentes.asistencias?.get(actividadId);
+  return fecha ? { estado: 'completada', completadaAt: fecha } : PENDIENTE;
+}
+
 /** Fecha más reciente (ISO) de una lista; las fechas ISO de la base se comparan como texto. */
 function masReciente(fechas: readonly (string | null)[]): string | null {
   return fechas.reduce<string | null>((max, f) => (f !== null && (max === null || f > max) ? f : max), null);
@@ -103,12 +110,16 @@ function masReciente(fechas: readonly (string | null)[]): string | null {
 /**
  * Pasos de un módulo en orden: video → evaluación (si la tiene) → peligros (si los tiene) → asistencia. Cada paso
  * sale de su tabla (`progreso_video`, `intentos`, `identificaciones_peligros`); la asistencia queda registrada sola,
- * con la fecha del último paso, cuando todos los anteriores están completos.
+ * con la fecha del último paso, cuando todos los anteriores están completos. Si el módulo lleva formulario (0034), la
+ * asistencia va justo después del video y la registra la persona (`asistencia_respuestas`).
  */
 export function pasosModulo(modulo: ActividadModulo, fuentes: FuentesLogros): EstadoPaso[] {
   const pasos: EstadoPaso[] = [{ paso: 'video', ...estadoVideo(modulo.cursoId, fuentes) }];
+  const conFormulario = modulo.config.formularioAsistencia === true;
+  if (conFormulario) pasos.push({ paso: 'asistencia', conFormulario, ...estadoAsistencia(modulo.id, fuentes) });
   if (modulo.config.evaluacion) pasos.push({ paso: 'evaluacion', ...estadoEvaluacion(modulo.cursoId, fuentes) });
   if (modulo.config.peligros) pasos.push({ paso: 'peligros', ...estadoPeligros(modulo.cursoId, fuentes) });
+  if (conFormulario) return pasos;
   const completos = pasos.every((p) => p.estado === 'completada');
   pasos.push(
     completos
@@ -118,10 +129,11 @@ export function pasosModulo(modulo: ActividadModulo, fuentes: FuentesLogros): Es
   return pasos;
 }
 
-/** Estado del módulo: completo con la asistencia; en progreso si algún paso avanzó. */
+/** Estado del módulo: completo con todos sus pasos (fecha del último); en progreso si alguno avanzó. */
 function estadoDeModulo(pasos: readonly EstadoPaso[]): Estado {
-  const asistencia = pasos.find((p) => p.paso === 'asistencia');
-  if (asistencia?.estado === 'completada') return { estado: 'completada', completadaAt: asistencia.completadaAt };
+  if (pasos.every((p) => p.estado === 'completada')) {
+    return { estado: 'completada', completadaAt: masReciente(pasos.map((p) => p.completadaAt)) };
+  }
   return pasos.some((p) => p.estado !== 'pendiente') ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
 }
 

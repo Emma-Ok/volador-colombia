@@ -4,6 +4,7 @@ import {
   EnviarRespuestasPayloadSchema,
   HeartbeatPayloadSchema,
   IdentificacionPayloadSchema,
+  RegistrarAsistenciaPayload,
   VistaPreviaFormatoPayloadSchema,
   type Audiencia,
 } from '@volador/shared';
@@ -65,6 +66,18 @@ export function recorridoRoutes(audiencia: Audiencia) {
         const id = cursoId(c.req.param('id'));
         const payload = await leerJson(c, IdentificacionPayloadSchema);
         return responderResultado(c, await c.var.services.peligros.registrar(c.var.sesion, id, payload), 201);
+      })
+
+      // ── Registro de asistencia del módulo (formulario de la versión de la persona) ──
+      .get('/modulos/:id/asistencia', sesion, async (c) => {
+        c.header('Cache-Control', 'no-store');
+        return c.json(await c.var.services.asistencia.obtener(c.var.sesion, actividadId(c.req.param('id'))));
+      })
+
+      .post('/modulos/:id/asistencia', sesion, async (c) => {
+        const id = actividadId(c.req.param('id'));
+        const payload = await leerJson(c, RegistrarAsistenciaPayload);
+        return c.json(await c.var.services.asistencia.registrar(c.var.sesion, id, payload), 201);
       })
 
       // Plazo de la capacitación de la persona de la sesión (banner del inicio; nunca bloquea).

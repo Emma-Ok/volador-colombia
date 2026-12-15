@@ -5,6 +5,7 @@
  * `PreguntaPublica` (ver `evaluacion.ts`). La vista previa del panel también usa `PreguntaPublica`.
  */
 import { z } from 'zod';
+import { FormularioAsistencia } from './asistencia/formulario.ts';
 import { GrupoPreguntaSchema, PreguntaPublicaSchema } from './evaluacion.ts';
 import { erroresPregunta } from './contenidoReglas.ts';
 import {
@@ -217,6 +218,8 @@ export type AsignarVideoPayload = z.infer<typeof AsignarVideoPayloadSchema>;
 export const ProgramaVersionAdminSchema = VersionResumenSchema.extend({
   nombre: z.string(),
   secciones: z.array(SeccionSchema),
+  /** Formulario de asistencia de cada módulo que lo tiene (id de la actividad), con sus respuestas correctas. */
+  formulariosAsistencia: z.record(z.string(), FormularioAsistencia),
 });
 export type ProgramaVersionAdmin = z.infer<typeof ProgramaVersionAdminSchema>;
 

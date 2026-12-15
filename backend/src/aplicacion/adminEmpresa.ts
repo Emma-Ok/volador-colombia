@@ -94,6 +94,7 @@ async function configuracion(ctx: AdminEmpresaServiceDeps, admin: AdminSesionAct
   return {
     nombre: empresa.nombre,
     nit: empresa.nit,
+    proyectoNombre: empresa.proyectoNombre,
     responsableSst: { nombre: empresa.responsableSst, cargo: empresa.responsableSstCargo },
     representanteLegal: { nombre: empresa.representanteLegal, cargo: empresa.representanteLegalCargo },
     imagenes: { logo: estado('logo'), firma_sst: estado('firma_sst'), firma_representante: estado('firma_representante') },
@@ -119,6 +120,16 @@ async function imagen(ctx: AdminEmpresaServiceDeps, admin: AdminSesionActiva, cl
   return { contenido, tipo };
 }
 
+/** Cargos y nombre del proyecto que vienen en el cambio. */
+function textosCambiados(cambios: CambiosMarcaEmpresa): Omit<CambiosMarca, 'imagenes'> {
+  const { cargoResponsableSst, cargoRepresentanteLegal, proyectoNombre } = cambios;
+  return {
+    ...(cargoResponsableSst !== undefined ? { responsableSstCargo: cargoResponsableSst } : {}),
+    ...(cargoRepresentanteLegal !== undefined ? { representanteLegalCargo: cargoRepresentanteLegal } : {}),
+    ...(proyectoNombre !== undefined ? { proyectoNombre } : {}),
+  };
+}
+
 async function guardar(
   ctx: AdminEmpresaServiceDeps,
   admin: AdminSesionActiva,
@@ -126,8 +137,8 @@ async function guardar(
 ): Promise<ConfiguracionEmpresa> {
   const empresa = await empresaDe(ctx, admin);
   const nuevas = await leerImagenes(cambios);
-  const { cargoResponsableSst, cargoRepresentanteLegal } = cambios;
-  if (nuevas.size === 0 && cargoResponsableSst === undefined && cargoRepresentanteLegal === undefined) throw erroresMarca.sinCambios();
+  const textos = textosCambiados(cambios);
+  if (nuevas.size === 0 && Object.keys(textos).length === 0) throw erroresMarca.sinCambios();
 
   const aleatorios = ctx.bytesAleatorios ?? bytesSeguros;
   const rutas: Partial<Record<ImagenEmpresa, string | null>> = {};
@@ -143,11 +154,7 @@ async function guardar(
     rutas[clave] = ruta;
     huellas[clave] = await sha256(nueva.contenido);
   }
-  const guardados: CambiosMarca = {
-    imagenes: rutas,
-    ...(cargoResponsableSst !== undefined ? { responsableSstCargo: cargoResponsableSst } : {}),
-    ...(cargoRepresentanteLegal !== undefined ? { representanteLegalCargo: cargoRepresentanteLegal } : {}),
-  };
+  const guardados: CambiosMarca = { imagenes: rutas, ...textos };
   await ctx.marca.guardar(admin.empresaId, guardados);
   await ctx.auditoria.registrar({
     adminId: admin.adminId,
@@ -166,6 +173,7 @@ function soloCambiados(empresa: EmpresaCertificado, cambios: CambiosMarca): Camb
     imagenes: Object.fromEntries(IMAGENES_EMPRESA.filter((t) => cambios.imagenes[t] !== undefined).map((t) => [t, empresa.imagenes[t]])),
     ...(cambios.responsableSstCargo !== undefined ? { responsableSstCargo: empresa.responsableSstCargo } : {}),
     ...(cambios.representanteLegalCargo !== undefined ? { representanteLegalCargo: empresa.representanteLegalCargo } : {}),
+    ...(cambios.proyectoNombre !== undefined ? { proyectoNombre: empresa.proyectoNombre } : {}),
   };
 }
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LIMITES_ASISTENCIA } from './asistencia/formularioReglas.ts';
 import { ESTADOS_IMAGEN_EMPRESA, IMAGENES_EMPRESA, LIMITES_EMPRESA } from './empresaReglas.ts';
 
 /** Logo, firmas y cargos de la empresa (`/admin/configuracion/empresa`, solo rol `sst`). Reglas sin zod: `empresa-reglas`. */
@@ -16,6 +17,8 @@ const FirmanteSchema = z.object({ nombre: z.string().nullable(), cargo: z.string
 export const ConfiguracionEmpresaSchema = z.object({
   nombre: z.string(),
   nit: z.string().nullable(),
+  /** Reemplaza `{proyecto}` en los formularios de asistencia. */
+  proyectoNombre: z.string(),
   responsableSst: FirmanteSchema,
   representanteLegal: FirmanteSchema,
   imagenes: z.object({ logo: EstadoImagenSchema, firma_sst: EstadoImagenSchema, firma_representante: EstadoImagenSchema }),
@@ -45,6 +48,12 @@ export const MarcaEmpresaPayloadSchema = z
     imagenes: z.object({ logo: imagen, firma_sst: imagen, firma_representante: imagen }).strict().default({}),
     cargoResponsableSst: cargo,
     cargoRepresentanteLegal: cargo,
+    proyectoNombre: z
+      .string()
+      .trim()
+      .min(1, 'Escribe el nombre del proyecto.')
+      .max(LIMITES_ASISTENCIA.proyecto, `El nombre del proyecto admite hasta ${LIMITES_ASISTENCIA.proyecto} caracteres.`)
+      .optional(),
   })
   .strict();
 export type MarcaEmpresaPayload = z.input<typeof MarcaEmpresaPayloadSchema>;

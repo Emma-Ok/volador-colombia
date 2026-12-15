@@ -54,7 +54,7 @@ export function calificarAsistencia(formulario: FormularioAsistencia, respuestas
     if (puntos !== null && campo.tipo === 'opcion_unica') {
       posibles += puntos;
       if (valor === campo.correcta) acertados += puntos;
-      else alertas.push(`Respuesta incorrecta: ${campo.etiqueta}`);
+      else alertas.push(`Por reforzar: ${campo.etiqueta}`);
     }
     if (campo.tipo === 'si_no' && typeof valor === 'string' && campo.alertaSi.includes(valor)) alertas.push(`${campo.etiqueta}: ${valor}`);
   }

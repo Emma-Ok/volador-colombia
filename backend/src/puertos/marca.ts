@@ -8,6 +8,7 @@ export interface CambiosMarca {
   readonly imagenes: Partial<RutasMarca>;
   readonly responsableSstCargo?: string | null;
   readonly representanteLegalCargo?: string | null;
+  readonly proyectoNombre?: string;
 }
 
 /** Logo y firmas (bucket `empresa-marca`) y cargos de los firmantes (`empresas`, 0030). */
