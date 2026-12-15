@@ -29,6 +29,8 @@ const OpcionUnica = z.object({
   correcta: z.string().optional(),
   /** Sin puntos, una pregunta con `correcta` vale 1. */
   puntos: z.number().int().min(0).optional(),
+  /** Opción que ya viene marcada al abrir el formulario. */
+  valorPorDefecto: z.string().optional(),
 });
 const SiNo = z.object({
   ...Base,
@@ -36,6 +38,8 @@ const SiNo = z.object({
   opciones: z.array(z.enum(['Sí', 'No', 'Parcialmente'])).min(2),
   /** Respuestas que avisan al responsable SST. */
   alertaSi: z.array(z.string()).default([]),
+  /** Respuestas que dejan el módulo sin completar: el registro se guarda y la persona puede responder de nuevo. */
+  bloqueaSi: z.array(z.string()).default([]),
 });
 const Casillas = z.object({
   ...Base,
@@ -50,14 +54,19 @@ export type CampoFormulario = z.infer<typeof CampoFormulario>;
 
 const Calificacion = z.object({ notaMinima: z.number().int().min(0).max(100), bloqueante: z.boolean() }).nullable();
 
-/** Respuestas que el campo nombra y no están entre sus opciones (una alerta mal escrita nunca avisaría). */
-function ajenasA(campo: CampoFormulario): { readonly clave: 'correcta' | 'alertaSi'; readonly valores: readonly string[] } | null {
-  if (campo.tipo === 'opcion_unica' && campo.correcta !== undefined && !campo.opciones.includes(campo.correcta)) {
-    return { clave: 'correcta', valores: [campo.correcta] };
-  }
-  if (campo.tipo !== 'si_no') return null;
-  const valores = campo.alertaSi.filter((v) => !campo.opciones.some((o) => o === v));
-  return valores.length > 0 ? { clave: 'alertaSi', valores } : null;
+/** Respuestas que el campo nombra en sus reglas, por clave. */
+function nombradasEn(campo: CampoFormulario): Readonly<Record<string, readonly string[]>> {
+  const una = (valor: string | undefined) => (valor === undefined ? [] : [valor]);
+  if (campo.tipo === 'opcion_unica') return { correcta: una(campo.correcta), valorPorDefecto: una(campo.valorPorDefecto) };
+  return campo.tipo === 'si_no' ? { alertaSi: campo.alertaSi, bloqueaSi: campo.bloqueaSi } : {};
+}
+
+/** Las que no están entre sus opciones (una alerta mal escrita nunca avisaría). */
+function ajenasA(campo: CampoFormulario) {
+  const opciones: readonly string[] = 'opciones' in campo ? campo.opciones : [];
+  return Object.entries(nombradasEn(campo))
+    .map(([clave, valores]) => ({ clave, valores: valores.filter((v) => !opciones.includes(v)) }))
+    .filter((x) => x.valores.length > 0);
 }
 
 export const FormularioAsistencia = z
@@ -66,14 +75,15 @@ export const FormularioAsistencia = z
     descripcion: z.string().optional(),
     campos: z.array(CampoFormulario).min(1).max(LIMITES_ASISTENCIA.maxCampos),
     calificacion: Calificacion,
+    /** Debajo del formulario, el QR y el enlace para reportar actos y condiciones inseguras (0029). */
+    mostrarReportes: z.boolean().optional(),
   })
   .superRefine((f, ctx) => {
     const vistos = new Set<string>();
     f.campos.forEach((campo, i) => {
       if (vistos.has(campo.id)) ctx.addIssue({ code: 'custom', path: ['campos', i, 'id'], message: `el id «${campo.id}» está repetido` });
       vistos.add(campo.id);
-      const ajenas = ajenasA(campo);
-      if (ajenas) {
+      for (const ajenas of ajenasA(campo)) {
         const message = `«${ajenas.valores.join('», «')}» no está en las opciones`;
         ctx.addIssue({ code: 'custom', path: ['campos', i, ajenas.clave], message });
       }
@@ -105,17 +115,19 @@ export const ResultadoAsistencia = z.object({
   puntaje: z.number().nullable(),
   aprobado: z.boolean().nullable(),
   alertas: z.array(z.string()),
+  /** Respondió algo que deja el módulo pendiente (`bloqueaSi`), apruebe o no. */
+  bloqueada: z.boolean(),
 });
 export type ResultadoAsistencia = z.infer<typeof ResultadoAsistencia>;
 
 // ── API del portal ───────────────────────────────────────────────────────────────────────────────────────────
 
-/** Campo sin las claves: ni la correcta, ni los puntos, ni las respuestas que avisan a SST. */
+/** Campo sin las claves: ni la correcta, ni los puntos, ni las respuestas que avisan a SST o dejan pendiente el módulo. */
 export const CampoPublico = z.discriminatedUnion('tipo', [
   Precargado,
   Fecha,
   OpcionUnica.omit({ correcta: true, puntos: true }),
-  SiNo.omit({ alertaSi: true }),
+  SiNo.omit({ alertaSi: true, bloqueaSi: true }),
   Casillas,
   Aceptacion,
 ]);
@@ -126,6 +138,7 @@ export const FormularioPublico = z.object({
   descripcion: z.string().optional(),
   campos: z.array(CampoPublico),
   calificacion: Calificacion,
+  mostrarReportes: z.boolean().optional(),
 });
 export type FormularioPublico = z.infer<typeof FormularioPublico>;
 
@@ -191,7 +204,7 @@ export const RegistrarAsistenciaPayload = z
   .strict();
 export type RegistrarAsistenciaPayload = z.infer<typeof RegistrarAsistenciaPayload>;
 
-/** Respuesta del POST. `registrada: false`: no aprobó un formulario bloqueante; puede intentar de nuevo. */
+/** Respuesta del POST. `registrada: false`: no aprobó un formulario bloqueante o quedó `bloqueada`; puede intentar de nuevo. */
 export const RegistroAsistencia = ResultadoAsistencia.extend({ registrada: z.boolean() });
 export type RegistroAsistencia = z.infer<typeof RegistroAsistencia>;
 

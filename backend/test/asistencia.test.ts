@@ -120,7 +120,7 @@ describe('GET /api/sst/modulos/:id/asistencia', () => {
     const res = await m.pedir('GET', RUTA, m.persona);
     expect(res.status).toBe(200);
     const texto = await res.text();
-    expect(texto).not.toMatch(/correcta|puntos|alertaSi|\{proyecto\}/);
+    expect(texto).not.toMatch(/correcta|puntos|alertaSi|bloqueaSi|\{proyecto\}/);
     const cuerpo = AsistenciaModulo.parse(JSON.parse(texto));
     expect(cuerpo.formulario.titulo).toBe('Políticas de Cobrasco');
     expect(cuerpo.precargados).toMatchObject({ nombre: TRABAJADOR.nombre, documento: TRABAJADOR.cedula, empresa: null });
@@ -152,7 +152,7 @@ describe('POST /api/sst/modulos/:id/asistencia', () => {
     await m.verVideo();
     const res = await m.enviar({ ...BIEN, nombre: 'Otra Persona', empresa: 'Falsa' }, { ...DATOS, cargo: 'Gerente' });
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ puntaje: 100, aprobado: true, alertas: [], registrada: true });
+    expect(await res.json()).toEqual({ puntaje: 100, aprobado: true, alertas: [], bloqueada: false, registrada: true });
     const [guardada] = m.asistencias.guardadas;
     expect(guardada?.datosPrecargados).toEqual({
       nombre: TRABAJADOR.nombre,
@@ -227,6 +227,7 @@ describe('POST /api/sst/modulos/:id/asistencia', () => {
       puntaje: 0,
       aprobado: false,
       alertas: ['Por reforzar: ¿Qué haces en Cobrasco?', '¿Quedó claro?: No'],
+      bloqueada: false,
       registrada: false,
     });
     expect((await m.modulo()).estado).toBe('en_progreso');

@@ -6,6 +6,7 @@
 import {
   aFormularioPublico,
   asistenciaValida,
+  barajarOpciones,
   calificarAsistencia,
   erroresDeAsistencia,
   interpolarFormulario,
@@ -73,7 +74,7 @@ async function obtener(deps: AsistenciaServiceDeps, sesion: SesionTrabajador, ac
   const { nombre, documento, empresa, cargo, correo } = ficha;
   const pideEmpresa = !registrada && faltantes.includes('empresa');
   return {
-    formulario: aFormularioPublico(formulario),
+    formulario: aFormularioPublico(barajarOpciones(formulario, sesion.trabajadorId)),
     precargados: { nombre, documento, empresa, cargo, correo },
     faltantes: registrada ? [] : [...faltantes],
     empresas: pideEmpresa ? await empresasActivas(deps, sesion.empresaId) : [],

@@ -49,11 +49,12 @@ export function preregistroInicial(empresas: AsistenciaModulo['empresas']): Borr
   return { empresa: empresas.length === 0 ? OTRA_EMPRESA : '', otraEmpresa: '', cargo: '', correo: '' };
 }
 
-/** Respuestas al abrir el formulario: solo las fechas que vienen con la de hoy. */
+/** Respuestas al abrir el formulario: las fechas que vienen con la de hoy y las opciones ya marcadas. */
 export function respuestasIniciales(formulario: Pick<FormularioPublico, 'campos'>, hoy: string): RespuestaAsistencia {
   const iniciales: RespuestaAsistencia = {};
   for (const campo of formulario.campos) {
     if (campo.tipo === 'fecha' && campo.valorPorDefecto === 'hoy') iniciales[campo.id] = hoy;
+    if (campo.tipo === 'opcion_unica' && campo.valorPorDefecto !== undefined) iniciales[campo.id] = campo.valorPorDefecto;
   }
   return iniciales;
 }
@@ -93,9 +94,19 @@ export function tusDatos(formulario: Pick<FormularioPublico, 'campos'>, datos: D
   return valores.filter((v): v is string => Boolean(v?.trim())).join(' · ');
 }
 
-/** "Puntaje: 80 de 100. Aprobaste (mínimo 70)."; vacío si el formulario no se califica. */
+/** "Puntaje: 80 de 100. Aprobaste (mínimo 70)."; vacío si no se califica y sin mínimo si es solo informativa. */
 export function mensajeResultado(resultado: RegistroAsistencia, notaMinima: number | undefined, textos: AsistenciaTexts): string {
   if (resultado.puntaje === null || notaMinima === undefined) return '';
-  const cierre = resultado.aprobado ? textos.aprobado : textos.noAprobado;
-  return formatTemplate(textos.puntaje + cierre, { puntaje: resultado.puntaje, minimo: notaMinima });
+  const aprobacion = resultado.aprobado ? textos.aprobado : textos.noAprobado;
+  return formatTemplate(textos.puntaje + (notaMinima > 0 ? aprobacion : ''), { puntaje: resultado.puntaje, minimo: notaMinima }).trim();
+}
+
+/** Por qué el módulo sigue pendiente: no aprobó, o respondió algo que SST debe reforzar antes (`bloqueaSi`). */
+export function motivoPendiente(
+  resultado: RegistroAsistencia,
+  textos: AsistenciaTexts,
+): { readonly titulo: string; readonly mensaje: string } {
+  return resultado.bloqueada
+    ? { titulo: textos.bloqueadaTitulo, mensaje: textos.bloqueadaMensaje }
+    : { titulo: textos.noAprobadoTitulo, mensaje: textos.noAprobadoMensaje };
 }

@@ -17,6 +17,7 @@ import {
   aPreregistro,
   erroresDePreregistro,
   mensajeResultado,
+  motivoPendiente,
   OTRA_EMPRESA,
   preregistroInicial,
   respuestasIniciales,
@@ -37,6 +38,15 @@ const formulario: Pick<FormularioPublico, 'campos'> = {
 describe('asistencia en el portal', () => {
   it('abre con la fecha de hoy solo donde el formulario lo pide', () => {
     expect(respuestasIniciales(formulario, '2026-12-15')).toEqual({ fecha: '2026-12-15' });
+    const modalidad = {
+      id: 'modalidad',
+      tipo: 'opcion_unica',
+      etiqueta: 'M',
+      obligatorio: true,
+      opciones: ['Presencial', 'Virtual'],
+    } as const;
+    const campos: FormularioPublico['campos'] = [{ ...modalidad, opciones: [...modalidad.opciones], valorPorDefecto: 'Virtual' }];
+    expect(respuestasIniciales({ campos }, '2026-12-15')).toEqual({ modalidad: 'Virtual' });
   });
 
   it('"Tus datos" muestra solo lo que pide el formulario y ya se sabe', () => {
@@ -66,10 +76,16 @@ describe('asistencia en el portal', () => {
   });
 
   it('dice el puntaje y si aprobó; sin calificación no dice nada', () => {
-    const base = { alertas: [], registrada: true };
+    const base = { alertas: [], bloqueada: false, registrada: true };
     expect(mensajeResultado({ ...base, puntaje: 80, aprobado: true }, 70, texts)).toBe('Puntaje: 80 de 100. Aprobaste (mínimo 70).');
     expect(mensajeResultado({ ...base, puntaje: 50, aprobado: false }, 70, texts)).toContain('No alcanzaste el mínimo de 70.');
     expect(mensajeResultado({ ...base, puntaje: null, aprobado: null }, undefined, texts)).toBe('');
+    // Informativa (mínimo 0): solo el puntaje.
+    expect(mensajeResultado({ ...base, puntaje: 50, aprobado: true }, 0, texts)).toBe('Puntaje: 50 de 100.');
+    expect(motivoPendiente({ ...base, puntaje: 50, aprobado: false, registrada: false }, texts).titulo).toBe(texts.noAprobadoTitulo);
+    expect(motivoPendiente({ ...base, puntaje: null, aprobado: null, bloqueada: true, registrada: false }, texts).titulo).toBe(
+      texts.bloqueadaTitulo,
+    );
   });
 
   it('la asistencia con formulario es un paso propio en el resumen del módulo', () => {

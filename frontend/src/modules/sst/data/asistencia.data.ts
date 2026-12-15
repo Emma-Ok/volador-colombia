@@ -32,6 +32,15 @@ export const asistenciaContent = {
   noAprobado: 'No alcanzaste el mínimo de {minimo}.',
   noAprobadoTitulo: 'Aún no apruebas',
   noAprobadoMensaje: 'Para terminar este paso necesitas aprobar. Revisa tus respuestas e intenta de nuevo.',
+  bloqueadaTitulo: 'Guardamos tu respuesta, pero el módulo sigue pendiente',
+  bloqueadaMensaje:
+    'Ya le avisamos al responsable SST para reforzar el tema contigo. Puedes repasar el video y responder de nuevo cuando lo tengas claro.',
+  reportes: {
+    titulo: 'Reporta actos y condiciones inseguras',
+    texto: 'Guarda este código: con él o con el enlace reportas en cualquier momento.',
+    enlace: 'Abrir el formulario de reportes',
+    qrAlt: 'Código QR para reportar actos y condiciones inseguras',
+  },
   intentarDeNuevo: 'Intentar de nuevo',
 } as const;
 export type AsistenciaTexts = typeof asistenciaContent;

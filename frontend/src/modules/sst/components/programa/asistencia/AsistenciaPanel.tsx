@@ -5,11 +5,12 @@ import { Button } from '@core/ui/atoms/Button';
 import { cardSurface, fieldError } from '@core/ui/tokens';
 import { EstadoCard } from '@modules/sst/components/programa/ActividadPaneles';
 import { asistenciaContent as texts } from '@modules/sst/data/asistencia.data';
-import { mensajeResultado } from '@modules/sst/lib/asistencia';
+import { mensajeResultado, motivoPendiente } from '@modules/sst/lib/asistencia';
 import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { useAsistencia, type ControlAsistencia, type UseAsistenciaOptions } from '@modules/sst/services/useAsistencia';
 import { CampoAsistencia } from './CampoAsistencia';
 import { DatosFaltantes, TusDatos } from './DatosPersona';
+import { ReportesRefuerzo } from './ReportesRefuerzo';
 
 export interface AsistenciaPanelProps extends UseAsistenciaOptions {
   /** Siguiente paso del módulo, visible al registrarla. */
@@ -48,10 +49,17 @@ export function AsistenciaPanel({ accion, ...options }: AsistenciaPanelProps) {
       </EstadoCard>
     );
   }
-  if (resultado) {
-    return <Resultado resultado={resultado} datos={carga.datos} accion={accion} onReintentar={control.reintentar} />;
-  }
-  return <Formulario control={control} datos={carga.datos} />;
+  const { datos } = carga;
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {resultado ? (
+        <Resultado resultado={resultado} datos={datos} accion={accion} onReintentar={control.reintentar} />
+      ) : (
+        <Formulario control={control} datos={datos} />
+      )}
+      {datos.formulario.mostrarReportes && <ReportesRefuerzo />}
+    </div>
+  );
 }
 
 interface ResultadoProps {
@@ -66,6 +74,7 @@ function Resultado({ resultado, datos, accion, onReintentar }: ResultadoProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), []);
   const puntaje = mensajeResultado(resultado, datos.formulario.calificacion?.notaMinima, texts);
+  const pendiente = motivoPendiente(resultado, texts);
   return (
     <div ref={ref} tabIndex={-1} className="rounded-xl focus:outline-none" data-asistencia-resultado={resultado.registrada}>
       {resultado.registrada ? (
@@ -73,7 +82,7 @@ function Resultado({ resultado, datos, accion, onReintentar }: ResultadoProps) {
           {accion}
         </EstadoCard>
       ) : (
-        <EstadoCard icon="alert" tone="neutral" title={texts.noAprobadoTitulo} message={`${puntaje} ${texts.noAprobadoMensaje}`.trim()}>
+        <EstadoCard icon="alert" tone="neutral" title={pendiente.titulo} message={`${puntaje} ${pendiente.mensaje}`.trim()}>
           <Button icon="refresh" onClick={onReintentar}>
             {texts.intentarDeNuevo}
           </Button>

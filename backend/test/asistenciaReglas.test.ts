@@ -5,6 +5,7 @@ import {
   SeleccionEmpresa,
   aFormularioPublico,
   asistenciaValida,
+  barajarOpciones,
   calificarAsistencia,
   erroresDeAsistencia,
   interpolarFormulario,
@@ -42,7 +43,7 @@ const BIEN = { fecha: '2026-12-15', p1: 'Avisar', p2: 'A SST', claro: 'Sí', epp
 
 describe('calificarAsistencia', () => {
   it('todo bien → 100, aprobado y sin alertas', () => {
-    expect(calificarAsistencia(FORMULARIO, BIEN)).toEqual({ puntaje: 100, aprobado: true, alertas: [] });
+    expect(calificarAsistencia(FORMULARIO, BIEN)).toEqual({ puntaje: 100, aprobado: true, alertas: [], bloqueada: false });
   });
 
   it('todo mal → 0, no aprobado y una alerta por pregunta', () => {
@@ -65,6 +66,7 @@ describe('calificarAsistencia', () => {
       puntaje: null,
       aprobado: null,
       alertas: ['Por reforzar: ¿Qué haces en {proyecto}?', '¿Quedó claro?: No'],
+      bloqueada: false,
     });
   });
 
@@ -73,10 +75,70 @@ describe('calificarAsistencia', () => {
   });
 
   it('solo un formulario bloqueante sin aprobar no cuenta como asistencia', () => {
-    const reprobado = { puntaje: 0, aprobado: false, alertas: [] };
+    const reprobado = { puntaje: 0, aprobado: false, alertas: [], bloqueada: false };
     expect(asistenciaValida(FORMULARIO, reprobado)).toBe(false);
     expect(asistenciaValida({ calificacion: { notaMinima: 80, bloqueante: false } }, reprobado)).toBe(true);
-    expect(asistenciaValida(SIN_NOTA, { puntaje: null, aprobado: null, alertas: [] })).toBe(true);
+    expect(asistenciaValida(SIN_NOTA, { puntaje: null, aprobado: null, alertas: [], bloqueada: false })).toBe(true);
+  });
+});
+
+describe('bloqueaSi', () => {
+  const conBloqueo = FormularioAsistencia.parse({
+    ...ENTRADA,
+    calificacion: null,
+    campos: ENTRADA.campos.map((c) => (c.id === 'claro' ? { ...c, alertaSi: [], bloqueaSi: ['No'] } : c)),
+  });
+
+  it('deja el módulo pendiente con cualquier calificación, y solo con esa respuesta', () => {
+    const no = calificarAsistencia(conBloqueo, { ...BIEN, claro: 'No' });
+    expect(no).toMatchObject({ bloqueada: true, alertas: [] });
+    expect(asistenciaValida(conBloqueo, no)).toBe(false);
+    const aprobada = { ...conBloqueo, calificacion: { notaMinima: 80, bloqueante: true } };
+    expect(asistenciaValida(aprobada, calificarAsistencia(aprobada, { ...BIEN, claro: 'No' }))).toBe(false);
+    expect(asistenciaValida(conBloqueo, calificarAsistencia(conBloqueo, { ...BIEN, claro: 'Parcialmente' }))).toBe(true);
+  });
+
+  it('debe estar en las opciones y no llega al portal', () => {
+    const campos = ENTRADA.campos.map((c) => (c.id === 'claro' ? { ...c, bloqueaSi: ['Nunca'] } : c));
+    const r = leerFormularioAsistencia({ ...ENTRADA, campos });
+    expect(r.ok ? [] : r.errores).toEqual(['campo 6, bloqueaSi: «Nunca» no está en las opciones']);
+    expect(JSON.stringify(aFormularioPublico(conBloqueo))).not.toContain('bloqueaSi');
+  });
+});
+
+describe('barajarOpciones', () => {
+  const opciones = ['Uno', 'Dos', 'Tres', 'Cuatro'];
+  const f = FormularioAsistencia.parse({
+    titulo: 'T',
+    campos: [
+      { id: 'a', etiqueta: 'A', tipo: 'opcion_unica', opciones, correcta: 'Uno' },
+      { id: 'b', etiqueta: 'B', tipo: 'opcion_unica', opciones },
+      { id: 'c', etiqueta: 'C', tipo: 'si_no', opciones: ['Sí', 'No'] },
+    ],
+    calificacion: null,
+  });
+  const de = (persona: string, campo = 0) => {
+    const c = barajarOpciones(f, persona).campos[campo];
+    return c && 'opciones' in c ? c.opciones : [];
+  };
+
+  it('es estable para la misma persona y conserva las mismas opciones', () => {
+    expect(de('persona-1')).toEqual(de('persona-1'));
+    expect([...de('persona-1')].sort()).toEqual([...opciones].sort());
+  });
+
+  it('la correcta cae en todas las posiciones según la persona', () => {
+    const veces = [0, 0, 0, 0];
+    for (let i = 0; i < 400; i++) {
+      const pos = de(`persona-${i}`).indexOf('Uno');
+      veces[pos] = (veces[pos] ?? 0) + 1;
+    }
+    for (const n of veces) expect(n).toBeGreaterThan(60);
+  });
+
+  it('solo baraja las preguntas calificadas', () => {
+    expect(de('persona-1', 1)).toEqual(opciones);
+    expect(de('persona-1', 2)).toEqual(['Sí', 'No']);
   });
 });
 
