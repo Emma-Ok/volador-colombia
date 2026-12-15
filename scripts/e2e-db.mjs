@@ -6,7 +6,8 @@
 //   node scripts/e2e-db.mjs reiniciar 123456789 2010-03-15
 //       avance en cero (formatos, videos, intentos, peligros, certificados, sesiones), fallos de ingreso de esa
 //       cédula borrados (límite por cédula) y, si se da, la fecha de expedición restablecida (segundo factor)
-//   node scripts/e2e-db.mjs videos 123456789      # marca completos los videos del programa (acelera la prueba)
+//   node scripts/e2e-db.mjs videos 123456789      # marca completos los videos de su programa (acelera la prueba)
+//       con `--seco` solo muestra qué guardaría, sin escribir
 //   node scripts/e2e-db.mjs respuestas            # JSON {enunciado: {tipo, seleccionar, grupos, correctas, opciones}}
 //       de la versión publicada de cada evaluación del programa (sueltas o dentro de un módulo)
 import { createHmac } from 'node:crypto';
@@ -16,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EMPRESA = 'VOLADOR';
-const [comando, cedula, fecha] = process.argv.slice(2);
+const seco = process.argv.includes('--seco');
+const [comando, cedula, fecha] = process.argv.slice(2).filter((a) => a !== '--seco');
 
 function leerDevVars() {
   const vars = {};
@@ -46,21 +48,34 @@ const enLista = (ids) => `in.(${ids.map((i) => `"${i}"`).join(',')})`;
 
 const [empresa] = await rest(`empresas?select=id&codigo_acceso=eq.${EMPRESA}`);
 if (!empresa) throw new Error(`No existe la empresa ${EMPRESA}`);
-const [programa] = await rest(`programas?select=id&empresa_id=eq.${empresa.id}&activo=eq.true&order=created_at&limit=1`);
-if (!programa) throw new Error('La empresa no tiene un programa activo (migración 0005)');
-const actividades = await rest(
-  `actividades?select=id,tipo,curso_id,config,secciones!inner(programa_id)&secciones.programa_id=eq.${programa.id}`,
-);
+
+/** Actividades de la versión en la que está inscrita la persona o, si aún no empieza, de la publicada de su audiencia. */
+async function actividadesDe(audiencia, t) {
+  const filtro = t ? `&trabajador_id=eq.${t.id}&ciclo=eq.${t.ciclo}&audiencia=eq.${audiencia}` : null;
+  const [inscripcion] = filtro ? await rest(`programa_inscripciones?select=programa_id${filtro}`) : [];
+  const [publicado] = await rest(`programas?select=id&empresa_id=eq.${empresa.id}&audiencia=eq.${audiencia}&activo=eq.true`);
+  const programaId = inscripcion?.programa_id ?? publicado?.id;
+  if (!programaId) throw new Error(`La empresa no tiene un programa publicado para la audiencia ${audiencia}`);
+  return rest(`actividades?select=id,tipo,curso_id,config,secciones!inner(programa_id)&secciones.programa_id=eq.${programaId}`);
+}
+
+/** Duración del video que ve la persona: la del video asignado (0018) si está listo; si no, la del video propio del curso. */
+function duracionDe(curso) {
+  const asignado = curso.videos?.estado === 'listo' ? curso.videos.duracion_seg : null;
+  const duracion = asignado ?? curso.duracion_seg;
+  if (!duracion) throw new Error(`El curso «${curso.titulo}» no tiene un video listo`);
+  return duracion;
+}
 
 async function trabajador() {
   if (!/^\d{5,12}$/.test(cedula ?? '')) throw new Error('Falta la cédula');
-  const [t] = await rest(`trabajadores?select=id&empresa_id=eq.${empresa.id}&cedula=eq.${cedula}`);
+  const [t] = await rest(`trabajadores?select=id,tipo,ciclo&empresa_id=eq.${empresa.id}&cedula=eq.${cedula}`);
   if (!t) throw new Error(`No existe el trabajador ${cedula}`);
-  return t.id;
+  return t;
 }
 
 if (comando === 'reiniciar') {
-  const id = await trabajador();
+  const { id } = await trabajador();
   const certs = await rest(`certificados?select=id,pdf_path&trabajador_id=eq.${id}`);
   const rutas = certs.map((c) => c.pdf_path).filter(Boolean);
   if (rutas.length) await sb('/storage/v1/object/certificados', { method: 'DELETE', body: { prefixes: rutas } });
@@ -83,27 +98,33 @@ if (comando === 'reiniciar') {
   }
   console.log(JSON.stringify({ ok: true }));
 } else if (comando === 'videos') {
-  const id = await trabajador();
+  const t = await trabajador();
+  const actividades = await actividadesDe(t.tipo === 'Contratista' ? 'contratista' : 'trabajador', t);
   // Videos sueltos y el paso 1 de cada módulo (0008).
-  const cursos = [...new Set(actividades.filter((a) => a.tipo === 'video' || a.tipo === 'modulo').map((a) => a.curso_id))];
+  const ids = [...new Set(actividades.filter((a) => a.tipo === 'video' || a.tipo === 'modulo').map((a) => a.curso_id))];
+  const cursos = await rest(`cursos?select=id,titulo,duracion_seg,videos(estado,duracion_seg)&id=${enLista(ids)}`);
   const ahora = new Date().toISOString();
-  for (const c of await rest(`cursos?select=id,duracion_seg&id=${enLista(cursos)}`)) {
+  const filas = cursos.map((c) => ({
+    trabajador_id: t.id,
+    curso_id: c.id,
+    ciclo: t.ciclo,
+    segundos_vistos: duracionDe(c),
+    max_posicion: duracionDe(c),
+    porcentaje: 100,
+    completado_at: ahora,
+    updated_at: ahora,
+  }));
+  if (!seco) {
     await rest('progreso_video?on_conflict=trabajador_id,curso_id,ciclo', {
       method: 'POST',
       prefer: 'resolution=merge-duplicates',
-      body: {
-        trabajador_id: id,
-        curso_id: c.id,
-        segundos_vistos: c.duracion_seg,
-        max_posicion: c.duracion_seg,
-        porcentaje: 100,
-        completado_at: ahora,
-        updated_at: ahora,
-      },
+      body: filas,
     });
   }
-  console.log(JSON.stringify({ ok: true, videos: cursos.length }));
+  const detalle = cursos.map((c) => ({ curso: c.titulo, segundos: duracionDe(c) }));
+  console.log(JSON.stringify({ ok: true, videos: filas.length, ...(seco ? { seco, detalle } : {}) }));
 } else if (comando === 'respuestas') {
+  const actividades = await actividadesDe('trabajador');
   // Cursos evaluados del programa: evaluaciones sueltas y módulos con evaluación (0008).
   const cursos = [
     ...new Set(
@@ -130,6 +151,6 @@ if (comando === 'reiniciar') {
   }
   console.log(JSON.stringify(mapa));
 } else {
-  console.error('Uso: node scripts/e2e-db.mjs reiniciar <cedula> [aaaa-mm-dd] · videos <cedula> · respuestas');
+  console.error('Uso: node scripts/e2e-db.mjs reiniciar <cedula> [aaaa-mm-dd] · videos <cedula> [--seco] · respuestas');
   process.exit(2);
 }
