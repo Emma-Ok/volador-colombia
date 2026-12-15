@@ -4,6 +4,7 @@ import {
   type ActualizarReglasPayload,
   type ConteoNotificaciones,
   type EventoNotificacion,
+  type EventoSistema,
   type FiltrosNotificaciones,
   type ListaNotificaciones,
   type ReglaNotificacion,
@@ -11,18 +12,28 @@ import {
 } from '@volador/shared';
 import { ErrorNoEncontrado, ErrorSinPermiso, ErrorValidacion } from '../dominio/errores.ts';
 import {
+  construirAvisoRefuerzo,
+  construirAvisoRestriccionMedica,
   construirAvisoSinImagen,
   construirNotificaciones,
   destinatariosDe,
   enlaceDePersona,
   valoresPlantilla,
+  type AvisoRefuerzo,
+  type AvisoRestriccionMedica,
   type AvisoSinImagen,
   type EntidadNotificacion,
   type ValoresEvento,
 } from '../dominio/notificaciones.ts';
 import { describirError, log } from '../lib/log.ts';
 import type { AdminSesionActiva, AuditoriaRepository } from '../puertos/admin.ts';
-import type { NotificacionesRepository, ReglaRegistro } from '../puertos/notificaciones.ts';
+import type {
+  AdminActivo,
+  NotificacionNueva,
+  NotificacionesRepository,
+  PersonaNotificable,
+  ReglaRegistro,
+} from '../puertos/notificaciones.ts';
 import { json } from './contenidoComun.ts';
 
 export const erroresNotificaciones = {
@@ -51,10 +62,19 @@ export interface Notificador {
    * depende de las reglas (no se puede apagar). Nunca lanza.
    */
   avisarSinImagen(aviso: AvisoSinImagen): Promise<void>;
+  /** Alertas en un registro de asistencia: a los responsables SST activos, sin las respuestas. Nunca lanza. */
+  avisarRefuerzo(aviso: AvisoRefuerzo): Promise<void>;
+  /** Aptitud médica que no se puede aprobar: a los responsables SST, sin el concepto. Nunca lanza. */
+  avisarRestriccionMedica(aviso: AvisoRestriccionMedica): Promise<void>;
 }
 
 /** Sin notificaciones (servicios que se arman sin la bandeja, p. ej. en pruebas aisladas). */
-export const notificadorNulo: Notificador = { notificar: async () => {}, avisarSinImagen: async () => {} };
+export const notificadorNulo: Notificador = {
+  notificar: async () => {},
+  avisarSinImagen: async () => {},
+  avisarRefuerzo: async () => {},
+  avisarRestriccionMedica: async () => {},
+};
 
 export interface NotificacionesService extends Notificador {
   /** Bandeja del admin (solo las suyas). */
@@ -150,21 +170,29 @@ async function notificar(ctx: ContextoNotificaciones, evento: EventoNotificacion
   }
 }
 
-async function avisarSinImagen(ctx: ContextoNotificaciones, aviso: AvisoSinImagen): Promise<void> {
-  const { notificaciones } = ctx;
-  if (aviso.sinCargar.length + aviso.noDisponibles.length === 0) return;
+/** Aviso del sistema (sin regla) a los responsables SST de la empresa de la persona. Nunca lanza. */
+async function avisarSistema(
+  { notificaciones }: ContextoNotificaciones,
+  evento: EventoSistema,
+  trabajadorId: string,
+  construir: (persona: PersonaNotificable, admins: readonly AdminActivo[]) => NotificacionNueva[],
+): Promise<void> {
   try {
-    const persona = await notificaciones.findPersona(aviso.trabajadorId);
+    const persona = await notificaciones.findPersona(trabajadorId);
     if (!persona) {
-      log.info('notificacion_sin_persona', { notificacion: 'certificado_sin_imagen' });
+      log.info('notificacion_sin_persona', { notificacion: evento });
       return;
     }
-    const admins = await notificaciones.listAdminsActivos(persona.empresaId);
-    await notificaciones.crear(construirAvisoSinImagen(persona, admins, aviso));
+    await notificaciones.crear(construir(persona, await notificaciones.listAdminsActivos(persona.empresaId)));
   } catch (error) {
-    // El certificado ya está emitido; la página de la empresa sigue mostrando qué falta.
-    log.error('notificacion_fallida', { notificacion: 'certificado_sin_imagen', ...describirError(error) });
+    // Lo que se avisa (certificado emitido, asistencia registrada, soporte subido) ya quedó guardado.
+    log.error('notificacion_fallida', { notificacion: evento, ...describirError(error) });
   }
+}
+
+async function avisarSinImagen(ctx: ContextoNotificaciones, aviso: AvisoSinImagen): Promise<void> {
+  if (aviso.sinCargar.length + aviso.noDisponibles.length === 0) return;
+  await avisarSistema(ctx, 'certificado_sin_imagen', aviso.trabajadorId, (p, admins) => construirAvisoSinImagen(p, admins, aviso));
 }
 
 /** Valida todas las reglas antes de escribir: los destinatarios específicos deben ser admins activos de la empresa. */
@@ -212,6 +240,12 @@ export function createNotificacionesService(deps: NotificacionesServiceDeps): No
   return {
     notificar: (evento, contexto) => notificar(ctx, evento, contexto),
     avisarSinImagen: (aviso) => avisarSinImagen(ctx, aviso),
+    avisarRefuerzo: (aviso) =>
+      avisarSistema(ctx, 'asistencia_refuerzo', aviso.trabajadorId, (p, admins) => construirAvisoRefuerzo(p, admins, aviso)),
+    avisarRestriccionMedica: (aviso) =>
+      avisarSistema(ctx, 'aptitud_medica_restriccion', aviso.trabajadorId, (p, admins) =>
+        construirAvisoRestriccionMedica(p, admins, aviso),
+      ),
 
     async listar(admin, filtros) {
       const [{ items, total }, noLeidas] = await Promise.all([

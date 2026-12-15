@@ -1,4 +1,4 @@
-import { ESTADOS_REQUISITO, REGLAS_DOCUMENTOS, REQUISITOS_CONTRATISTA } from '@volador/shared';
+import { ESTADOS_REQUISITO, REGLAS_DOCUMENTOS, REQUISITOS_CONTRATISTA, esRequisitoSensible } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { TablesUpdate } from './database.types.ts';
@@ -14,6 +14,7 @@ import type {
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { CERTIFICADO_COLUMNAS, toCertificado } from './certificados.ts';
 import { describirZod, log } from '../../lib/log.ts';
+import { MetadatosRowSchema, aColumnaMetadatos, toMetadatos } from './contratistasMetadatos.ts';
 
 // ── Empresas contratistas (0012) ─────────────────────────────────────────────────────────────────────────────
 
@@ -54,7 +55,7 @@ const BUCKET_CONTRATISTAS = 'contratistas';
 const REQUISITO_COLUMNAS =
   'trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at, rechazo_motivo, revisado_at, enviado_at, updated_at' as const;
 const ARCHIVO_COLUMNAS =
-  'id, trabajador_id, requisito, dosis, fecha_dosis, path, mime, bytes, sha256, nombre_original, clave_idempotencia, created_at' as const;
+  'id, trabajador_id, requisito, dosis, fecha_dosis, path, mime, bytes, sha256, nombre_original, clave_idempotencia, metadatos, created_at' as const;
 
 const RequisitoRowSchema = z.object({
   trabajador_id: z.string(),
@@ -81,6 +82,7 @@ const ArchivoRowSchema = z.object({
   sha256: z.string(),
   nombre_original: z.string(),
   clave_idempotencia: z.string().nullable(),
+  metadatos: MetadatosRowSchema,
   created_at: z.string(),
 });
 
@@ -122,6 +124,7 @@ function toArchivo(r: z.infer<typeof ArchivoRowSchema>): ArchivoContratista {
     sha256: r.sha256,
     nombreOriginal: r.nombre_original,
     claveIdempotencia: r.clave_idempotencia,
+    metadatos: toMetadatos(r.requisito, r.metadatos),
     createdAt: r.created_at,
   };
 }
@@ -170,7 +173,14 @@ function contratistasRepositoryGrupo1(
       const { data, error } = await db
         .from('contratista_requisitos')
         .upsert(
-          { trabajador_id: trabajadorId, requisito, ...columnasRequisito(cambios), updated_at: ahora },
+          {
+            trabajador_id: trabajadorId,
+            requisito,
+            // En cada escritura: la base no admite la aptitud médica sin la marca.
+            sensible: esRequisitoSensible(requisito),
+            ...columnasRequisito(cambios),
+            updated_at: ahora,
+          },
           { onConflict: 'trabajador_id,requisito' },
         )
         .select(REQUISITO_COLUMNAS)
@@ -202,6 +212,7 @@ function contratistasRepositoryGrupo2(
           sha256: a.sha256,
           nombre_original: a.nombreOriginal,
           clave_idempotencia: a.claveIdempotencia,
+          metadatos: aColumnaMetadatos(a.metadatos),
         })
         .select(ARCHIVO_COLUMNAS)
         .single();
@@ -295,9 +306,30 @@ function contratistasRepositoryGrupo3(
   };
 }
 
-/** ContratistasRepository: listCertificadosContratistas. */
-function contratistasRepositoryGrupo4(db: Db): Pick<ContratistasRepository, 'listCertificadosContratistas'> {
+/** ContratistasRepository: listCertificadosContratistas, listClasesRiesgoEmpresa. */
+function contratistasRepositoryGrupo4(db: Db): Pick<ContratistasRepository, 'listCertificadosContratistas' | 'listClasesRiesgoEmpresa'> {
   return {
+    async listClasesRiesgoEmpresa(empresaId) {
+      const leidas = await todasLasPaginas(async (desde, hasta) => {
+        const { data, error } = await db
+          .from('contratista_archivos')
+          .select('trabajador_id, metadatos, trabajadores!inner(empresa_id)')
+          .eq('requisito', 'arl_afiliacion')
+          .eq('trabajadores.empresa_id', empresaId)
+          .order('created_at')
+          .order('id')
+          .range(desde, hasta);
+        if (error) fallo('contratistas.listClasesRiesgoEmpresa', error);
+        return data;
+      });
+      // Del más antiguo al más nuevo: queda el último de cada persona.
+      return new Map(
+        leidas.flatMap((f) => {
+          const clase = MetadatosRowSchema.safeParse(f.metadatos).data?.clase_riesgo;
+          return clase === undefined ? [] : [[f.trabajador_id, clase] as const];
+        }),
+      );
+    },
     async listCertificadosContratistas(empresaId) {
       const filas = await todasLasPaginas(async (desde, hasta) => {
         const { data, error } = await db

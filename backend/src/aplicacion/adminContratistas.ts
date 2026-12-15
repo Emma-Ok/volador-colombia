@@ -1,12 +1,15 @@
 import {
   API_ADMIN,
   type ColumnaContratista,
+  type ConceptoMedico,
   type ContratistaDetalle,
   type ContratistasAdmin,
   type EnlaceFormato,
   type EnvioCertificado,
   type FiltrosContratistas,
   REGLAS_ADMIN,
+  claseRiesgoRomana,
+  esRequisitoSensible,
   type RequisitoContratista,
   type TipoArchivoDocumento,
 } from '@volador/shared';
@@ -14,7 +17,7 @@ import { hmacSha256Hex, igualesHex } from '../lib/crypto.ts';
 import { escribirCsv } from '../lib/csv.ts';
 import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
-import type { ContratistasRepository, EmpresasContratistasRepository } from '../puertos/contratistas.ts';
+import type { ContratistasRepository, EmpresasContratistasRepository, RequisitoRegistro } from '../puertos/contratistas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramasRepository } from '../puertos/programa.ts';
 import type { CertificadosRepository } from '../puertos/certificados.ts';
@@ -28,6 +31,8 @@ import type { Persona, ProgramaService } from './programa.ts';
 import { detalleContratista } from './adminContratistasDetalle.ts';
 import { filasContratistas } from './adminContratistasFilas.ts';
 import { type Contexto, contextoDePrograma, ETIQUETA_ESTADO, ETIQUETA_SEMAFORO } from './adminContratistasComun.ts';
+import { conceptoMedico, exigirAprobable, registrarVista } from './adminContratistasSensibles.ts';
+import { json } from './contenidoComun.ts';
 import { enviarCertificado, generarCertificado } from './adminContratistasCertificado.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -64,6 +69,8 @@ export interface AdminContratistasService {
   aceptarNovedad(admin: AdminSesionActiva, trabajadorId: string, requisito: string): Promise<ContratistaDetalle>;
   enlaceArchivo(admin: AdminSesionActiva, archivoId: string): Promise<EnlaceFormato>;
   archivo(admin: AdminSesionActiva, token: string): Promise<ArchivoAdjunto>;
+  /** Concepto de aptitud médica de un soporte: solo `sst`; cada consulta queda en la auditoría. */
+  conceptoMedico(admin: AdminSesionActiva, archivoId: string): Promise<ConceptoMedico>;
   generarCertificado(admin: AdminSesionActiva, trabajadorId: string, vigenciaMeses: number | undefined): Promise<ContratistaDetalle>;
   enviarCertificado(admin: AdminSesionActiva, trabajadorId: string, correos: readonly string[]): Promise<EnvioCertificado>;
   exportarCsv(admin: AdminSesionActiva): Promise<{ readonly contenido: string; readonly nombreArchivo: string }>;
@@ -124,22 +131,6 @@ function contextoAdminContratistas(deps: AdminContratistasDeps) {
     return { t, requisito, registro };
   }
 
-  /** Revisión del responsable SST: guarda, recalcula el programa del contratista y audita. */
-  async function revisar(
-    admin: AdminSesionActiva,
-    t: { readonly id: string; readonly empresaId: string },
-    requisito: RequisitoContratista,
-    cambios: Parameters<ContratistasRepository['guardarRequisito']>[2],
-    accion: string,
-    detalleAuditoria: EntradaAuditoria['detalle'],
-  ): Promise<void> {
-    const momento = ahora().toISOString();
-    await contratistas.guardarRequisito(t.id, requisito, { ...cambios, revisadoAt: momento, revisadoPor: admin.adminId }, momento);
-    const persona: Persona = { trabajadorId: t.id, empresaId: t.empresaId, audiencia: 'contratista' };
-    await deps.programa.sincronizar(persona);
-    await auditar(admin, { accion, entidad: 'contratista_requisitos', entidadId: t.id, detalle: { requisito, ...detalleAuditoria } });
-  }
-
   /** Enlace firmado `<archivo>.<vence (s)>.<HMAC>`; el HMAC incluye al admin (no sirve a otro). */
   const firmaArchivo = (adminId: string, archivoId: string, vence: number) =>
     hmacSha256Hex(deps.claveEnlaces, `contratista-archivo:${adminId}:${archivoId}:${vence}`);
@@ -170,13 +161,39 @@ function contextoAdminContratistas(deps: AdminContratistasDeps) {
     contratistaActivo,
     requisitoDe,
     aprobadoDe,
-    revisar,
     firmaArchivo,
     archivoDeEmpresa,
   };
 }
 
 export type ContextoAdminContratistas = ReturnType<typeof contextoAdminContratistas>;
+
+/** Revisión del responsable SST: guarda, recalcula el programa del contratista y audita. */
+async function revisar(
+  { deps, contratistas, ahora, auditar }: ContextoAdminContratistas,
+  admin: AdminSesionActiva,
+  t: { readonly id: string; readonly empresaId: string },
+  { requisito, registro }: { readonly requisito: RequisitoContratista; readonly registro: RequisitoRegistro },
+  cambios: Parameters<ContratistasRepository['guardarRequisito']>[2],
+  accion: string,
+  detalleAuditoria: EntradaAuditoria['detalle'],
+): Promise<void> {
+  const momento = ahora().toISOString();
+  await contratistas.guardarRequisito(t.id, requisito, { ...cambios, revisadoAt: momento, revisadoPor: admin.adminId }, momento);
+  const persona: Persona = { trabajadorId: t.id, empresaId: t.empresaId, audiencia: 'contratista' };
+  await deps.programa.sincronizar(persona);
+  await auditar(admin, {
+    accion,
+    entidad: 'contratista_requisitos',
+    entidadId: t.id,
+    detalle: {
+      requisito,
+      ...detalleAuditoria,
+      antes: json({ estado: registro.estado }),
+      despues: json({ estado: cambios.estado ?? registro.estado }),
+    },
+  });
+}
 
 async function listar(
   ctx: ContextoAdminContratistas,
@@ -214,11 +231,12 @@ async function aprobar(
   ctx: ContextoAdminContratistas,
   ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aprobar']>
 ): ReturnType<AdminContratistasService['aprobar']> {
-  const { exigirSst, requisitoDe, revisar } = ctx;
+  const { exigirSst, requisitoDe } = ctx;
   await exigirSst(admin, 'aprobar', 'trabajadores', trabajadorId);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
   if (registro?.estado !== 'enviado' && registro?.estado !== 'rechazado') throw errores.requisitoSinEnvio();
-  await revisar(admin, t, requisito, { estado: 'aprobado', rechazoMotivo: null }, 'requisito_aprobado', {});
+  await exigirAprobable(ctx, t.id, requisito);
+  await revisar(ctx, admin, t, { requisito, registro }, { estado: 'aprobado', rechazoMotivo: null }, 'requisito_aprobado', {});
   return detalleContratista(ctx, admin, t.id);
 }
 
@@ -226,17 +244,19 @@ async function rechazar(
   ctx: ContextoAdminContratistas,
   ...[admin, trabajadorId, valor, motivo]: Parameters<AdminContratistasService['rechazar']>
 ): ReturnType<AdminContratistasService['rechazar']> {
-  const { exigirSst, requisitoDe, revisar } = ctx;
+  const { exigirSst, requisitoDe } = ctx;
   await exigirSst(admin, 'rechazar', 'trabajadores', trabajadorId);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
   if (!registro || registro.estado === 'pendiente') throw errores.requisitoSinEnvio();
   await revisar(
+    ctx,
     admin,
     t,
-    requisito,
+    { requisito, registro },
     { estado: 'rechazado', rechazoMotivo: motivo, novedadAceptadaAt: null, novedadAceptadaPor: null },
     'requisito_rechazado',
-    { motivo },
+    // El motivo puede contar el concepto médico: en un requisito sensible no se copia a la auditoría.
+    esRequisitoSensible(requisito) ? {} : { motivo },
   );
   return detalleContratista(ctx, admin, t.id);
 }
@@ -245,12 +265,20 @@ async function aceptarNovedad(
   ctx: ContextoAdminContratistas,
   ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aceptarNovedad']>
 ): ReturnType<AdminContratistasService['aceptarNovedad']> {
-  const { ahora, exigirSst, requisitoDe, revisar } = ctx;
+  const { ahora, exigirSst, requisitoDe } = ctx;
   await exigirSst(admin, 'aceptar_novedad', 'trabajadores', trabajadorId);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
   if (registro?.estado !== 'no_posee') throw errores.requisitoSinNovedad();
   const momento = ahora().toISOString();
-  await revisar(admin, t, requisito, { novedadAceptadaAt: momento, novedadAceptadaPor: admin.adminId }, 'novedad_aceptada', {});
+  await revisar(
+    ctx,
+    admin,
+    t,
+    { requisito, registro },
+    { novedadAceptadaAt: momento, novedadAceptadaPor: admin.adminId },
+    'novedad_aceptada',
+    {},
+  );
   return detalleContratista(ctx, admin, t.id);
 }
 
@@ -292,6 +320,7 @@ async function archivo(
   await exigirSst(admin, 'descargar_archivo', 'contratista_archivos', archivo.id);
   const contenido = await contratistas.descargarArchivo(archivo.path);
   if (!contenido) throw errores.archivoNoEncontrado();
+  await registrarVista(ctx, admin, archivo);
   return { contenido, tipo: archivo.mime, nombreArchivo: archivo.nombreOriginal };
 }
 
@@ -306,6 +335,8 @@ async function exportarCsv(
     'induccion',
     'cedula',
     'seguridad_social',
+    'arl_afiliacion',
+    'aptitud_medica',
     'entrega_epp',
     'induccion_empresa',
     'vacunas',
@@ -323,15 +354,21 @@ async function exportarCsv(
       'Cédula (documento)',
       'Seguridad social',
       'Seguridad social vence',
+      'Afiliación ARL',
+      'Clase de riesgo ARL',
+      'Aptitud médica',
       'Entrega de EPP',
       'Inducción empresa',
       'Vacunas',
       'Novedades',
+      'Documentos pendientes',
       'Certificado',
       'Certificado vence',
     ],
     todas.map((f) => {
-      const [induccion, cedula, seguridad, epp, induccionEmpresa, vacunas] = columnas.map((c) => ETIQUETA_SEMAFORO[f.semaforo[c]]);
+      const [induccion, cedula, seguridad, arl, aptitud, epp, induccionEmpresa, vacunas] = columnas.map(
+        (c) => ETIQUETA_SEMAFORO[f.semaforo[c]],
+      );
       return [
         f.nombre,
         f.cedula,
@@ -344,10 +381,14 @@ async function exportarCsv(
         cedula,
         seguridad,
         f.seguridadSocialVence ?? '',
+        arl,
+        f.claseRiesgo === null ? '' : claseRiesgoRomana(f.claseRiesgo),
+        aptitud,
         epp,
         induccionEmpresa,
         vacunas,
         f.novedades,
+        f.documentosPendientes,
         f.certificado?.codigo ?? '',
         f.certificado?.venceEl ?? '',
       ];
@@ -367,6 +408,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     aceptarNovedad: (...args) => aceptarNovedad(ctx, ...args),
     enlaceArchivo: (...args) => enlaceArchivo(ctx, ...args),
     archivo: (...args) => archivo(ctx, ...args),
+    conceptoMedico: (...args) => conceptoMedico(ctx, ...args),
     generarCertificado: (...args) => generarCertificado(ctx, ...args),
     enviarCertificado: (...args) => enviarCertificado(ctx, ...args),
     exportarCsv: (...args) => exportarCsv(ctx, ...args),

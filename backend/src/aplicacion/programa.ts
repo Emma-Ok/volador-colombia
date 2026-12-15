@@ -1,4 +1,13 @@
-import type { Actividad, EstadoActividad, ProgramaTrabajador, SesionTrabajador, Audiencia } from '@volador/shared';
+import type {
+  Actividad,
+  ActividadModulo,
+  Audiencia,
+  EstadoActividad,
+  FormularioAsistencia,
+  ProgramaTrabajador,
+  SesionTrabajador,
+} from '@volador/shared';
+import type { AsistenciaRepository } from '../puertos/asistencia.ts';
 import { AppError, errores } from '../dominio/errores.ts';
 import type { ContratistasRepository } from '../puertos/contratistas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
@@ -35,6 +44,8 @@ export interface ProgramaServiceDeps {
   readonly formatos: FormatosRepository;
   /** Requisitos documentales de los contratistas (actividades `documento`). */
   readonly contratistas: Pick<ContratistasRepository, 'listRequisitos'>;
+  /** Formularios de asistencia respondidos (módulos que lo llevan). */
+  readonly asistencias: Pick<AsistenciaRepository, 'listIntentos'>;
   readonly certificados: CertificadosRepository;
   readonly certificado: CertificadoService;
   readonly ahora: () => Date;
@@ -50,6 +61,14 @@ export interface CalculoPrograma {
 
 /** Quién recorre el programa: la sesión del trabajador o del contratista (o el trabajador visto desde el panel). */
 export type Persona = Pick<SesionTrabajador, 'trabajadorId' | 'empresaId' | 'audiencia'>;
+
+/** Módulo de la versión de la persona con su formulario de asistencia. */
+export interface ModuloConFormulario {
+  readonly modulo: ActividadModulo;
+  readonly formulario: FormularioAsistencia;
+  readonly videoCompleto: boolean;
+  readonly registrada: boolean;
+}
 
 export interface ProgramaService {
   /** `GET /api/sst/programa`: calcula, guarda los cambios y emite el certificado si ya completó todo. */
@@ -79,6 +98,11 @@ export interface ProgramaService {
     sesion: SesionTrabajador,
     actividadId: string,
   ): Promise<{ readonly actividadId: string; readonly formatoId: string; readonly programaId: string }>;
+  /**
+   * Módulo del programa de la persona con su formulario de asistencia; `null` si el módulo no lleva. 404 si no es de
+   * su programa; 409 `actividad_bloqueada`.
+   */
+  moduloConFormulario(sesion: SesionTrabajador, actividadId: string): Promise<ModuloConFormulario | null>;
   /** Solo lectura (panel admin). `null` si la empresa no tiene programa activo para esa audiencia. */
   consultar(persona: Persona): Promise<CalculoPrograma | null>;
 }
@@ -109,6 +133,17 @@ async function emitir(
   });
 }
 
+/** Fecha de la asistencia válida de cada módulo con formulario (0034). Sin formularios no consulta nada. */
+async function asistenciasValidas(
+  { asistencias }: Pick<ProgramaServiceDeps, 'asistencias'>,
+  trabajadorId: string,
+  actividades: readonly Actividad[],
+): Promise<ReadonlyMap<string, string>> {
+  const modulos = actividades.filter((a) => a.tipo === 'modulo' && a.config.formularioAsistencia).map((a) => a.id);
+  const intentos = modulos.length > 0 ? await asistencias.listIntentos(trabajadorId, modulos) : [];
+  return new Map(intentos.filter((i) => i.valida).map((i) => [i.actividadId, i.creadoEn]));
+}
+
 /** Dependencias y ayudantes compartidos por los casos de uso de ProgramaService. */
 function contextoPrograma(deps: ProgramaServiceDeps) {
   const { programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora } = deps;
@@ -116,17 +151,16 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
   async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
     const cursosDe = (tipo: TipoAutomatico) => cursosCon(actividades, tipo);
     const digitales = actividades.some(esFormatoDigital);
+    const ids = actividades.map((a) => a.id);
     const documentos = actividades.some((a) => a.tipo === 'documento');
-    const [registros, videos, intentos, identificaciones, enviados, requisitos] = await Promise.all([
-      programas.listProgreso(
-        trabajadorId,
-        actividades.map((a) => a.id),
-      ),
+    const [registros, videos, intentos, identificaciones, enviados, requisitos, asistencias] = await Promise.all([
+      programas.listProgreso(trabajadorId, ids),
       cursosDe('video').length > 0 ? progreso.listDeTrabajador(trabajadorId, cursosDe('video')) : Promise.resolve([]),
       Promise.all(cursosDe('evaluacion').map(async (c) => [c, await evaluacion.listIntentosVigentes(trabajadorId, c)] as const)),
       Promise.all(cursosDe('peligros').map(async (c) => [c, await peligros.findIdentificacion(trabajadorId, c)] as const)),
       digitales ? formatos.listEnviados(trabajadorId) : Promise.resolve([]),
       documentos ? contratistas.listRequisitos(trabajadorId) : Promise.resolve([]),
+      asistenciasValidas(deps, trabajadorId, actividades),
     ]);
     return {
       registros: new Map(registros.map((r) => [r.actividadId, r])),
@@ -135,6 +169,7 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
       peligros: new Map(identificaciones.flatMap(([c, i]) => (i ? [[c, i.createdAt] as const] : []))),
       formatos: new Map(enviados.map((e) => [e.formatoId, e.enviadoAt])),
       requisitos: new Map(requisitos.map((r) => [r.requisito, r])),
+      asistencias,
     };
   }
 
@@ -287,6 +322,22 @@ async function formatoDisponible(
   return { actividadId: actividad.id, formatoId: actividad.formatoId, programaId: programa.id };
 }
 
+async function moduloConFormulario(
+  ctx: ContextoPrograma,
+  ...[sesion, actividadId]: Parameters<ProgramaService['moduloConFormulario']>
+): ReturnType<ProgramaService['moduloConFormulario']> {
+  const programa = await ctx.programaDe(sesion);
+  const { actividades, estados } = await ctx.calcular(sesion.trabajadorId, programa);
+  const modulo = actividades.find((a) => a.id === actividadId);
+  if (modulo?.tipo !== 'modulo') throw errores.actividadNoEncontrada();
+  const estado = estados.find((e) => e.actividadId === modulo.id);
+  if (estado?.bloqueada) throw bloqueada(actividades, modulo);
+  const formulario = programa.formularios[modulo.id];
+  if (!formulario) return null;
+  const completo = (paso: 'video' | 'asistencia') => estado?.pasos?.find((p) => p.paso === paso)?.estado === 'completada';
+  return { modulo, formulario, videoCompleto: completo('video'), registrada: completo('asistencia') };
+}
+
 async function consultar(
   ctx: ContextoPrograma,
   ...[persona]: Parameters<ProgramaService['consultar']>
@@ -307,6 +358,7 @@ export function createProgramaService(deps: ProgramaServiceDeps): ProgramaServic
     asegurarCurso: (...args) => asegurarCurso(ctx, ...args),
     verificarDisponible: (...args) => verificarDisponible(ctx, ...args),
     formatoDisponible: (...args) => formatoDisponible(ctx, ...args),
+    moduloConFormulario: (...args) => moduloConFormulario(ctx, ...args),
     consultar: (...args) => consultar(ctx, ...args),
   };
 }

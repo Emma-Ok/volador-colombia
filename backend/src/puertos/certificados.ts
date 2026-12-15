@@ -5,6 +5,8 @@ export interface EmpresaCertificado {
   readonly id: string;
   readonly nombre: string;
   readonly nit: string | null;
+  /** Reemplaza `{proyecto}` en los formularios de asistencia (0034). */
+  readonly proyectoNombre: string;
   readonly responsableSst: string | null;
   readonly representanteLegal: string | null;
   readonly responsableSstCargo: string | null;

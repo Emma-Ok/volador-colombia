@@ -259,6 +259,31 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
       return { ruta: `/api/admin/contratistas/archivos/${m.archivosContratistas[0]?.id}/enlace`, cuerpo: {} };
     },
   ],
+  'POST /api/admin/contratistas/archivos/:archivoId/concepto': [
+    async (m) => {
+      const archivo = await m.repos.contratistas.crearArchivo({
+        trabajadorId: CONTRATISTA.id,
+        requisito: 'aptitud_medica',
+        dosis: null,
+        fechaDosis: null,
+        path: 'sensibles/x.pdf',
+        mime: 'application/pdf',
+        bytes: 9,
+        sha256: 'a'.repeat(64),
+        nombreOriginal: 'aptitud.pdf',
+        claveIdempotencia: null,
+        metadatos: {
+          requisito: 'aptitud_medica',
+          fechaExamen: '2026-11-20',
+          tipoExamen: 'ingreso',
+          concepto: 'apto',
+          autorizacion: { version: '2026-12', fecha: '2026-12-06T15:00:00.000Z' },
+        },
+      });
+      if (archivo === 'clave_duplicada') throw new Error('sin archivo');
+      return { ruta: `/api/admin/contratistas/archivos/${archivo.id}/concepto`, cuerpo: {} };
+    },
+  ],
 
   // Reportes de actos y condiciones inseguras
   'PATCH /api/admin/reportes/:id': [
@@ -301,6 +326,13 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
   'PUT /api/admin/empresa': [() => ({ ruta: '/api/admin/empresa', cuerpo: { cargoResponsableSst: 'Coordinación SST' } })],
   'POST /api/admin/empresa/vista-previa': [
     () => ({ ruta: '/api/admin/empresa/vista-previa', cuerpo: { cargoResponsableSst: 'Coordinación SST' } }),
+  ],
+  'PATCH /api/admin/personas/:id/preregistro': [
+    () => ({ ruta: `/api/admin/personas/${TRABAJADOR.id}/preregistro`, cuerpo: { correo: 'nuevo@volador.test' } }),
+  ],
+  'POST /api/admin/empresas-origen': [() => ({ ruta: '/api/admin/empresas-origen', cuerpo: { nombre: 'Proyectamos' } })],
+  'PATCH /api/admin/empresas-origen/:id': [
+    (m) => ({ ruta: `/api/admin/empresas-origen/${m.asistencias.empresas[0]?.id ?? ''}`, cuerpo: { activo: false } }),
   ],
 
   // Evaluaciones
@@ -362,6 +394,14 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
   ],
   'POST /api/admin/contenido/programas/:audiencia/borrador/actividades/:actividadId/mover': [
     async (m) => ({ ruta: `${PR}/actividades/${(await documento(m, 'cedula')).id}/mover`, cuerpo: { direccion: 'bajar' } }),
+  ],
+  'PUT /api/admin/contenido/programas/:audiencia/borrador/actividades/:actividadId/formulario-asistencia': [
+    async (m) => {
+      await conPrograma(m);
+      const borrador = m.programas.find((p) => p.estado === 'borrador' && p.audiencia === 'contratista');
+      const modulo = borrador?.secciones.flatMap((s) => s.actividades).find((a) => a.tipo === 'modulo');
+      return { ruta: `${PR}/actividades/${modulo?.id ?? ''}/formulario-asistencia`, cuerpo: { formulario: null } };
+    },
   ],
   'POST /api/admin/contenido/programas/:audiencia/borrador/publicar': [
     async (m) => {

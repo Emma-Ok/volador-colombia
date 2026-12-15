@@ -138,10 +138,20 @@ export const API_CONTRATISTAS = {
   archivo: (archivoId: string) => `/api/contratistas/archivos/${encodeURIComponent(archivoId)}`,
 } as const;
 
+// Estados de los requisitos y documentos con datos propios (0036: ARL y aptitud médica).
+export * from './contratistas/reglasDocumentos.ts';
+
 // ── Requisitos documentales del contratista (0013) ──────────────────────────────────────────────────────────
 
 /** Documentos que adjunta el contratista (uno por actividad `documento`). */
-export const DOCUMENTOS_CONTRATISTA = ['cedula', 'seguridad_social', 'entrega_epp', 'induccion_empresa'] as const;
+export const DOCUMENTOS_CONTRATISTA = [
+  'cedula',
+  'seguridad_social',
+  'arl_afiliacion',
+  'aptitud_medica',
+  'entrega_epp',
+  'induccion_empresa',
+] as const;
 export type DocumentoContratista = (typeof DOCUMENTOS_CONTRATISTA)[number];
 
 /** Esquema de vacunación: dosis exigidas por vacuna (un carné y una fecha por dosis). */
@@ -164,8 +174,9 @@ export type ActividadDocumentoRequisito = (typeof ACTIVIDADES_DOCUMENTO)[number]
 
 /**
  * Configuración de una actividad `documento` (0013; editable por versión del programa desde el gestor, 0019):
- * - `vigenciaDias`: el documento vence tantos días después de enviarlo (`null`: no vence; la seguridad social / ARL
- *   siempre pide su fecha de vigencia al subirla).
+ * - `vigenciaDias`: el documento vence tantos días después de enviarlo (`null`: no vence; la seguridad social
+ *   siempre pide su fecha de vigencia al subirla; la ARL y la aptitud médica cuentan
+ *   desde la fecha de expedición o del examen).
  * - `permiteNoPosee`: muestra "No poseo este documento" (novedad para el responsable SST).
  * - `dosis` (solo `vacunas`): vacunas exigidas y número de dosis de cada una (`null`: el esquema por defecto).
  */
@@ -203,26 +214,6 @@ export function requisitosDeActividad(config: ConfigDocumento): readonly Requisi
   return reglasDeActividad(config).map((r) => r.requisito);
 }
 
-/**
- * pendiente → enviado (lo subió) | no_posee (novedad para el responsable SST) → aprobado | rechazado (con motivo;
- * el contratista vuelve a subir). Una vacuna queda `enviado` cuando tiene el carné de todas sus dosis.
- */
-export const ESTADOS_REQUISITO = ['pendiente', 'enviado', 'no_posee', 'aprobado', 'rechazado'] as const;
-export type EstadoRequisito = (typeof ESTADOS_REQUISITO)[number];
-
-/**
- * ¿El contratista puede volver a subir el soporte (o registrar "No poseo")? Siempre, salvo que esté aprobado y
- * vigente: aprobado con `fechaVigencia` anterior a `hoy` (aaaa-mm-dd, Bogotá) vuelve a ser editable para renovarlo.
- * La usan el servidor (`contratistasService`) y el panel del contratista (`DocumentoPanel`).
- */
-export function requisitoEditable(estado: EstadoRequisito, fechaVigencia: string | null, hoy: string): boolean {
-  return estado !== 'aprobado' || (fechaVigencia !== null && fechaVigencia < hoy);
-}
-
-/** Estado del esquema de una vacuna según las dosis con soporte. */
-export const ESTADOS_VACUNA = ['completo', 'parcial', 'sin_soporte'] as const;
-export type EstadoVacuna = (typeof ESTADOS_VACUNA)[number];
-
 export const REGLAS_DOCUMENTOS = {
   /** 10 MB por archivo. */
   maxBytes: 10 * 1024 * 1024,
@@ -253,17 +244,18 @@ export const PASOS_MODULO = ['video', 'evaluacion', 'peligros', 'asistencia'] as
 export type PasoModulo = (typeof PASOS_MODULO)[number];
 
 /**
- * Paso en el que se retoma un módulo: el primero sin completar antes de la asistencia (que se registra sola).
- * `'completado'` si solo falta la asistencia o ya está todo. Misma regla en el servidor y en el navegador.
+ * Paso en el que se retoma un módulo: el primero sin completar. La asistencia solo cuenta si lleva formulario
+ * (`conFormulario`); si no, se registra sola. `'completado'` si no queda nada por hacer. Misma regla en el servidor
+ * y en el navegador.
  */
 export function pasoActual(
-  pasos: readonly { readonly paso: PasoModulo; readonly estado: (typeof ESTADOS_ACTIVIDAD)[number] }[],
-): Exclude<PasoModulo, 'asistencia'> | 'completado' {
-  for (const p of pasos) {
-    if (p.paso === 'asistencia') break;
-    if (p.estado !== 'completada') return p.paso;
-  }
-  return 'completado';
+  pasos: readonly {
+    readonly paso: PasoModulo;
+    readonly estado: (typeof ESTADOS_ACTIVIDAD)[number];
+    readonly conFormulario?: true | undefined;
+  }[],
+): PasoModulo | 'completado' {
+  return pasos.find((p) => p.estado !== 'completada' && (p.paso !== 'asistencia' || p.conFormulario))?.paso ?? 'completado';
 }
 
 /**
@@ -510,6 +502,8 @@ export const API_ADMIN = {
     `/api/admin/contratistas/${encodeURIComponent(id)}/requisitos/${encodeURIComponent(requisito)}/${accion}`,
   /** POST `{}`: enlace firmado de vida corta a un archivo adjunto (auditado). */
   contratistaArchivoEnlace: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/enlace`,
+  /** POST `{}`: concepto de aptitud médica del soporte (`ConceptoMedico`; solo `sst`, auditado). */
+  contratistaArchivoConcepto: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/concepto`,
   contratistaArchivo: (token: string) => `/api/admin/contratistas/archivo?t=${encodeURIComponent(token)}`,
   // Reportes de actos y condiciones inseguras (rol `sst` gestiona; `consulta` solo ve)
   reportes: (filtros: FiltrosReportesQuery = {}) => `/api/admin/reportes${queryReportes(filtros)}`,
@@ -628,7 +622,7 @@ export const REGLAS_CONTENIDO = {
 export const REGLAS_CONTRATISTAS = {
   vigenciaMesesDefecto: 12,
   vigenciaMesesMax: 36,
-  /** Alertas: certificados de ingreso y seguridad social que vencen en estos días o menos. */
+  /** Alertas: certificados de ingreso y documentos (seguridad social, ARL, aptitud médica) que vencen en estos días o menos. */
   diasAlerta: 15,
   maxCorreos: 5,
   maxMotivoRechazo: 500,
@@ -640,6 +634,8 @@ export const COLUMNAS_CONTRATISTA = [
   'formatos',
   'cedula',
   'seguridad_social',
+  'arl_afiliacion',
+  'aptitud_medica',
   'entrega_epp',
   'induccion_empresa',
   'vacunas',

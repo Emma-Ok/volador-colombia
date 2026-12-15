@@ -4,10 +4,14 @@ import type { AdminSesionActiva } from '../puertos/admin.ts';
 import {
   aCertificadoIngreso,
   aRequisitoEstado,
+  documentosPendientes,
   estadoContratista,
   faltantesCertificado,
+  NOMBRES_REQUISITO,
   reglaPorDefecto,
 } from '../dominio/contratistas.ts';
+import { claseRiesgoDe } from '../dominio/soportesContratista.ts';
+import { soloEstado } from './adminContratistasSensibles.ts';
 import type { ContextoAdminContratistas } from './adminContratistas.ts';
 import { ahoraHoy } from './adminContratistasComun.ts';
 import type { RequisitoRegistro } from '../puertos/contratistas.ts';
@@ -58,7 +62,12 @@ export async function detalleContratista(
     }),
     evaluacion: { aprobado: induccion, puntaje: ultimo?.puntaje ?? null, total: ultimo?.total ?? null, intentos: cerrados.length },
     formatos: formatosFilas,
-    requisitos: requisitos.map((r) => requisitoAdmin(r, info, porRequisito, archivos)),
+    requisitos: requisitos.map((r) => {
+      const requisito = requisitoAdmin(r, info, porRequisito, archivos);
+      return admin.rol === 'sst' ? requisito : soloEstado(requisito);
+    }),
+    claseRiesgo: claseRiesgoDe(archivos),
+    documentosPendientes: documentosPendientes(requisitos, porRequisito, hoy).map((r) => NOMBRES_REQUISITO[r]),
     certificado: certificadoIngreso,
     // Vigente: nada falta. Sin certificado, o vencido / revocado (para renovarlo): lo que falta para emitir uno.
     faltantes: certificadoIngreso?.vigente ? [] : faltantesCertificado(induccion, formatosPendientes, requisitos, porRequisito, hoy),

@@ -4,6 +4,7 @@ import type { EditorPrograma, TextsProgramaEditor } from '@modules/admin/service
 import { introPublicar, ResumenPublicacion } from '@modules/admin/components/evaluacion/EvaluacionDialogos';
 import { ErrorEditor } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
 import { ActividadForm } from '@modules/admin/components/programa/ActividadForm';
+import { DialogoDescarga, DialogoFormulario } from '@modules/admin/components/programa/AsistenciaDialogos';
 import { AgregarForm, AyudasForm } from '@modules/admin/components/programa/FormulariosPrograma';
 
 interface DialogoProps {
@@ -16,13 +17,15 @@ interface DialogosProgramaProps extends DialogoProps {
   readonly evaluacionHrefs: Readonly<Record<string, string>>;
 }
 
-/** Los diálogos del editor: editar, agregar, ayudas, quitar, publicar y descartar (uno abierto a la vez). */
+/** Los diálogos del editor: editar, agregar, ayudas, asistencia, quitar, publicar y descartar (uno abierto a la vez). */
 export function DialogosPrograma({ editor, t, videosHref, evaluacionHrefs }: DialogosProgramaProps) {
   return (
     <>
       <DialogoEditar editor={editor} t={t} videosHref={videosHref} evaluacionHrefs={evaluacionHrefs} />
       <DialogoAgregar editor={editor} t={t} />
       <DialogoAyudas editor={editor} t={t} />
+      <DialogoFormulario editor={editor} />
+      <DialogoDescarga editor={editor} />
       <DialogoQuitar editor={editor} t={t} />
       <DialogoPublicar editor={editor} t={t} />
       <DialogoDescartar editor={editor} t={t} />

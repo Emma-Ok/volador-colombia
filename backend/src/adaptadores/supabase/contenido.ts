@@ -129,7 +129,9 @@ function contenidoRepositoryGrupo1(
 }
 
 /** ContenidoRepository: catalogoActividades, editarActividad, moverActividad. */
-function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'catalogoActividades' | 'editarActividad' | 'moverActividad'> {
+function contenidoRepositoryGrupo2(
+  db: Db,
+): Pick<ContenidoRepository, 'catalogoActividades' | 'editarActividad' | 'guardarFormularioAsistencia' | 'moverActividad'> {
   return {
     async catalogoActividades(empresaId) {
       const { data, error } = await db
@@ -158,6 +160,12 @@ function contenidoRepositoryGrupo2(db: Db): Pick<ContenidoRepository, 'catalogoA
         config: r.config,
         formatoId: r.formato_id,
       }));
+    },
+    guardarFormularioAsistencia(actividadId, formulario) {
+      return sobreBorrador(
+        'contenido.guardarFormularioAsistencia',
+        db.rpc('contenido_formulario_asistencia', { p_actividad_id: actividadId, p_formulario: formulario && aJson(formulario) }),
+      );
     },
     editarActividad(actividadId, d) {
       return sobreBorrador(

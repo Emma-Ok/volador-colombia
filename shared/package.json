@@ -18,6 +18,7 @@
     "./utilidades": "./src/utilidades.ts",
     "./formatos": "./src/formatos.ts",
     "./contratistas": "./src/contratistas.ts",
+    "./contratistas/documentos": "./src/contratistas/documentos.ts",
     "./contenido": "./src/contenido.ts",
     "./contenido-reglas": "./src/contenidoReglas.ts",
     "./formatos-reglas": "./src/formatosReglas.ts",
@@ -28,6 +29,10 @@
     "./plazos": "./src/plazos.ts",
     "./plazos/plazo-capacitacion": "./src/plazos/plazoCapacitacion.ts",
     "./avisos": "./src/avisos.ts",
+    "./asistencia": "./src/asistencia/formulario.ts",
+    "./asistencia/reglas": "./src/asistencia/formularioReglas.ts",
+    "./asistencia/plantillas": "./src/asistencia/plantillas/index.ts",
+    "./asistencia/empresas": "./src/asistencia/empresas.ts",
     "./empresa": "./src/empresa.ts",
     "./empresa-reglas": "./src/empresaReglas.ts"
   },

@@ -1,6 +1,6 @@
 ---
 import type { ContratistasAdmin } from '@volador/shared';
-import { API_ADMIN, COLUMNAS_CONTRATISTA, ESTADOS_CONTRATISTA, type FiltrosContratistasQuery } from '@volador/shared/reglas';
+import { claseRiesgoRomana, API_ADMIN, COLUMNAS_CONTRATISTA, ESTADOS_CONTRATISTA, type FiltrosContratistasQuery } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
@@ -66,7 +66,7 @@ const cuando = (dias: number) => (dias < 0 ? texts.alertas.vencido : dias === 0 
                 {a.nombre}
               </a>
               <span class="flex items-center gap-2 text-ink-secondary">
-                {a.tipo === 'certificado' ? texts.alertas.certificado : texts.alertas.seguridadSocial}
+                {texts.alertas[a.tipo]}
                 <span class="font-mono text-xs tabular-nums">{formatFecha(a.venceEl)}</span>
                 <Badge variant={a.dias < 0 ? 'danger' : 'warning'}>{cuando(a.dias)}</Badge>
               </span>
@@ -127,6 +127,9 @@ const cuando = (dias: number) => (dias < 0 ? texts.alertas.vencido : dias === 0 
                   </span>
                   <Badge variant={estadoVariant[f.estado]}>{texts.estados[f.estado]}</Badge>
                 </span>
+                {f.documentosPendientes > 0 && (
+                  <span class="text-xs text-ink-secondary">{formatTemplate(texts.documentosPendientes, { n: f.documentosPendientes })}</span>
+                )}
                 <span class="flex flex-wrap gap-x-3 gap-y-1">
                   {COLUMNAS_CONTRATISTA.map((c) => (
                     <span class="flex items-center gap-1 text-xs text-ink-secondary">
@@ -159,11 +162,15 @@ const cuando = (dias: number) => (dias < 0 ? texts.alertas.vencido : dias === 0 
                     </a>
                     <span class="block text-xs text-ink-subtle">
                       <span class="font-mono tabular-nums">{f.cedula}</span> · {f.empresaContratista?.nombre ?? texts.detalle.sinEmpresa}
+                      {f.claseRiesgo !== null && <> · {formatTemplate(texts.claseRiesgo, { clase: claseRiesgoRomana(f.claseRiesgo) })}</>}
                     </span>
                   </td>
                   <td class="px-3 py-3">
                     <span class="flex flex-wrap items-center gap-1.5">
                       <Badge variant={estadoVariant[f.estado]}>{texts.estados[f.estado]}</Badge>
+                      {f.documentosPendientes > 0 && (
+                        <Badge>{formatTemplate(texts.documentosPendientes, { n: f.documentosPendientes })}</Badge>
+                      )}
                       {f.novedades > 0 && <Badge variant="warning">{formatTemplate(texts.novedades, { n: f.novedades })}</Badge>}
                     </span>
                   </td>

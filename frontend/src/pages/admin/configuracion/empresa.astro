@@ -5,16 +5,20 @@ import { Button } from '@core/ui/atoms/Button';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { adminEmpresaContent } from '@modules/admin/data/admin.empresa.data';
 import { ingresarAdminHref } from '@modules/admin/lib/admin';
-import { loadConfiguracionEmpresa } from '@modules/admin/services/adminServer';
+import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
+import { loadConfiguracionEmpresa, loadEmpresasOrigen } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
 import { ConfigEmpresa } from '@modules/admin/components/empresa/ConfigEmpresa';
+import { EmpresasOrigen } from '@modules/admin/components/empresa/EmpresasOrigen';
 
-/** Logo, firmas y cargos de los certificados (solo rol sst: el backend responde 403 al de consulta). */
+/** Proyecto, logo, firmas y cargos de los certificados, y empresas de la gente (solo rol sst: el backend responde 403 al de consulta). */
 export const prerender = false;
 
 const admin = Astro.locals.admin;
-const datos = admin ? await loadConfiguracionEmpresa(Astro.request) : ({ kind: 'unavailable' } as const);
+const [datos, empresas] = admin
+  ? await Promise.all([loadConfiguracionEmpresa(Astro.request), loadEmpresasOrigen(Astro.request)])
+  : ([{ kind: 'unavailable' }, { kind: 'unavailable' }] as const);
 if (datos.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
 if (datos.kind === 'forbidden') Astro.response.status = 403;
 else if (datos.kind !== 'ok') Astro.response.status = 503;
@@ -36,6 +40,11 @@ const texts = adminEmpresaContent;
           <p class="text-body text-ink-secondary">{texts.intro}</p>
         </header>
         <ConfigEmpresa client:load datos={datos.data} texts={texts} />
+        {empresas.kind === 'ok' ? (
+          <EmpresasOrigen client:load empresas={empresas.data.empresas} texts={adminAsistenciaContent.empresas} />
+        ) : (
+          <p role="alert" class="text-label text-danger">{adminAsistenciaContent.empresas.errorCarga}</p>
+        )}
       </Container>
     )
   }

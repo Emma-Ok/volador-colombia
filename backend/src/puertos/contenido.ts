@@ -1,4 +1,4 @@
-import type { Audiencia, EsquemaFormato, EstadoVersion, EstadoVideo, PreguntaPayload } from '@volador/shared';
+import type { Audiencia, EsquemaFormato, EstadoVersion, EstadoVideo, FormularioAsistencia, PreguntaPayload } from '@volador/shared';
 import type { ConfigEvaluacion, EvaluacionVersion } from './evaluacion.ts';
 
 /** Actividad de cualquier versión de un programa de la empresa (catálogo del editor de programas). */
@@ -96,6 +96,8 @@ export interface ContenidoRepository {
   catalogoActividades(empresaId: string): Promise<readonly ActividadCatalogo[]>;
   /** Textos, obligatoria y (si vienen) `config` en jsonb y curso. `false` si ya no es un borrador. */
   editarActividad(actividadId: string, datos: EdicionActividad): Promise<boolean>;
+  /** Formulario de asistencia del módulo (0034); `null` lo quita. `false` si ya no es un borrador. */
+  guardarFormularioAsistencia(actividadId: string, formulario: FormularioAsistencia | null): Promise<boolean>;
   moverActividad(actividadId: string, direccion: -1 | 1): Promise<'ok' | 'extremo' | 'no_borrador'>;
   /** Al final de la sección. `duplicada`: esa clave ya está en el borrador. */
   agregarActividad(datos: NuevaActividad): Promise<{ readonly id: string } | 'no_borrador' | 'duplicada'>;

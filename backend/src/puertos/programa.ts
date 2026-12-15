@@ -1,4 +1,4 @@
-import type { Audiencia, EstadoActividadValor, EstadoVersion, Programa } from '@volador/shared';
+import type { Audiencia, EstadoActividadValor, EstadoVersion, FormularioAsistencia, Programa } from '@volador/shared';
 
 // ── Programa unificado (`/sst`) ──────────────────────────────────────────────────────────────────────────────
 
@@ -12,6 +12,8 @@ export interface ProgramaEmpresa extends Programa {
   readonly publicadoAt: string | null;
   /** Actividad → su clave, la misma en todas las versiones (panel y exportación). */
   readonly claves: Readonly<Record<string, string>>;
+  /** Actividad (módulo) → su formulario de asistencia, si lo tiene (0034). Con las respuestas: nunca va al trabajador. */
+  readonly formularios: Readonly<Record<string, FormularioAsistencia>>;
 }
 
 /** Fila de `progreso_actividad`. */

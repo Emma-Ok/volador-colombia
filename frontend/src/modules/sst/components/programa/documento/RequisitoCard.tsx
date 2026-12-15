@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ArchivoRequisito, RequisitoEstado } from '@volador/shared';
-import { API_CONTRATISTAS, requisitoEditable, type EstadoRequisito } from '@volador/shared/reglas';
+import { API_CONTRATISTAS, claseRiesgoRomana, requisitoEditable, type EstadoRequisito } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { formatFileSize } from '@core/lib/format';
 import { Badge } from '@core/ui/atoms/Badge';
@@ -131,6 +131,12 @@ function Dosis({
   );
 }
 
+/** Certificado de ARL: "Clase de riesgo III · expedido el …". */
+function detalleArl({ arl }: ArchivoRequisito, texts: DocumentosTexts): string | null {
+  if (!arl) return null;
+  return formatTemplate(texts.datos.claseEnviada, { clase: claseRiesgoRomana(arl.claseRiesgo), fecha: fechaLocal(arl.fechaExpedicion) });
+}
+
 /** Requisito de un solo soporte: los archivos enviados y el formulario. */
 function ArchivosRequisito({ estado, texts, aplicar, editable }: ParteProps) {
   return (
@@ -141,7 +147,7 @@ function ArchivosRequisito({ estado, texts, aplicar, editable }: ParteProps) {
           <ul className="flex flex-col gap-2">
             {estado.archivos.map((a) => (
               <li key={a.id}>
-                <ArchivoFila archivo={a} texts={texts} detalle={null} />
+                <ArchivoFila archivo={a} texts={texts} detalle={detalleArl(a, texts)} />
               </li>
             ))}
           </ul>

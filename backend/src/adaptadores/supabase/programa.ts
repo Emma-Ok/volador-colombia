@@ -1,4 +1,4 @@
-import { ActividadSchema, AUDIENCIAS, ESTADOS_VERSION, ESTADOS_ACTIVIDAD, type Actividad } from '@volador/shared';
+import { ActividadSchema, AUDIENCIAS, ESTADOS_VERSION, ESTADOS_ACTIVIDAD, FormularioAsistencia, type Actividad } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
@@ -40,6 +40,7 @@ const ProgramaRowSchema = z.object({
           depende_de: z.string().nullable(),
           formato_id: z.string().nullable(),
           clave: z.string(),
+          formulario_asistencia: FormularioAsistencia.nullable(),
         }),
       ),
     }),
@@ -65,7 +66,14 @@ const CAMPOS_POR_TIPO: Readonly<Partial<Record<string, (row: ActividadRow, c: Co
   }),
   asistencia: (_row, c) => ({ config: { actividadOrigenId: c['actividad_origen_id'] } }),
   enlace: (_row, c) => ({ config: { url: c['url'] } }),
-  modulo: (row, c) => ({ cursoId: row.curso_id, config: { evaluacion: c['evaluacion'] ?? false, peligros: c['peligros'] ?? false } }),
+  modulo: (row, c) => ({
+    cursoId: row.curso_id,
+    config: {
+      evaluacion: c['evaluacion'] ?? false,
+      peligros: c['peligros'] ?? false,
+      ...(row.formulario_asistencia ? { formularioAsistencia: true } : {}),
+    },
+  }),
   documento: (_row, c) => ({
     config: {
       requisito: c['requisito'],
@@ -127,7 +135,7 @@ const REGISTRO_ACTIVIDAD_COLUMNAS = 'trabajador_id, actividad_id, estado, comple
 const LOTE_IDS = 100;
 
 const PROGRAMA_COLUMNAS =
-  'id, empresa_id, audiencia, nombre, proyecto, version, estado, publicado_at, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id, clave))' as const;
+  'id, empresa_id, audiencia, nombre, proyecto, version, estado, publicado_at, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id, clave, formulario_asistencia))' as const;
 
 /** Fila de `programas` con sus secciones y actividades → programa validado (actividades en su orden). */
 export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
@@ -147,6 +155,9 @@ export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
     estado: row.data.estado,
     publicadoAt: row.data.publicado_at,
     claves: Object.fromEntries(secciones.flatMap((s) => s.actividades.map((a) => [a.id, a.clave] as const))),
+    formularios: Object.fromEntries(
+      secciones.flatMap((s) => s.actividades.flatMap((a) => (a.formulario_asistencia ? [[a.id, a.formulario_asistencia] as const] : []))),
+    ),
     secciones: secciones.map((s) => ({
       id: s.id,
       nombre: s.nombre,

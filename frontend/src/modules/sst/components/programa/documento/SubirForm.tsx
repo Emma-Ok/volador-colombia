@@ -12,6 +12,8 @@ import type { DocumentosTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useSubidaDocumento, type Aplicar, type EstadoSubida } from '@modules/sst/services/useSubidaDocumento';
 
+import { AvisoSoporte, DatosSoporteCampos } from './DatosSoporteCampos';
+
 export interface SubirFormProps {
   readonly requisito: RequisitoContratista;
   /** Vacunas: número de dosis (pide la fecha de aplicación). */
@@ -27,15 +29,25 @@ function etiquetaBoton(estado: EstadoSubida, texts: DocumentosTexts): string {
   return estado.reintentable ? texts.reintentar : texts.subir;
 }
 
+/** Título, pista y años de la fecha que pide cada soporte. */
+function campoFecha(requisito: RequisitoContratista, texts: DocumentosTexts) {
+  const anio = new Date().getFullYear();
+  if (requisito === 'seguridad_social') {
+    return { legend: texts.vigenciaLegend, hint: texts.vigenciaHint, minYear: anio, maxYear: anio + 5 };
+  }
+  if (requisito === 'arl_afiliacion') return { legend: texts.datos.fechaExpedicion, minYear: anio - 1, maxYear: anio };
+  if (requisito === 'aptitud_medica') return { legend: texts.datos.fechaExamen, minYear: anio - 5, maxYear: anio };
+  return { legend: texts.dosisFechaLegend, minYear: anio - 90, maxYear: anio };
+}
+
 /** Formulario de un soporte: archivo (fotos reducidas), fecha si aplica, avance, Cancelar y Reintentar. */
 export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: SubirFormProps) {
   const id = useId();
   const subida = useSubidaDocumento({ requisito, dosis, texts, aplicar, onEnviado });
-  const { estado, formRef, pideFecha, pideVigencia } = subida;
+  const { estado, formRef, pideFecha } = subida;
   const { enviando, preparando, error } = estado;
   const errorId = `${id}-error`;
   const idError = error ? ` ${errorId}` : '';
-  const anio = new Date().getFullYear();
   return (
     <form
       ref={formRef}
@@ -47,6 +59,7 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
       className="flex flex-col gap-3"
       aria-busy={enviando || preparando}
     >
+      <AvisoSoporte requisito={requisito} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${id}-archivo`} className={fieldLabel}>
           {texts.elegirArchivo}
@@ -69,16 +82,15 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
         <EstadoArchivo estado={estado} texts={texts} />
       </div>
       {pideFecha && (
-        <DateSelects
-          legend={pideVigencia ? texts.vigenciaLegend : texts.dosisFechaLegend}
-          value={estado.fecha}
-          onChange={subida.cambiarFecha}
-          maxYear={pideVigencia ? anio + 5 : anio}
-          minYear={pideVigencia ? anio : anio - 90}
-          {...(pideVigencia ? { hint: texts.vigenciaHint } : {})}
-          name={`${id}-fecha`}
-        />
+        <DateSelects {...campoFecha(requisito, texts)} value={estado.fecha} onChange={subida.cambiarFecha} name={`${id}-fecha`} />
       )}
+      <DatosSoporteCampos
+        requisito={requisito}
+        datos={estado.datos}
+        texts={texts.datos}
+        deshabilitado={enviando}
+        onCambio={subida.cambiarDatos}
+      />
       <MensajesSubida estado={estado} texts={texts} errorId={errorId} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" icon={estado.reintentable ? 'refresh' : 'upload'} disabled={enviando || preparando || subida.enCola}>

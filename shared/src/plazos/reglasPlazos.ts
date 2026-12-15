@@ -26,6 +26,8 @@ export const EVENTOS_AVISO = [
   'certificado_vencido',
   'plazo_por_vencer',
   'plazo_vencido',
+  // Documentos que se exigen desde la 0036 a quien ya tenía los suyos aprobados.
+  'documentos_nuevos',
 ] as const;
 export type EventoAviso = (typeof EVENTOS_AVISO)[number];
 

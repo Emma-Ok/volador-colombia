@@ -90,6 +90,72 @@ export function construirNotificaciones(
   }));
 }
 
+/** Alguien falló preguntas o marcó una respuesta de alerta en el registro de asistencia (0034). */
+export interface AvisoRefuerzo {
+  readonly trabajadorId: string;
+  readonly modulo: string;
+  readonly asistenciaId: string;
+  readonly clave: string;
+}
+
+/** Una por responsable SST activo: solo la persona y el módulo, nunca lo que respondió. */
+export function construirAvisoRefuerzo(
+  persona: Pick<PersonaNotificable, 'empresaId' | 'nombre' | 'tipo'>,
+  admins: readonly AdminActivo[],
+  { trabajadorId, modulo, asistenciaId, clave }: AvisoRefuerzo,
+): NotificacionNueva[] {
+  return admins
+    .filter((a) => a.rol === 'sst')
+    .map((a) => ({
+      empresaId: persona.empresaId,
+      adminId: a.id,
+      reglaId: null,
+      evento: 'asistencia_refuerzo',
+      prioridad: 'media',
+      titulo: `Refuerzo en capacitación: ${persona.nombre}`.slice(0, LIMITES_NOTIFICACION.tituloRenderizado),
+      mensaje: `${persona.nombre} necesita refuerzo en ${modulo}. Revisa su registro de asistencia en la ficha.`.slice(
+        0,
+        LIMITES_NOTIFICACION.mensajeRenderizado,
+      ),
+      enlace: enlaceDePersona(trabajadorId, persona.tipo),
+      entidadTipo: 'asistencia',
+      entidadId: asistenciaId,
+      clave,
+    }));
+}
+
+/** Soporte de aptitud médica que no se puede aprobar (0036). */
+export interface AvisoRestriccionMedica {
+  readonly trabajadorId: string;
+  readonly archivoId: string;
+}
+
+/** Una por responsable SST activo: dice que requiere revisión, nunca el concepto (dato de salud). */
+export function construirAvisoRestriccionMedica(
+  persona: Pick<PersonaNotificable, 'empresaId' | 'nombre' | 'tipo'>,
+  admins: readonly AdminActivo[],
+  { trabajadorId, archivoId }: AvisoRestriccionMedica,
+): NotificacionNueva[] {
+  return admins
+    .filter((a) => a.rol === 'sst')
+    .map((a) => ({
+      empresaId: persona.empresaId,
+      adminId: a.id,
+      reglaId: null,
+      evento: 'aptitud_medica_restriccion',
+      prioridad: 'alta',
+      titulo: `Requiere revisión: ${persona.nombre}`.slice(0, LIMITES_NOTIFICACION.tituloRenderizado),
+      mensaje: `El soporte de aptitud médica laboral de ${persona.nombre} requiere revisión. Ábrelo en su ficha.`.slice(
+        0,
+        LIMITES_NOTIFICACION.mensajeRenderizado,
+      ),
+      enlace: enlaceDePersona(trabajadorId, persona.tipo),
+      entidadTipo: 'soporte_contratista',
+      entidadId: archivoId,
+      clave: `aptitud_medica_restriccion:${archivoId}`,
+    }));
+}
+
 /** Certificado que salió sin alguna imagen, y por qué. */
 export interface AvisoSinImagen {
   readonly trabajadorId: string;

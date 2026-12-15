@@ -1,10 +1,11 @@
-import type { Actividad, FormatoAyudas } from '@volador/shared';
+import type { Actividad, ActividadModulo, FormatoAyudas } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { IconButton } from '@core/ui/atoms/IconButton';
 import { Icon } from '@core/ui/icons/Icon';
 import { cardSurface, focusRing } from '@core/ui/tokens';
+import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import type { EditorPrograma, TextsProgramaEditor } from '@modules/admin/services/useProgramaEditor';
 import { ErrorEditor } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
@@ -104,11 +105,12 @@ interface ActividadFilaProps extends PiezaProps {
 }
 
 function ActividadFila({ editor, t, a, i, total }: ActividadFilaProps) {
-  const { datos, enEdicion, ocupado, acciones } = editor;
+  const { datos, version, enEdicion, ocupado, acciones } = editor;
   const formato = formatoDe(a, datos.formatos);
+  const conAsistencia = version?.formulariosAsistencia[a.id] !== undefined;
   return (
     <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-      <ActividadInfo t={t} a={a} i={i} digital={formato !== undefined} />
+      <ActividadInfo t={t} a={a} i={i} digital={formato !== undefined} conAsistencia={conAsistencia} />
       <div className="flex shrink-0 flex-wrap gap-1.5">
         {datos.editable && formato && (
           <IconButton
@@ -118,6 +120,7 @@ function ActividadFila({ editor, t, a, i, total }: ActividadFilaProps) {
             onClick={() => acciones.setModal({ tipo: 'ayudas', formato })}
           />
         )}
+        {datos.editable && a.tipo === 'modulo' && <AccionesAsistencia editor={editor} modulo={a} />}
         {enEdicion && (
           <>
             <IconButton
@@ -152,15 +155,40 @@ function ActividadFila({ editor, t, a, i, total }: ActividadFilaProps) {
   );
 }
 
+/** Del módulo (solo rol sst): su listado de asistencia y, en el borrador, el formulario que se llena. */
+function AccionesAsistencia({ editor, modulo }: { readonly editor: EditorPrograma; readonly modulo: ActividadModulo }) {
+  const { enEdicion, ocupado, acciones } = editor;
+  return (
+    <>
+      <IconButton
+        icon="download"
+        label={adminAsistenciaContent.descarga.accion}
+        disabled={ocupado}
+        onClick={() => acciones.setModal({ tipo: 'asistencias', actividad: modulo })}
+      />
+      {enEdicion && (
+        <IconButton
+          icon="clipboard"
+          label={adminAsistenciaContent.formulario.accion}
+          disabled={ocupado}
+          onClick={() => acciones.setModal({ tipo: 'formulario', actividad: modulo })}
+        />
+      )}
+    </>
+  );
+}
+
 interface ActividadInfoProps {
   readonly t: TextsProgramaEditor;
   readonly a: Actividad;
   readonly i: number;
   readonly digital: boolean;
+  /** El módulo lleva formulario de asistencia. */
+  readonly conAsistencia: boolean;
 }
 
 /** Número, título, tipo, código, digital, obligatoria y vigencia (documentos). */
-function ActividadInfo({ t, a, i, digital }: ActividadInfoProps) {
+function ActividadInfo({ t, a, i, digital, conAsistencia }: ActividadInfoProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <p className="flex flex-wrap items-center gap-2">
@@ -171,6 +199,7 @@ function ActividadInfo({ t, a, i, digital }: ActividadInfoProps) {
         <Badge>{t.tipos[a.tipo]}</Badge>
         {a.codigo && <Badge className="font-mono">{a.codigo}</Badge>}
         {digital && <Badge>{t.digital}</Badge>}
+        {conAsistencia && <Badge>{adminAsistenciaContent.formulario.conFormulario}</Badge>}
         <Badge variant={a.obligatoria ? 'default' : 'warning'}>{a.obligatoria ? t.obligatoria : t.opcional}</Badge>
         {a.tipo === 'documento' && a.config.vigenciaDias !== null && (
           <span className="font-mono text-xs text-ink-subtle">{a.config.vigenciaDias} d</span>

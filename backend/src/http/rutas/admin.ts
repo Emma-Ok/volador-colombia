@@ -35,6 +35,7 @@ import {
 import { borrarCookieAdmin, escribirCookieAdmin, estadoSesionAdmin, leerTokenAdmin, requireAdmin } from '../middleware/admin.ts';
 import type { Context } from 'hono';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
+import { adminAsistenciaRoutes } from './adminAsistencia.ts';
 import { adminEmpresaRoutes } from './adminEmpresa.ts';
 import { adminPlazosRoutes } from './adminPlazos.ts';
 import { adminReportesRoutes } from './adminReportes.ts';
@@ -250,6 +251,13 @@ export const adminRoutes = new Hono<AppEnv>()
     return c.json(await c.var.services.adminContratistas.enlaceArchivo(c.var.admin, id));
   })
 
+  .post('/contratistas/archivos/:archivoId/concepto', requireAdmin, async (c) => {
+    const id = idDe(c.req.param('archivoId'), errores.archivoNoEncontrado);
+    await leerJson(c, SinDatosPayloadSchema);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await c.var.services.adminContratistas.conceptoMedico(c.var.admin, id));
+  })
+
   .get('/contratistas/:id', requireAdmin, async (c) =>
     c.json(await c.var.services.adminContratistas.detalle(c.var.admin, contratistaId(c.req.param('id')))),
   )
@@ -289,6 +297,7 @@ export const adminRoutes = new Hono<AppEnv>()
     return responderDescarga(c, contenido, CSV, nombreArchivo);
   })
 
+  .route('/', adminAsistenciaRoutes)
   .route('/contenido', contenidoRoutes)
   .route('/notificaciones', notificacionesRoutes)
   .route('/reportes', adminReportesRoutes)

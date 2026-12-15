@@ -16,6 +16,7 @@ import {
   ListaNotificacionesSchema,
   ReglasNotificacionSchema,
   ConfiguracionEmpresaSchema,
+  EmpresasOrigen,
   PlazosEmpresaSchema,
   PlazoCapacitacionEmpresa,
   PlazoPersona,
@@ -27,6 +28,7 @@ import {
   type FiltrosNotificacionesQuery,
   type FiltrosReportesQuery,
 } from '@volador/shared';
+import { API_ASISTENCIA } from '@volador/shared/asistencia/reglas';
 import { getFromApi, postJsonToApi } from '@core/api/apiBinding';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
 
@@ -155,6 +157,8 @@ export const loadConfiguracionReportes = (request: Request) => load(API_ADMIN.re
 
 /** Solo rol sst (`forbidden` para consulta). */
 export const loadConfiguracionEmpresa = (request: Request) => load(API_ADMIN.empresa, request, ConfiguracionEmpresaSchema);
+/** Catálogo de empresas de la gente: solo rol sst. */
+export const loadEmpresasOrigen = (request: Request) => load(API_ASISTENCIA.empresas, request, EmpresasOrigen);
 
 /** Recordatorios, vigencia y reinducción: solo rol sst (`forbidden` para consulta). */
 export const loadPlazos = (request: Request) => load(API_ADMIN.plazos, request, PlazosEmpresaSchema);

@@ -5,6 +5,7 @@ import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
+import { claseRiesgoRomana } from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { loadContratista, loadPlazoPersona } from '@modules/admin/services/adminServer';
@@ -18,6 +19,9 @@ import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
 import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
 import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
+import { AsistenciasPersona } from '@modules/admin/components/asistencias/AsistenciasPersona';
+import { PreregistroFicha } from '@modules/admin/components/asistencias/PreregistroFicha';
+import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
 
 /** Detalle del contratista: inducción, formatos firmados, documentos y vacunas (revisión) y certificado de ingreso. */
 export const prerender = false;
@@ -56,6 +60,7 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
             <span class="font-mono tabular-nums">{d.cedula}</span>
             {d.cargo && <span> · {d.cargo}</span>}
             <span> · {d.empresaContratista ? `${d.empresaContratista.nombre} (NIT ${d.empresaContratista.nit})` : texts.sinEmpresa}</span>
+            {d.claseRiesgo !== null && <span> · {formatTemplate(texts.claseRiesgo, { clase: claseRiesgoRomana(d.claseRiesgo) })}</span>}
           </p>
         </header>
 
@@ -102,6 +107,8 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
 
         {/* Dato sensible: el rol consulta no ve la sección (el backend además responde 403). */}
         {admin.rol === 'sst' && <RespuestasEvaluacion client:visible personaId={d.id} texts={respuestasEvaluacionTexts} />}
+        {admin.rol === 'sst' && !retirada && <PreregistroFicha client:visible personaId={d.id} texts={adminAsistenciaContent.preregistro} />}
+        {admin.rol === 'sst' && <AsistenciasPersona client:visible personaId={d.id} texts={adminAsistenciaContent.ficha} />}
 
         <ContratistaRevision client:load detalle={d} rol={admin.rol} texts={texts} />
 

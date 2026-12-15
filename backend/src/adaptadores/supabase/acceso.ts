@@ -70,7 +70,7 @@ export function empresasRepository(db: Db): EmpresasRepository {
       const { data, error } = await db
         .from('empresas')
         .select(
-          'id, nombre, nit, responsable_sst, representante_legal, responsable_sst_cargo, representante_legal_cargo, logo_path, firma_sst_path, firma_representante_path, empresa_ajustes(certificado_vigencia_meses)',
+          'id, nombre, nit, proyecto_nombre, responsable_sst, representante_legal, responsable_sst_cargo, representante_legal_cargo, logo_path, firma_sst_path, firma_representante_path, empresa_ajustes(certificado_vigencia_meses)',
         )
         .eq('id', empresaId)
         .maybeSingle();
@@ -80,6 +80,7 @@ export function empresasRepository(db: Db): EmpresasRepository {
           id: data.id,
           nombre: data.nombre,
           nit: data.nit,
+          proyectoNombre: data.proyecto_nombre,
           responsableSst: data.responsable_sst,
           representanteLegal: data.representante_legal,
           responsableSstCargo: data.responsable_sst_cargo,

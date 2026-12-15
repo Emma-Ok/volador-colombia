@@ -5,6 +5,7 @@ import {
   AUDIENCIAS,
   AyudasFormatoPayloadSchema,
   ConfigEvaluacionSchema,
+  FormularioModuloPayload,
   MoverPayloadSchema,
   PreguntaPayloadSchema,
   SinDatosPayloadSchema,
@@ -163,6 +164,18 @@ export const contenidoRoutes = new Hono<AppEnv>()
         audiencia(c.req.param('audiencia')),
         actividadId(c.req.param('actividadId')),
         direccion,
+      ),
+    );
+  })
+
+  .put('/programas/:audiencia/borrador/actividades/:actividadId/formulario-asistencia', async (c) => {
+    const { formulario } = await leerJson(c, FormularioModuloPayload);
+    return c.json(
+      await c.var.services.contenidoFormulario.guardar(
+        c.var.admin,
+        audiencia(c.req.param('audiencia')),
+        actividadId(c.req.param('actividadId')),
+        formulario,
       ),
     );
   })

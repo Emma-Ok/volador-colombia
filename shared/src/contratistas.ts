@@ -15,6 +15,7 @@ import {
   REQUISITOS_CONTRATISTA,
   SEMAFOROS,
 } from './reglas.ts';
+import { ClaseRiesgoARL, MetadatosARL } from './contratistas/documentos.ts';
 import { SituacionPersonaSchema } from './situacion.ts';
 
 const FechaSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -31,13 +32,15 @@ export const ArchivoRequisitoSchema = z.object({
   bytes: z.number().int().min(1),
   /** ISO 8601. */
   subidoAt: z.string(),
+  /** Solo el certificado de ARL. El concepto médico no viaja aquí: se pide aparte y queda auditado. */
+  arl: MetadatosARL.nullable(),
 });
 export type ArchivoRequisito = z.infer<typeof ArchivoRequisitoSchema>;
 
 export const RequisitoEstadoSchema = z.object({
   requisito: z.enum(REQUISITOS_CONTRATISTA),
   estado: z.enum(ESTADOS_REQUISITO),
-  /** Seguridad social / ARL: fecha hasta la que está vigente (aaaa-mm-dd). */
+  /** Seguridad social, ARL y aptitud médica (o vigencia del programa): fecha hasta la que está vigente (aaaa-mm-dd). */
   fechaVigencia: FechaSchema.nullable(),
   /** "No poseo este documento": motivo opcional del contratista. */
   noPoseeMotivo: z.string().nullable(),
@@ -114,13 +117,17 @@ export const ContratistaFilaSchema = z.object({
   formatos: z.object({ enviados: z.number().int(), total: z.number().int() }),
   certificado: CertificadoIngresoSchema.nullable(),
   seguridadSocialVence: FechaSchema.nullable(),
+  /** Clase de riesgo del último certificado de ARL (1…5). */
+  claseRiesgo: ClaseRiesgoARL.nullable(),
+  /** Documentos que el contratista debe subir o corregir (también con el certificado de ingreso vigente). */
+  documentosPendientes: z.number().int().nonnegative(),
 });
 export type ContratistaFila = z.infer<typeof ContratistaFilaSchema>;
 
 export const AlertaVencimientoSchema = z.object({
   trabajadorId: z.uuid(),
   nombre: z.string(),
-  tipo: z.enum(['certificado', 'seguridad_social']),
+  tipo: z.enum(['certificado', 'seguridad_social', 'arl_afiliacion', 'aptitud_medica']),
   venceEl: FechaSchema,
   /** Días que faltan (negativo: ya venció). */
   dias: z.number().int(),
@@ -169,6 +176,9 @@ export const ContratistaDetalleSchema = z.object({
     z.object({ formatoId: z.uuid(), codigo: z.string(), titulo: z.string(), sensible: z.boolean(), enviadoAt: z.string().nullable() }),
   ),
   requisitos: z.array(RequisitoAdminSchema),
+  claseRiesgo: ClaseRiesgoARL.nullable(),
+  /** Nombres de los documentos por subir o corregir (también con el certificado vigente). */
+  documentosPendientes: z.array(z.string()),
   certificado: CertificadoIngresoSchema.nullable(),
   /** Qué falta para generar el certificado (vacío = se puede generar). */
   faltantes: z.array(z.string()),

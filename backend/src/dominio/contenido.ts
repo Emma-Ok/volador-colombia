@@ -100,7 +100,9 @@ export function resumirCambios(publicada: EvaluacionVersionAdmin | null, borrado
 /** Título de un requisito al activarlo (el admin puede cambiarlo después). */
 export const TITULOS_REQUISITO: Readonly<Record<ActividadDocumentoRequisito, string>> = {
   cedula: 'Cédula',
-  seguridad_social: 'Seguridad social / ARL',
+  seguridad_social: 'Seguridad social',
+  arl_afiliacion: 'Certificado de afiliación ARL',
+  aptitud_medica: 'Concepto de aptitud médica laboral',
   entrega_epp: 'Entrega de EPP',
   induccion_empresa: 'Inducción de tu empresa',
   vacunas: 'Esquema de vacunación',
@@ -115,7 +117,8 @@ export function llavesFormato(formatoId: string | null, archivo: unknown): strin
 }
 
 export function aVersionAdmin(p: ProgramaEmpresa): ProgramaVersionAdmin {
-  return { id: p.id, version: p.version, estado: p.estado, publicadoAt: p.publicadoAt, nombre: p.nombre, secciones: p.secciones };
+  const { id, version, estado, publicadoAt, nombre, secciones, formularios } = p;
+  return { id, version, estado, publicadoAt, nombre, secciones, formulariosAsistencia: { ...formularios } };
 }
 
 /** Lo editable de una actividad, para comparar versiones y auditar. */
@@ -129,8 +132,8 @@ export function huellaActividad(a: Actividad): Record<string, unknown> {
   };
 }
 
-function describirCambio(antes: Actividad, despues: Actividad): string | null {
-  const partes: string[] = [];
+function describirCambio(antes: Actividad, despues: Actividad, otroFormulario: boolean): string | null {
+  const partes: string[] = otroFormulario ? ['formulario de asistencia'] : [];
   if (antes.titulo !== despues.titulo) partes.push(`título «${antes.titulo}» → «${despues.titulo}»`);
   if (antes.descripcion !== despues.descripcion) partes.push('descripción');
   if (antes.obligatoria !== despues.obligatoria) partes.push(despues.obligatoria ? 'ahora obligatoria' : 'ahora opcional');
@@ -157,6 +160,8 @@ function cambiosDocumento(a: ConfigDocumento, d: ConfigDocumento): string[] {
   return partes;
 }
 
+const formularioDe = (p: ProgramaEmpresa | null, actividadId: string) => JSON.stringify(p?.formularios[actividadId] ?? null);
+
 /** Diferencias del borrador frente a la publicada, por la clave estable de cada actividad. */
 export function resumirPrograma(publicada: ProgramaEmpresa | null, borrador: ProgramaEmpresa, errores: readonly string[]): ResumenCambios {
   const porClave = (p: ProgramaEmpresa | null) =>
@@ -166,7 +171,8 @@ export function resumirPrograma(publicada: ProgramaEmpresa | null, borrador: Pro
   const modificadas: string[] = [];
   for (const [clave, d] of despues) {
     const a = antes.get(clave);
-    const cambio = a ? describirCambio(a, d) : null;
+    const otroFormulario = a !== undefined && formularioDe(publicada, a.id) !== formularioDe(borrador, d.id);
+    const cambio = a ? describirCambio(a, d, otroFormulario) : null;
     if (cambio) modificadas.push(cambio);
   }
   const orden = (p: ProgramaEmpresa | null, seccion: string) =>

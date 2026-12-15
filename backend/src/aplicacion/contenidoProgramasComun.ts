@@ -4,6 +4,8 @@ import {
   type Actividad,
   type ActividadCambios,
   ACTIVIDADES_DOCUMENTO,
+  VIGENCIA_INICIAL_DIAS,
+  permiteNoPoseeInicial,
   type AgregarActividadPayload,
   type Audiencia,
   type CursoOpcion,
@@ -85,7 +87,12 @@ export function nuevaDeRequisito(
     titulo: previa?.titulo ?? TITULOS_REQUISITO[payload.requisito],
     codigo: null,
     descripcion: previa?.descripcion ?? null,
-    config: { requisito: payload.requisito, vigencia_dias: null, permite_no_posee: true, dosis: null },
+    config: {
+      requisito: payload.requisito,
+      vigencia_dias: VIGENCIA_INICIAL_DIAS[payload.requisito] ?? null,
+      permite_no_posee: permiteNoPoseeInicial(payload.requisito),
+      dosis: null,
+    },
     formatoId: null,
     clave: previa?.clave ?? null,
   });
