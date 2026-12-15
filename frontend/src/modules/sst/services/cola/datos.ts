@@ -9,6 +9,7 @@ import {
   enviarRespuestas,
   registrarPeligros,
   subirDocumento,
+  type ExtraSubida,
 } from '@modules/sst/services/capacitacionApi';
 
 /**
@@ -23,7 +24,7 @@ export type DatosSst =
   | {
       readonly tipo: 'subida';
       readonly requisito: RequisitoContratista;
-      readonly extra: { readonly dosis?: number; readonly fecha?: string; readonly vigencia?: string };
+      readonly extra: ExtraSubida;
       readonly archivo: Blob;
       readonly nombre: string;
     };

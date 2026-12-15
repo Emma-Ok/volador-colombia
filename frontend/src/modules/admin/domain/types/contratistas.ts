@@ -1,3 +1,4 @@
+import type { ContratistasAdmin } from '@volador/shared';
 import type {
   ColumnaContratista,
   EstadoContratista,
@@ -21,10 +22,8 @@ export interface AdminContratistasTexts {
     readonly conNovedades: string;
     readonly porVencer: string;
   };
-  readonly alertas: {
+  readonly alertas: Readonly<Record<ContratistasAdmin['alertas'][number]['tipo'], string>> & {
     readonly title: string;
-    readonly certificado: string;
-    readonly seguridadSocial: string;
     /** `{dias}`: faltan; negativo → `vencido`. */
     readonly faltan: string;
     readonly hoy: string;
@@ -49,6 +48,10 @@ export interface AdminContratistasTexts {
   readonly estados: Readonly<Record<EstadoContratista, string>>;
   readonly semaforos: Readonly<Record<Semaforo, string>>;
   readonly novedades: string;
+  /** `{n}` documentos por subir o corregir. */
+  readonly documentosPendientes: string;
+  /** `{clase}` en romanos. */
+  readonly claseRiesgo: string;
   readonly venceEl: string;
   readonly verDetalle: string;
   readonly detalle: AdminContratistaDetalleTexts;
@@ -74,6 +77,18 @@ export interface AdminContratistaDetalleTexts {
   readonly aplicada: string;
   readonly vigenteHasta: string;
   readonly sinArchivos: string;
+  /** Rol consulta, en un requisito sensible: en lugar de los archivos. */
+  readonly soloSst: string;
+  /** `{clase}` en romanos (encabezado de la ficha). */
+  readonly claseRiesgo: string;
+  readonly claseExpedida: string;
+  /** `{documentos}`: nombres separados por coma. */
+  readonly documentosPendientes: string;
+  readonly verConcepto: string;
+  readonly ocultarConcepto: string;
+  readonly examen: string;
+  readonly conceptoRestringe: string;
+  readonly autorizacion: string;
   readonly ver: string;
   readonly abriendo: string;
   readonly novedad: string;

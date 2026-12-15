@@ -5,6 +5,7 @@ import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
+import { claseRiesgoRomana } from '@volador/shared/reglas';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { loadContratista, loadPlazoPersona } from '@modules/admin/services/adminServer';
@@ -56,6 +57,7 @@ const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'su
             <span class="font-mono tabular-nums">{d.cedula}</span>
             {d.cargo && <span> · {d.cargo}</span>}
             <span> · {d.empresaContratista ? `${d.empresaContratista.nombre} (NIT ${d.empresaContratista.nit})` : texts.sinEmpresa}</span>
+            {d.claseRiesgo !== null && <span> · {formatTemplate(texts.claseRiesgo, { clase: claseRiesgoRomana(d.claseRiesgo) })}</span>}
           </p>
         </header>
 

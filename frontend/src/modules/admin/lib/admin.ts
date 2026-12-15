@@ -4,6 +4,7 @@ import type {
   ListaTrabajadores,
   TrabajadorBasico,
   EnlaceFormato,
+  ConceptoMedico,
   ContratistaDetalle,
   EnvioCertificado,
   EvaluacionContenido,
@@ -60,6 +61,12 @@ export function filtrosContratistasDesdeUrl(url: URL): FiltrosContratistasQuery 
 /** Respuesta de las acciones del detalle (revisión y certificado): basta comprobar la forma básica. */
 export function isContratistaDetalle(value: unknown): value is ContratistaDetalle {
   return isRecord(value) && typeof value['id'] === 'string' && Array.isArray(value['requisitos']) && Array.isArray(value['faltantes']);
+}
+
+export function isConceptoMedico(value: unknown): value is ConceptoMedico {
+  return (
+    isRecord(value) && typeof value['concepto'] === 'string' && typeof value['fechaExamen'] === 'string' && isRecord(value['autorizacion'])
+  );
 }
 
 export function isEnvioCertificado(value: unknown): value is EnvioCertificado {

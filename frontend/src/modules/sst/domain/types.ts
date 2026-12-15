@@ -221,6 +221,24 @@ export interface DocumentosTexts {
   readonly vigenciaLegend: string;
   readonly vigenciaHint: string;
   readonly vigente: string;
+  /** Datos que acompañan al certificado de ARL y al concepto de aptitud médica (0036). */
+  readonly datos: {
+    readonly elegir: string;
+    readonly clase: string;
+    readonly claseHint: string;
+    /** `{clase}` en romanos y `{fecha}` de expedición. */
+    readonly claseEnviada: string;
+    readonly tipoExamen: string;
+    readonly concepto: string;
+    readonly conceptoHint: string;
+    readonly fechaExpedicion: string;
+    readonly fechaExamen: string;
+    readonly fechaFutura: string;
+    readonly faltaClase: string;
+    readonly faltaTipo: string;
+    readonly faltaConcepto: string;
+    readonly faltaAutorizacion: string;
+  };
   readonly dosisTitulo: string;
   readonly dosisFechaLegend: string;
   readonly dosisConSoporte: string;

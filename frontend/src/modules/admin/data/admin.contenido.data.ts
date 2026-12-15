@@ -238,7 +238,9 @@ export const adminContenidoContent = {
       irEvaluacion: 'Editar la evaluación',
       vigencia: 'Vigencia (días)',
       vigenciaHint: 'El documento vence tantos días después de enviarlo. Vacío: no vence.',
-      vigenciaSeguridadSocial: 'La seguridad social / ARL siempre pide su fecha de vigencia al subirla.',
+      vigenciaSeguridadSocial: 'La seguridad social siempre pide su fecha de vigencia al subirla.',
+      vigenciaDesdeDocumento:
+        'El documento vence tantos días después de su expedición (ARL) o del examen (aptitud médica). Vacío: no vence.',
       permiteNoPosee: 'Permitir "No poseo este documento"',
       permiteNoPoseeHint: 'El contratista lo declara y el responsable SST acepta o no la novedad.',
       vacunas: 'Vacunas exigidas',
