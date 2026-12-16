@@ -566,7 +566,7 @@ begin
     (v_s3, 'documento', null, 'Concepto de aptitud médica laboral', 'Solo el certificado de aptitud que te entregó el médico, sin historia clínica ni exámenes.', 4, true, '{"requisito": "aptitud_medica", "vigencia_dias": 365, "permite_no_posee": false}'::jsonb),
     (v_s3, 'documento', null, 'Entrega de EPP', 'Registro de entrega de elementos de protección personal.', 5, true, '{"requisito": "entrega_epp"}'::jsonb),
     (v_s3, 'documento', null, 'Inducción de tu empresa', 'Registro de asistencia a la inducción propia de la empresa contratista.', 6, true, '{"requisito": "induccion_empresa"}'::jsonb),
-    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 7, true, '{"requisito": "vacunas"}'::jsonb)
+    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3) y fiebre amarilla (1).', 7, true, '{"requisito": "vacunas"}'::jsonb)
   ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
   where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
 end;
@@ -621,25 +621,29 @@ begin
             true);
   end if;
 
+  -- Las vacunas son dato sensible (0037) y su estado sale de las dosis cargadas: aquí van como novedad.
   insert into public.contratista_requisitos
     (trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at,
-     rechazo_motivo, enviado_at, revisado_at)
-  values
+     rechazo_motivo, enviado_at, revisado_at, sensible)
+  select d.*, d.requisito like 'vacuna\_%'
+  from (values
     (v_listo, 'cedula',                 'aprobado', null, null, null, null, null, now(), now()),
     (v_listo, 'seguridad_social',       'aprobado', current_date + 10, null, null, null, null, now(), now()),
     (v_listo, 'entrega_epp',            'aprobado', null, null, null, null, null, now(), now()),
     (v_listo, 'induccion_empresa',      'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'vacuna_tetano',          'aprobado', null, null, null, null, null, now(), now()),
-    (v_listo, 'vacuna_hepatitis_b',     'aprobado', null, null, null, null, null, now(), now()),
+    (v_listo, 'vacuna_tetano',          'no_posee', null, 'El carné está en trámite.', now(), now(), null, null, now()),
     (v_listo, 'vacuna_fiebre_amarilla', 'no_posee', null, 'No he viajado a zonas que la exijan.', now(), now(), null, null, now()),
     (v_novedad, 'seguridad_social',     'rechazado', current_date + 5, null, null, null,
        'El certificado no muestra la fecha de vigencia de la afiliación.', now(), now()),
     (v_novedad, 'induccion_empresa',    'no_posee', null, 'Mi empresa no hizo una inducción propia.', now(), null, null, null, null),
-    (v_novedad, 'vacuna_hepatitis_b',   'no_posee', null, 'Perdí el carné de vacunación.', now(), null, null, null, null)
+    (v_novedad, 'vacuna_tetano',        'no_posee', null, 'Perdí el carné de vacunación.', now(), null, null, null, null)
+  ) as d (trabajador_id, requisito, estado, fecha_vigencia, no_posee_motivo, novedad_at, novedad_aceptada_at,
+          rechazo_motivo, enviado_at, revisado_at)
   on conflict (trabajador_id, requisito) do update
     set estado = excluded.estado, fecha_vigencia = excluded.fecha_vigencia, no_posee_motivo = excluded.no_posee_motivo,
         novedad_at = excluded.novedad_at, novedad_aceptada_at = excluded.novedad_aceptada_at,
         rechazo_motivo = excluded.rechazo_motivo, enviado_at = excluded.enviado_at, revisado_at = excluded.revisado_at,
+        sensible = excluded.sensible,
         updated_at = now();
 end;
 $$;
