@@ -24,29 +24,24 @@ export interface EstadoPersonas {
   readonly lista: ListaTrabajadores;
   readonly cargando: boolean;
   readonly error: string | null;
-  /** Aviso corto tras registrar a alguien desde el modal. */
-  readonly aviso: string | null;
 }
 
 export type AccionPersonas =
   | { readonly tipo: 'escribir'; readonly texto: string }
   | { readonly tipo: 'filtrar'; readonly filtros: FiltrosLista }
   | { readonly tipo: 'cargada'; readonly lista: ListaTrabajadores }
-  | { readonly tipo: 'fallida'; readonly error: string }
-  | { readonly tipo: 'avisar'; readonly aviso: string | null };
+  | { readonly tipo: 'fallida'; readonly error: string };
 
 export function reducirPersonas(estado: EstadoPersonas, accion: AccionPersonas): EstadoPersonas {
   switch (accion.tipo) {
     case 'escribir':
       return { ...estado, texto: accion.texto };
     case 'filtrar':
-      return { ...estado, filtros: accion.filtros, cargando: true, error: null, aviso: null };
+      return { ...estado, filtros: accion.filtros, cargando: true, error: null };
     case 'cargada':
       return { ...estado, lista: accion.lista, cargando: false };
     case 'fallida':
       return { ...estado, cargando: false, error: accion.error };
-    case 'avisar':
-      return { ...estado, aviso: accion.aviso };
   }
 }
 
@@ -61,7 +56,6 @@ export function usePersonasLista(inicial: ListaTrabajadores, filtrosIniciales: F
     lista: inicial,
     cargando: false,
     error: null,
-    aviso: null,
   });
   // Lo último pedido y escrito: lo leen el temporizador y los controles sin esperar al siguiente dibujo.
   const vigente = useRef({ filtros: filtrosIniciales, texto: filtrosIniciales.buscar });
@@ -118,14 +112,9 @@ export function usePersonasLista(inicial: ListaTrabajadores, filtrosIniciales: F
 
   const reintentar = () => void aplicar(vigente.current.filtros);
 
-  // Alta desde el modal "Nuevo trabajador" (otra isla): se vuelve a pedir la lista y se avisa.
+  // Alta desde el modal "Nuevo trabajador" (otra isla): se vuelve a pedir la lista.
   useEffect(() => {
-    const alCrear = (evento: Event) => {
-      const nombre = evento instanceof CustomEvent && typeof evento.detail === 'string' ? evento.detail : '';
-      void aplicar(vigente.current.filtros).then(() =>
-        despachar({ tipo: 'avisar', aviso: adminContent.lista.creado.replace('{nombre}', () => nombre) }),
-      );
-    };
+    const alCrear = () => void aplicar(vigente.current.filtros);
     window.addEventListener(EVENTO_PERSONA_CREADA, alCrear);
     return () => window.removeEventListener(EVENTO_PERSONA_CREADA, alCrear);
   }, [aplicar]);

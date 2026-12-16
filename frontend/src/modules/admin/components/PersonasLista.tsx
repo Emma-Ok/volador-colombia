@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import type { ListaTrabajadores } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Cargando } from '@core/ui/atoms/Cargando';
-import { Icon } from '@core/ui/icons/Icon';
 import { EstadoCarga } from '@core/ui/molecules/EstadoCarga';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { focusRing } from '@core/ui/tokens';
@@ -51,12 +50,6 @@ function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
         </p>
         {/* Filtrar en obra puede tardar: el giro dice que la lista se está actualizando (la anterior queda atenuada). */}
         {p.cargando && <Cargando tamano="sm" />}
-        {p.aviso && !p.cargando && (
-          <p role="status" className="flex items-center gap-1.5 font-medium text-success" data-aviso-creado>
-            <Icon name="check" />
-            {p.aviso}
-          </p>
-        )}
         {(conFiltros || p.texto !== '') && (
           <button
             type="button"

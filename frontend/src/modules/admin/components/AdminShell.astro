@@ -1,6 +1,7 @@
 ---
 import type { AdminSesion } from '@volador/shared';
 import Container from '@core/ui/layout/Container.astro';
+import { Toaster } from '@core/ui/molecules/Toaster';
 import { focusRing } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { AdminActions } from '@modules/admin/components/AdminActions';
@@ -70,6 +71,9 @@ const tabs = [
     </div>
   </Container>
 </div>
+
+<!-- Avisos (toasts) de todas las islas del panel: se monta solo aquí, nunca en una página. -->
+<Toaster client:load />
 
 <script>
   // Celular: deja a la vista la pestaña activa (las últimas no caben sin desplazar).

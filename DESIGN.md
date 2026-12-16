@@ -236,7 +236,7 @@ tarjetas.
 
 **Toasts** (`core/ui/molecules/Toaster`, sonner): `surface`, borde `line` (`danger-line` en error), sombra
 `raised`, `rounded-lg`, `label`; icono de estado en color. Abajo al centro en móvil (sobre la barra fija), abajo a
-la derecha en escritorio. Un toast por acción del usuario.
+la derecha en escritorio. Un toast por acción del usuario. Se monta una vez por página: `ProgramaShell` (recorrido) y `AdminShell` (panel).
 
 **Avisos en línea** (callouts): `rounded-lg`, fondo `*-soft`, borde `*-line`, icono + texto del estado.
 

@@ -346,6 +346,6 @@ export function volverDesde(referer: string | null, origen: string, permitidas: 
 
 /**
  * Evento del navegador tras registrar a alguien desde el modal "Nuevo trabajador" (isla `ListaAcciones`): la lista
- * (otra isla) lo escucha, se vuelve a pedir y muestra el aviso. `detail`: el nombre de la persona.
+ * (otra isla) lo escucha y se vuelve a pedir. El aviso es un toast de `ListaAcciones`.
  */
 export const EVENTO_PERSONA_CREADA = 'volador:persona-creada';

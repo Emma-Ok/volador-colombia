@@ -33,13 +33,7 @@ describe('filtros de personas en la URL', () => {
 });
 
 describe('estado de la lista', () => {
-  const inicial: EstadoPersonas = { texto: '', filtros: SIN_FILTROS, lista: lista(23), cargando: false, error: null, aviso: null };
-
-  it('aviso tras crear a alguien: se ve hasta el siguiente filtro', () => {
-    const avisado = reducirPersonas(inicial, { tipo: 'avisar', aviso: 'Ana quedó registrado.' });
-    expect(avisado.aviso).toBe('Ana quedó registrado.');
-    expect(reducirPersonas(avisado, { tipo: 'filtrar', filtros: SIN_FILTROS }).aviso).toBeNull();
-  });
+  const inicial: EstadoPersonas = { texto: '', filtros: SIN_FILTROS, lista: lista(23), cargando: false, error: null };
 
   it('filtrar conserva la lista anterior hasta que llega la nueva', () => {
     const pidiendo = reducirPersonas({ ...inicial, error: 'x' }, { tipo: 'filtrar', filtros: { ...SIN_FILTROS, estado: 'completado' } });

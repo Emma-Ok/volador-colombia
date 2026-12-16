@@ -1,4 +1,5 @@
 import { useId, useState, type SubmitEvent } from 'react';
+import { toast } from 'sonner';
 import type { ImportacionResultado } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
@@ -19,7 +20,7 @@ export interface ListaAccionesProps {
 
 /**
  * "Nuevo trabajador": el formulario de siempre en un Modal. Sin cerrar con el fondo (un toque fuera no borra lo
- * escrito); si el servidor responde error, queda adentro. Al guardar avisa a la lista (otra isla) para refrescarse.
+ * escrito); si el servidor responde error, queda adentro. Al guardar se avisa con un toast y la lista (otra isla) se refresca.
  */
 function NuevoTrabajador({ texts, networkError }: ListaAccionesProps) {
   const [abierto, setAbierto] = useState(false);
@@ -42,7 +43,8 @@ function NuevoTrabajador({ texts, networkError }: ListaAccionesProps) {
           onCancel={() => setAbierto(false)}
           onSaved={(trabajador) => {
             setAbierto(false);
-            window.dispatchEvent(new CustomEvent(EVENTO_PERSONA_CREADA, { detail: trabajador.nombre }));
+            toast.success(formatTemplate(texts.lista.creado, { nombre: trabajador.nombre }), { id: 'persona-creada' });
+            window.dispatchEvent(new CustomEvent(EVENTO_PERSONA_CREADA));
           }}
         />
       </Modal>
