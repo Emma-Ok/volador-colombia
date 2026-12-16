@@ -11,15 +11,10 @@ interface Props {
   readonly items: readonly string[];
   /** Marcador de cada tarjeta: `danger` (riesgo, rojo) o `neutral`. */
   readonly tone?: 'danger' | 'neutral';
-  /**
-   * Hasta dónde sangra el riel para que la siguiente tarjeta asome hasta el borde:
-   * `page` (margen del `Container`: 20/32px, sin sangrado desde `lg`) o `card` (padding `p-4` de una tarjeta).
-   */
-  readonly bleed?: 'page' | 'card';
   readonly class?: string;
 }
 
-const { id, label, items, tone = 'neutral', bleed = 'page', class: className } = Astro.props;
+const { id, label, items, tone = 'neutral', class: className } = Astro.props;
 const total = items.length;
 const arrowClass = cn(
   'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-40',
@@ -37,7 +32,7 @@ const arrowClass = cn(
   role="region"
   aria-roledescription="carrusel"
   aria-label={label}
-  class={cn(bleed === 'card' ? '@container' : undefined, className)}
+  class={className}
 >
   <ul
     id={id}
@@ -47,9 +42,8 @@ const arrowClass = cn(
     class={cn(
       'relative flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2',
       '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-      bleed === 'page'
-        ? '-mx-5 scroll-px-5 px-5 md:-mx-8 md:scroll-px-8 md:px-8 lg:mx-0 lg:scroll-px-0 lg:px-0'
-        : '-mx-4 scroll-px-4 px-4',
+      // Sangra hasta el borde de la pantalla (margen del `Container`) para que la siguiente tarjeta asome.
+      '-mx-5 scroll-px-5 px-5 md:-mx-8 md:scroll-px-8 md:px-8 lg:mx-0 lg:scroll-px-0 lg:px-0',
       'rounded-lg',
       focusRing,
     )}
@@ -58,12 +52,7 @@ const arrowClass = cn(
       items.map((item) => (
         <li
           data-carousel-item
-          class={cn(
-            'flex shrink-0 snap-start items-start gap-2.5 rounded-lg border border-line p-3 text-sm text-zinc-700',
-            bleed === 'page'
-              ? 'w-[78%] bg-surface sm:w-[45%] lg:w-[30%]'
-              : 'w-[78%] bg-surface-subtle @sm:w-[60%] @lg:w-[45%]',
-          )}
+          class="flex w-[78%] shrink-0 snap-start items-start gap-2.5 rounded-lg border border-line bg-surface p-3 text-sm text-zinc-700 sm:w-[45%] lg:w-[30%]"
         >
           <span
             aria-hidden="true"

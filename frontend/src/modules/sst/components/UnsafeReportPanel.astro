@@ -6,7 +6,7 @@ import { StepStrip } from '@core/ui/molecules/StepStrip';
 import { cardSurface } from '@core/ui/tokens';
 import type { SafetyConceptsSection, UnsafeReportChannel } from '@modules/sst/domain/types';
 import { ReportCard } from '@modules/sst/components/ReportCard';
-import SafetyConcepts from '@modules/sst/components/SafetyConcepts.astro';
+import { ConceptosClave } from '@modules/sst/components/ConceptosClave';
 
 interface Props {
   readonly channel: UnsafeReportChannel;
@@ -46,7 +46,7 @@ const { channel, concepts } = Astro.props;
     </section>
 
     <div class="mt-8">
-      <SafetyConcepts section={concepts} />
+      <ConceptosClave client:visible section={concepts} />
     </div>
   </div>
 </div>
