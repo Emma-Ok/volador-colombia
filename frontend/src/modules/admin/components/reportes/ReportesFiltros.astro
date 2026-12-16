@@ -8,7 +8,7 @@ import {
 } from '@volador/shared/reportes-reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { cardSurface, fieldControl } from '@core/ui/tokens';
+import { cardSurface, fieldControl, fieldError } from '@core/ui/tokens';
 import { adminReportesContent } from '@modules/admin/data/admin.reportes.data';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { reportesHref } from '@modules/admin/lib/reportes';
@@ -18,12 +18,16 @@ interface Props {
   readonly categorias: ListaReportes['categorias'];
   readonly sedes: ListaReportes['sedes'];
   readonly conFiltros: boolean;
+  /** Rango de fechas al revés (lo valida el servidor; sin JavaScript también se ve). */
+  readonly errorFechas: string | null;
 }
 
-const { filtros, categorias, sedes, conFiltros } = Astro.props;
+const { filtros, categorias, sedes, conFiltros, errorFechas } = Astro.props;
 const { tipos, lista } = adminReportesContent;
 const t = lista.filtros;
-const control = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
+const control = cn(fieldControl, 'h-11 min-w-0 desk:h-9 desk:text-label');
+/** Safari del iPhone da a las fechas un ancho y un alto propios: sin su apariencia, miden como los selects. */
+const controlFecha = cn(control, 'block max-w-full appearance-none [&::-webkit-date-and-time-value]:text-left');
 const selects = [
   { id: 'estado', label: t.estado, vacio: t.todos, valor: filtros.estado, opciones: ESTADOS_REPORTE.map((e) => ({ valor: e, texto: TEXTO_ESTADO_REPORTE[e] })) },
   { id: 'tipo', label: t.tipo, vacio: t.todos, valor: filtros.tipo, opciones: TIPOS_REPORTE.map((e) => ({ valor: e, texto: tipos[e] })) },
@@ -47,7 +51,8 @@ const fechas = [
   method="get"
   action={reportesHref()}
   aria-label={t.label}
-  class={cn(cardSurface, 'grid grid-cols-2 gap-3 p-3 md:grid-cols-3 lg:grid-cols-6 lg:items-end')}
+  class={cn(cardSurface, 'grid grid-cols-2 items-start gap-3 p-3 md:grid-cols-3 lg:grid-cols-6')}
+  data-reportes-filtros
 >
   {
     selects.map((s) => (
@@ -66,22 +71,56 @@ const fechas = [
       </div>
     ))
   }
-  {
-    fechas.map((f) => (
-      <div class="flex min-w-0 flex-col gap-1">
-        <label for={`r-${f.id}`} class="text-xs font-medium text-ink-secondary">
-          {f.label}
-        </label>
-        <input id={`r-${f.id}`} name={f.id} type="date" value={f.valor} class={control} />
-      </div>
-    ))
-  }
-  <div class="col-span-2 flex flex-wrap items-center gap-3 md:col-span-3 lg:col-span-6">
+  <!-- Desde y Hasta siempre juntos: dos columnas iguales, o apilados por debajo de 360px. -->
+  <div class="col-span-2 grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2" data-rango-fechas>
+    {
+      fechas.map((f) => (
+        <div class="flex min-w-0 flex-col gap-1">
+          <label for={`r-${f.id}`} class="text-xs font-medium text-ink-secondary">
+            {f.label}
+          </label>
+          <input
+            id={`r-${f.id}`}
+            name={f.id}
+            type="date"
+            value={f.valor}
+            class={controlFecha}
+            aria-invalid={f.id === 'hasta' && errorFechas ? 'true' : undefined}
+            aria-describedby={f.id === 'hasta' ? 'r-error-fechas' : undefined}
+          />
+        </div>
+      ))
+    }
+    <p id="r-error-fechas" role="alert" class={cn(fieldError, 'col-span-full empty:hidden')} data-mensaje={t.rangoInvalido}>{errorFechas}</p>
+  </div>
+  <div class="col-span-2 flex flex-col gap-3 sm:flex-row sm:items-center md:col-span-3 lg:col-span-6">
     <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink desk:min-h-9">
       <input type="checkbox" name="vencidos" value="1" checked={filtros.vencidos} class="size-4 accent-zinc-900" />
       {t.vencidos}
     </label>
-    <Button type="submit" icon="search">{t.filtrar}</Button>
-    {conFiltros && <Button href={reportesHref()} variant="ghost">{t.limpiar}</Button>}
+    <div class={cn('grid gap-3 sm:flex', conFiltros ? 'grid-cols-2' : 'grid-cols-1')}>
+      <Button type="submit" icon="search">{t.filtrar}</Button>
+      {conFiltros && <Button href={reportesHref()} variant="outline">{t.limpiar}</Button>}
+    </div>
   </div>
 </form>
+
+<script>
+  // Avisa al elegir la fecha, sin esperar al servidor (que valida lo mismo con `RangoFechas`).
+  const form = document.querySelector<HTMLFormElement>('[data-reportes-filtros]');
+  const desde = form?.querySelector<HTMLInputElement>('[name="desde"]');
+  const hasta = form?.querySelector<HTMLInputElement>('[name="hasta"]');
+  const error = document.getElementById('r-error-fechas');
+  if (form && desde && hasta && error) {
+    const revisar = () => {
+      const alReves = desde.value !== '' && hasta.value !== '' && hasta.value < desde.value;
+      const mensaje = alReves ? (error.dataset['mensaje'] ?? '') : '';
+      hasta.setCustomValidity(mensaje);
+      hasta.setAttribute('aria-invalid', String(alReves));
+      error.textContent = mensaje;
+    };
+    desde.addEventListener('change', revisar);
+    hasta.addEventListener('change', revisar);
+    revisar();
+  }
+</script>

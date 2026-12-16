@@ -24,6 +24,7 @@
     "./notificaciones": "./src/notificaciones.ts",
     "./notificaciones-reglas": "./src/notificacionesReglas.ts",
     "./reportes": "./src/reportes.ts",
+    "./reportes/rango-fechas": "./src/reportes/rangoFechas.ts",
     "./reportes-reglas": "./src/reportesReglas.ts",
     "./plazos": "./src/plazos.ts",
     "./plazos/plazo-capacitacion": "./src/plazos/plazoCapacitacion.ts",

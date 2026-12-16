@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TIPOS_TRABAJADOR } from './reglas.ts';
 import { EnlaceFormatoSchema } from './formatos.ts';
+import { errorRangoFechas } from './reportes/rangoFechas.ts';
 import {
   CANALES_REPORTE,
   ESTADOS_REPORTE,
@@ -165,28 +166,33 @@ export type MisReportes = z.infer<typeof MisReportesSchema>;
 
 // ── Panel ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Query de `GET /api/admin/reportes`. Valores inválidos se ignoran. */
-export const FiltrosReportesSchema = z.object({
-  estado: EstadoReporteSchema.optional().catch(undefined),
-  tipo: TipoReporteSchema.optional().catch(undefined),
-  categoriaId: z.uuid().optional().catch(undefined),
-  sede: z.string().trim().min(1).max(LIMITES_REPORTE.sede).optional().catch(undefined),
-  desde: fecha.optional().catch(undefined),
-  hasta: fecha.optional().catch(undefined),
-  vencidos: z
-    .enum(['1'])
-    .optional()
-    .catch(undefined)
-    .transform((v) => v === '1'),
-  pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
-  porPagina: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(LIMITES_REPORTE.maxPorPagina)
-    .catch(LIMITES_REPORTE.porPagina)
-    .default(LIMITES_REPORTE.porPagina),
-});
+/** Query de `GET /api/admin/reportes`. Valores inválidos se ignoran; un rango de fechas al revés, no (400). */
+export const FiltrosReportesSchema = z
+  .object({
+    estado: EstadoReporteSchema.optional().catch(undefined),
+    tipo: TipoReporteSchema.optional().catch(undefined),
+    categoriaId: z.uuid().optional().catch(undefined),
+    sede: z.string().trim().min(1).max(LIMITES_REPORTE.sede).optional().catch(undefined),
+    desde: fecha.optional().catch(undefined),
+    hasta: fecha.optional().catch(undefined),
+    vencidos: z
+      .enum(['1'])
+      .optional()
+      .catch(undefined)
+      .transform((v) => v === '1'),
+    pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
+    porPagina: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(LIMITES_REPORTE.maxPorPagina)
+      .catch(LIMITES_REPORTE.porPagina)
+      .default(LIMITES_REPORTE.porPagina),
+  })
+  .superRefine((f, ctx) => {
+    const mensaje = errorRangoFechas(f);
+    if (mensaje) ctx.addIssue({ code: 'custom', path: ['hasta'], message: mensaje });
+  });
 export type FiltrosReportes = z.output<typeof FiltrosReportesSchema>;
 
 const PersonaReporteSchema = z.object({

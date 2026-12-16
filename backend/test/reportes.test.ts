@@ -455,6 +455,9 @@ describe('panel: gestión', () => {
     expect(await consecutivos('?desde=2026-12-06')).toEqual([]);
     expect(await consecutivos('?hasta=2026-12-05&porPagina=1&pagina=2')).toEqual(['RCI-0001']);
     expect((await lista('?estado=cerrado')).contadores.total).toBe(2);
+    expect(await consecutivos('?desde=2026-12-05&hasta=2026-12-05')).toHaveLength(2);
+    const alReves = await m.request('/api/admin/reportes?desde=2026-12-05&hasta=2026-12-04', { headers: { cookie: m.sst } });
+    expect(await codigoDe(alReves)).toEqual([400, 'datos_invalidos']);
   });
 
   it('la foto sale con un enlace firmado de 60 s atado al admin y queda auditada', async () => {

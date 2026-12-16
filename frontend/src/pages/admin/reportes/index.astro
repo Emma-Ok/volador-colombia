@@ -2,6 +2,7 @@
 import BaseLayout from '@core/layouts/BaseLayout.astro';
 import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
+import { errorRangoFechas } from '@volador/shared/reportes/rango-fechas';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { adminReportesContent } from '@modules/admin/data/admin.reportes.data';
 import { ingresarAdminHref } from '@modules/admin/lib/admin';
@@ -16,7 +17,10 @@ export const prerender = false;
 
 const admin = Astro.locals.admin;
 const filtros = filtrosReportesDesdeUrl(Astro.url);
-const datos = admin ? await loadReportes(Astro.request, filtros) : ({ kind: 'unavailable' } as const);
+/** Rango al revés: se avisa en el campo y la lista sale sin filtrar por fechas (la API respondería 400). */
+const errorFechas = errorRangoFechas(filtros);
+const consulta = errorFechas ? { ...filtros, desde: undefined, hasta: undefined } : filtros;
+const datos = admin ? await loadReportes(Astro.request, consulta) : ({ kind: 'unavailable' } as const);
 if (datos.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(Astro.url.pathname));
 if (datos.kind !== 'ok') Astro.response.status = 503;
 
@@ -28,7 +32,7 @@ const { meta, errores } = adminContent;
   {
     datos.kind === 'ok' ? (
       <Container class="py-6 sm:py-8">
-        <ReportesPanel datos={datos.data} filtros={filtros} />
+        <ReportesPanel datos={datos.data} filtros={filtros} errorFechas={errorFechas} />
       </Container>
     ) : (
       <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back />

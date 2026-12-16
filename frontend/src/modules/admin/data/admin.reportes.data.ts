@@ -27,6 +27,8 @@ export const adminReportesContent = {
       sede: 'Sede',
       desde: 'Desde',
       hasta: 'Hasta',
+      /** El mismo mensaje de `RangoFechas` (el navegador no carga zod). */
+      rangoInvalido: 'Hasta no puede ser anterior a Desde',
       vencidos: 'Solo vencidos',
       todos: 'Todos',
       todas: 'Todas',
