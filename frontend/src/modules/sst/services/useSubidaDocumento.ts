@@ -130,12 +130,15 @@ function accionTrasSubir(result: ApiResult<DocumentosContratista>, texts: Docume
   return { tipo: 'fallo', error: fallo, reintentable: !result.ok && result.status === 0 };
 }
 
+/** Pendiente en la cola: una por requisito y dosis. */
+export const refSubida = (requisito: RequisitoContratista, dosis: number | null) => `subida:${requisito}:${dosis ?? 'unica'}`;
+
 /**
  * Sin señal, el archivo (y su fecha) queda en la cola con la **misma** clave de idempotencia del intento: si el
  * servidor alcanzó a guardarlo, el reintento no crea otro. Una pendiente por requisito y dosis.
  */
 function useSubidaEnCola({ requisito, dosis, aplicar, onEnviado }: UseSubidaOptions) {
-  const ref = `subida:${requisito}:${dosis ?? 'unica'}`;
+  const ref = refSubida(requisito, dosis);
   const enCola = usePendienteDe(ref, (desenlace) => {
     if (desenlace.tipo !== 'enviado' || !isDocumentosContratista(desenlace.data)) return;
     aplicar({ ok: true, data: desenlace.data }, '');

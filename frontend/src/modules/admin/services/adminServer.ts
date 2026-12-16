@@ -22,6 +22,7 @@ import {
   PlazoPersona,
   ResumenPlazos,
   ConfiguracionReportesSchema,
+  ConfigVacunas,
   ListaReportesSchema,
   ReporteDetalleSchema,
   type FiltrosContratistasQuery,
@@ -162,6 +163,7 @@ export const loadEmpresasOrigen = (request: Request) => load(API_ASISTENCIA.empr
 
 /** Recordatorios, vigencia y reinducción: solo rol sst (`forbidden` para consulta). */
 export const loadPlazos = (request: Request) => load(API_ADMIN.plazos, request, PlazosEmpresaSchema);
+export const loadConfigVacunas = (request: Request) => load(API_ADMIN.configVacunas, request, ConfigVacunas);
 export const loadPlazoCapacitacion = (request: Request) => load(API_ADMIN.plazoCapacitacion, request, PlazoCapacitacionEmpresa);
 export const loadResumenPlazos = (request: Request) => load(API_ADMIN.plazoCapacitacionResumen, request, ResumenPlazos);
 export const loadPlazoPersona = (request: Request, id: string) => load(API_ADMIN.plazoPersona(id), request, PlazoPersona);

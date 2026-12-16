@@ -26,6 +26,7 @@ import type {
   TrabajadorBasico,
   TrabajadorCambios,
   TrabajadorPayload,
+  RevisarDosis,
 } from '@volador/shared';
 import { API_ADMIN, type AccionRequisito, type Direccion } from '@volador/shared/reglas';
 import { json, obtener, pedir, type ApiResult } from '@core/api/cliente';
@@ -125,6 +126,11 @@ export function revisarRequisito(
 ): Promise<AdminResult<ContratistaDetalle>> {
   const body = accion === 'rechazar' ? { motivo: motivo ?? '' } : {};
   return pedir(API_ADMIN.contratistaRequisito(contratistaId, requisito, accion), json('POST', body), isContratistaDetalle);
+}
+
+/** Aprueba o rechaza (con motivo) una dosis de vacuna; devuelve el detalle recalculado. */
+export function revisarDosis(contratistaId: string, archivoId: string, revision: RevisarDosis): Promise<AdminResult<ContratistaDetalle>> {
+  return pedir(API_ADMIN.contratistaDosisRevision(contratistaId, archivoId), json('POST', revision), isContratistaDetalle);
 }
 
 /** Enlace firmado (60 s) a un archivo adjunto del contratista (queda en la auditoría). */
