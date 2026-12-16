@@ -1,0 +1,41 @@
+---
+import type { TrabajadorDetalle } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatDiaBogota, formatFecha, formatTemplate, yaVencio } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly certificado: TrabajadorDetalle['certificado'];
+}
+
+const { certificado } = Astro.props;
+const t = adminContent.detalle.timeline;
+const vencido = certificado?.venceEl ? yaVencio(certificado.venceEl) : false;
+---
+
+{
+  certificado ? (
+    <>
+      <p class="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
+        <span class="rounded-md border border-line bg-surface-muted px-2 py-0.5 font-mono text-xs text-zinc-700">{certificado.codigo}</span>
+        <span class="font-mono text-xs tabular-nums">{formatFecha(certificado.fecha)}</span>
+        <span class="font-mono text-xs tabular-nums">{certificado.puntaje}/{certificado.total}</span>
+      </p>
+      {certificado.venceEl && !certificado.revocado && (
+        <p class={cn('mt-1 text-sm', vencido ? 'text-danger' : 'text-ink-secondary')} data-vence>
+          {formatTemplate(vencido ? t.vencioEl : t.venceEl, { fecha: formatFecha(certificado.venceEl) })}
+        </p>
+      )}
+      {certificado.revocado && (
+        <p class="mt-1 text-sm text-pretty text-danger">
+          {formatTemplate(t.revocadoEl, {
+            fecha: certificado.revocadoAt ? formatDiaBogota(certificado.revocadoAt) : '',
+            motivo: certificado.revocadoMotivo ?? '',
+          })}
+        </p>
+      )}
+    </>
+  ) : (
+    <p class="text-sm text-ink-secondary">{t.certificadoPendiente}</p>
+  )
+}

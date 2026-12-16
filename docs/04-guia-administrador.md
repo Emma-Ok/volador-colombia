@@ -32,9 +32,10 @@ Ten en cuenta:
 
 ## 2. Leer el resumen de cumplimiento
 
-La pantalla principal (**Personas registradas**) muestra los programas activos (el de los trabajadores, hoy
-"Inducción SG-SST · Proyecto Cobrasco", 12 actividades, y el de ingreso de contratistas) y estas tarjetas, que
-cuentan a **trabajadores y contratistas**; cada persona se mide con el programa de su tipo:
+La pantalla principal muestra arriba cuatro cifras (Personas, Cumplimiento, Completados y Vencidos) y, debajo, cuatro
+pestañas: **Personas** (la lista), **Capacitación** (programas activos, en progreso, sin iniciar, certificados y la tabla
+por tipo), **Vencimientos** (certificados y plazos) y **Descargas**. La pestaña abierta queda en la dirección de la página.
+Las cifras cuentan a **trabajadores y contratistas**; cada persona se mide con el programa de su tipo:
 
 | Tarjeta | Qué significa |
 | --- | --- |
@@ -45,7 +46,7 @@ cuentan a **trabajadores y contratistas**; cada persona se mide con el programa 
 | Sin iniciar | No han empezado. |
 | Certificados | Emitidos; si hay revocados, lo indica. |
 
-Debajo, la tabla **Por tipo** repite esos conteos separados en Trabajador y Contratista (la suma es la de las
+En la pestaña Capacitación, la tabla **Por tipo** repite esos conteos separados en Trabajador y Contratista (la suma es la de las
 tarjetas).
 
 ![Resumen de cumplimiento y tabla de trabajadores](img/admin-resumen.png)
@@ -126,16 +127,19 @@ al mismo ingreso.
 
 ## 5. Seguimiento de un trabajador
 
-Toca el nombre de un trabajador en la tabla. Verás primero **Actividades de la inducción**: las 12 actividades por
+Toca el nombre de un trabajador en la tabla. Arriba quedan siempre su nombre, tipo, estado y **Editar datos**; lo demás va
+en pestañas: Datos, Capacitación, Evaluaciones, Formatos firmados, Certificados e Historial.
+
+En **Capacitación** están las **Actividades de la inducción**: las 12 actividades por
 sección, cada una con su estado (completada con fecha y hora, pendiente o bloqueada). Así sabes qué formatos
 marcó como firmados, qué videos vio y qué registros de asistencia tiene.
 
-Debajo, la **línea de tiempo** de video, evaluación, peligros y certificado:
+En **Historial**, la línea de tiempo de video, evaluación, peligros y certificado:
 
 - **Video de inducción:** % visto y fecha en que lo completó.
-- **Evaluación:** cada intento con su puntaje, si aprobó o reprobó, y los **archivados** (de antes de un
-  reinicio o de cuando agotó los intentos).
-- **Identificación de peligros:** área, actividad y cada peligro con su nivel (Bajo, Medio, Alto), la
+- **Evaluación:** el último intento. Todos, con su puntaje, si aprobó o reprobó y los **archivados** (de antes de un
+  reinicio o de cuando agotó los intentos), están en la pestaña **Evaluaciones**.
+- **Identificación de peligros:** área y actividad; **Ver peligros** abre cada peligro con su nivel (Bajo, Medio, Alto), la
   descripción y el control que propuso.
 - **Certificado:** código, fecha y puntaje; o "Aún no emitido".
 
@@ -162,7 +166,7 @@ matriz de peligros.
 
 Úsalo cuando el trabajador deba repetir la capacitación (cambio de frente, accidente, actualización).
 
-1. En su ficha, toca **Reiniciar capacitación** y confirma con **Sí, reiniciar**.
+1. En su ficha, pestaña **Capacitación**, toca **Reiniciar capacitación** y confirma con **Sí, reiniciar**.
 2. Su video de inducción vuelve a cero y sus intentos se **archivan**. Deberá ver el video y presentar la
    evaluación otra vez (en su lista, el video, su registro de asistencia y la evaluación vuelven a pendiente).
 3. Sus **formatos firmados, su identificación de peligros y su certificado se conservan**.
@@ -171,7 +175,7 @@ matriz de peligros.
 
 ### Retirar y reactivar a una persona
 
-Cuando alguien ya no hace parte de la nómina, en su ficha toca **Retirar** y escribe el motivo. Deja de ingresar y de
+Cuando alguien ya no hace parte de la nómina, en su ficha (pestaña **Datos**) toca **Retirar** y escribe el motivo. Deja de ingresar y de
 contar en el panel, pero no se borra nada. Para deshacerlo, **Reactivar**. Qué cambia en cada pantalla y cómo marcar
 cuentas de prueba: [Retirar personas](retirar-personas.md).
 
@@ -179,7 +183,7 @@ cuentas de prueba: [Retirar personas](retirar-personas.md).
 
 Úsalo si un certificado se emitió por error o ya no debe ser válido.
 
-1. En la ficha, toca **Revocar certificado**.
+1. En la ficha, pestaña **Certificados**, toca **Revocar certificado**.
 2. Escribe el **motivo** (mínimo 5 caracteres; queda en la bitácora) y toca **Revocar**.
 3. **No se puede deshacer.** La página de verificación mostrará "Certificado revocado" y la fecha.
 
@@ -197,11 +201,11 @@ hacerlo, sin cuenta. Muestra si es **válido**, **revocado** o **no existe**.
 
 ![Verificación de un certificado revocado](img/verificar-revocado.png)
 
-Desde la ficha también puedes **Ver PDF** o **Descargar PDF** (incluso si está revocado).
+Desde la pestaña **Certificados** de la ficha también puedes **Ver PDF** o **Descargar PDF** (incluso si está revocado).
 
 ## 7. Exportar a Excel para auditorías
 
-En la pantalla principal:
+En la pantalla principal, pestaña **Descargas**:
 
 - **Exportar cumplimiento:** una fila por persona, primero los trabajadores y luego los contratistas, con cédula,
   nombre, cargo, tipo, empresa, fecha de registro, programa, estado, actividades completadas (N/total),

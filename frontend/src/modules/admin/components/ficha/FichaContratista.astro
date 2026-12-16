@@ -1,0 +1,124 @@
+---
+import type { AdminSesion, ContratistaDetalle, PlazoPersona } from '@volador/shared';
+import { API_ADMIN } from '@volador/shared/reglas';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { Button } from '@core/ui/atoms/Button';
+import { TabsDePagina } from '@core/ui/molecules/TabsDePagina';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
+import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
+import { adminTabsContent } from '@modules/admin/data/admin.tabs.data';
+import { formatTemplate } from '@modules/admin/lib/admin';
+import { tabInicial } from '@modules/admin/lib/tabs';
+import { ContratistaRevision } from '@modules/admin/components/ContratistaRevision';
+import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
+import { SituacionCard } from '@modules/admin/components/SituacionCard';
+import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
+import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
+import FichaAviso from '@modules/admin/components/ficha/FichaAviso.astro';
+import FichaDato from '@modules/admin/components/ficha/FichaDato.astro';
+import FichaEncabezado from '@modules/admin/components/ficha/FichaEncabezado.astro';
+
+interface Props {
+  readonly detalle: ContratistaDetalle;
+  readonly rol: AdminSesion['rol'];
+  /** Sin él (no se pudo cargar) no sale su tarjeta. */
+  readonly plazo?: PlazoPersona | undefined;
+}
+
+const { detalle: d, rol, plazo } = Astro.props;
+const { contratistas, detalle: detalleTexts, tipos } = adminContent;
+const texts = contratistas.detalle;
+const { contratista: vista, ficha } = adminTabsContent;
+const retirada = d.situacion.situacion === 'retirado';
+const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'success', certificado: 'success', vencido: 'danger' } as const;
+const { aprobado, puntaje, total, intentos } = d.evaluacion;
+const conPuntaje = aprobado && puntaje !== null && total !== null;
+---
+
+<FichaEncabezado nombre={d.nombre}>
+  {
+    d.certificado?.vigente && (
+      <Button slot="accion" href={API_ADMIN.certificadoPdf(d.certificado.codigo, true)} variant="outline" icon="badge-check" external>
+        {ficha.verCertificado}
+      </Button>
+    )
+  }
+  <Badge>{tipos.Contratista}</Badge>
+  <Badge variant={estadoVariant[d.estado]}>{contratistas.estados[d.estado]}</Badge>
+  <SituacionBadges situacion={d.situacion.situacion} esPrueba={d.situacion.esPrueba} />
+</FichaEncabezado>
+
+<TabsDePagina client:load tabs={vista.tabs} etiqueta={vista.etiqueta} inicial={tabInicial('contratista', Astro.url)}>
+  <div slot="datos" class="flex flex-col gap-4">
+    <section aria-labelledby="datos-titulo" class={cn(cardSurface, 'p-4 sm:p-5')}>
+      <h2 id="datos-titulo" class="text-sm font-semibold text-ink">{ficha.datosTitle}</h2>
+      <dl class="mt-3 grid grid-cols-2 gap-3">
+        <FichaDato etiqueta={detalleTexts.cedula}><span class="font-mono tabular-nums">{d.cedula}</span></FichaDato>
+        <FichaDato etiqueta={detalleTexts.cargo}>{d.cargo ?? detalleTexts.sinDato}</FichaDato>
+        <div class="col-span-2">
+          <FichaDato etiqueta={ficha.empresa}>
+            {d.empresaContratista ? `${d.empresaContratista.nombre} (NIT ${d.empresaContratista.nit})` : texts.sinEmpresa}
+          </FichaDato>
+        </div>
+      </dl>
+    </section>
+    <SituacionCard client:load persona={{ id: d.id, nombre: d.nombre }} situacion={d.situacion} rol={rol} />
+  </div>
+
+  {/* Los requisitos y el certificado comparten estado (aprobar recalcula lo que falta): van juntos, sin cambios. */}
+  <div slot="requisitos">
+    <ContratistaRevision client:load detalle={d} rol={rol} texts={texts} />
+  </div>
+
+  <div slot="evaluaciones" class="flex flex-col gap-4">
+    <section aria-labelledby="induccion-titulo" class={cn(cardSurface, 'flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5')}>
+      <div>
+        <h2 id="induccion-titulo" class="text-sm font-semibold text-ink">{texts.evaluacionTitle}</h2>
+        <p class={cn('mt-1 text-sm', aprobado ? 'text-success' : 'text-ink-secondary')}>
+          {conPuntaje ? formatTemplate(texts.evaluacionAprobada, { puntaje, total }) : texts.evaluacionPendiente}
+        </p>
+      </div>
+      <span class="font-mono text-xs text-ink-subtle">{formatTemplate(texts.intentos, { n: intentos })}</span>
+    </section>
+    {
+      plazo && (
+        <PlazoFicha
+          client:load
+          personaId={d.id}
+          plazo={plazo}
+          puedeAmpliar={rol === 'sst' && !retirada}
+          texts={plazoCapacitacionContent}
+        />
+      )
+    }
+    {/* Dato sensible: el rol consulta no ve la sección (el backend además responde 403). */}
+    {
+      rol === 'sst' ? (
+        <RespuestasEvaluacion client:visible personaId={d.id} texts={respuestasEvaluacionTexts} />
+      ) : (
+        <FichaAviso>{ficha.respuestasSoloSst}</FichaAviso>
+      )
+    }
+  </div>
+
+  <div slot="formatos">
+    {
+      d.formatos.length > 0 ? (
+        <TrabajadorFormatos
+          client:load
+          trabajadorId={d.id}
+          formatos={d.formatos.map((f) => ({ ...f, hash: null }))}
+          rol={rol}
+          texts={detalleTexts.formatos}
+          networkError={texts.networkError}
+        />
+      ) : (
+        <FichaAviso>{ficha.sinFormatos}</FichaAviso>
+      )
+    }
+  </div>
+</TabsDePagina>

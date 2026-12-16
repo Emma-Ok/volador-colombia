@@ -1,0 +1,35 @@
+---
+import type { TrabajadorDetalle } from '@volador/shared';
+import { Badge } from '@core/ui/atoms/Badge';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatFechaHora, formatTemplate } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly intentos: TrabajadorDetalle['intentos'];
+  /** Solo el más reciente (historial); la lista completa va en la pestaña Evaluaciones. */
+  readonly soloUltimo?: boolean;
+}
+
+const { intentos, soloUltimo = false } = Astro.props;
+const t = adminContent.detalle.timeline;
+const numerados = intentos.map((intento, i) => ({ intento, n: i + 1 }));
+const visibles = soloUltimo ? numerados.slice(-1) : numerados;
+---
+
+<ul class="mt-1 flex flex-col gap-1">
+  {
+    visibles.map(({ intento, n }) => (
+      <li class="flex flex-wrap items-center gap-2 text-sm text-zinc-700">
+        <span class="font-mono tabular-nums">
+          {intento.finalizadoAt && intento.puntaje !== null && intento.total !== null
+            ? formatTemplate(t.intento, { n, puntaje: intento.puntaje, total: intento.total })
+            : formatTemplate(t.intentoAbierto, { n })}
+        </span>
+        {intento.aprobado === true && <Badge variant="success">{t.aprobado}</Badge>}
+        {intento.aprobado === false && <Badge variant="danger">{t.reprobado}</Badge>}
+        {intento.archivado && <Badge>{t.archivado}</Badge>}
+        <span class="font-mono text-xs text-ink-subtle tabular-nums">{formatFechaHora(intento.finalizadoAt ?? intento.iniciadoAt)}</span>
+      </li>
+    ))
+  }
+</ul>

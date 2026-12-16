@@ -42,8 +42,9 @@ const estadoTexto = (a: (typeof actividades)[number]) =>
             <Fragment>
             <li class="flex items-center gap-3 py-2 text-sm" data-actividad-estado={a.estado}>
               <StatusDot state={dot(a)} />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-ink">
+              <div class="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <span class="min-w-0">
+                <span class="block text-pretty text-ink sm:truncate">
                   {a.codigo && <span class="mr-1.5 font-mono text-xs text-ink-subtle">{a.codigo}</span>}
                   {a.titulo}
                 </span>
@@ -52,6 +53,7 @@ const estadoTexto = (a: (typeof actividades)[number]) =>
               <span class={cn('shrink-0 font-mono text-xs tabular-nums', a.estado === 'completada' ? 'text-success' : 'text-ink-subtle')}>
                 {a.completadaAt ? formatFechaHora(a.completadaAt) : estadoTexto(a)}
               </span>
+              </div>
             </li>
             {a.pasos && (
               <li class="pb-2 pl-7" data-actividad-pasos>

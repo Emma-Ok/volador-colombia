@@ -1,0 +1,40 @@
+---
+import type { TrabajadorDetalle } from '@volador/shared';
+import { API_ADMIN } from '@volador/shared/reglas';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatFecha, formatTemplate, yaVencio } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly certificados: TrabajadorDetalle['certificadosAnteriores'];
+}
+
+const { certificados } = Astro.props;
+const t = adminContent.detalle.timeline;
+const vence = (dia: string) => formatTemplate(yaVencio(dia) ? t.vencioEl : t.venceEl, { fecha: formatFecha(dia) });
+---
+
+<section aria-labelledby="anteriores-titulo" class={cn(cardSurface, 'p-4 sm:p-5')} data-certificados-anteriores>
+  <h2 id="anteriores-titulo" class="text-sm font-semibold text-ink">{t.anteriores}</h2>
+  <ul class="mt-1 flex flex-col gap-1">
+    {
+      certificados.map((c) => (
+        <li class="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
+          <a
+            href={API_ADMIN.certificadoPdf(c.codigo, true)}
+            target="_blank"
+            rel="noopener"
+            aria-label={formatTemplate(t.verAnterior, { codigo: c.codigo })}
+            class={cn('inline-flex min-h-11 items-center rounded-md font-mono text-xs text-ink underline underline-offset-4 sm:min-h-6', focusRing)}
+          >
+            {c.codigo}
+          </a>
+          <span class="font-mono text-xs tabular-nums">{formatFecha(c.fecha)}</span>
+          {c.revocado ? <Badge variant="danger">{adminContent.lista.revocado}</Badge> : c.venceEl && <span class="text-xs">{vence(c.venceEl)}</span>}
+        </li>
+      ))
+    }
+  </ul>
+</section>

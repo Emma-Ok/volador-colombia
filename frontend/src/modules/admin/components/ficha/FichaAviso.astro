@@ -1,0 +1,7 @@
+---
+import { cn } from '@core/lib/cn';
+import { cardSurface } from '@core/ui/tokens';
+---
+
+<!-- Pestaña sin nada que mostrar (o que el rol no puede abrir): nunca un hueco en blanco. -->
+<p class={cn(cardSurface, 'p-4 text-sm text-pretty text-ink-secondary sm:p-5')} data-ficha-aviso><slot /></p>
