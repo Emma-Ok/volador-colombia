@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import type { ResultadoIntento } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
+import { Bloque } from '@core/ui/atoms/Skeleton';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
 import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
@@ -17,9 +18,9 @@ export function LoadingSkeleton({ label }: { readonly label: string }) {
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">{label}</span>
       <div className="h-2 w-full rounded-full bg-surface-muted" />
-      <div className="h-6 w-3/4 rounded-md bg-surface-muted motion-safe:animate-pulse" />
+      <Bloque className="h-6 w-3/4" />
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-12 w-full rounded-lg border border-line bg-surface-subtle" />
+        <Bloque key={i} className="h-12 w-full rounded-lg" />
       ))}
     </div>
   );

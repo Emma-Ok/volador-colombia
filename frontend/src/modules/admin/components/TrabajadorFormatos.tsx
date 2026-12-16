@@ -84,7 +84,8 @@ function TrabajadorFormatosIsla({ trabajadorId, formatos, rol, texts, networkErr
                   variant="outline"
                   size="sm"
                   icon="download"
-                  disabled={cargando !== null}
+                  disabled={cargando !== null && cargando !== f.formatoId}
+                  cargando={cargando === f.formatoId}
                   onClick={() => void descargar(f.formatoId)}
                 >
                   {cargando === f.formatoId ? texts.descargando : texts.descargar}

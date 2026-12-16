@@ -85,7 +85,7 @@ function SituacionCardIsla({ persona, situacion: s, rol }: SituacionCardProps) {
         error={a.error}
         onCerrar={a.cerrar}
         confirmar={
-          <Button variant="danger" icon="user-x" onClick={a.retirar} disabled={a.enviando}>
+          <Button variant="danger" icon="user-x" onClick={a.retirar} cargando={a.enviando}>
             {tr.confirm}
           </Button>
         }
@@ -101,7 +101,7 @@ function SituacionCardIsla({ persona, situacion: s, rol }: SituacionCardProps) {
         error={a.error}
         onCerrar={a.cerrar}
         confirmar={
-          <Button icon="undo" onClick={a.reactivar} disabled={a.enviando}>
+          <Button icon="undo" onClick={a.reactivar} cargando={a.enviando}>
             {ta.confirm}
           </Button>
         }

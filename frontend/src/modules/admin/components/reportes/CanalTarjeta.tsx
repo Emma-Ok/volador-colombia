@@ -70,7 +70,7 @@ export function CanalTarjeta({ control, editable, texts }: TarjetaConfigProps) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {editable && (
-            <Button type="submit" icon="check" disabled={ocupado}>
+            <Button type="submit" icon="check" cargando={ocupado}>
               {t.guardar}
             </Button>
           )}

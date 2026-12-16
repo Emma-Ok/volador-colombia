@@ -4,8 +4,8 @@ import { MotionConfig } from 'motion/react';
 import { useState } from 'react';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
+import { Cargando } from '@core/ui/atoms/Cargando';
 import { DESKTOP_QUERY, useMediaQuery } from '@core/ui/hooks/useMediaQuery';
-import { Icon } from '@core/ui/icons/Icon';
 import { Container } from '@core/ui/layout/Container';
 import { DetailSheet } from '@core/ui/molecules/DetailSheet';
 import { Toaster } from '@core/ui/molecules/Toaster';
@@ -166,10 +166,9 @@ function ColumnaDetalle(props: DetalleProps) {
         <AvisosEnRecorrido />
         <Encabezado programa={programa} vista={vista} texts={texts} tituloCertificado={capacitacion.certificado.title} />
         {!hidratado && (
-          <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary" data-hidratando>
-            <Icon name="loader" className="size-4 motion-safe:animate-spin" />
-            {texts.hydrating}
-          </p>
+          <div data-hidratando>
+            <Cargando tamano="sm" conTexto etiqueta={texts.hydrating} className="text-sm" />
+          </div>
         )}
         <fieldset disabled={!hidratado} aria-busy={!hidratado} className="m-0 min-w-0 border-0 p-0" data-detalle>
           <DetalleVista {...props} />

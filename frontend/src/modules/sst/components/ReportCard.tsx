@@ -148,7 +148,7 @@ function DescargarQr({ channel }: { readonly channel: UnsafeReportChannel }) {
         size="sm"
         icon="download"
         className="text-ink-secondary"
-        disabled={descargando}
+        cargando={descargando}
         onClick={() => void descargar()}
       >
         {channel.downloadQrLabel}

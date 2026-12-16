@@ -14,9 +14,10 @@ import ReportesTabla from '@modules/admin/components/reportes/ReportesTabla.astr
 interface Props {
   readonly datos: ListaReportes;
   readonly filtros: FiltrosReportesQuery;
+  readonly errorFechas: string | null;
 }
 
-const { datos, filtros } = Astro.props;
+const { datos, filtros, errorFechas } = Astro.props;
 const { lista: texts } = adminReportesContent;
 const { contadores, pagina } = datos;
 const t = texts.contadores;
@@ -63,7 +64,7 @@ const paginaTexto = formatTemplate(texts.pagina, { pagina, paginas });
     }
   </ul>
 
-  <ReportesFiltros filtros={filtros} categorias={datos.categorias} sedes={datos.sedes} conFiltros={conFiltros} />
+  <ReportesFiltros filtros={filtros} categorias={datos.categorias} sedes={datos.sedes} conFiltros={conFiltros} errorFechas={errorFechas} />
 
   {
     datos.items.length === 0 ? (

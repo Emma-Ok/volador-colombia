@@ -1,0 +1,77 @@
+---
+import type { ListaTrabajadores, ProgramaAdmin, ResumenAdmin, ResumenPlazos } from '@volador/shared';
+import { TabsDePagina } from '@core/ui/molecules/TabsDePagina';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { adminTabsContent } from '@modules/admin/data/admin.tabs.data';
+import { formatTemplate, type FiltrosLista } from '@modules/admin/lib/admin';
+import { tabInicial } from '@modules/admin/lib/tabs';
+import { tarjetasCapacitacion, tarjetasClave, tarjetasVencimientos } from '@modules/admin/lib/tarjetasResumen';
+import TrabajadoresTabla from '@modules/admin/components/TrabajadoresTabla.astro';
+import ResumenDescargas from '@modules/admin/components/resumen/ResumenDescargas.astro';
+import ResumenPorTipo from '@modules/admin/components/resumen/ResumenPorTipo.astro';
+import TarjetasResumen from '@modules/admin/components/resumen/TarjetasResumen.astro';
+
+interface Props {
+  readonly resumen: ResumenAdmin;
+  readonly lista: ListaTrabajadores;
+  readonly filtros: FiltrosLista;
+  /** Rol SST: registra e importa personas y descarga la matriz (datos sensibles). */
+  readonly edita: boolean;
+  /** Plazo de la capacitación (0033); sin él no salen sus tarjetas. */
+  readonly plazos?: ResumenPlazos | undefined;
+}
+
+const { resumen, lista, filtros, edita, plazos } = Astro.props;
+const { resumen: texts } = adminContent;
+const { tabs, etiqueta } = adminTabsContent.resumen;
+const nombrePrograma = (p: ProgramaAdmin) =>
+  `${[p.nombre, p.proyecto].filter(Boolean).join(' · ')} · ${formatTemplate(texts.actividades, { n: p.actividades })}`;
+---
+
+<!-- Indicadores clave siempre a la vista; lo demás, en pestañas. "Personas" va primero: los enlaces con filtros abren ahí. -->
+<section aria-labelledby="resumen-titulo" class="flex flex-col gap-4">
+  <h1 id="resumen-titulo" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
+  <TarjetasResumen tarjetas={tarjetasClave(resumen)} />
+  <TabsDePagina client:load tabs={tabs} etiqueta={etiqueta} inicial={tabInicial('resumen', Astro.url)}>
+    <div slot="personas" class="flex flex-col gap-4">
+      {
+        resumen.sinFechaExpedicion > 0 && (
+          <p role="status" class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-aviso-sin-fecha>
+            {resumen.sinFechaExpedicion === 1 ? texts.sinFechaUno : formatTemplate(texts.sinFechaVarios, { n: resumen.sinFechaExpedicion })}
+          </p>
+        )
+      }
+      <TrabajadoresTabla lista={lista} filtros={filtros} editable={edita} />
+    </div>
+    <div slot="capacitacion" class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1 text-sm text-ink-secondary">
+        <p>
+          {
+            resumen.programa ? (
+              <>
+                <span class="text-ink-subtle">{texts.cursoLabel}:</span> {nombrePrograma(resumen.programa)}
+              </>
+            ) : (
+              texts.sinCurso
+            )
+          }
+        </p>
+        {
+          resumen.programaContratistas && (
+            <p data-programa-contratistas>
+              <span class="text-ink-subtle">{texts.programaContratistasLabel}:</span> {nombrePrograma(resumen.programaContratistas)}
+            </p>
+          )
+        }
+      </div>
+      <TarjetasResumen tarjetas={tarjetasCapacitacion(resumen)} />
+      <ResumenPorTipo resumen={resumen} />
+    </div>
+    <div slot="vencimientos">
+      <TarjetasResumen tarjetas={tarjetasVencimientos(resumen, plazos)} />
+    </div>
+    <div slot="descargas">
+      <ResumenDescargas matrizSociodemografica={edita} />
+    </div>
+  </TabsDePagina>
+</section>

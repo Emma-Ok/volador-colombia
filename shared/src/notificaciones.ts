@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CategoriaNotificacion } from './notificaciones/categorias.ts';
 import { ROLES_ADMIN } from './reglas.ts';
 import {
   DESTINATARIOS_NOTIFICACION,
@@ -45,6 +46,8 @@ export const ListaNotificacionesSchema = z.object({
   porPagina: z.number().int().min(1),
   /** No leídas del admin (sin filtros): el contador de la campana. */
   noLeidas: z.number().int().min(0),
+  /** No leídas por categoría (sin filtros): el contador de cada tab de la bandeja. */
+  noLeidasPorCategoria: z.record(CategoriaNotificacion, z.number().int().min(0)),
 });
 export type ListaNotificaciones = z.infer<typeof ListaNotificacionesSchema>;
 
@@ -60,6 +63,8 @@ export const FiltrosNotificacionesSchema = z.object({
     .catch(undefined)
     .transform((v) => v === '1'),
   prioridad: PrioridadNotificacionSchema.optional().catch(undefined),
+  /** Tab de la bandeja: solo los eventos de esa categoría (`otras`: los que no tienen ninguna). */
+  categoria: CategoriaNotificacion.optional().catch(undefined),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
   porPagina: z.coerce
     .number()

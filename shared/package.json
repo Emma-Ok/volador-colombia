@@ -26,6 +26,7 @@
     "./notificaciones": "./src/notificaciones.ts",
     "./notificaciones-reglas": "./src/notificacionesReglas.ts",
     "./reportes": "./src/reportes.ts",
+    "./reportes/rango-fechas": "./src/reportes/rangoFechas.ts",
     "./reportes-reglas": "./src/reportesReglas.ts",
     "./plazos": "./src/plazos.ts",
     "./plazos/plazo-capacitacion": "./src/plazos/plazoCapacitacion.ts",
@@ -35,7 +36,11 @@
     "./asistencia/plantillas": "./src/asistencia/plantillas/index.ts",
     "./asistencia/empresas": "./src/asistencia/empresas.ts",
     "./empresa": "./src/empresa.ts",
-    "./empresa-reglas": "./src/empresaReglas.ts"
+    "./empresa-reglas": "./src/empresaReglas.ts",
+    "./ui/estado-carga": "./src/ui/estadoCarga.ts",
+    "./administrados/filtros": "./src/administrados/filtros.ts",
+    "./notificaciones/categorias": "./src/notificaciones/categorias.ts",
+    "./notificaciones/categorias-reglas": "./src/notificaciones/categoriasReglas.ts"
   },
   "scripts": {
     "check": "tsc -p tsconfig.json && eslint src"

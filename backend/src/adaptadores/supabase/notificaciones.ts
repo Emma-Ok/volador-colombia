@@ -8,6 +8,7 @@ import {
   type Notificacion,
 } from '@volador/shared';
 import { z } from 'zod';
+import { EVENTOS_CLASIFICADOS, eventosDeCategoria } from '@volador/shared/notificaciones/categorias-reglas';
 import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { aJson, fallo, lotes } from './comun.ts';
@@ -206,6 +207,8 @@ function bandejaRepository(db: Db): BandejaRepo {
       let consulta = db.from('notificaciones').select(COLUMNAS_NOTIFICACION, { count: 'exact' }).eq('admin_id', adminId);
       if (filtros.noLeidas) consulta = consulta.is('leida_en', null);
       if (filtros.prioridad) consulta = consulta.eq('prioridad', filtros.prioridad);
+      if (filtros.categoria === 'otras') consulta = consulta.not('evento', 'in', `(${EVENTOS_CLASIFICADOS.join(',')})`);
+      else if (filtros.categoria) consulta = consulta.in('evento', [...eventosDeCategoria(filtros.categoria)]);
       const { data, error, count } = await consulta
         .order('creada_en', { ascending: false })
         .order('id', { ascending: false })
@@ -214,12 +217,10 @@ function bandejaRepository(db: Db): BandejaRepo {
       return { items: (data ?? []).map(aNotificacion), total: count ?? 0 };
     },
 
-    async contarNoLeidas(adminId) {
-      const { count, error } = await db
-        .from('notificaciones')
-        .select('id', { count: 'exact', head: true })
-        .eq('admin_id', adminId)
-        .is('leida_en', null);
+    async contarNoLeidas(adminId, eventos) {
+      let consulta = db.from('notificaciones').select('id', { count: 'exact', head: true }).eq('admin_id', adminId).is('leida_en', null);
+      if (eventos) consulta = consulta.in('evento', [...eventos]);
+      const { count, error } = await consulta;
       if (error) fallo('notificaciones.contarNoLeidas', error);
       return count ?? 0;
     },

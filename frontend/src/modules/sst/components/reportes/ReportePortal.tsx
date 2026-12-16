@@ -33,7 +33,7 @@ function ReportePortalIsla({ personaId, formulario, reportes: iniciales, texts }
       ) : (
         <p className={cn(cardSurface, 'p-4 text-body text-ink-secondary md:p-6')}>{texts.form.sinCategorias}</p>
       )}
-      <MisReportes reportes={reportes} texts={texts.mios} />
+      <MisReportes reportes={reportes} texts={texts.mios} onReintentar={() => void refrescar()} />
     </div>
   );
 }

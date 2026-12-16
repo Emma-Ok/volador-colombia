@@ -610,14 +610,14 @@ try {
     const [andres] = await trabajadoresDonde('cedula=eq.123456789');
     await go(`/admin/trabajadores/${laura.id}`);
     await shot('admin-detalle');
-    await go(`/admin/trabajadores/${andres.id}`);
+    await go(`/admin/trabajadores/${andres.id}?tab=evaluaciones`);
     await shot('admin-detalle-reprobado');
-    await go(`/admin/trabajadores/${laura.id}`);
+    await go(`/admin/trabajadores/${laura.id}?tab=capacitacion`);
     await page.getByRole('button', { name: 'Reiniciar capacitación' }).click();
     await shot('admin-reiniciar', { full: false });
     await page.getByRole('button', { name: 'Sí, reiniciar' }).click();
     await page.waitForTimeout(1_500);
-    await go(`/admin/trabajadores/${laura.id}`);
+    await go(`/admin/trabajadores/${laura.id}?tab=certificados`);
     await page.getByRole('button', { name: 'Revocar certificado' }).click();
     await page.getByLabel('Motivo').fill('Certificado emitido por error: el trabajador debe repetir la inducción.');
     await shot('admin-revocar', { full: false });

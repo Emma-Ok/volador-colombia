@@ -1,0 +1,53 @@
+---
+import type { ResumenAdmin } from '@volador/shared';
+import { TIPOS_TRABAJADOR } from '@volador/shared/reglas';
+import { cn } from '@core/lib/cn';
+import { cardSurface, tableBody, tableHead, tableRoot, tableRow } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatPercent } from '@modules/admin/lib/admin';
+
+interface Props {
+  readonly resumen: ResumenAdmin;
+}
+
+const { resumen } = Astro.props;
+const { resumen: texts, tipos } = adminContent;
+---
+
+<!-- Los mismos conteos por tipo: la suma de las filas es la de las tarjetas y la de la lista. -->
+<div class={cn(cardSurface, 'overflow-x-auto')} data-resumen-por-tipo>
+  <table class={tableRoot}>
+    <caption class="sr-only">{texts.porTipo.title}</caption>
+    <thead class={tableHead}>
+      <tr>
+        <th scope="col" class="px-4 py-3 font-medium">{texts.porTipo.columnas.tipo}</th>
+        <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.personas}</th>
+        <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.cumplimiento}</th>
+        <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.completados}</th>
+        <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.enProgreso}</th>
+        <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.sinIniciar}</th>
+        <th scope="col" class="px-3 py-3 text-right font-medium">{texts.porTipo.columnas.vencidos}</th>
+        <th scope="col" class="px-4 py-3 text-right font-medium">{texts.porTipo.columnas.certificados}</th>
+      </tr>
+    </thead>
+    <tbody class={tableBody}>
+      {
+        TIPOS_TRABAJADOR.map((tipo) => {
+          const c = resumen.porTipo[tipo];
+          return (
+            <tr class={tableRow} data-tipo={tipo}>
+              <th scope="row" class="px-4 py-3 text-left font-medium text-ink">{tipos[tipo]}</th>
+              <td class="px-3 py-3 text-right font-mono tabular-nums">{c.personas}</td>
+              <td class="px-3 py-3 text-right font-mono tabular-nums">{formatPercent(c.porcentajeCumplimiento)}%</td>
+              <td class="px-3 py-3 text-right font-mono text-success tabular-nums">{c.completados}</td>
+              <td class="px-3 py-3 text-right font-mono text-amber-700 tabular-nums">{c.enProgreso}</td>
+              <td class="px-3 py-3 text-right font-mono tabular-nums">{c.sinIniciar}</td>
+              <td class={cn('px-3 py-3 text-right font-mono tabular-nums', c.vencidos > 0 && 'text-danger')}>{c.vencidos}</td>
+              <td class="px-4 py-3 text-right font-mono tabular-nums">{c.certificadosEmitidos}</td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+</div>

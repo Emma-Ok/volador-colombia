@@ -46,7 +46,7 @@ export function FotoReporte({ id, consecutivo, tieneFoto, texts }: FotoReportePr
         />
       )}
       {tieneFoto && !url && (
-        <Button variant="outline" size="sm" icon="image" disabled={abriendo} onClick={() => void abrir()}>
+        <Button variant="outline" size="sm" icon="image" cargando={abriendo} onClick={() => void abrir()}>
           {abriendo ? texts.abriendoFoto : texts.verFoto}
         </Button>
       )}

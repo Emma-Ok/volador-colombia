@@ -340,3 +340,24 @@ export function isProgramaContenido(value: unknown): value is ProgramaContenido 
 export function isFormatoAyudas(value: unknown): value is FormatoAyudas {
   return isRecord(value) && typeof value['formatoId'] === 'string' && esArreglo(value['campos']);
 }
+
+/**
+ * A dónde lleva "Volver" desde una ficha: la lista de la que se vino, con sus filtros (`?estado=…`), si el referer es
+ * del mismo origen y una de las listas permitidas; si no, `porDefecto`. Así el filtro no se pierde al volver.
+ */
+export function volverDesde(referer: string | null, origen: string, permitidas: readonly string[], porDefecto: string): string {
+  if (!referer) return porDefecto;
+  try {
+    const url = new URL(referer);
+    if (url.origin !== origen || !permitidas.includes(url.pathname)) return porDefecto;
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return porDefecto;
+  }
+}
+
+/**
+ * Evento del navegador tras registrar a alguien desde el modal "Nuevo trabajador" (isla `ListaAcciones`): la lista
+ * (otra isla) lo escucha y se vuelve a pedir. El aviso es un toast de `ListaAcciones`.
+ */
+export const EVENTO_PERSONA_CREADA = 'volador:persona-creada';

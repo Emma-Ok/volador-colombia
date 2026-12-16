@@ -1,6 +1,7 @@
 import { Toaster as Sonner } from '@core/ui/primitives/sonner';
 import { DESKTOP_QUERY, useMediaQuery } from '@core/ui/hooks/useMediaQuery';
 import { Icon } from '@core/ui/icons/Icon';
+import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
 export interface ToasterProps {
   /** Separación inferior en móvil (p. ej. alto de una barra de acción fija). */
@@ -8,10 +9,11 @@ export interface ToasterProps {
 }
 
 /**
- * Notificaciones (sonner): se monta una sola vez dentro de la isla raíz de la página.
+ * Notificaciones (sonner): se monta una sola vez por página. Recorrido: dentro de la isla raíz (`ProgramaShell`).
+ * Panel: isla propia en `AdminShell`, que recibe los avisos de las demás islas.
  * Abajo al centro en móvil, abajo a la derecha en escritorio; tema claro y sobrio.
  */
-export function Toaster({ mobileBottomOffset = 16 }: ToasterProps) {
+function ToasterIsla({ mobileBottomOffset = 16 }: ToasterProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   return (
     <Sonner
@@ -36,3 +38,5 @@ export function Toaster({ mobileBottomOffset = 16 }: ToasterProps) {
     />
   );
 }
+
+export const Toaster = conLimiteDeError(ToasterIsla, 'Toaster');

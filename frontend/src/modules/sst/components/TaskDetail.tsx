@@ -202,8 +202,7 @@ export function TaskActions({
           variant={primary === null ? 'primary' : 'outline'}
           size="lg"
           icon="check"
-          disabled={busy}
-          aria-disabled={busy}
+          cargando={busy}
           fullWidth={stacked}
           onClick={() => onConfirm(activity.id)}
         >

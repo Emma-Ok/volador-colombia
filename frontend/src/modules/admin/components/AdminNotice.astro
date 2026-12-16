@@ -5,26 +5,30 @@ import { Icon } from '@core/ui/icons/Icon';
 import { cn } from '@core/lib/cn';
 import { cardSurface } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
+import { ReintentarCarga } from '@modules/admin/components/ReintentarCarga';
 
 interface Props {
   readonly title: string;
   readonly message: string;
   /** Muestra "Volver al panel". */
   readonly back?: boolean;
+  /** Falla de carga que puede pasar sola (red, servidor): el mensaje va con "Reintentar" (`EstadoCarga`). */
+  readonly reintentar?: boolean;
 }
 
-const { title, message, back = false } = Astro.props;
+const { title, message, back = false, reintentar = false } = Astro.props;
 ---
 
 <Container class="max-w-xl py-10 sm:py-16">
-  <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role="alert">
+  <section class={cn(cardSurface, 'flex flex-col items-start gap-4 p-5 sm:p-6')} role={reintentar ? undefined : 'alert'} data-admin-notice>
     <span class="flex size-9 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-secondary">
       <Icon name="alert" className="size-5" />
     </span>
     <div>
       <h1 class="text-lg font-semibold text-ink">{title}</h1>
-      <p class="mt-1 text-sm text-pretty text-ink-secondary">{message}</p>
+      {!reintentar && <p class="mt-1 text-sm text-pretty text-ink-secondary">{message}</p>}
     </div>
+    {reintentar && <ReintentarCarga client:load mensaje={message} />}
     {back && <Button href={adminContent.routes.inicio} variant="outline" icon="arrow-left">{adminContent.errores.back}</Button>}
   </section>
 </Container>

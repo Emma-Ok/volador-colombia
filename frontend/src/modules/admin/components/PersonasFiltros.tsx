@@ -1,11 +1,20 @@
-import type { ReactNode, Ref } from 'react';
-import { FILTROS_ESTADO_TRABAJADOR, FILTROS_SITUACION, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
+import { useState, type Ref } from 'react';
+import {
+  CLAVES_FILTRO_ADMINISTRADOS,
+  contarFiltrosActivos,
+  filtroActivo,
+  SIN_FILTROS_ADMINISTRADOS,
+  type ClaveFiltroAdministrados,
+} from '@volador/shared/administrados/filtros';
+import type { FiltrosAdministrados } from '@volador/shared/administrados/filtros';
 import { cn } from '@core/lib/cn';
+import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { fieldControl, filterControl } from '@core/ui/tokens';
+import { fieldControl, focusRing } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { situacionContent } from '@modules/admin/data/admin.situacion.data';
 import type { FiltrosLista } from '@modules/admin/lib/admin';
+import { PanelFiltros } from '@modules/admin/components/PanelFiltros';
 
 export interface PersonasFiltrosProps {
   readonly ref?: Ref<HTMLInputElement>;
@@ -18,154 +27,105 @@ export interface PersonasFiltrosProps {
 const { lista: texts, estados, tipos, routes } = adminContent;
 const { lista: textosSituacion } = situacionContent;
 
+/** Texto del chip de un filtro aplicado ("Estado: Completado"). */
+export function textoChip(f: FiltrosAdministrados, clave: ClaveFiltroAdministrados): string {
+  switch (clave) {
+    case 'situacion':
+      return f.situacion ? `${textosSituacion.label}: ${textosSituacion.opciones[f.situacion]}` : '';
+    case 'estado':
+      return f.estado ? `${texts.estadoLabel}: ${estados[f.estado]}` : '';
+    case 'tipo':
+      return f.tipo ? `${texts.tipoLabel}: ${tipos[f.tipo]}` : '';
+    case 'formatosPendientes':
+      return texts.formatosPendientes;
+  }
+}
+
 /**
- * Barra de filtros: una fila en escritorio; en el celular, el buscador a lo ancho y los filtros en una fila que se
- * desliza. Sigue siendo un formulario GET: antes de hidratar, Enter en el buscador filtra igual.
+ * Barra de filtros (igual en el celular y en escritorio): buscador + "Filtros (n)", que abre todos los filtros en un
+ * Modal (hoja desde abajo en el celular), y debajo un chip por filtro aplicado con su X. Nada se desliza de lado.
+ * El buscador sigue siendo un formulario GET: antes de hidratar, Enter filtra igual.
  */
 export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar }: PersonasFiltrosProps) {
+  const [abierto, setAbierto] = useState(false);
+  const n = contarFiltrosActivos(filtros);
+  const activos = CLAVES_FILTRO_ADMINISTRADOS.filter((clave) => filtroActivo(filtros, clave));
+
   return (
-    <form
-      method="get"
-      action={routes.inicio}
-      role="search"
-      aria-label={texts.filtrosLabel}
-      autoComplete="off"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onFiltrar();
-      }}
-      className="flex flex-col gap-3 desk:flex-row desk:items-center"
-    >
-      <div className="relative desk:max-w-90 desk:min-w-0 desk:flex-1">
-        <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-subtle" />
-        <input
-          ref={ref}
-          type="search"
-          name="buscar"
-          value={texto}
-          onChange={(e) => onEscribir(e.target.value)}
-          aria-label={texts.buscarLabel}
-          placeholder={texts.buscarLabel}
-          maxLength={100}
-          className={cn(fieldControl, 'h-11 pl-9 desk:h-10 desk:text-label')}
-        />
-      </div>
-      {/* El margen negativo lleva la fila hasta el borde de la pantalla; el relleno deja ver el anillo de foco. */}
-      <div
-        className="-mx-5 -my-1 flex [scrollbar-width:none] gap-2 overflow-x-auto px-5 py-1 md:-mx-8 md:px-8 desk:m-0 desk:overflow-visible desk:p-0"
-        data-filtros
+    <div className="flex flex-col gap-3">
+      <form
+        method="get"
+        action={routes.inicio}
+        role="search"
+        aria-label={texts.filtrosLabel}
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onFiltrar();
+        }}
+        className="flex items-center gap-2"
       >
-        <FiltroSelect
-          name="situacion"
-          label={textosSituacion.label}
-          valor={filtros.situacion}
-          opciones={FILTROS_SITUACION}
-          nombres={textosSituacion.opciones}
-          sinValor={textosSituacion.activas}
-          onCambiar={(situacion) => onFiltrar({ situacion })}
-        />
-        <FiltroSelect
-          name="estado"
-          label={texts.estadoLabel}
-          valor={filtros.estado}
-          opciones={FILTROS_ESTADO_TRABAJADOR}
-          nombres={estados}
-          onCambiar={(estado) => onFiltrar({ estado })}
-        />
-        <FiltroSelect
-          name="tipo"
-          label={texts.tipoLabel}
-          valor={filtros.tipo}
-          opciones={TIPOS_TRABAJADOR}
-          nombres={tipos}
-          onCambiar={(tipo) => onFiltrar({ tipo })}
-        />
-        <FiltroFormatos activo={filtros.formatosPendientes} onCambiar={(formatosPendientes) => onFiltrar({ formatosPendientes })} />
-      </div>
-    </form>
-  );
-}
+        <div className="relative min-w-0 flex-1 desk:max-w-90">
+          <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-subtle" />
+          <input
+            ref={ref}
+            type="search"
+            name="buscar"
+            value={texto}
+            onChange={(e) => onEscribir(e.target.value)}
+            aria-label={texts.buscarLabel}
+            placeholder={texts.buscarLabel}
+            maxLength={100}
+            className={cn(fieldControl, 'h-11 pl-9 desk:h-10 desk:text-label')}
+          />
+        </div>
+        <Button
+          variant="outline"
+          icon="filter"
+          aria-haspopup="dialog"
+          onClick={() => setAbierto(true)}
+          className={cn('shrink-0', n > 0 && 'border-ink ring-1 ring-ink')}
+          data-filtros-boton
+        >
+          {n > 0 ? texts.filtrosConteo.replace('{n}', () => String(n)) : texts.filtros}
+        </Button>
+      </form>
 
-/** El control nativo cubre la ficha sin verse: conserva teclado, lector de pantalla y la rueda del celular. */
-const controlInvisible = 'absolute inset-0 size-full cursor-pointer appearance-none text-body opacity-0';
+      {activos.length > 0 && (
+        <ul aria-label={texts.filtrosActivos} className="flex flex-wrap gap-2" data-filtros-chips>
+          {activos.map((clave) => {
+            const etiqueta = textoChip(filtros, clave);
+            return (
+              <li key={clave}>
+                <span className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-ink bg-surface-subtle py-0.5 pr-0.5 pl-3 text-label font-medium text-ink">
+                  <span className="min-w-0 truncate">{etiqueta}</span>
+                  <button
+                    type="button"
+                    onClick={() => onFiltrar({ [clave]: SIN_FILTROS_ADMINISTRADOS[clave] })}
+                    aria-label={texts.quitarFiltro.replace('{filtro}', () => etiqueta)}
+                    className={cn(
+                      'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-surface-muted',
+                      focusRing,
+                    )}
+                  >
+                    <Icon name="x" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-/** Ficha de un filtro: mismo alto, radio y borde que el buscador; el anillo de foco sigue al control que contiene. */
-function Filtro({ activo, children }: { readonly activo: boolean; readonly children: ReactNode }) {
-  return (
-    <div className={cn(filterControl, 'h-11 desk:h-10', activo && 'border-ink bg-surface-subtle ring-1 ring-ink hover:border-ink')}>
-      {children}
-    </div>
-  );
-}
-
-/** Casilla "Formatos pendientes". */
-function FiltroFormatos({ activo, onCambiar }: { readonly activo: boolean; readonly onCambiar: (activo: boolean) => void }) {
-  return (
-    <Filtro activo={activo}>
-      <input
-        type="checkbox"
-        name="formatosPendientes"
-        value="1"
-        checked={activo}
-        onChange={(e) => onCambiar(e.target.checked)}
-        aria-label={texts.formatosPendientes}
-        className={controlInvisible}
+      <PanelFiltros
+        abierto={abierto}
+        filtros={filtros}
+        onCerrar={() => setAbierto(false)}
+        onAplicar={(elegidos) => {
+          setAbierto(false);
+          onFiltrar(elegidos);
+        }}
       />
-      <span
-        aria-hidden="true"
-        className={cn(
-          'flex size-4 shrink-0 items-center justify-center rounded-sm border',
-          activo ? 'border-ink bg-ink text-white' : 'border-line-control',
-        )}
-      >
-        {activo && <Icon name="check" className="size-3" />}
-      </span>
-      <span aria-hidden="true">{texts.formatosPendientes}</span>
-    </Filtro>
-  );
-}
-
-interface FiltroSelectProps<T extends string> {
-  readonly name: string;
-  readonly label: string;
-  readonly valor: T | undefined;
-  readonly opciones: readonly T[];
-  readonly nombres: Readonly<Record<T, string>>;
-  /** Texto de la opción vacía (por defecto, "Todos"). */
-  readonly sinValor?: string;
-  readonly onCambiar: (valor: T | undefined) => void;
-}
-
-/** Select con la etiqueta adentro ("Estado: Todos"). */
-function FiltroSelect<T extends string>({
-  name,
-  label,
-  valor,
-  opciones,
-  nombres,
-  sinValor = texts.todos,
-  onCambiar,
-}: FiltroSelectProps<T>) {
-  return (
-    <Filtro activo={valor !== undefined}>
-      <span aria-hidden="true">
-        <span className="text-ink-secondary">{label}:</span> {valor ? nombres[valor] : sinValor}
-      </span>
-      <Icon name="chevron-down" className="text-ink-subtle" />
-      <select
-        name={name}
-        aria-label={label}
-        value={valor ?? ''}
-        onChange={(e) => onCambiar(opciones.find((o) => o === e.target.value))}
-        className={controlInvisible}
-      >
-        <option value="">{sinValor}</option>
-        {opciones.map((o) => (
-          <option key={o} value={o}>
-            {nombres[o]}
-          </option>
-        ))}
-      </select>
-    </Filtro>
+    </div>
   );
 }

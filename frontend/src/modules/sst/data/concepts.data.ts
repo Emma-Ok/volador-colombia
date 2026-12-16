@@ -8,6 +8,8 @@ export const safetyConcepts = {
   title: 'Conceptos clave',
   intro: 'Antes de reportar, ten claras estas diferencias.',
   examplesLabel: 'Ejemplos',
+  openLabel: 'Leer',
+  readLabel: 'Leído',
   items: [
     {
       id: 'peligro',

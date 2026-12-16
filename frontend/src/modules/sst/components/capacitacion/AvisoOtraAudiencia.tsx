@@ -32,7 +32,7 @@ export function AvisoOtraAudienciaView({ aviso, saliendo, error, onCambiarCuenta
         <Button href={aviso.volverHref} icon="arrow-left">
           {aviso.volver}
         </Button>
-        <Button variant="outline" icon="log-out" onClick={onCambiarCuenta} disabled={saliendo}>
+        <Button variant="outline" icon="log-out" onClick={onCambiarCuenta} cargando={saliendo}>
           {saliendo ? aviso.saliendo : aviso.cambiarCuenta}
         </Button>
       </div>

@@ -75,7 +75,7 @@ function PasoEmail({ id, login, texts, errorEl }: PasoProps) {
       </div>
       {errorEl}
       <div>
-        <Button type="submit" icon="mail" disabled={login.enviando} aria-disabled={login.enviando}>
+        <Button type="submit" icon="mail" cargando={login.enviando}>
           {login.enviando ? texts.requesting : texts.requestCode}
         </Button>
       </div>
@@ -124,7 +124,7 @@ function PasoCodigo({ id, login, texts, errorEl }: PasoProps) {
       </div>
       {errorEl}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" icon="arrow-right" iconPosition="end" disabled={login.enviando} aria-disabled={login.enviando}>
+        <Button type="submit" icon="arrow-right" iconPosition="end" cargando={login.enviando}>
           {login.enviando ? texts.verifying : texts.verify}
         </Button>
         <Button type="button" variant="ghost" onClick={login.cambiarCorreo} disabled={login.enviando}>

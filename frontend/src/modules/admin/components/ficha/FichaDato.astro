@@ -1,0 +1,12 @@
+---
+interface Props {
+  readonly etiqueta: string;
+}
+
+const { etiqueta } = Astro.props;
+---
+
+<div class="min-w-0">
+  <dt class="text-xs text-ink-subtle">{etiqueta}</dt>
+  <dd class="text-sm break-words text-ink"><slot /></dd>
+</div>

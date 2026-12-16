@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { evaluacionHref, ingresarAdminHref } from '@modules/admin/lib/admin';
@@ -23,7 +24,7 @@ const { meta, contenido, errores, routes } = adminContent;
 const cursosConEvaluacion = datos.kind === 'ok' ? Object.fromEntries(datos.data.cursos.map((c) => [c.id, evaluacionHref(c.id)])) : {};
 ---
 
-<BaseLayout title={`${contenido.programas.title} · ${meta.title}`} navItems={[]} noindex>
+<BaseLayout title={`${contenido.programas.title} · ${meta.title}`} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="contenido" />}
   {
     datos.kind === 'ok' ? (

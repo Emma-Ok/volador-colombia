@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { canEmbedPdf } from '@core/lib/device';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
+import { Cargando } from '@core/ui/atoms/Cargando';
 import { EmptyPreview } from '@core/ui/molecules/EmptyPreview';
 import { cardSurface } from '@core/ui/tokens';
 import type { CapacitacionContent } from '@modules/sst/domain/types';
@@ -21,6 +22,8 @@ export interface CertificadoViewerProps {
  */
 export function CertificadoViewer({ previewUrl, downloadUrl, texts }: CertificadoViewerProps) {
   const [mode, setMode] = useState<'pending' | 'embed' | 'fallback'>('pending');
+  // El PDF se genera o se lee de Storage: con poca señal tarda; el giro queda encima hasta que el iframe carga.
+  const [pdfListo, setPdfListo] = useState(false);
 
   useEffect(() => {
     const env = { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, pdfViewerEnabled: navigator.pdfViewerEnabled };
@@ -36,12 +39,18 @@ export function CertificadoViewer({ previewUrl, downloadUrl, texts }: Certificad
         </Button>
       </div>
       {/* A4 horizontal (√2 : 1). */}
-      <div className={cn(cardSurface, 'aspect-[1.414/1] w-full overflow-hidden bg-surface-subtle')}>
-        {mode === 'embed' && <iframe src={previewUrl} title={texts.previewTitle} className="size-full border-0 bg-surface" />}
+      <div className={cn(cardSurface, 'relative aspect-[1.414/1] w-full overflow-hidden bg-surface-subtle')}>
+        {mode === 'embed' && (
+          <iframe src={previewUrl} title={texts.previewTitle} onLoad={() => setPdfListo(true)} className="size-full border-0 bg-surface" />
+        )}
+        {(mode === 'pending' || (mode === 'embed' && !pdfListo)) && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-surface-subtle">
+            <Cargando tamano="lg" />
+          </div>
+        )}
         {mode === 'fallback' && (
           <EmptyPreview icon="file-pdf" title={texts.previewUnavailable} description={texts.previewUnavailableHint} />
         )}
-        {mode === 'pending' && <div aria-hidden="true" className="size-full motion-safe:animate-pulse" />}
       </div>
     </div>
   );

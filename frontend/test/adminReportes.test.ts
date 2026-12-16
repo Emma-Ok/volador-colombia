@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EventoReporte } from '@volador/shared';
+import { errorRangoFechas, type EventoReporte } from '@volador/shared';
 import { adminReportesContent as texts } from '../src/modules/admin/data/admin.reportes.data';
 import { filtrosReportesDesdeUrl, lineasDeEvento, reportesHref } from '../src/modules/admin/lib/reportes';
 import { borradorDeGestion, cambiosDeGestion } from '../src/modules/admin/services/useReporteGestion';
@@ -33,6 +33,12 @@ describe('filtros de los reportes en la URL', () => {
     expect(reportesHref({ estado: 'en_gestion', sede: 'Quibdó', pagina: 2 })).toBe(
       '/admin/reportes?estado=en_gestion&sede=Quibd%C3%B3&pagina=2',
     );
+  });
+});
+
+describe('rango de fechas de los filtros', () => {
+  it('el aviso del navegador es el mismo de RangoFechas', () => {
+    expect(errorRangoFechas({ desde: '2026-12-02', hasta: '2026-12-01' })).toBe(texts.lista.filtros.rangoInvalido);
   });
 });
 

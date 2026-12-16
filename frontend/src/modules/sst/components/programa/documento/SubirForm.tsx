@@ -4,7 +4,7 @@ import { REGLAS_DOCUMENTOS } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { formatFileSize } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
+import { Cargando } from '@core/ui/atoms/Cargando';
 import { DateSelects } from '@core/ui/molecules/DateSelects';
 import { Progress } from '@core/ui/primitives/progress';
 import { fieldControl, fieldHint, fieldLabel, progressFill, progressTrack } from '@core/ui/tokens';
@@ -93,7 +93,7 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
       />
       <MensajesSubida estado={estado} texts={texts} errorId={errorId} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" icon={estado.reintentable ? 'refresh' : 'upload'} disabled={enviando || preparando || subida.enCola}>
+        <Button type="submit" icon={estado.reintentable ? 'refresh' : 'upload'} cargando={enviando} disabled={preparando || subida.enCola}>
           {etiquetaBoton(estado, texts)}
         </Button>
         {enviando && (
@@ -110,12 +110,7 @@ export function SubirForm({ requisito, dosis, texts, aplicar, onEnviado }: Subir
 function EstadoArchivo({ estado, texts }: { readonly estado: EstadoSubida; readonly texts: DocumentosTexts }) {
   const { preparando, archivo, original } = estado;
   if (preparando) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-ink-secondary" role="status">
-        <Icon name="loader" className="size-4 motion-safe:animate-spin" />
-        {texts.preparandoFoto}
-      </p>
-    );
+    return <Cargando tamano="sm" conTexto etiqueta={texts.preparandoFoto} className="text-sm" />;
   }
   if (!archivo || original === null) return null;
   return (

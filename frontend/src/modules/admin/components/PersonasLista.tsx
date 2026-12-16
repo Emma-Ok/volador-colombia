@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import type { ListaTrabajadores } from '@volador/shared';
 import { cn } from '@core/lib/cn';
-import { Button } from '@core/ui/atoms/Button';
+import { Cargando } from '@core/ui/atoms/Cargando';
+import { EstadoCarga } from '@core/ui/molecules/EstadoCarga';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { focusRing } from '@core/ui/tokens';
 import { PersonasFiltros } from '@modules/admin/components/PersonasFiltros';
@@ -47,6 +48,8 @@ function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
         <p role="status" className="text-ink-secondary tabular-nums" data-contador>
           {total === 1 ? texts.contadorUno : formatTemplate(texts.contadorVarios, { n: total })}
         </p>
+        {/* Filtrar en obra puede tardar: el giro dice que la lista se está actualizando (la anterior queda atenuada). */}
+        {p.cargando && <Cargando tamano="sm" />}
         {(conFiltros || p.texto !== '') && (
           <button
             type="button"
@@ -61,13 +64,8 @@ function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
         )}
       </div>
 
-      {p.error && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-soft p-3 text-label">
-          <p className="text-danger">{p.error}</p>
-          <Button variant="outline" size="sm" icon="refresh" onClick={p.reintentar}>
-            {texts.reintentar}
-          </Button>
-        </div>
+      {p.error && !p.cargando && (
+        <EstadoCarga estado="error" mensajeError={p.error} onReintentar={p.reintentar} textoReintentar={texts.reintentar} />
       )}
 
       <div

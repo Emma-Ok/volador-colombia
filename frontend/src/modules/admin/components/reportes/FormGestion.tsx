@@ -144,7 +144,7 @@ function PieGestion({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Button type="submit" icon="check" disabled={guardando}>
+      <Button type="submit" icon="check" cargando={guardando}>
         {guardando ? texts.guardando : texts.guardar}
       </Button>
       {aviso?.recargar && (

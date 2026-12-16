@@ -1,0 +1,28 @@
+---
+import type { TrabajadorDetalle } from '@volador/shared';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { NivelBadge } from '@modules/admin/components/EstadoBadge';
+
+interface Props {
+  readonly identificacion: NonNullable<TrabajadorDetalle['identificacion']>;
+}
+
+const { identificacion } = Astro.props;
+---
+
+<ul class="flex flex-col divide-y divide-line-soft rounded-lg border border-line">
+  {
+    identificacion.items.map((item) => (
+      <li class="flex items-start justify-between gap-3 px-3 py-2">
+        <div class="min-w-0">
+          <p class="text-xs text-ink-subtle">{item.categoria}</p>
+          <p class="text-sm font-medium text-ink">{item.peligro}</p>
+          {item.descripcion && <p class="text-xs text-pretty text-ink-secondary">{item.descripcion}</p>}
+          {item.controlSugerido && <p class="text-xs text-pretty text-ink-secondary">→ {item.controlSugerido}</p>}
+        </div>
+        <NivelBadge nivel={item.nivelPercibido} labels={adminContent.niveles} />
+      </li>
+    ))
+  }
+</ul>
+{identificacion.observaciones && <p class="mt-2 text-xs text-pretty text-ink-secondary">{identificacion.observaciones}</p>}

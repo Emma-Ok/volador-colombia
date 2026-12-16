@@ -1,6 +1,7 @@
 ---
 import type { AdminSesion } from '@volador/shared';
 import Container from '@core/ui/layout/Container.astro';
+import { Toaster } from '@core/ui/molecules/Toaster';
 import { focusRing } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { AdminActions } from '@modules/admin/components/AdminActions';
@@ -15,7 +16,7 @@ interface Props {
 
 const { admin, active } = Astro.props;
 const { routes, nav, shell, qr } = adminContent;
-const { campana, prioridades, bandeja } = adminNotificacionesContent;
+const { campana, prioridades, bandeja, categorias } = adminNotificacionesContent;
 const tabs = [
   { id: 'resumen', label: nav.resumen, href: routes.inicio },
   { id: 'contratistas', label: nav.contratistas, href: routes.contratistas },
@@ -65,11 +66,14 @@ const tabs = [
     </div>
     <div class="flex items-center justify-between gap-3 pb-2">
       <p class="min-w-0 truncate text-xs text-ink-subtle sm:max-w-56">{admin.email}</p>
-      <NotificacionesCampana client:load verTodasHref={routes.notificaciones} texts={{ campana, prioridades, bandeja }} />
+      <NotificacionesCampana client:load verTodasHref={routes.notificaciones} texts={{ campana, prioridades, bandeja, categorias }} />
       <AdminActions client:load urlAcceso={admin.urlAcceso} codigoEmpresa={admin.codigoEmpresa} texts={{ shell, qr, routes }} />
     </div>
   </Container>
 </div>
+
+<!-- Avisos (toasts) de todas las islas del panel: se monta solo aquí, nunca en una página. -->
+<Toaster client:load />
 
 <script>
   // Celular: deja a la vista la pestaña activa (las últimas no caben sin desplazar).

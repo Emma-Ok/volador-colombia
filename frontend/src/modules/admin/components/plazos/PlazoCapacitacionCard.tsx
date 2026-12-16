@@ -46,7 +46,7 @@ function PlazoCapacitacionIsla({ datos, texts }: PlazoCapacitacionCardProps) {
         </div>
         <p className={fieldHint}>{texts.fijas}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" icon="check" disabled={!puedeGuardar}>
+          <Button type="submit" icon="check" cargando={ocupado && !control.confirmando} disabled={!puedeGuardar}>
             {ocupado ? texts.guardando : texts.guardar}
           </Button>
           {puedeAplicar && (
@@ -69,7 +69,7 @@ function PlazoCapacitacionIsla({ datos, texts }: PlazoCapacitacionCardProps) {
             <Button variant="outline" onClick={() => control.setConfirmando(false)} disabled={ocupado}>
               {texts.aplicarDialog.cancel}
             </Button>
-            <Button icon="clock" onClick={() => void control.aplicar()} disabled={ocupado} aria-disabled={ocupado}>
+            <Button icon="clock" onClick={() => void control.aplicar()} cargando={ocupado}>
               {texts.aplicarDialog.confirm}
             </Button>
           </DialogFooter>

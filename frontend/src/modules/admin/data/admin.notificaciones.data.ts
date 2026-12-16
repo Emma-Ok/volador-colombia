@@ -84,6 +84,21 @@ export const adminNotificacionesContent = {
     siguiente: 'Siguiente',
     pagina: 'Página {pagina} de {paginas}',
     error: 'No pudimos actualizar la notificación. Intenta de nuevo.',
+    tabs: { label: 'Tipo de notificación', todas: 'Todas', sinLeer: 'Sin leer' },
+    vacioTodas: 'No tienes notificaciones.',
+    vacioSinLeer: 'No tienes notificaciones sin leer.',
+    vacioCategoria: 'No tienes notificaciones de {categoria}.',
+    cargando: 'Cargando notificaciones…',
+    errorLista: 'No pudimos cargar las notificaciones. Revisa tu conexión e intenta de nuevo.',
+    categoria: 'Categoría',
+  },
+  /** Nombre visible de cada categoría (tab y etiqueta de cada notificación). */
+  categorias: {
+    reportes: 'Reportes',
+    capacitacion: 'Capacitación',
+    certificados: 'Certificados',
+    contratistas: 'Contratistas',
+    otras: 'Otras',
   },
   reglas: {
     title: 'Configuración de notificaciones',

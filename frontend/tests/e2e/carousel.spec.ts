@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { channel, concepts, first, isDesktop } from './fixtures';
+import { channel, isDesktop } from './fixtures';
 
 const region = (page: Page) => page.getByRole('region', { name: channel.examplesTitle });
 const track = (page: Page) => region(page).getByRole('list');
@@ -97,24 +97,5 @@ test.describe('Ejemplos de riesgo en carrusel', () => {
     // El riel sangra hasta el borde de la pantalla; la tarjeta mide 78% del área de contenido (sin el padding).
     expect(trackBox.width).toBeCloseTo(360, 0);
     expect(firstBox.width / (trackBox.width - 40)).toBeCloseTo(0.78, 1);
-  });
-
-  test('los ejemplos de condiciones y actos inseguros también van en carrusel', async ({ page }) => {
-    const conceptsRegion = page.getByRole('region', { name: concepts.title });
-    for (const concept of concepts.items.filter((c) => c.examples)) {
-      const card = conceptsRegion.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: concept.term }) });
-      await card.locator('summary').click();
-      const carousel = card.getByRole('region', { name: `${concepts.examplesLabel}: ${concept.term}` });
-      await expect(carousel.getByRole('listitem')).toHaveCount(concept.examples?.length ?? 0);
-      const m = await metrics(carousel.getByRole('list'));
-      expect(m.scrollWidth).toBeGreaterThan(m.clientWidth);
-      expect(m.scrollHeight).toBeLessThanOrEqual(m.clientHeight);
-    }
-    expect(
-      first(
-        concepts.items.filter((c) => c.examples),
-        'conceptos con ejemplos',
-      ),
-    ).toBeDefined();
   });
 });

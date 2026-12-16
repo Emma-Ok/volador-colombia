@@ -108,6 +108,20 @@
   --color-danger-line: var(--color-red-200);
   --color-locked: var(--color-zinc-500);
   --color-locked-soft: var(--color-zinc-100);
+  /* Informativo (categoría "Capacitación" de las notificaciones): mismo patrón que los estados. */
+  --color-info: var(--color-sky-800);
+  --color-info-graphic: var(--color-sky-600);
+  --color-info-soft: var(--color-sky-50);
+  --color-info-line: var(--color-sky-200);
+  /* Tinte: un paso más intenso que `*-soft`, para resaltar lo no leído sobre su categoría. */
+  --color-success-tint: var(--color-emerald-100);
+  --color-warning-tint: var(--color-amber-100);
+  --color-info-tint: var(--color-sky-100);
+  /* Categoría "Contratistas" de las notificaciones del panel (no es un estado). */
+  --color-contractor: var(--color-violet-800);
+  --color-contractor-graphic: var(--color-violet-600);
+  --color-contractor-soft: var(--color-violet-50);
+  --color-contractor-tint: var(--color-violet-100);
 
   /* Tipografía (DESIGN.md §3). Inputs en `text-body` (16px): el iPhone no hace zoom al enfocar. */
   --text-display: 1.875rem;

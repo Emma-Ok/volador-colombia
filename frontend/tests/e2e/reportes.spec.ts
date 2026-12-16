@@ -275,22 +275,24 @@ test.describe('Canal de reportes: tarjeta de reporte', () => {
     await expect(page.getByRole('link', { name: channel.backLabel })).toHaveAttribute('href', channel.backHref);
   });
 
-  test('muestra los conceptos clave con su texto oficial y los ejemplos en acordeón', async ({ page }) => {
+  test('los conceptos clave se abren en un modal con su texto oficial y quedan marcados como leídos', async ({ page }) => {
     const region = page.getByRole('region', { name: concepts.title });
-    await expect(region).toBeVisible();
+    await region.scrollIntoViewIfNeeded();
+    await esperarHidratacion(page, region);
     expect(concepts.items.map((c) => c.id)).toEqual(['peligro', 'riesgo', 'condiciones-inseguras', 'actos-inseguros']);
-    const items = region.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3 }) });
-    await expect(items).toHaveCount(concepts.items.length);
-    for (const [i, concept] of concepts.items.entries()) {
-      const item = items.nth(i);
-      await expect(item.getByRole('heading', { level: 3 })).toHaveText(concept.term);
-      await expect(item.getByText(concept.definition, { exact: true })).toBeVisible();
-      if (!concept.detail && !concept.examples) continue;
-      await item.locator('summary').click();
-      if (concept.detail) await expect(item.getByText(concept.detail, { exact: true })).toBeVisible();
-      for (const example of concept.examples ?? []) {
-        await expect(item.getByText(example, { exact: true })).toBeVisible();
-      }
+    await expect(region.getByRole('listitem')).toHaveCount(concepts.items.length);
+    for (const concept of concepts.items) {
+      const card = region.locator(`[data-concepto="${concept.id}"]`);
+      await expect(card).toContainText(concepts.openLabel);
+      await card.click();
+      const modal = page.getByRole('dialog', { name: concept.term });
+      await expect(modal.getByText(concept.definition, { exact: true })).toBeVisible();
+      if (concept.detail) await expect(modal.getByText(concept.detail, { exact: true })).toBeVisible();
+      for (const example of concept.examples ?? []) await expect(modal.getByText(example, { exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(modal).toBeHidden();
+      await expect(card).toBeFocused();
+      await expect(card).toContainText(concepts.readLabel);
     }
   });
 

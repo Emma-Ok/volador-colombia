@@ -1,5 +1,6 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '@core/lib/cn';
+import { Giro } from '@core/ui/atoms/Cargando';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
 import { buttonVariants } from '@core/ui/primitives/button';
 import { focusRing, pressable } from '@core/ui/tokens';
@@ -25,6 +26,11 @@ export interface ButtonAsButtonProps extends ButtonBaseProps, NativeButtonProps 
   readonly href?: undefined;
   /** React 19: `ref` es una prop más (p. ej. para mover el foco al otro botón de una barra). */
   readonly ref?: Ref<HTMLButtonElement> | undefined;
+  /**
+   * Acción en curso: el botón queda deshabilitado (sin doble envío), con `aria-busy` y el spinner en lugar del
+   * icono. Para acciones asíncronas con su propio estado, `BotonConCarga`.
+   */
+  readonly cargando?: boolean | undefined;
 }
 
 export interface ButtonAsLinkProps extends ButtonBaseProps, NativeAnchorProps {
@@ -66,7 +72,15 @@ function classesFor({ variant = 'primary', size = 'md', fullWidth = false, class
   );
 }
 
-function Content({ icon, iconPosition = 'start', children }: ButtonBaseProps) {
+function Content({ icon, iconPosition = 'start', children, cargando = false }: ButtonBaseProps & { readonly cargando?: boolean }) {
+  if (cargando) {
+    return (
+      <>
+        <Giro />
+        <span className="min-w-0 truncate">{children}</span>
+      </>
+    );
+  }
   const iconEl = icon ? <Icon name={icon} /> : null;
   return (
     <>
@@ -89,11 +103,19 @@ export function Button(props: ButtonProps) {
       </a>
     );
   }
-  const { variant, size, icon, iconPosition, fullWidth, className, children, type = 'button', ...rest } = props;
+  const { variant, size, icon, iconPosition, fullWidth, className, children, type = 'button', cargando = false, disabled, ...rest } = props;
   const base = { variant, size, icon, iconPosition, fullWidth, className, children } as ButtonBaseProps;
   return (
-    <button type={type} data-slot="button" className={classesFor(base)} {...rest}>
-      <Content {...base} />
+    <button
+      type={type}
+      data-slot="button"
+      className={classesFor(base)}
+      disabled={disabled === true || cargando}
+      aria-busy={cargando || undefined}
+      data-cargando={cargando || undefined}
+      {...rest}
+    >
+      <Content {...base} cargando={cargando} />
     </button>
   );
 }

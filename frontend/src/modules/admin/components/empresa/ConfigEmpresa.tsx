@@ -51,10 +51,21 @@ function ConfigEmpresaIsla({ datos, texts }: ConfigEmpresaProps) {
         />
       </ImagenTarjeta>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" icon="check" disabled={!cambios || ocupado !== null || !borrador.proyectoNombre.trim()}>
+        <Button
+          type="submit"
+          icon="check"
+          cargando={ocupado === 'guardando'}
+          disabled={!cambios || ocupado !== null || !borrador.proyectoNombre.trim()}
+        >
           {ocupado === 'guardando' ? texts.guardando : texts.guardar}
         </Button>
-        <Button variant="outline" icon="file-pdf" disabled={ocupado !== null} onClick={() => void verPrevia()}>
+        <Button
+          variant="outline"
+          icon="file-pdf"
+          cargando={ocupado === 'vista'}
+          disabled={ocupado !== null}
+          onClick={() => void verPrevia()}
+        >
           {ocupado === 'vista' ? texts.generando : texts.vistaPrevia}
         </Button>
         <Aviso aviso={aviso} />

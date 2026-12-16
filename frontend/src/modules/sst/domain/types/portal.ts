@@ -138,5 +138,8 @@ export interface SafetyConceptsSection {
   readonly title: string;
   readonly intro: string;
   readonly examplesLabel: string;
+  /** Estado de cada tarjeta: sin abrir / ya abierta. */
+  readonly openLabel: string;
+  readonly readLabel: string;
   readonly items: readonly SafetyConcept[];
 }

@@ -1,0 +1,157 @@
+---
+import type { AdminSesion, PlazoPersona, TrabajadorDetalle } from '@volador/shared';
+import { cn } from '@core/lib/cn';
+import { Badge } from '@core/ui/atoms/Badge';
+import { TabsDePagina } from '@core/ui/molecules/TabsDePagina';
+import { cardSurface } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
+import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
+import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
+import { adminTabsContent } from '@modules/admin/data/admin.tabs.data';
+import { formatFecha } from '@modules/admin/lib/admin';
+import { tabInicial } from '@modules/admin/lib/tabs';
+import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
+import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
+import { SituacionCard } from '@modules/admin/components/SituacionCard';
+import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones';
+import TrabajadorActividades from '@modules/admin/components/TrabajadorActividades.astro';
+import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
+import TrabajadorRevision from '@modules/admin/components/TrabajadorRevision.astro';
+import TrabajadorTimeline from '@modules/admin/components/TrabajadorTimeline.astro';
+import { AsistenciasPersona } from '@modules/admin/components/asistencias/AsistenciasPersona';
+import { PreregistroFicha } from '@modules/admin/components/asistencias/PreregistroFicha';
+import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
+import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
+import CertificadoDatos from '@modules/admin/components/ficha/CertificadoDatos.astro';
+import CertificadosAnteriores from '@modules/admin/components/ficha/CertificadosAnteriores.astro';
+import FichaAviso from '@modules/admin/components/ficha/FichaAviso.astro';
+import FichaDato from '@modules/admin/components/ficha/FichaDato.astro';
+import FichaEncabezado from '@modules/admin/components/ficha/FichaEncabezado.astro';
+import IntentosLista from '@modules/admin/components/ficha/IntentosLista.astro';
+
+interface Props {
+  readonly detalle: TrabajadorDetalle;
+  readonly rol: AdminSesion['rol'];
+  /** Sin él (no se pudo cargar) no sale su tarjeta. */
+  readonly plazo?: PlazoPersona | undefined;
+}
+
+const { detalle: d, rol, plazo } = Astro.props;
+const { detalle: texts, estados, tipos, form, errores } = adminContent;
+const { trabajador: vista, ficha } = adminTabsContent;
+const persona = { id: d.trabajador.id, nombre: d.trabajador.nombre };
+const retirada = d.situacion.situacion === 'retirado';
+/** El rol consulta solo ve la ficha (y el certificado); el servidor responde 403 a cualquier cambio. */
+const edita = rol === 'sst';
+const acciones = {
+  trabajador: d.trabajador,
+  certificado: d.certificado,
+  puedeReiniciar: d.curso !== null,
+  soloLectura: retirada || !edita,
+  texts: { detalle: texts, form, tipos },
+  networkError: errores.network,
+};
+---
+
+<FichaEncabezado nombre={d.trabajador.nombre}>
+  {!acciones.soloLectura && <TrabajadorAcciones slot="accion" client:load grupo="editar" {...acciones} />}
+  {d.trabajador.tipo && <Badge>{tipos[d.trabajador.tipo]}</Badge>}
+  <EstadoBadge estado={d.estado} labels={estados} />
+  <SituacionBadges situacion={d.situacion.situacion} esPrueba={d.situacion.esPrueba} />
+</FichaEncabezado>
+
+<TabsDePagina client:load tabs={vista.tabs} etiqueta={vista.etiqueta} inicial={tabInicial('trabajador', Astro.url)}>
+  <div slot="datos" class="flex flex-col gap-4">
+    <section aria-labelledby="datos-titulo" class={cn(cardSurface, 'p-4 sm:p-5')}>
+      <h2 id="datos-titulo" class="text-sm font-semibold text-ink">{ficha.datosTitle}</h2>
+      <dl class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <FichaDato etiqueta={texts.cedula}><span class="font-mono tabular-nums">{d.trabajador.cedula}</span></FichaDato>
+        <FichaDato etiqueta={texts.cargo}>{d.trabajador.cargo ?? texts.sinDato}</FichaDato>
+        <FichaDato etiqueta={texts.tipo}>{d.trabajador.tipo ? tipos[d.trabajador.tipo] : texts.sinDato}</FichaDato>
+        <FichaDato etiqueta={texts.fechaExpedicion}>
+          {
+            d.trabajador.fechaExpedicion ? (
+              <span class="font-mono tabular-nums">{formatFecha(d.trabajador.fechaExpedicion)}</span>
+            ) : (
+              <span class="font-medium text-warning" data-sin-fecha>{texts.sinFecha}</span>
+            )
+          }
+        </FichaDato>
+      </dl>
+    </section>
+    {edita && !retirada && <PreregistroFicha client:visible personaId={persona.id} texts={adminAsistenciaContent.preregistro} />}
+    <SituacionCard client:load persona={persona} situacion={d.situacion} rol={rol} />
+  </div>
+
+  <div slot="capacitacion" class="flex flex-col gap-4">
+    {!d.curso && <FichaAviso>{texts.sinCurso}</FichaAviso>}
+    {
+      plazo && (
+        <PlazoFicha
+          client:load
+          personaId={d.trabajador.id}
+          plazo={plazo}
+          puedeAmpliar={edita && !retirada}
+          texts={plazoCapacitacionContent}
+        />
+      )
+    }
+    {d.actividades.length > 0 ? <TrabajadorActividades detalle={d} /> : <FichaAviso>{ficha.sinActividades}</FichaAviso>}
+    {edita && <AsistenciasPersona client:visible personaId={persona.id} texts={adminAsistenciaContent.ficha} />}
+    {!acciones.soloLectura && <TrabajadorAcciones client:load grupo="reiniciar" {...acciones} />}
+  </div>
+
+  <div slot="evaluaciones" class="flex flex-col gap-4">
+    <section aria-labelledby="intentos-titulo" class={cn(cardSurface, 'p-4 sm:p-5')}>
+      <h2 id="intentos-titulo" class="text-sm font-semibold text-ink">{ficha.intentosTitle}</h2>
+      {
+        d.intentos.length > 0 ? (
+          <IntentosLista intentos={d.intentos} />
+        ) : (
+          <p class="mt-1 text-sm text-ink-secondary">{texts.timeline.sinIntentos}</p>
+        )
+      }
+    </section>
+    {d.revision.length > 0 && <TrabajadorRevision detalle={d} />}
+    {
+      edita ? (
+        <RespuestasEvaluacion client:visible personaId={d.trabajador.id} texts={respuestasEvaluacionTexts} />
+      ) : (
+        <FichaAviso>{ficha.respuestasSoloSst}</FichaAviso>
+      )
+    }
+  </div>
+
+  <div slot="formatos">
+    {
+      d.formatos.length > 0 ? (
+        <TrabajadorFormatos
+          client:load
+          trabajadorId={d.trabajador.id}
+          formatos={d.formatos}
+          rol={rol}
+          texts={texts.formatos}
+          networkError={errores.network}
+        />
+      ) : (
+        <FichaAviso>{ficha.sinFormatos}</FichaAviso>
+      )
+    }
+  </div>
+
+  <div slot="certificados" class="flex flex-col gap-4">
+    <section aria-labelledby="certificado-titulo" class={cn(cardSurface, 'flex flex-col gap-4 p-4 sm:p-5')}>
+      <div class="flex flex-col gap-1">
+        <h2 id="certificado-titulo" class="text-sm font-semibold text-ink">{ficha.certificadoTitle}</h2>
+        <CertificadoDatos certificado={d.certificado} />
+      </div>
+      {d.certificado && <TrabajadorAcciones client:load grupo="certificado" {...acciones} />}
+    </section>
+    {d.certificadosAnteriores.length > 0 && <CertificadosAnteriores certificados={d.certificadosAnteriores} />}
+  </div>
+
+  <div slot="historial">
+    <TrabajadorTimeline detalle={d} />
+  </div>
+</TabsDePagina>

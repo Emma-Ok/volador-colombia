@@ -42,7 +42,7 @@ function Confirmacion({ editor, texts }: { readonly editor: EditorRegla; readonl
           <Button variant="outline" size="sm" onClick={() => editor.confirmar(false)} disabled={editor.guardando}>
             {texts.reglas.cancelar}
           </Button>
-          <Button size="sm" onClick={() => void editor.guardar()} disabled={editor.guardando}>
+          <Button size="sm" onClick={() => void editor.guardar()} cargando={editor.guardando}>
             {texts.reglas.confirmar}
           </Button>
         </DialogFooter>

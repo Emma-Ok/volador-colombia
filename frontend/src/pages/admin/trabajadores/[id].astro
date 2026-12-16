@@ -1,29 +1,16 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { Button } from '@core/ui/atoms/Button';
 import { adminContent } from '@modules/admin/data/admin.data';
-import { formatFecha, ingresarAdminHref } from '@modules/admin/lib/admin';
+import { ingresarAdminHref, volverDesde } from '@modules/admin/lib/admin';
 import { loadPlazoPersona, loadTrabajador } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
-import TrabajadorTimeline from '@modules/admin/components/TrabajadorTimeline.astro';
-import TrabajadorActividades from '@modules/admin/components/TrabajadorActividades.astro';
-import TrabajadorRevision from '@modules/admin/components/TrabajadorRevision.astro';
-import { EstadoBadge } from '@modules/admin/components/EstadoBadge';
-import { TrabajadorAcciones } from '@modules/admin/components/TrabajadorAcciones';
-import { SituacionBadges } from '@modules/admin/components/SituacionBadges';
-import { SituacionCard } from '@modules/admin/components/SituacionCard';
-import { TrabajadorFormatos } from '@modules/admin/components/TrabajadorFormatos';
-import { PlazoFicha } from '@modules/admin/components/plazos/PlazoFicha';
-import { plazoCapacitacionContent } from '@modules/admin/data/admin.plazoCapacitacion.data';
-import { RespuestasEvaluacion } from '@modules/admin/components/respuestas/RespuestasEvaluacion';
-import { respuestasEvaluacionTexts } from '@modules/admin/data/admin.respuestas.data';
-import { AsistenciasPersona } from '@modules/admin/components/asistencias/AsistenciasPersona';
-import { PreregistroFicha } from '@modules/admin/components/asistencias/PreregistroFicha';
-import { adminAsistenciaContent } from '@modules/admin/data/admin.asistencia.data';
+import FichaTrabajador from '@modules/admin/components/ficha/FichaTrabajador.astro';
 
-/** Detalle del trabajador: datos, línea de tiempo (video → evaluación → peligros → certificado) y acciones. */
+/** Ficha del trabajador: encabezado con sus acciones y pestañas (`?tab=`). */
 export const prerender = false;
 
 const admin = Astro.locals.admin;
@@ -35,91 +22,26 @@ if (detalle.kind === 'unauthenticated') return Astro.redirect(ingresarAdminHref(
 if (detalle.kind === 'not-found') Astro.response.status = 404;
 else if (detalle.kind !== 'ok') Astro.response.status = 503;
 
-const { meta, detalle: texts, estados, tipos, form, errores, routes } = adminContent;
+const { meta, detalle: texts, errores, routes } = adminContent;
 const d = detalle.kind === 'ok' ? detalle.data : undefined;
-const retirada = d?.situacion.situacion === 'retirado';
-/** El rol consulta solo ve la ficha (y el certificado); el servidor responde 403 a cualquier cambio. */
-const edita = admin?.rol === 'sst';
+/** Vuelve a la lista de la que vino, con sus filtros (la de personas o la de contratistas). */
+const volver = volverDesde(Astro.request.headers.get('referer'), Astro.url.origin, [routes.inicio, routes.contratistas], routes.inicio);
 ---
 
-<BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} noindex>
+<BaseLayout title={d ? `${d.trabajador.nombre} · ${meta.title}` : meta.title} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="resumen" />}
   {
-    d ? (
-      <Container class="flex max-w-4xl flex-col gap-5 py-6 sm:py-8">
+    d && admin ? (
+      <Container class="flex max-w-4xl flex-col gap-3 py-4 sm:gap-5 sm:py-8">
         <div>
-          <Button href={routes.inicio} variant="ghost" size="sm" icon="arrow-left">{texts.back}</Button>
+          <Button href={volver} variant="ghost" size="sm" icon="arrow-left">{texts.back}</Button>
         </div>
-        <header class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <h1 class="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{d.trabajador.nombre}</h1>
-            <EstadoBadge estado={d.estado} labels={estados} />
-            <SituacionBadges situacion={d.situacion.situacion} esPrueba={d.situacion.esPrueba} />
-          </div>
-          <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <div><dt class="text-xs text-ink-subtle">{texts.cedula}</dt><dd class="font-mono text-ink tabular-nums">{d.trabajador.cedula}</dd></div>
-            <div><dt class="text-xs text-ink-subtle">{texts.cargo}</dt><dd class="text-ink">{d.trabajador.cargo ?? texts.sinDato}</dd></div>
-            <div><dt class="text-xs text-ink-subtle">{texts.tipo}</dt><dd class="text-ink">{d.trabajador.tipo ? tipos[d.trabajador.tipo] : texts.sinDato}</dd></div>
-            <div>
-              <dt class="text-xs text-ink-subtle">{texts.fechaExpedicion}</dt>
-              {d.trabajador.fechaExpedicion ? (
-                <dd class="font-mono text-ink tabular-nums">{formatFecha(d.trabajador.fechaExpedicion)}</dd>
-              ) : (
-                <dd class="font-medium text-warning" data-sin-fecha>{texts.sinFecha}</dd>
-              )}
-            </div>
-          </dl>
-          {!d.curso && <p class="text-sm text-ink-secondary">{texts.sinCurso}</p>}
-        </header>
-        {retirada && admin && <SituacionCard client:load persona={{ id: d.trabajador.id, nombre: d.trabajador.nombre }} situacion={d.situacion} rol={admin.rol} />}
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <div class="flex min-w-0 flex-col gap-5">
-            {d.actividades.length > 0 && <TrabajadorActividades detalle={d} />}
-            {d.formatos.length > 0 && admin && (
-              <TrabajadorFormatos
-                client:load
-                trabajadorId={d.trabajador.id}
-                formatos={d.formatos}
-                rol={admin.rol}
-                texts={texts.formatos}
-                networkError={errores.network}
-              />
-            )}
-            {d.revision.length > 0 && <TrabajadorRevision detalle={d} />}
-            {edita && <RespuestasEvaluacion client:visible personaId={d.trabajador.id} texts={respuestasEvaluacionTexts} />}
-            {edita && !retirada && <PreregistroFicha client:visible personaId={d.trabajador.id} texts={adminAsistenciaContent.preregistro} />}
-            {edita && <AsistenciasPersona client:visible personaId={d.trabajador.id} texts={adminAsistenciaContent.ficha} />}
-            <TrabajadorTimeline detalle={d} />
-          </div>
-          <div class="flex min-w-0 flex-col gap-5">
-            {((!retirada && edita) || d.certificado) && (
-              <TrabajadorAcciones
-                client:load
-                trabajador={d.trabajador}
-                certificado={d.certificado}
-                puedeReiniciar={d.curso !== null}
-                soloLectura={retirada || !edita}
-                texts={{ detalle: texts, form, tipos }}
-                networkError={errores.network}
-              />
-            )}
-            {plazo.kind === 'ok' && (
-              <PlazoFicha
-                client:load
-                personaId={d.trabajador.id}
-                plazo={plazo.data}
-                puedeAmpliar={edita && !retirada}
-                texts={plazoCapacitacionContent}
-              />
-            )}
-            {!retirada && admin && <SituacionCard client:load persona={{ id: d.trabajador.id, nombre: d.trabajador.nombre }} situacion={d.situacion} rol={admin.rol} />}
-          </div>
-        </div>
+        <FichaTrabajador detalle={d} rol={admin.rol} plazo={plazo.kind === 'ok' ? plazo.data : undefined} />
       </Container>
     ) : detalle.kind === 'not-found' ? (
       <AdminNotice title={errores.notFoundTitle} message={errores.notFoundMessage} back />
     ) : (
-      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back />
+      <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} back reintentar />
     )
   }
 </BaseLayout>

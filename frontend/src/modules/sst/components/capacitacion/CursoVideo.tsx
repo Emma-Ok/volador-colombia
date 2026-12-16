@@ -4,6 +4,7 @@ import { cn } from '@core/lib/cn';
 import { progressDone, progressFill, progressTrack } from '@core/ui/tokens';
 import { formatClock } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
+import { Giro } from '@core/ui/atoms/Cargando';
 import { useFullscreenStage } from '@core/ui/hooks/useFullscreenStage';
 import { Icon } from '@core/ui/icons/Icon';
 import { Progress } from '@core/ui/primitives/progress';
@@ -188,7 +189,7 @@ function SuperficieReproducir({ texts, estado, playLabel }: Omit<ParteProps, 'cu
       )}
       {playing && cargando && (
         <span className="flex items-center gap-2 rounded-xl bg-black/65 px-3 py-2 text-sm text-white" data-video-cargando>
-          <Icon name="loader" className="size-5 motion-safe:animate-spin" />
+          <Giro tamano="md" />
           {texts.buffering}
         </span>
       )}

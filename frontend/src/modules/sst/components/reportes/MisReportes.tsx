@@ -2,6 +2,7 @@ import type { MiReporte } from '@volador/shared';
 import { TEXTO_ESTADO_REPORTE, type EstadoReporte } from '@volador/shared/reportes-reglas';
 import { cn } from '@core/lib/cn';
 import { Badge, type BadgeVariant } from '@core/ui/atoms/Badge';
+import { EstadoCarga } from '@core/ui/molecules/EstadoCarga';
 import { cardSurface } from '@core/ui/tokens';
 import type { ReporteNuevoTexts } from '@modules/sst/data/reporteNuevo.data';
 import { fechaCorta } from '@modules/sst/lib/programa';
@@ -10,6 +11,8 @@ export interface MisReportesProps {
   /** `null`: no se pudieron cargar. */
   readonly reportes: readonly MiReporte[] | null;
   readonly texts: ReporteNuevoTexts['mios'];
+  /** Con él, si no se pudieron cargar, aparece "Reintentar". */
+  readonly onReintentar?: (() => void) | undefined;
 }
 
 const VARIANTE: Readonly<Record<EstadoReporte, BadgeVariant>> = {
@@ -20,25 +23,19 @@ const VARIANTE: Readonly<Record<EstadoReporte, BadgeVariant>> = {
 };
 
 /** Lo que la persona ha reportado, con su estado y, al cerrarse, qué se hizo. */
-export function MisReportes({ reportes, texts }: MisReportesProps) {
+export function MisReportes({ reportes, texts, onReintentar }: MisReportesProps) {
   return (
     <section aria-labelledby="mis-reportes-titulo" className="flex flex-col gap-3" data-mis-reportes>
       <h2 id="mis-reportes-titulo" className="text-heading font-semibold text-ink">
         {texts.titulo}
       </h2>
-      <Contenido reportes={reportes} texts={texts} />
+      <Contenido reportes={reportes} texts={texts} onReintentar={onReintentar} />
     </section>
   );
 }
 
-function Contenido({ reportes, texts }: MisReportesProps) {
-  if (reportes === null) {
-    return (
-      <p role="alert" className="text-label text-ink-secondary">
-        {texts.error}
-      </p>
-    );
-  }
+function Contenido({ reportes, texts, onReintentar }: MisReportesProps) {
+  if (reportes === null) return <EstadoCarga estado="error" mensajeError={texts.error} onReintentar={onReintentar} />;
   if (reportes.length === 0) return <p className="text-label text-ink-secondary">{texts.vacio}</p>;
   return (
     <ul className={cn(cardSurface, 'divide-y divide-line-soft')}>

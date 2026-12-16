@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { ListaTrabajadores } from '@volador/shared';
 import { mensajeDeError } from '@core/api/mensajes';
 import { adminContent } from '@modules/admin/data/admin.data';
-import { listaHref, type FiltrosLista } from '@modules/admin/lib/admin';
+import { EVENTO_PERSONA_CREADA, listaHref, type FiltrosLista } from '@modules/admin/lib/admin';
 import { listarPersonas } from '@modules/admin/services/adminApi';
 
 /** Espera tras la última tecla del buscador antes de filtrar. */
@@ -111,6 +111,13 @@ export function usePersonasLista(inicial: ListaTrabajadores, filtrosIniciales: F
   };
 
   const reintentar = () => void aplicar(vigente.current.filtros);
+
+  // Alta desde el modal "Nuevo trabajador" (otra isla): se vuelve a pedir la lista.
+  useEffect(() => {
+    const alCrear = () => void aplicar(vigente.current.filtros);
+    window.addEventListener(EVENTO_PERSONA_CREADA, alCrear);
+    return () => window.removeEventListener(EVENTO_PERSONA_CREADA, alCrear);
+  }, [aplicar]);
 
   return { ...estado, escribir, filtrar, limpiar, reintentar };
 }

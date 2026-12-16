@@ -176,6 +176,20 @@ export interface AdminListaTexts {
   readonly formatosPendientes: string;
   readonly todos: string;
   readonly limpiar: string;
+  /** Botón que abre el panel de filtros: "Filtros" y, con alguno aplicado, "Filtros ({n})". */
+  readonly filtros: string;
+  readonly filtrosConteo: string;
+  readonly filtrosTitulo: string;
+  readonly filtrosIntro: string;
+  readonly aplicar: string;
+  /** "Limpiar" dentro del panel (quita los filtros, no el buscador). */
+  readonly limpiarPanel: string;
+  /** Nombre accesible de la fila de chips. */
+  readonly filtrosActivos: string;
+  /** Nombre accesible de la X de un chip ("Quitar filtro: {filtro}"). */
+  readonly quitarFiltro: string;
+  /** Aviso tras crear a alguien desde el modal ("{nombre} quedó registrado."). */
+  readonly creado: string;
   readonly contadorUno: string;
   /** "{n} personas". */
   readonly contadorVarios: string;

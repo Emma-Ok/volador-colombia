@@ -72,7 +72,7 @@ function ConfigPlazosIsla({ datos, texts }: ConfigPlazosProps) {
         </div>
       </Tarjeta>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" icon="check" disabled={!puedeGuardar}>
+        <Button type="submit" icon="check" cargando={ocupado} disabled={!puedeGuardar}>
           {ocupado ? texts.guardando : texts.guardar}
         </Button>
         <Aviso aviso={aviso} />

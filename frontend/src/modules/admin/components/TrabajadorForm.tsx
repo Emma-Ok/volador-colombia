@@ -121,7 +121,7 @@ function PieFormulario({ texts, error, guardando, cancelHref, onCancel }: PieFor
         {error}
       </p>
       <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
-        <Button type="submit" icon="check" disabled={guardando} aria-disabled={guardando}>
+        <Button type="submit" icon="check" cargando={guardando}>
           {guardando ? texts.guardando : texts.guardar}
         </Button>
         <Cancelar texts={texts} cancelHref={cancelHref} onCancel={onCancel} guardando={guardando} />

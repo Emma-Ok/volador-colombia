@@ -72,5 +72,5 @@ export function useCampana() {
     setItems((actuales) => marcarLeidas(actuales));
   };
 
-  return { noLeidas, abierta, estado, items, cambiarAbierta, abrir, leerTodas };
+  return { noLeidas, abierta, estado, items, cambiarAbierta, abrir, leerTodas, reintentar: () => void cargar() };
 }

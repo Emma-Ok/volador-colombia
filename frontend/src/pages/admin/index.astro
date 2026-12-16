@@ -1,15 +1,15 @@
 ---
 import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu } from '@app/modules.config';
 import Container from '@core/ui/layout/Container.astro';
 import { adminContent } from '@modules/admin/data/admin.data';
 import { filtrosDesdeUrl, ingresarAdminHref } from '@modules/admin/lib/admin';
 import { loadResumen, loadResumenPlazos, loadTrabajadores } from '@modules/admin/services/adminServer';
 import AdminShell from '@modules/admin/components/AdminShell.astro';
 import AdminNotice from '@modules/admin/components/AdminNotice.astro';
-import ResumenCards from '@modules/admin/components/ResumenCards.astro';
-import TrabajadoresTabla from '@modules/admin/components/TrabajadoresTabla.astro';
+import ResumenPanel from '@modules/admin/components/resumen/ResumenPanel.astro';
 
-/** Panel: tarjetas de cumplimiento y lista de trabajadores con búsqueda, filtros y paginación (por URL). */
+/** Panel: indicadores clave y pestañas (`?tab=`) con la lista de personas, la capacitación, los vencimientos y las descargas. */
 export const prerender = false;
 
 const admin = Astro.locals.admin;
@@ -23,13 +23,18 @@ if (resumen.kind !== 'ok' || lista.kind !== 'ok') Astro.response.status = 503;
 const { meta, errores } = adminContent;
 ---
 
-<BaseLayout title={meta.title} description={meta.description} navItems={[]} noindex>
+<BaseLayout title={meta.title} description={meta.description} navItems={[]} account={accountMenu} noindex>
   {admin && <AdminShell admin={admin} active="resumen" />}
   {
     resumen.kind === 'ok' && lista.kind === 'ok' ? (
-      <Container class="flex flex-col gap-8 py-6 sm:py-8">
-        <ResumenCards resumen={resumen.data} matrizSociodemografica={admin?.rol === 'sst'} plazos={plazos.kind === 'ok' ? plazos.data : undefined} />
-        <TrabajadoresTabla lista={lista.data} filtros={filtros} editable={admin?.rol === 'sst'} />
+      <Container class="py-5 sm:py-8">
+        <ResumenPanel
+          resumen={resumen.data}
+          lista={lista.data}
+          filtros={filtros}
+          edita={admin?.rol === 'sst'}
+          plazos={plazos.kind === 'ok' ? plazos.data : undefined}
+        />
       </Container>
     ) : (
       <AdminNotice title={errores.unavailableTitle} message={errores.unavailableMessage} />

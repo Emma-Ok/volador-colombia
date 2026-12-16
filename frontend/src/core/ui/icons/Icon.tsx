@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  SlidersHorizontal,
   ArrowDown,
   ArrowUp,
   ArrowLeft,
@@ -119,6 +120,7 @@ const icons = {
   image: Image,
   'id-card': IdCard,
   search: Search,
+  filter: SlidersHorizontal,
   upload: Upload,
   plus: Plus,
   pencil: Pencil,

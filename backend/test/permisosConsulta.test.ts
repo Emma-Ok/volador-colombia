@@ -528,3 +528,28 @@ describe('escrituras del panel: 403 para consulta y éxito para sst', () => {
     expect([...new Set(registradas)].sort()).toEqual([...Object.keys(ESCRITURAS), ...Object.keys(PERMITIDAS)].sort());
   });
 });
+
+describe('lecturas del panel: la ficha y el acceso al panel para los dos roles', () => {
+  it('la ficha del trabajador y la del contratista responden 200 a sst y a consulta', async () => {
+    const m = await montar();
+    for (const cookie of [m.sst, m.consulta]) {
+      for (const ruta of [P, C, `${P}/plazo`]) {
+        const res = await m.pedir('GET', ruta, cookie);
+        expect(res.status, `${ruta}: ${await res.clone().text()}`).toBe(200);
+      }
+      const trabajador = (await (await m.pedir('GET', P, cookie)).json()) as { trabajador: { id: string } };
+      expect(trabajador.trabajador.id).toBe(TRABAJADOR.id);
+    }
+  });
+
+  it('/cuenta trae el admin con los dos roles: el header muestra "Panel SST"', async () => {
+    const m = await montar();
+    for (const [cookie, nombre] of [
+      [m.sst, ADMIN.nombre],
+      [m.consulta, CONSULTA.nombre],
+    ] as const) {
+      const cuenta = (await (await m.pedir('GET', '/api/sst/cuenta', cookie)).json()) as { admin: { nombre: string } | null };
+      expect(cuenta.admin).toEqual({ nombre });
+    }
+  });
+});

@@ -38,6 +38,13 @@ colors:
   danger-line: "#ffc9c9"     # red-200
   locked: "#71717b"          # zinc-500 · candado e indicador "bloqueado"
   locked-soft: "#f4f4f5"     # zinc-100 · fondo de campo bloqueado
+  info: "#00598a"            # sky-800 · texto informativo (7.0:1 sobre sky-50; 6.5:1 sobre sky-100)
+  info-graphic: "#0084d1"    # sky-600 · borde e iconos (4.0:1, solo gráficos)
+  info-soft: "#f0f9ff"       # sky-50
+  info-line: "#b8e6fe"       # sky-200
+  success-tint: "#d0fae5"    # emerald-100 · no leído sobre categoría (texto success 4.7:1, ink 15.6:1)
+  warning-tint: "#fef3c6"    # amber-100 · ídem (warning 6.4:1)
+  info-tint: "#dff2fe"       # sky-100 · ídem (info 6.5:1)
 
 typography:
   family-sans: "Geist Variable, ui-sans-serif, system-ui"
@@ -143,6 +150,11 @@ nombres semánticos (`bg-surface`, `text-ink-secondary`, `border-line-control`, 
 Fondos suaves de estado (`success-soft`, `warning-soft`, `danger-soft`) siempre con su borde `*-line` y texto del
 mismo estado (≥ 5:1).
 
+**Categorías de notificaciones del panel** (`modules/admin/lib/categoriasNotificacion.ts`): Reportes = `warning`,
+Capacitación = `info`, Certificados = `success`, Contratistas = `contractor` (violeta, solo para esto), Otras = neutro (`surface-subtle` / `locked-soft`). Fondo `*-soft`
+con borde izquierdo `*-graphic` de 4px; no leída: fondo `*-tint` y título en negrita. La categoría siempre va
+escrita (el color nunca es la única señal); texto `ink`/`ink-secondary` y etiqueta del color de la categoría (AA).
+
 **Reglas de contraste (AA como mínimo, pensado para exteriores):**
 - Texto ≥ 4.5:1. `ink-subtle` solo sobre `surface`/`canvas` (sobre `surface-muted` baja a 4.4:1: usar
   `ink-secondary`).
@@ -224,7 +236,7 @@ tarjetas.
 
 **Toasts** (`core/ui/molecules/Toaster`, sonner): `surface`, borde `line` (`danger-line` en error), sombra
 `raised`, `rounded-lg`, `label`; icono de estado en color. Abajo al centro en móvil (sobre la barra fija), abajo a
-la derecha en escritorio. Un toast por acción del usuario.
+la derecha en escritorio. Un toast por acción del usuario. Se monta una vez por página: `ProgramaShell` (recorrido) y `AdminShell` (panel).
 
 **Avisos en línea** (callouts): `rounded-lg`, fondo `*-soft`, borde `*-line`, icono + texto del estado.
 

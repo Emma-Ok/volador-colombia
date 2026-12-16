@@ -1,0 +1,22 @@
+---
+interface Props {
+  readonly nombre: string;
+}
+
+const { nombre } = Astro.props;
+---
+
+<!--
+  Encabezado de la ficha, fijo arriba al bajar. En 360px son dos filas (~90px): el nombre con su acción principal y,
+  debajo, tipo y estado. Las demás acciones van en su pestaña.
+-->
+<header
+  class="sticky top-0 z-20 -mx-5 flex flex-col gap-1.5 border-b border-line-soft bg-canvas px-5 py-2 md:-mx-8 md:px-8 lg:mx-0 lg:px-0"
+  data-ficha-encabezado
+>
+  <div class="flex min-h-11 items-center justify-between gap-3">
+    <h1 class="line-clamp-2 min-w-0 text-lg leading-tight font-semibold tracking-tight text-ink sm:text-2xl">{nombre}</h1>
+    <div class="shrink-0"><slot name="accion" /></div>
+  </div>
+  <div class="flex flex-wrap items-center gap-2"><slot /></div>
+</header>

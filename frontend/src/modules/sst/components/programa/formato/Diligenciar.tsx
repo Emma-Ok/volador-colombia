@@ -131,7 +131,8 @@ function AccionesUltimoPaso({ f, texts }: ParteProps) {
       <Button
         icon="send"
         onClick={() => void f.enviar()}
-        disabled={enviando || f.enCola}
+        cargando={enviando}
+        disabled={f.enCola}
         className="order-first col-span-2 w-full sm:order-last sm:w-auto"
         data-formato-enviar
       >
@@ -150,7 +151,8 @@ function AccionesUltimoPaso({ f, texts }: ParteProps) {
         variant="outline"
         icon="eye"
         onClick={() => void f.verPdf()}
-        disabled={previsualizando || enviando}
+        cargando={previsualizando}
+        disabled={enviando}
         className="w-full sm:ml-auto sm:w-auto"
       >
         {previsualizando ? texts.previewing : texts.preview}

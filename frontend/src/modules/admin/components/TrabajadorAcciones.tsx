@@ -12,7 +12,11 @@ import { mensajeDeError } from '@core/api/mensajes';
 import type { FalloApi } from '@core/api/cliente';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
+/** Dónde va la isla en la ficha: "Editar datos" en el encabezado, reiniciar y el certificado en sus pestañas. */
+export type GrupoAcciones = 'editar' | 'reiniciar' | 'certificado';
+
 export interface TrabajadorAccionesProps {
+  readonly grupo: GrupoAcciones;
   readonly trabajador: TrabajadorBasico;
   readonly certificado: CertificadoAdmin | null;
   /** Sin curso activo no hay nada que reiniciar. */
@@ -26,12 +30,19 @@ export interface TrabajadorAccionesProps {
 type Modal = 'editar' | 'reiniciar' | 'revocar' | null;
 
 /**
- * Acciones del detalle (isla): editar datos, reiniciar (reinducción), ver/descargar el PDF y revocar con motivo.
+ * Acciones del detalle (isla), por grupo: editar datos, reiniciar (reinducción) o ver/descargar el PDF y revocar.
  * Cada acción confirma en un diálogo; al terminar se recarga la página para mostrar el estado del servidor.
  */
-function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, soloLectura, texts, networkError }: TrabajadorAccionesProps) {
+function TrabajadorAccionesIsla({
+  grupo,
+  trabajador,
+  certificado,
+  puedeReiniciar,
+  soloLectura,
+  texts,
+  networkError,
+}: TrabajadorAccionesProps) {
   const t = texts.detalle;
-  const id = useId();
   const [modal, setModal] = useState<Modal>(null);
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -41,6 +52,11 @@ function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, soloL
     setModal(m);
     setError(null);
     setMotivo('');
+  };
+  const cerrar = () => setModal(null);
+  const escribirMotivo = (m: string) => {
+    setMotivo(m);
+    setError(null);
   };
 
   const terminar = (result: { readonly ok: true } | FalloApi) => {
@@ -69,37 +85,26 @@ function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, soloL
   );
 
   return (
-    <section aria-labelledby={`${id}-titulo`} className={cn(cardSurface, 'flex flex-col gap-4 p-4 sm:p-5')}>
-      <h2 id={`${id}-titulo`} className="text-sm font-semibold text-ink">
-        {t.acciones.title}
-      </h2>
-      <BotonesAcciones t={t} certificado={certificado} puedeReiniciar={puedeReiniciar} soloLectura={soloLectura} onAbrir={abrir} />
-
-      <DialogoEditar
-        abierto={modal === 'editar'}
-        trabajador={trabajador}
-        texts={texts}
-        networkError={networkError}
-        onCerrar={() => setModal(null)}
+    <>
+      <BotonesAcciones
+        grupo={grupo}
+        t={t}
+        certificado={certificado}
+        puedeReiniciar={puedeReiniciar}
+        soloLectura={soloLectura}
+        onAbrir={abrir}
       />
 
-      <Dialog open={modal === 'reiniciar'} onOpenChange={(o) => !o && !enviando && setModal(null)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{t.reiniciarDialog.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{t.reiniciarDialog.message}</DialogDescription>
-          </DialogHeader>
-          {errorEl}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setModal(null)} disabled={enviando}>
-              {t.reiniciarDialog.cancel}
-            </Button>
-            <Button icon="refresh" onClick={() => void reiniciar()} disabled={enviando} aria-disabled={enviando}>
-              {t.reiniciarDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DialogoEditar abierto={modal === 'editar'} trabajador={trabajador} texts={texts} networkError={networkError} onCerrar={cerrar} />
+
+      <DialogoReiniciar
+        abierto={modal === 'reiniciar'}
+        t={t.reiniciarDialog}
+        enviando={enviando}
+        error={errorEl}
+        onCerrar={cerrar}
+        onConfirmar={() => void reiniciar()}
+      />
 
       <DialogoRevocar
         abierto={modal === 'revocar'}
@@ -107,69 +112,97 @@ function TrabajadorAccionesIsla({ trabajador, certificado, puedeReiniciar, soloL
         motivo={motivo}
         enviando={enviando}
         error={errorEl}
-        onMotivo={(m) => {
-          setMotivo(m);
-          setError(null);
-        }}
-        onCerrar={() => setModal(null)}
+        onMotivo={escribirMotivo}
+        onCerrar={cerrar}
         onConfirmar={() => void revocar()}
       />
-    </section>
+    </>
   );
 }
 
 type TextosDetalle = TrabajadorAccionesProps['texts']['detalle'];
 
-interface BotonesAccionesProps {
+interface BotonesAccionesProps extends Pick<TrabajadorAccionesProps, 'grupo' | 'certificado' | 'puedeReiniciar' | 'soloLectura'> {
   readonly t: TextosDetalle;
-  readonly certificado: CertificadoAdmin | null;
-  readonly puedeReiniciar: boolean;
-  readonly soloLectura: boolean;
   readonly onAbrir: (modal: Modal) => void;
 }
 
-/** Editar y reiniciar; con certificado, ver / descargar el PDF y revocarlo (si no está revocado). */
-function BotonesAcciones({ t, certificado, puedeReiniciar, soloLectura, onAbrir }: BotonesAccionesProps) {
-  const abrir = onAbrir;
+/** Los botones del grupo; en solo lectura (rol consulta o persona retirada) queda ver y descargar el certificado. */
+function BotonesAcciones({ grupo, t, certificado, puedeReiniciar, soloLectura, onAbrir }: BotonesAccionesProps) {
+  if (grupo === 'certificado') {
+    return certificado && <BotonesCertificado t={t} certificado={certificado} soloLectura={soloLectura} onAbrir={onAbrir} />;
+  }
+  if (soloLectura) return null;
+  if (grupo === 'editar') {
+    return (
+      <Button variant="outline" icon="pencil" onClick={() => onAbrir('editar')}>
+        {t.acciones.editar}
+      </Button>
+    );
+  }
+  if (!puedeReiniciar) return null;
   return (
-    <>
-      {!soloLectura && <BotonesEdicion t={t} puedeReiniciar={puedeReiniciar} onAbrir={abrir} />}
-      {certificado && (
-        <div className={cn('flex flex-wrap gap-2', !soloLectura && 'border-t border-line-soft pt-4')}>
-          <Button href={API_ADMIN.certificadoPdf(certificado.codigo, true)} variant="outline" icon="eye" external>
-            {t.acciones.verPdf}
-          </Button>
-          <Button href={API_ADMIN.certificadoPdf(certificado.codigo)} variant="outline" icon="download" download>
-            {t.acciones.descargarPdf}
-          </Button>
-          {!certificado.revocado && !soloLectura && (
-            <Button variant="danger" icon="ban" onClick={() => abrir('revocar')}>
-              {t.acciones.revocar}
-            </Button>
-          )}
-        </div>
-      )}
-    </>
+    <div className={cn(cardSurface, 'flex flex-col items-start gap-2 p-4 sm:p-5')}>
+      <Button variant="outline" icon="refresh" onClick={() => onAbrir('reiniciar')}>
+        {t.acciones.reiniciar}
+      </Button>
+      <p className="text-xs text-pretty text-ink-subtle">{t.acciones.reiniciarHint}</p>
+    </div>
   );
 }
 
-type BotonesEdicionProps = Pick<BotonesAccionesProps, 't' | 'puedeReiniciar' | 'onAbrir'>;
+interface BotonesCertificadoProps extends Pick<BotonesAccionesProps, 't' | 'soloLectura' | 'onAbrir'> {
+  readonly certificado: CertificadoAdmin;
+}
 
-function BotonesEdicion({ t, puedeReiniciar, onAbrir: abrir }: BotonesEdicionProps) {
+/** Ver / descargar el PDF y revocarlo (si no está revocado). */
+function BotonesCertificado({ t, certificado, soloLectura, onAbrir }: BotonesCertificadoProps) {
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" icon="pencil" onClick={() => abrir('editar')}>
-          {t.acciones.editar}
+    <div className="flex flex-wrap gap-2">
+      <Button href={API_ADMIN.certificadoPdf(certificado.codigo, true)} variant="outline" icon="eye" external>
+        {t.acciones.verPdf}
+      </Button>
+      <Button href={API_ADMIN.certificadoPdf(certificado.codigo)} variant="outline" icon="download" download>
+        {t.acciones.descargarPdf}
+      </Button>
+      {!certificado.revocado && !soloLectura && (
+        <Button variant="danger" icon="ban" onClick={() => onAbrir('revocar')}>
+          {t.acciones.revocar}
         </Button>
-        {puedeReiniciar && (
-          <Button variant="outline" icon="refresh" onClick={() => abrir('reiniciar')}>
-            {t.acciones.reiniciar}
+      )}
+    </div>
+  );
+}
+
+interface DialogoReiniciarProps {
+  readonly abierto: boolean;
+  readonly t: TextosDetalle['reiniciarDialog'];
+  readonly enviando: boolean;
+  readonly error: ReactNode;
+  readonly onCerrar: () => void;
+  readonly onConfirmar: () => void;
+}
+
+/** Confirmación de la reinducción. */
+function DialogoReiniciar({ abierto, t, enviando, error, onCerrar, onConfirmar }: DialogoReiniciarProps) {
+  return (
+    <Dialog open={abierto} onOpenChange={(o) => !o && !enviando && onCerrar()}>
+      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-ink">{t.title}</DialogTitle>
+          <DialogDescription className="text-ink-secondary">{t.message}</DialogDescription>
+        </DialogHeader>
+        {error}
+        <DialogFooter>
+          <Button variant="outline" onClick={onCerrar} disabled={enviando}>
+            {t.cancel}
           </Button>
-        )}
-      </div>
-      {puedeReiniciar && <p className="-mt-2 text-xs text-pretty text-ink-subtle">{t.acciones.reiniciarHint}</p>}
-    </>
+          <Button icon="refresh" onClick={onConfirmar} cargando={enviando}>
+            {t.confirm}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -217,7 +250,7 @@ function DialogoRevocar({ abierto, t, motivo, enviando, error, onMotivo, onCerra
           <Button variant="outline" onClick={onCerrar} disabled={enviando}>
             {t.cancel}
           </Button>
-          <Button variant="danger" icon="ban" onClick={onConfirmar} disabled={enviando} aria-disabled={enviando}>
+          <Button variant="danger" icon="ban" onClick={onConfirmar} cargando={enviando}>
             {t.confirm}
           </Button>
         </DialogFooter>

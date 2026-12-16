@@ -195,15 +195,15 @@ reiniciados.
   también puedes escribir el código.
 - [ ] **Enlace usado o vencido.** Vuelve a abrir el mismo enlace del correo.
   Deberías ver: "El enlace venció o ya se usó" y el botón "Pedir un nuevo enlace".
-- [ ] **Resumen.** Deberías ver: "Programa: Inducción SG-SST · Proyecto Cobrasco · 12 actividades", tarjetas de
-  Trabajadores, Cumplimiento, Completados, En progreso, Sin iniciar y Certificados, y la tabla de trabajadores con
-  la columna "Actividades" (N/12).
+- [ ] **Resumen.** Deberías ver: las tarjetas Personas, Cumplimiento, Completados y Vencidos, y las pestañas Personas (la
+  lista, con la columna "Actividades" N/12), Capacitación ("Programa: Inducción SG-SST · Proyecto Cobrasco · 12
+  actividades"), Vencimientos y Descargas.
 - [ ] **Buscar.** Escribe "Peña" en el buscador. Prueba también Estado, Tipo y Formatos pendientes, y recarga la página.
   Deberías ver: solo los que coinciden (sin pulsar ningún botón), el contador, "Limpiar filtros" y los mismos filtros
   después de recargar.
 - [ ] **Detalle.** Pulsa el nombre de Laura.
-  Deberías ver: "Actividades de la inducción" (cada una con su estado y fecha), la línea de tiempo (video,
-  intentos, peligros con su nivel, certificado) y las acciones.
+  Deberías ver: su nombre con "Editar datos" y las pestañas Datos, Capacitación (actividades con su estado y fecha),
+  Evaluaciones, Formatos firmados, Certificados e Historial. Atrás y recargar conservan la pestaña.
 - [ ] **Crear trabajador.** "Nuevo trabajador": cédula, nombre, cargo, fecha de expedición, tipo → Guardar (sin
   fecha no deja guardar).
   Deberías ver: su página de detalle, en "Sin iniciar", con la fecha. Con esa cédula y esa fecha ya puede entrar.
@@ -214,14 +214,14 @@ reiniciados.
 - [ ] **Importar CSV.** "Importar CSV" → "Descargar plantilla" → edítala (pon una fila con tipo "Practicante"
   para ver un error) → súbela → Importar.
   Deberías ver: "N creados · N actualizados · N con error" y la tabla de filas con error.
-- [ ] **Exportar.** "Exportar cumplimiento" y "Exportar peligros".
+- [ ] **Exportar.** Pestaña Descargas: "Exportar cumplimiento" y "Exportar peligros".
   Deberías ver: dos archivos `.csv` que Excel abre con tildes y columnas separadas; el de cumplimiento con una
   columna por actividad (fecha en que la completó).
-- [ ] **Reiniciar.** En el detalle de Laura: "Reiniciar capacitación" → "Sí, reiniciar".
+- [ ] **Reiniciar.** En el detalle de Laura, pestaña Capacitación: "Reiniciar capacitación" → "Sí, reiniciar".
   Deberías ver: "Capacitación reiniciada."; el video de inducción vuelve a 0 %, los intentos quedan "Archivado" y
   en la lista de actividades el video, su asistencia y la evaluación vuelven a pendiente. Los formatos firmados y el
   certificado se conservan.
-- [ ] **Revocar.** "Revocar certificado", escribe el motivo → Revocar.
+- [ ] **Revocar.** Pestaña Certificados: "Revocar certificado", escribe el motivo → Revocar.
   Deberías ver: "Certificado revocado.". Al abrir su página de verificación: "Certificado revocado" y la fecha.
 - [ ] **QR de acceso.** Botón "QR de acceso" arriba a la derecha.
   Deberías ver: el QR con el enlace `…/sst/ingresar?empresa=VOLADOR`, para copiar o descargar.

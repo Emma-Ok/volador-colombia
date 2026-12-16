@@ -1,0 +1,38 @@
+---
+import { cn } from '@core/lib/cn';
+import { cardSurface, focusRing } from '@core/ui/tokens';
+import { adminContent } from '@modules/admin/data/admin.data';
+import { formatTemplate } from '@modules/admin/lib/admin';
+import type { TarjetaResumen } from '@modules/admin/lib/tarjetasResumen';
+
+interface Props {
+  readonly tarjetas: readonly TarjetaResumen[];
+}
+
+const { tarjetas } = Astro.props;
+---
+
+<!-- Cifras compactas: 2 columnas en el celular, 4 desde 640px. -->
+<dl class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+  {
+    tarjetas.map((t) => (
+      <div class={cn(cardSurface, 'relative flex min-w-0 flex-col gap-0.5 p-3 sm:gap-1 sm:p-4')} data-tarjeta={t.id}>
+        <dt class="text-xs font-medium text-ink-subtle">
+          {t.href ? (
+            <a
+              href={t.href}
+              aria-label={formatTemplate(adminContent.resumen.verEnLista, { estado: t.label })}
+              class={cn('rounded-xl underline decoration-line-strong underline-offset-4 after:absolute after:inset-0 hover:decoration-ink', focusRing)}
+            >
+              {t.label}
+            </a>
+          ) : (
+            t.label
+          )}
+        </dt>
+        <dd class={cn('font-mono text-xl font-semibold tabular-nums sm:text-2xl', t.tone ?? 'text-ink')}>{t.value}</dd>
+        {t.note && <dd class={cn('text-xs', t.noteTone ?? 'text-ink-subtle')}>{t.note}</dd>}
+      </div>
+    ))
+  }
+</dl>
