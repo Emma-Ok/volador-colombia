@@ -31,7 +31,7 @@ export function toMetadatos(requisito: RequisitoContratista, m: MetadatosRow): M
   return { requisito, fechaExamen: m.fecha_examen, tipoExamen: m.tipo_examen, concepto: m.concepto, autorizacion: m.autorizacion };
 }
 
-export function aColumnaMetadatos(m: MetadatosArchivo | null): Json {
+export function aColumnaMetadatos(m: MetadatosArchivo | null): NonNullable<Json> {
   if (!m) return {};
   if (m.requisito === 'arl_afiliacion') return { clase_riesgo: m.claseRiesgo, fecha_expedicion: m.fechaExpedicion };
   return { fecha_examen: m.fechaExamen, tipo_examen: m.tipoExamen, concepto: m.concepto, autorizacion: { ...m.autorizacion } };

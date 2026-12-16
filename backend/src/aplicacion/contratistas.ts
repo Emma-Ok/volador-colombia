@@ -1,30 +1,24 @@
 import {
   REGLAS_DOCUMENTOS,
-  reglasDeActividad,
   requisitoEditable,
   type ReglaRequisito,
   type DocumentosContratista,
-  type RequisitoContratista,
   type SesionTrabajador,
   type SubidaQuery,
   type TipoArchivoDocumento,
 } from '@volador/shared';
 import { errores, type ErrorConflicto } from '../dominio/errores.ts';
 import { err, ok, type Result } from '../dominio/resultado.ts';
-import type { ContratistasRepository } from '../puertos/contratistas.ts';
+import type { CambioRequisito, ContratistasRepository } from '../puertos/contratistas.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
 import { carpetaSoporte, tieneRestriccion } from '../dominio/soportesContratista.ts';
+import { reglasDeDocumentos } from '../dominio/programa.ts';
+import { cambiosDeVacuna, sinAdvertencias } from '../dominio/vacunas.ts';
+import type { VacunasRepository } from '../puertos/vacunas.ts';
 import { notificadorNulo, type Notificador } from './notificaciones.ts';
 import type { Persona, ProgramaService } from './programa.ts';
-import {
-  tipoPorFirma,
-  EXTENSION,
-  esRequisito,
-  aRequisitoEstado,
-  limpiarNombre,
-  validarSubida,
-  estadoTrasSubir,
-} from '../dominio/contratistas.ts';
+import { requisitosCalculados } from './vacunas.ts';
+import { tipoPorFirma, EXTENSION, esRequisito, aRequisitoEstado, limpiarNombre, validarSubida } from '../dominio/contratistas.ts';
 
 async function sha256Bytes(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
@@ -70,6 +64,7 @@ export interface ContratistasService {
 
 export interface ContratistasServiceDeps {
   readonly contratistas: ContratistasRepository;
+  readonly vacunas: Pick<VacunasRepository, 'config' | 'listDosis'>;
   readonly programa: Pick<ProgramaService, 'consultar' | 'sincronizar'>;
   readonly notificador?: Pick<Notificador, 'avisarRestriccionMedica'>;
   readonly ahora: () => Date;
@@ -82,12 +77,11 @@ function contextoContratistas(deps: ContratistasServiceDeps) {
   const notificador = deps.notificador ?? notificadorNulo;
   const aleatorios = deps.bytesAleatorios ?? ((n: number) => crypto.getRandomValues(new Uint8Array(n)));
 
-  /** Requisitos que pide el programa de la persona, en el orden de sus actividades. */
   /** Requisitos (y sus reglas) que pide la versión del programa de la persona, en el orden de sus actividades. */
-  async function requisitosDelPrograma(persona: Persona): Promise<ReglaRequisito[]> {
+  async function requisitosDelPrograma(persona: Persona): Promise<readonly ReglaRequisito[]> {
     const calculo = await programa.consultar(persona);
     if (!calculo) throw errores.programaNoEncontrado();
-    return calculo.actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : []));
+    return reglasDeDocumentos(calculo.actividades);
   }
 
   async function requisitoDelPrograma(sesion: SesionTrabajador, valor: string): Promise<ReglaRequisito> {
@@ -96,17 +90,31 @@ function contextoContratistas(deps: ContratistasServiceDeps) {
     return regla;
   }
 
-  async function vista(trabajadorId: string, requisitos: readonly ReglaRequisito[]): Promise<DocumentosContratista> {
-    const [registros, archivos] = await Promise.all([contratistas.listRequisitos(trabajadorId), contratistas.listArchivos(trabajadorId)]);
-    const porRequisito = new Map(registros.map((r) => [r.requisito, r]));
-    return { requisitos: requisitos.map((r) => aRequisitoEstado(r, porRequisito.get(r.requisito), archivos)) };
+  async function vista(sesion: SesionTrabajador, reglas: readonly ReglaRequisito[]): Promise<DocumentosContratista> {
+    const [registros, archivos] = await Promise.all([
+      contratistas.listRequisitos(sesion.trabajadorId),
+      contratistas.listArchivos(sesion.trabajadorId),
+    ]);
+    const calculados = await requisitosCalculados(deps, sesion, reglas, registros);
+    const porRequisito = new Map(calculados.registros.map((r) => [r.requisito, r]));
+    return {
+      requisitos: reglas.map((r) => {
+        const vacuna = calculados.vacunas.get(r.requisito);
+        return aRequisitoEstado(r, porRequisito.get(r.requisito), archivos, vacuna ? sinAdvertencias(vacuna) : null);
+      }),
+    };
   }
 
-  async function registroDe(trabajadorId: string, requisito: RequisitoContratista) {
-    return (await contratistas.listRequisitos(trabajadorId)).find((r) => r.requisito === requisito);
+  /** Registro del requisito (en una vacuna, con su estado calculado) y sus dosis. */
+  async function actualDe(sesion: SesionTrabajador, regla: ReglaRequisito) {
+    const calculados = await requisitosCalculados(deps, sesion, [regla], await contratistas.listRequisitos(sesion.trabajadorId));
+    return {
+      registro: calculados.registros.find((r) => r.requisito === regla.requisito),
+      vacuna: calculados.vacunas.get(regla.requisito) ?? null,
+    };
   }
 
-  return { deps, contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe };
+  return { deps, contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, actualDe };
 }
 
 type ContextoContratistas = ReturnType<typeof contextoContratistas>;
@@ -116,7 +124,7 @@ async function documentos(
   ...[sesion]: Parameters<ContratistasService['documentos']>
 ): ReturnType<ContratistasService['documentos']> {
   const { requisitosDelPrograma, vista } = ctx;
-  return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+  return vista(sesion, await requisitosDelPrograma(sesion));
 }
 
 /** `true` si un archivo con esa clave ya se guardó para el mismo requisito y dosis; otro uso de la clave → 409. */
@@ -144,8 +152,12 @@ function tipoValidado(archivo: Parameters<ContratistasService['subir']>[2]): Res
   return real && real === declarado ? ok(real) : err(errores.tipoArchivoNoPermitido());
 }
 
-/** Requisito tras una subida: en revisión, sin novedad, rechazo ni revisión anteriores. */
-function requisitoTrasSubir(estado: ReturnType<typeof estadoTrasSubir>, vigencia: string | null, iso: string) {
+/** Requisito tras una subida: sin novedad ni revisión anteriores (en una vacuna puede quedar otra dosis rechazada). */
+function requisitoTrasSubir(
+  { estado, rechazoMotivo }: ReturnType<typeof cambiosDeVacuna>,
+  vigencia: string | null,
+  iso: string,
+): CambioRequisito {
   return {
     estado,
     ...(vigencia !== null ? { fechaVigencia: vigencia } : {}),
@@ -154,35 +166,60 @@ function requisitoTrasSubir(estado: ReturnType<typeof estadoTrasSubir>, vigencia
     novedadAt: null,
     novedadAceptadaAt: null,
     novedadAceptadaPor: null,
-    rechazoMotivo: null,
+    rechazoMotivo,
     revisadoAt: null,
     revisadoPor: null,
   };
 }
 
+type Actual = Awaited<ReturnType<ContextoContratistas['actualDe']>>;
+
+/**
+ * Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo. En una
+ * vacuna se mira la dosis: las aprobadas no se vuelven a cargar, las demás sí.
+ */
+function exigirEditable({ registro, vacuna }: Actual, dosis: number | undefined, hoy: string): Result<null, ErrorConflicto> {
+  if (vacuna) {
+    const aprobada = vacuna.dosis.some((d) => d.dosis === dosis && d.estado === 'aprobada');
+    return aprobada ? err(errores.dosisAprobada()) : ok(null);
+  }
+  if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, hoy)) return err(errores.requisitoAprobado());
+  return ok(null);
+}
+
+/** Las dosis que se pueden cargar son las del esquema calculado. */
+const reglaConDosis = (regla: ReglaRequisito, vacuna: Actual['vacuna']): ReglaRequisito =>
+  vacuna ? { ...regla, dosis: vacuna.dosis.length } : regla;
+
+const estadoTrasCarga = (vacuna: Actual['vacuna']): ReturnType<typeof cambiosDeVacuna> =>
+  vacuna ? cambiosDeVacuna(vacuna) : { estado: 'enviado', rechazoMotivo: null };
+
 async function subir(
   ctx: ContextoContratistas,
   ...[sesion, valor, archivo, query]: Parameters<ContratistasService['subir']>
 ): ReturnType<ContratistasService['subir']> {
-  const { contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
+  const { contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, actualDe } = ctx;
   const regla = await requisitoDelPrograma(sesion, valor);
   const { requisito } = regla;
   const { contenido, clave } = archivo;
   // Reintento de una subida que ya se guardó (la respuesta se perdió por la señal): mismo estado, sin duplicar.
   const repetido = await yaSubido(contratistas, sesion.trabajadorId, clave, requisito, query.dosis ?? null);
   if (!repetido.ok) return repetido;
-  if (repetido.valor) return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
+  if (repetido.valor) return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
   const tipo = tipoValidado(archivo);
   if (!tipo.ok) return tipo;
   const real = tipo.valor;
 
-  const registro = await registroDe(sesion.trabajadorId, requisito);
+  const actual = await actualDe(sesion, regla);
   const momento = ahora();
-  // Aprobado y vigente no se toca; aprobado pero vencido (seguridad social) se renueva con un soporte nuevo.
-  if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(momento)))
-    return err(errores.requisitoAprobado());
+  const editable = exigirEditable(actual, query.dosis, fechaBogota(momento));
+  if (!editable.ok) return editable;
   const iso = momento.toISOString();
-  const validados = validarSubida(regla, { query, metadatos: archivo.metadatos ?? null }, { hoy: fechaBogota(momento), iso });
+  const validados = validarSubida(
+    reglaConDosis(regla, actual.vacuna),
+    { query, metadatos: archivo.metadatos ?? null },
+    { hoy: fechaBogota(momento), iso },
+  );
   if (!validados.ok) return validados;
   const datos = validados.valor;
 
@@ -205,28 +242,28 @@ async function subir(
   if (creado === 'clave_duplicada') {
     // Dos envíos simultáneos con la misma clave: el otro ya registró el archivo y actualizó el requisito.
     await contratistas.descartarArchivo(path);
-    return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
+    return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
   }
 
-  const estado = estadoTrasSubir(regla, await contratistas.listArchivos(sesion.trabajadorId));
-  // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión.
-  await contratistas.guardarRequisito(sesion.trabajadorId, requisito, requisitoTrasSubir(estado, datos.vigencia, iso), iso);
+  // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión (en una vacuna, solo esa dosis).
+  const nuevo = estadoTrasCarga((await actualDe(sesion, regla)).vacuna);
+  await contratistas.guardarRequisito(sesion.trabajadorId, requisito, requisitoTrasSubir(nuevo, datos.vigencia, iso), iso);
   if (tieneRestriccion(datos.metadatos)) {
     await notificador.avisarRestriccionMedica({ trabajadorId: sesion.trabajadorId, archivoId: creado.id });
   }
   await programa.sincronizar(sesion);
-  return ok(await vista(sesion.trabajadorId, await requisitosDelPrograma(sesion)));
+  return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
 }
 
 async function noPosee(
   ctx: ContextoContratistas,
   ...[sesion, valor, motivo]: Parameters<ContratistasService['noPosee']>
 ): ReturnType<ContratistasService['noPosee']> {
-  const { contratistas, programa, ahora, requisitosDelPrograma, requisitoDelPrograma, vista, registroDe } = ctx;
+  const { contratistas, programa, ahora, requisitosDelPrograma, requisitoDelPrograma, vista, actualDe } = ctx;
   const regla = await requisitoDelPrograma(sesion, valor);
   if (!regla.permiteNoPosee) throw errores.noPoseeNoPermitido();
   const { requisito } = regla;
-  const registro = await registroDe(sesion.trabajadorId, requisito);
+  const { registro } = await actualDe(sesion, regla);
   if (registro && !requisitoEditable(registro.estado, registro.fechaVigencia, fechaBogota(ahora()))) throw errores.requisitoAprobado();
   const iso = ahora().toISOString();
   await contratistas.guardarRequisito(
@@ -245,7 +282,7 @@ async function noPosee(
     iso,
   );
   await programa.sincronizar(sesion);
-  return vista(sesion.trabajadorId, await requisitosDelPrograma(sesion));
+  return vista(sesion, await requisitosDelPrograma(sesion));
 }
 
 async function archivo(

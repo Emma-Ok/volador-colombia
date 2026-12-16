@@ -4,13 +4,12 @@ import {
   VACUNAS_CONTRATISTA,
   type ReglaRequisito,
   type ArchivoRequisito,
-  type EstadoRequisito,
-  type EstadoVacuna,
   type RequisitoContratista,
   type RequisitoEstado,
   type SubidaQuery,
   type TipoArchivoDocumento,
   type VacunaContratista,
+  type VacunaId,
   type CertificadoIngreso,
   type EstadoContratista,
   type Semaforo,
@@ -38,15 +37,15 @@ export const EXTENSION: Readonly<Record<TipoArchivoDocumento, string>> = {
   'image/png': 'png',
 };
 
-export function esVacuna(requisito: RequisitoContratista): requisito is VacunaContratista {
+export function esVacuna(requisito: RequisitoContratista): requisito is VacunaId {
   return requisito in VACUNAS_CONTRATISTA;
 }
 
-/** Regla por defecto (programas sin configuración: el esquema de 0013). */
+/** Regla de un requisito que ya no está en el programa (las dosis, las del esquema de la empresa). */
 export function reglaPorDefecto(requisito: RequisitoContratista): ReglaRequisito {
   return {
     requisito,
-    dosis: esVacuna(requisito) ? VACUNAS_CONTRATISTA[requisito] : null,
+    dosis: null,
     vigenciaDias: null,
     permiteNoPosee: true,
   };
@@ -63,26 +62,15 @@ export function esRequisito(valor: string): valor is RequisitoContratista {
   return (REQUISITOS_CONTRATISTA as readonly string[]).includes(valor);
 }
 
-/** Dosis con al menos un carné → completo, parcial o sin soporte. */
-export function estadoVacuna(
-  vacuna: VacunaContratista,
-  archivos: readonly Pick<ArchivoContratista, 'requisito' | 'dosis'>[],
-  requeridas: number = VACUNAS_CONTRATISTA[vacuna],
-): EstadoVacuna {
-  const conSoporte = new Set(archivos.filter((a) => a.requisito === vacuna && a.dosis !== null).map((a) => a.dosis));
-  const cubiertas = Array.from({ length: requeridas }, (_, i) => i + 1).filter((d) => conSoporte.has(d)).length;
-  if (cubiertas === requeridas) return 'completo';
-  return cubiertas > 0 ? 'parcial' : 'sin_soporte';
-}
-
 /** Vista del contratista (y del panel) de un requisito: su estado y su historial de archivos. */
 export function aRequisitoEstado(
   regla: ReglaRequisito,
   registro: RequisitoRegistro | undefined,
   archivos: readonly ArchivoContratista[],
+  /** Dosis calculadas, si el requisito es una vacuna. */
+  vacuna: VacunaContratista | null,
 ): RequisitoEstado {
   const { requisito } = regla;
-  const dosis = esVacuna(requisito) ? (regla.dosis ?? VACUNAS_CONTRATISTA[requisito]) : null;
   const propios = archivos.filter((a) => a.requisito === requisito);
   return {
     requisito,
@@ -90,8 +78,7 @@ export function aRequisitoEstado(
     archivos: propios.map(aArchivoPublico),
     permiteNoPosee: regla.permiteNoPosee,
     vigenciaDias: regla.vigenciaDias,
-    dosisRequeridas: dosis,
-    estadoVacuna: esVacuna(requisito) && dosis !== null ? estadoVacuna(requisito, propios, dosis) : null,
+    vacuna,
   };
 }
 
@@ -196,13 +183,6 @@ function subidaDeSeguridadSocial(query: SubidaQuery, hoy: string): Result<DatosS
 function fechaReal(fecha: string): boolean {
   const d = new Date(`${fecha}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === fecha;
-}
-
-/** Estado tras subir: un documento queda enviado; una vacuna, cuando tiene el carné de todas sus dosis. */
-export function estadoTrasSubir(regla: ReglaRequisito, archivos: readonly ArchivoContratista[]): EstadoRequisito {
-  const { requisito } = regla;
-  if (!esVacuna(requisito)) return 'enviado';
-  return estadoVacuna(requisito, archivos, regla.dosis ?? VACUNAS_CONTRATISTA[requisito]) === 'completo' ? 'enviado' : 'pendiente';
 }
 
 // ── Lógica pura ──────────────────────────────────────────────────────────────────────────────────────────────

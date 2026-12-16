@@ -539,7 +539,7 @@ begin
     (v_s3, 'documento', null, 'Concepto de aptitud médica laboral', 'Solo el certificado de aptitud que te entregó el médico, sin historia clínica ni exámenes.', 4, true, '{"requisito": "aptitud_medica", "vigencia_dias": 365, "permite_no_posee": false}'::jsonb),
     (v_s3, 'documento', null, 'Entrega de EPP', 'Registro de entrega de elementos de protección personal.', 5, true, '{"requisito": "entrega_epp"}'::jsonb),
     (v_s3, 'documento', null, 'Inducción de tu empresa', 'Registro de asistencia a la inducción propia de la empresa contratista.', 6, true, '{"requisito": "induccion_empresa"}'::jsonb),
-    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3), hepatitis B (3) y fiebre amarilla (1).', 7, true, '{"requisito": "vacunas"}'::jsonb)
+    (v_s3, 'documento', null, 'Esquema de vacunación', 'Carné de cada dosis: tétano (3) y fiebre amarilla (1).', 7, true, '{"requisito": "vacunas"}'::jsonb)
   ) as v (seccion_id, tipo, codigo, titulo, descripcion, orden, obligatoria, config)
   where not exists (select 1 from public.actividades a where a.seccion_id = v.seccion_id and a.orden = v.orden);
 end;

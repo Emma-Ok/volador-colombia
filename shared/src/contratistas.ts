@@ -9,13 +9,14 @@ import {
   COLUMNAS_CONTRATISTA,
   ESTADOS_CONTRATISTA,
   ESTADOS_REQUISITO,
-  ESTADOS_VACUNA,
   REGLAS_CONTRATISTAS,
+  LIMITES_VACUNAS,
   REGLAS_DOCUMENTOS,
   REQUISITOS_CONTRATISTA,
   SEMAFOROS,
 } from './reglas.ts';
 import { ClaseRiesgoARL, MetadatosARL } from './contratistas/documentos.ts';
+import { VacunaContratista } from './contratistas/vacunas.ts';
 import { SituacionPersonaSchema } from './situacion.ts';
 
 const FechaSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -54,9 +55,8 @@ export const RequisitoEstadoSchema = z.object({
   permiteNoPosee: z.boolean(),
   /** Días de vigencia desde el envío (`null`: no vence; la seguridad social pide su fecha). */
   vigenciaDias: z.number().int().nullable(),
-  /** Solo vacunas: dosis exigidas y estado del esquema según las dosis con soporte. */
-  dosisRequeridas: z.number().int().min(1).nullable(),
-  estadoVacuna: z.enum(ESTADOS_VACUNA).nullable(),
+  /** Solo vacunas: el estado de cada dosis. Las advertencias solo llegan al responsable SST. */
+  vacuna: VacunaContratista.nullable(),
 });
 export type RequisitoEstado = z.infer<typeof RequisitoEstadoSchema>;
 
@@ -70,7 +70,7 @@ export type NoPoseePayload = z.infer<typeof NoPoseePayloadSchema>;
 
 /** Query de la subida: dosis y fecha (vacunas) o vigencia (seguridad social). */
 export const SubidaQuerySchema = z.object({
-  dosis: z.coerce.number().int().min(1).max(3).optional(),
+  dosis: z.coerce.number().int().min(1).max(LIMITES_VACUNAS.dosis.max).optional(),
   fecha: FechaSchema.optional(),
   vigencia: FechaSchema.optional(),
 });
@@ -127,7 +127,8 @@ export type ContratistaFila = z.infer<typeof ContratistaFilaSchema>;
 export const AlertaVencimientoSchema = z.object({
   trabajadorId: z.uuid(),
   nombre: z.string(),
-  tipo: z.enum(['certificado', 'seguridad_social', 'arl_afiliacion', 'aptitud_medica']),
+  tipo: z.enum(['certificado', 'seguridad_social', 'arl_afiliacion', 'aptitud_medica', 'vacuna_atrasada']),
+  /** Último día de vigencia o, en una vacuna atrasada, último día del margen para la dosis. */
   venceEl: FechaSchema,
   /** Días que faltan (negativo: ya venció). */
   dias: z.number().int(),

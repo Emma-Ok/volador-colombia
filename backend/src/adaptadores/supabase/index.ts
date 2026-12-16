@@ -6,6 +6,7 @@ import { plazosRepository } from './plazos.ts';
 import { plazoCapacitacionRepository } from './plazoCapacitacion.ts';
 import { avisosRepository } from './avisos.ts';
 import { tareasRepository } from './tareas.ts';
+import { vacunasRepository } from './vacunas.ts';
 import { situacionesRepository } from './situacion.ts';
 import { cursosRepository, progresoRepository } from './cursos.ts';
 import { evaluacionRepository } from './evaluacion.ts';
@@ -69,5 +70,6 @@ export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Re
     plazos: plazosRepository(db),
     avisos: avisosRepository(db),
     tareas: tareasRepository(db),
+    vacunas: vacunasRepository(db),
   };
 }

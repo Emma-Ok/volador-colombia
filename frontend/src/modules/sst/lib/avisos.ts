@@ -29,4 +29,6 @@ export const VARIANTE_AVISO: Readonly<Record<EventoAviso, BadgeVariant>> = {
   plazo_por_vencer: 'warning',
   plazo_vencido: 'danger',
   documentos_nuevos: 'warning',
+  vacuna_atrasada: 'danger',
+  vacuna_dosis_rechazada: 'danger',
 };

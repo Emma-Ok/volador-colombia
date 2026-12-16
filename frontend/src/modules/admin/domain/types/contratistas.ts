@@ -1,12 +1,5 @@
-import type { ContratistasAdmin } from '@volador/shared';
-import type {
-  ColumnaContratista,
-  EstadoContratista,
-  EstadoRequisito,
-  EstadoVacuna,
-  RequisitoContratista,
-  Semaforo,
-} from '@volador/shared/reglas';
+import type { ContratistasAdmin, EstadoDosis, EstadoVacuna } from '@volador/shared';
+import type { ColumnaContratista, EstadoContratista, EstadoRequisito, RequisitoContratista, Semaforo } from '@volador/shared/reglas';
 
 /** Pestaña Contratistas (0014): lista con semáforo, detalle con revisión de documentos y certificado de ingreso. */
 export interface AdminContratistasTexts {
@@ -72,7 +65,23 @@ export interface AdminContratistaDetalleTexts {
   readonly soloLecturaRetirado: string;
   readonly nombres: Readonly<Record<RequisitoContratista, string>>;
   readonly estados: Readonly<Record<EstadoRequisito, string>>;
-  readonly estadosVacuna: Readonly<Record<EstadoVacuna, string>>;
+  /** Vacunas, dosis por dosis (0037). */
+  readonly vacunas: {
+    readonly estados: Readonly<Record<EstadoVacuna, string>>;
+    readonly estadosDosis: Readonly<Record<EstadoDosis, string>>;
+    /** Primera dosis sin carné. */
+    readonly sinCargar: string;
+    /** `{estado}` y `{fecha}` desde la que le toca la dosis. */
+    readonly desde: string;
+    /** Rol consulta. */
+    readonly soloEstado: string;
+    /** `{n}` y `{vacuna}`. */
+    readonly rechazarTitulo: string;
+    readonly rechazarAyuda: string;
+    readonly rechazarConfirmar: string;
+    readonly toastAprobada: string;
+    readonly toastRechazada: string;
+  };
   readonly dosis: string;
   readonly aplicada: string;
   readonly vigenteHasta: string;

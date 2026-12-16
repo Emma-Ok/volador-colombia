@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ContratistaDetalle, RequisitoAdmin } from '@volador/shared';
+import type { ContratistaDetalle, RequisitoAdmin, RevisarDosis } from '@volador/shared';
 import {
   type AccionRequisito,
   type EstadoRequisito,
@@ -16,9 +16,11 @@ import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
 import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import type { AdminContratistaDetalleTexts } from '@modules/admin/domain/types';
-import { formatFecha, formatFechaHora, formatTemplate, ingresarAdminHref } from '@modules/admin/lib/admin';
-import { type AdminResult, enlaceArchivoContratista, revisarRequisito } from '@modules/admin/services/adminApi';
+import { formatFecha, formatFechaHora, formatTemplate } from '@modules/admin/lib/admin';
+import { type AdminResult, revisarDosis, revisarRequisito } from '@modules/admin/services/adminApi';
+import { problemaDe, useSoporteContratista } from '@modules/admin/services/useSoporteContratista';
 import { ConceptoMedico } from '@modules/admin/components/contratistas/ConceptoMedico';
+import { VacunaFila } from '@modules/admin/components/contratistas/VacunaFila';
 import { CertificadoIngresoCard } from '@modules/admin/components/CertificadoIngreso';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 
@@ -66,6 +68,15 @@ function ContratistaRevisionIsla({ detalle: inicial, rol, texts }: ContratistaRe
     });
   };
 
+  const revisarUnaDosis = async (archivoId: string, revision: RevisarDosis): Promise<string | null> => {
+    const result = await revisarDosis(detalle.id, archivoId, revision);
+    return resultado(result, (data) => {
+      setDetalle(data);
+      const { toastAprobada, toastRechazada } = texts.vacunas;
+      toast.success(revision.estado === 'aprobada' ? toastAprobada : toastRechazada, { id: `dosis-${archivoId}` });
+    });
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <section aria-labelledby="requisitos-titulo" className={cn(cardSurface, 'p-4 sm:p-5')} data-admin-requisitos>
@@ -81,9 +92,22 @@ function ContratistaRevisionIsla({ detalle: inicial, rol, texts }: ContratistaRe
           </p>
         )}
         <ul className="mt-3 flex flex-col">
-          {detalle.requisitos.map((r) => (
-            <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} revisa={revisa} edita={edita} />
-          ))}
+          {detalle.requisitos.map((r) =>
+            r.vacuna ? (
+              <VacunaFila
+                key={r.requisito}
+                requisito={r}
+                vacuna={r.vacuna}
+                texts={texts}
+                revisa={revisa}
+                edita={edita}
+                onRevisar={revisarUnaDosis}
+                onAceptarNovedad={() => revisar(r.requisito, 'aceptar-novedad')}
+              />
+            ) : (
+              <RequisitoFila key={r.requisito} requisito={r} texts={texts} revisar={revisar} revisa={revisa} edita={edita} />
+            ),
+          )}
         </ul>
       </section>
       <CertificadoIngresoCard detalle={detalle} texts={texts} resultado={resultado} onDetalle={setDetalle} revisa={edita} />
@@ -124,21 +148,12 @@ function accionesDe(r: RequisitoAdmin, revisa: boolean) {
   };
 }
 
-/** Error para mostrar de una respuesta fallida (la sesión vencida lleva a ingresar). */
-function problemaDe(
-  result: { readonly status: number; readonly message?: string | undefined },
-  texts: AdminContratistaDetalleTexts,
-): string {
-  if (result.status === 401) window.location.assign(ingresarAdminHref(window.location.pathname));
-  return result.status === 0 || !result.message ? texts.networkError : result.message;
-}
-
 function RequisitoFila({ requisito: r, texts, revisar, revisa, edita }: RequisitoFilaProps) {
   const [ocupado, setOcupado] = useState(false);
   const [rechazando, setRechazando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [abriendo, setAbriendo] = useState<string | null>(null);
+  const { abriendo, abrir } = useSoporteContratista(texts, setError);
 
   const ejecutar = async (accion: AccionRequisito, m?: string) => {
     if (ocupado) return;
@@ -150,19 +165,6 @@ function RequisitoFila({ requisito: r, texts, revisar, revisa, edita }: Requisit
       setRechazando(false);
       setMotivo('');
     }
-  };
-
-  const abrir = async (archivoId: string) => {
-    if (abriendo) return;
-    setAbriendo(archivoId);
-    const result = await enlaceArchivoContratista(archivoId);
-    setAbriendo(null);
-    if (result.ok) {
-      window.open(result.data.url, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    const problema = problemaDe(result, texts);
-    if (result.status !== 401) setError(problema);
   };
 
   const puede = accionesDe(r, edita);
@@ -222,7 +224,6 @@ function EncabezadoRequisito({ r, texts }: PiezaRequisitoProps) {
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm font-medium text-ink">{texts.nombres[r.requisito]}</p>
         <Badge variant={VARIANTE[r.estado]}>{texts.estados[r.estado]}</Badge>
-        {r.estadoVacuna && <Badge>{texts.estadosVacuna[r.estadoVacuna]}</Badge>}
         {r.novedadAceptada && <Badge variant="success">{texts.novedadAceptada}</Badge>}
       </div>
       {r.fechaVigencia && (
@@ -244,9 +245,8 @@ interface ArchivosRequisitoProps extends PiezaRequisitoProps {
   readonly onAbrir: (archivoId: string) => void;
 }
 
-/** Fecha de la dosis (vacunas) o clase de riesgo y expedición (ARL). */
-function detalleArchivo({ fecha, arl }: RequisitoAdmin['archivos'][number], texts: AdminContratistaDetalleTexts): string {
-  if (fecha) return ` · ${formatTemplate(texts.aplicada, { fecha: formatFecha(fecha) })}`;
+/** Clase de riesgo y expedición (ARL). */
+function detalleArchivo({ arl }: RequisitoAdmin['archivos'][number], texts: AdminContratistaDetalleTexts): string {
   if (!arl) return '';
   const datos = { clase: claseRiesgoRomana(arl.claseRiesgo), fecha: formatFecha(arl.fechaExpedicion) };
   return ` · ${formatTemplate(texts.claseExpedida, datos)}`;
@@ -264,7 +264,6 @@ function ArchivosRequisito({ r, texts, revisa, abriendo, onAbrir }: ArchivosRequ
       {r.archivos.map((a) => (
         <li key={a.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <Icon name={a.tipo === 'application/pdf' ? 'file-pdf' : 'file-text'} className="size-4 shrink-0 text-ink-subtle" />
-          {a.dosis !== null && <span className="font-medium text-ink">{formatTemplate(texts.dosis, { n: a.dosis })}</span>}
           <span className="min-w-0 truncate text-ink-secondary">{a.nombre}</span>
           <span className="font-mono text-xs text-ink-subtle">
             {formatFileSize(a.bytes)} · {formatFechaHora(a.subidoAt)}

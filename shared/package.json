@@ -19,6 +19,7 @@
     "./formatos": "./src/formatos.ts",
     "./contratistas": "./src/contratistas.ts",
     "./contratistas/documentos": "./src/contratistas/documentos.ts",
+    "./contratistas/vacunas": "./src/contratistas/vacunas.ts",
     "./contenido": "./src/contenido.ts",
     "./contenido-reglas": "./src/contenidoReglas.ts",
     "./formatos-reglas": "./src/formatosReglas.ts",

@@ -1,12 +1,4 @@
-import type {
-  Audiencia,
-  EstadoVersion,
-  EstadoVideo,
-  ModoNota,
-  TipoActividad,
-  TipoPregunta,
-  VacunaContratista,
-} from '@volador/shared/reglas';
+import type { Audiencia, EstadoVersion, EstadoVideo, ModoNota, TipoActividad, TipoPregunta, VacunaId } from '@volador/shared/reglas';
 
 /** Gestor de contenido: sub-navegación, estados de versión y editor de evaluaciones. */
 export interface AdminContenidoTexts {
@@ -87,7 +79,7 @@ export interface AdminProgramasTexts {
     readonly vacunas: string;
     readonly vacunasHint: string;
     readonly dosis: string;
-    readonly nombresVacuna: Readonly<Record<VacunaContratista, string>>;
+    readonly nombresVacuna: Readonly<Record<VacunaId, string>>;
     readonly guardar: string;
     readonly cancelar: string;
   };

@@ -1,12 +1,12 @@
 import { useState, type SubmitEvent } from 'react';
 import type { Actividad, ActividadCambios } from '@volador/shared';
-import { REGLAS_REQUISITO, VACUNAS_CONTRATISTA, type VacunaContratista } from '@volador/shared/reglas';
+import { REGLAS_REQUISITO, VACUNAS_CONTRATISTA, type VacunaId } from '@volador/shared/reglas';
 
 export interface DocumentoForm {
   /** Texto del campo (vacío = sin vigencia). */
   readonly vigencia: string;
   readonly permiteNoPosee: boolean;
-  readonly dosis: Partial<Record<VacunaContratista, number>>;
+  readonly dosis: Partial<Record<VacunaId, number>>;
 }
 
 /** Requisito del documento: vigencia, novedad y dosis por vacuna (por defecto las del catálogo). */

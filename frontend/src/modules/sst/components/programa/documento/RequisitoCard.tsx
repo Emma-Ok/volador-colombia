@@ -1,29 +1,24 @@
-import { useState } from 'react';
 import type { ArchivoRequisito, RequisitoEstado } from '@volador/shared';
-import { API_CONTRATISTAS, claseRiesgoRomana, requisitoEditable, type EstadoRequisito } from '@volador/shared/reglas';
+import { claseRiesgoRomana, requisitoEditable, type EstadoRequisito } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
-import { formatFileSize } from '@core/lib/format';
-import { Badge } from '@core/ui/atoms/Badge';
-import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
+import { Badge, type BadgeVariant } from '@core/ui/atoms/Badge';
 import { cardSurface } from '@core/ui/tokens';
 import type { DocumentosTexts } from '@modules/sst/domain/types';
-import { fechaCorta, hoyBogota } from '@modules/sst/lib/programa';
+import { fechaLocal, hoyBogota } from '@modules/sst/lib/programa';
 import { formatTemplate } from '@modules/sst/services/progress';
 import type { Aplicar } from '@modules/sst/services/useSubidaDocumento';
+import { ArchivoFila } from './ArchivoFila';
 import { NoPoseeForm } from './NoPoseeForm';
 import { SubirForm } from './SubirForm';
+import { VacunaDosis, variantesVacuna } from './VacunaDosis';
 
-const badgeDe: Readonly<Record<EstadoRequisito, 'default' | 'success' | 'warning' | 'danger'>> = {
+const badgeDe: Readonly<Record<EstadoRequisito, BadgeVariant>> = {
   pendiente: 'default',
   enviado: 'default',
   no_posee: 'warning',
   aprobado: 'success',
   rechazado: 'danger',
 };
-
-/** `aaaa-mm-dd` → `dd/mm/aaaa` (sin pasar por zonas horarias). */
-const fechaLocal = (fecha: string) => fecha.split('-').reverse().join('/');
 
 interface RequisitoCardProps {
   readonly estado: RequisitoEstado;
@@ -48,16 +43,28 @@ export function RequisitoCard({ estado, titulo, texts, aplicar }: RequisitoCardP
     <section className={cn(cardSurface, 'flex min-w-0 flex-col gap-4 p-4 sm:p-5')} data-requisito={estado.requisito}>
       <header className="flex flex-wrap items-center gap-2">
         {titulo && <h2 className="mr-auto text-base font-semibold text-ink">{titulo}</h2>}
-        <Badge variant={badgeDe[estado.estado]}>{texts.estados[estado.estado]}</Badge>
-        {estado.estadoVacuna && <Badge>{texts.estadosVacuna[estado.estadoVacuna]}</Badge>}
+        <EstadoBadge estado={estado} texts={texts} />
       </header>
-      <AvisosRequisito {...parte} />
-      {estado.dosisRequeridas !== null ? <DosisLista {...parte} total={estado.dosisRequeridas} /> : <ArchivosRequisito {...parte} />}
+      {/* En una vacuna, el rechazo y la aprobación van en cada dosis. */}
+      {(!estado.vacuna || estado.estado === 'no_posee') && <AvisosRequisito {...parte} />}
+      {estado.vacuna ? (
+        <VacunaDosis estado={estado} vacuna={estado.vacuna} texts={texts} aplicar={aplicar} />
+      ) : (
+        <ArchivosRequisito {...parte} />
+      )}
       {editable && estado.permiteNoPosee && estado.estado !== 'no_posee' && (
         <NoPoseeForm requisito={estado.requisito} texts={texts} aplicar={aplicar} />
       )}
     </section>
   );
+}
+
+/** De una vacuna se muestra el estado calculado con sus dosis, salvo que haya declarado que no la tiene. */
+function EstadoBadge({ estado: { estado, vacuna }, texts }: Pick<ParteProps, 'estado' | 'texts'>) {
+  if (vacuna && estado !== 'no_posee') {
+    return <Badge variant={variantesVacuna[vacuna.estado]}>{texts.vacunas.estados[vacuna.estado]}</Badge>;
+  }
+  return <Badge variant={badgeDe[estado]}>{texts.estados[estado]}</Badge>;
 }
 
 /** Rechazo con su motivo, aprobado (vigente o vencido), novedad registrada y vigencia. */
@@ -91,46 +98,6 @@ function AvisosRequisito({ estado, texts, editable }: ParteProps) {
   );
 }
 
-/** Esquema de vacunación: cada dosis con su soporte (o el formulario para subirlo). */
-function DosisLista({ estado, texts, aplicar, editable, total }: ParteProps & { readonly total: number }) {
-  return (
-    <ol className="flex flex-col gap-3">
-      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
-        <li key={n} className="flex flex-col gap-2 rounded-lg border border-line p-3">
-          <p className="text-sm font-medium text-ink">{formatTemplate(texts.dosisTitulo, { n, total })}</p>
-          <Dosis
-            archivo={estado.archivos.find((a) => a.dosis === n)}
-            n={n}
-            estado={estado}
-            texts={texts}
-            aplicar={aplicar}
-            editable={editable}
-          />
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Dosis({
-  archivo,
-  n,
-  estado,
-  texts,
-  aplicar,
-  editable,
-}: ParteProps & { readonly archivo: ArchivoRequisito | undefined; readonly n: number }) {
-  if (!archivo) return editable ? <SubirForm requisito={estado.requisito} dosis={n} texts={texts} aplicar={aplicar} /> : null;
-  const detalle = archivo.fecha ? formatTemplate(texts.dosisConSoporte, { fecha: fechaLocal(archivo.fecha) }) : null;
-  return (
-    <>
-      <ArchivoFila archivo={archivo} texts={texts} detalle={detalle} />
-      {/* Rechazada (carné ilegible) o en revisión: la dosis se puede reemplazar mientras sea editable. */}
-      {editable && <ReemplazarDosis requisito={estado.requisito} dosis={n} texts={texts} aplicar={aplicar} />}
-    </>
-  );
-}
-
 /** Certificado de ARL: "Clase de riesgo III · expedido el …". */
 function detalleArl({ arl }: ArchivoRequisito, texts: DocumentosTexts): string | null {
   if (!arl) return null;
@@ -155,63 +122,5 @@ function ArchivosRequisito({ estado, texts, aplicar, editable }: ParteProps) {
       )}
       {editable && <SubirForm requisito={estado.requisito} dosis={null} texts={texts} aplicar={aplicar} />}
     </>
-  );
-}
-
-function ArchivoFila({
-  archivo,
-  texts,
-  detalle,
-}: {
-  readonly archivo: ArchivoRequisito;
-  readonly texts: DocumentosTexts;
-  readonly detalle: string | null;
-}) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <Icon name={archivo.tipo === 'application/pdf' ? 'file-pdf' : 'file-text'} className="size-4 shrink-0 text-ink-subtle" />
-      <span className="min-w-0 truncate text-ink">{archivo.nombre}</span>
-      <span className="font-mono text-xs text-ink-subtle">
-        {formatFileSize(archivo.bytes)} · {fechaCorta(archivo.subidoAt)}
-      </span>
-      {detalle && <span className="text-xs text-ink-secondary">{detalle}</span>}
-      <Button href={API_CONTRATISTAS.archivo(archivo.id)} external variant="ghost" size="sm" icon="eye">
-        {texts.verArchivo}
-      </Button>
-    </div>
-  );
-}
-
-/** Dosis que ya tiene soporte: "Reemplazar" abre el formulario de subida (el archivo nuevo es el que cuenta). */
-function ReemplazarDosis({
-  requisito,
-  dosis,
-  texts,
-  aplicar,
-}: {
-  readonly requisito: RequisitoEstado['requisito'];
-  readonly dosis: number;
-  readonly texts: DocumentosTexts;
-  readonly aplicar: Aplicar;
-}) {
-  const [abierto, setAbierto] = useState(false);
-  if (!abierto) {
-    return (
-      <div>
-        <Button variant="outline" size="sm" icon="upload" onClick={() => setAbierto(true)}>
-          {texts.reemplazar}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2 border-t border-line pt-3">
-      <SubirForm requisito={requisito} dosis={dosis} texts={texts} aplicar={aplicar} onEnviado={() => setAbierto(false)} />
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => setAbierto(false)}>
-          {texts.cancelar}
-        </Button>
-      </div>
-    </div>
   );
 }

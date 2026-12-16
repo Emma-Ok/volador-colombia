@@ -128,6 +128,9 @@ export function hoyBogota(momento: Date = new Date()): string {
   );
 }
 
+/** `aaaa-mm-dd` → `dd/mm/aaaa` (sin pasar por zonas horarias). */
+export const fechaLocal = (fecha: string) => fecha.split('-').reverse().join('/');
+
 /** Fecha ISO → "05/12/2026" en la hora de Colombia. */
 export function fechaCorta(iso: string): string {
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }).format(

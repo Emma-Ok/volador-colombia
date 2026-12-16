@@ -2,6 +2,7 @@
 import { esRequisitoSensible, type ContratistaDetalle, type RequisitoContratista } from '@volador/shared';
 import { errores } from '../dominio/errores.ts';
 import { aConceptoMedico, tieneRestriccion } from '../dominio/soportesContratista.ts';
+import { soloEstadoVacuna } from '../dominio/vacunas.ts';
 import type { AdminSesionActiva } from '../puertos/admin.ts';
 import type { ArchivoContratista } from '../puertos/contratistas.ts';
 import type { AdminContratistasService, ContextoAdminContratistas } from './adminContratistas.ts';
@@ -42,8 +43,9 @@ export async function exigirAprobable(ctx: ContextoAdminContratistas, trabajador
   if (!ultimo?.metadatos || tieneRestriccion(ultimo.metadatos)) throw errores.aptitudConRestriccion();
 }
 
-/** Rol consulta: de un requisito sensible ve solo el estado y la vigencia, sin archivos ni motivos. */
+/** Rol consulta: de un requisito sensible ve solo el estado y la vigencia, sin archivos, fechas de las dosis ni motivos. */
 export function soloEstado(requisito: ContratistaDetalle['requisitos'][number]): ContratistaDetalle['requisitos'][number] {
   if (!esRequisitoSensible(requisito.requisito)) return requisito;
-  return { ...requisito, archivos: [], noPoseeMotivo: null, rechazoMotivo: null };
+  const vacuna = requisito.vacuna && soloEstadoVacuna(requisito.vacuna);
+  return { ...requisito, archivos: [], noPoseeMotivo: null, rechazoMotivo: null, vacuna };
 }

@@ -140,6 +140,7 @@ export const API_CONTRATISTAS = {
 
 // Estados de los requisitos y documentos con datos propios (0036: ARL y aptitud médica).
 export * from './contratistas/reglasDocumentos.ts';
+export * from './contratistas/reglasVacunas.ts';
 
 // ── Requisitos documentales del contratista (0013) ──────────────────────────────────────────────────────────
 
@@ -154,18 +155,19 @@ export const DOCUMENTOS_CONTRATISTA = [
 ] as const;
 export type DocumentoContratista = (typeof DOCUMENTOS_CONTRATISTA)[number];
 
-/** Esquema de vacunación: dosis exigidas por vacuna (un carné y una fecha por dosis). */
-export const VACUNAS_CONTRATISTA = { vacuna_tetano: 3, vacuna_hepatitis_b: 3, vacuna_fiebre_amarilla: 1 } as const;
-export type VacunaContratista = keyof typeof VACUNAS_CONTRATISTA;
-export const VACUNAS = Object.keys(VACUNAS_CONTRATISTA) as readonly VacunaContratista[];
+/** Vacunas que se pueden exigir y sus dosis iniciales (un carné y una fecha por dosis). */
+export const VACUNAS_CONTRATISTA = { vacuna_tetano: 3, vacuna_fiebre_amarilla: 1 } as const;
+export type VacunaId = keyof typeof VACUNAS_CONTRATISTA;
+export const VACUNAS = Object.keys(VACUNAS_CONTRATISTA) as readonly VacunaId[];
 
 /** Cada requisito que se revisa por separado (un documento o una vacuna). */
 export const REQUISITOS_CONTRATISTA = [
   ...DOCUMENTOS_CONTRATISTA,
   'vacuna_tetano',
+  // Ya no se exige (0038): se conserva para leer lo que hay guardado.
   'vacuna_hepatitis_b',
   'vacuna_fiebre_amarilla',
-] as const satisfies readonly (DocumentoContratista | VacunaContratista)[];
+] as const satisfies readonly (DocumentoContratista | VacunaId | 'vacuna_hepatitis_b')[];
 export type RequisitoContratista = (typeof REQUISITOS_CONTRATISTA)[number];
 
 /** `config.requisito` de una actividad `documento`: un documento o el esquema de vacunación completo. */
@@ -178,13 +180,13 @@ export type ActividadDocumentoRequisito = (typeof ACTIVIDADES_DOCUMENTO)[number]
  *   siempre pide su fecha de vigencia al subirla; la ARL y la aptitud médica cuentan
  *   desde la fecha de expedición o del examen).
  * - `permiteNoPosee`: muestra "No poseo este documento" (novedad para el responsable SST).
- * - `dosis` (solo `vacunas`): vacunas exigidas y número de dosis de cada una (`null`: el esquema por defecto).
+ * - `dosis` (solo `vacunas`): vacunas exigidas y número de dosis de cada una (`null`: todas, con el esquema de la empresa).
  */
 export interface ConfigDocumento {
   readonly requisito: ActividadDocumentoRequisito;
   readonly vigenciaDias: number | null;
   readonly permiteNoPosee: boolean;
-  readonly dosis: Readonly<Partial<Record<VacunaContratista, number>>> | null;
+  readonly dosis: Readonly<Partial<Record<VacunaId, number>>> | null;
 }
 
 export const REGLAS_REQUISITO = { maxDosis: 5, maxVigenciaDias: 3650 } as const;
@@ -192,7 +194,7 @@ export const REGLAS_REQUISITO = { maxDosis: 5, maxVigenciaDias: 3650 } as const;
 /** Lo que pide cada requisito según la versión del programa. */
 export interface ReglaRequisito {
   readonly requisito: RequisitoContratista;
-  /** Solo vacunas. */
+  /** Solo vacunas: dosis que fija el programa; `null`, las del esquema de la empresa (0037). */
   readonly dosis: number | null;
   readonly vigenciaDias: number | null;
   readonly permiteNoPosee: boolean;
@@ -202,9 +204,9 @@ export interface ReglaRequisito {
 export function reglasDeActividad(config: ConfigDocumento): readonly ReglaRequisito[] {
   const comunes = { vigenciaDias: config.vigenciaDias, permiteNoPosee: config.permiteNoPosee };
   if (config.requisito !== 'vacunas') return [{ requisito: config.requisito, dosis: null, ...comunes }];
-  const esquema = config.dosis ?? VACUNAS_CONTRATISTA;
+  const exigidas = config.dosis;
   return VACUNAS.flatMap((v) => {
-    const dosis = esquema[v];
+    const dosis = exigidas === null ? null : exigidas[v];
     return dosis === undefined ? [] : [{ requisito: v, dosis, ...comunes, vigenciaDias: null }];
   });
 }
@@ -504,6 +506,11 @@ export const API_ADMIN = {
   contratistaArchivoEnlace: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/enlace`,
   /** POST `{}`: concepto de aptitud médica del soporte (`ConceptoMedico`; solo `sst`, auditado). */
   contratistaArchivoConcepto: (archivoId: string) => `/api/admin/contratistas/archivos/${encodeURIComponent(archivoId)}/concepto`,
+  /** POST `RevisarDosis`: aprobar o rechazar una dosis (solo `sst`). */
+  contratistaDosisRevision: (id: string, archivoId: string) =>
+    `/api/admin/contratistas/${encodeURIComponent(id)}/vacunas/dosis/${encodeURIComponent(archivoId)}/revision`,
+  /** GET · PUT `ConfigVacunas` (solo `sst`). */
+  configVacunas: '/api/admin/configuracion/vacunas',
   contratistaArchivo: (token: string) => `/api/admin/contratistas/archivo?t=${encodeURIComponent(token)}`,
   // Reportes de actos y condiciones inseguras (rol `sst` gestiona; `consulta` solo ve)
   reportes: (filtros: FiltrosReportesQuery = {}) => `/api/admin/reportes${queryReportes(filtros)}`,

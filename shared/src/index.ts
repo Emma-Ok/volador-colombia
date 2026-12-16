@@ -17,6 +17,7 @@ export * from './formatos.ts';
 export * from './formatosReglas.ts';
 export * from './contratistas.ts';
 export * from './contratistas/documentos.ts';
+export * from './contratistas/vacunas.ts';
 export * from './contenido.ts';
 export * from './notificaciones.ts';
 export * from './notificacionesReglas.ts';

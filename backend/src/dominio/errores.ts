@@ -189,6 +189,12 @@ export const errores = {
       'aptitud_requiere_revision',
       'El concepto médico de este soporte no permite aprobarlo. Revísalo y recházalo con un motivo, o espera un certificado nuevo.',
     ),
+  /** Aprobar o rechazar la vacuna completa dejó de existir (0037). */
+  vacunaPorDosis: () => new ErrorYaNoDisponible('vacuna_por_dosis', 'Las vacunas se revisan dosis por dosis. Recarga la página.'),
+  dosisAprobada: () => new ErrorConflicto('dosis_aprobada', 'Esta dosis ya fue aprobada: no hace falta volver a cargarla.'),
+  dosisYaRevisada: () => new ErrorConflicto('dosis_revisada', 'Esta dosis ya tiene esa revisión. Recarga la página.'),
+  dosisCambio: () =>
+    new ErrorConflicto('dosis_cambio', 'Esta dosis cambió mientras la revisabas: hay otro archivo u otra revisión. Recarga la página.'),
   requisitoSinEnvio: () =>
     new ErrorConflicto('requisito_sin_envio', 'El contratista aún no ha enviado este documento ni registrado una novedad.'),
   requisitoSinNovedad: () => new ErrorConflicto('requisito_sin_novedad', 'Este requisito no tiene una novedad por aceptar.'),

@@ -1,4 +1,5 @@
-import type { EstadoRequisito, EstadoVacuna, RequisitoContratista } from '@volador/shared/reglas';
+import type { EstadoDosis, EstadoVacuna } from '@volador/shared';
+import type { EstadoRequisito, RequisitoContratista } from '@volador/shared/reglas';
 export type * from './types/portal';
 export type * from './types/capacitacion';
 
@@ -200,7 +201,20 @@ export type TipoActividadUi = 'formato' | 'enlace' | 'video' | 'evaluacion' | 'p
 export interface DocumentosTexts {
   readonly nombres: Readonly<Record<RequisitoContratista, string>>;
   readonly estados: Readonly<Record<EstadoRequisito, string>>;
-  readonly estadosVacuna: Readonly<Record<EstadoVacuna, string>>;
+  /** Vacunas, dosis por dosis (0037). */
+  readonly vacunas: {
+    readonly estados: Readonly<Record<EstadoVacuna, string>>;
+    readonly estadosDosis: Readonly<Record<EstadoDosis, string>>;
+    /** `{fecha}`. */
+    readonly teToca: string;
+    /** Sin fecha todavía: depende de la dosis anterior. */
+    readonly sinFecha: string;
+    readonly atrasada: string;
+    /** `{motivo}`. */
+    readonly rechazada: string;
+    readonly cargar: string;
+    readonly volverACargar: string;
+  };
   readonly ayudaArchivo: string;
   readonly elegirArchivo: string;
   readonly subir: string;

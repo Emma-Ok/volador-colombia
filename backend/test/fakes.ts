@@ -13,6 +13,7 @@ import {
 } from '@volador/shared';
 import type { Repositories } from '../src/puertos/index.ts';
 import type { AdminCuenta, EntradaAuditoria, FilaCumplimiento, ProgramasPorAudiencia, TipoEventoOtp } from '../src/puertos/admin.ts';
+import { crearVacunasEnMemoria } from './fakesVacunas.ts';
 import type { ArchivoContratista, RequisitoRegistro, EmpresaContratista } from '../src/puertos/contratistas.ts';
 import type { FormatoDefinicion, RespuestaFormato, PerfilLaboral } from '../src/puertos/formatos.ts';
 import type { VideoRegistro } from '../src/puertos/contenido.ts';
@@ -828,6 +829,15 @@ export function crearRepositoriosEnMemoria(
     if (actual) intentos[i] = { ...actual, ...cambios };
   };
 
+  const vacunas = crearVacunasEnMemoria({
+    archivos: archivosContratistas,
+    auditoria,
+    vigentes: (empresaId) =>
+      new Set(
+        trabajadores.filter((t) => t.empresaId === empresaId && t.tipo === 'Contratista' && situaciones.vigente(t.id)).map((t) => t.id),
+      ),
+  });
+
   const repos: Repositories = {
     plazoCapacitacion: plazoCapacitacion.repo,
     respuestasEvaluacion: crearRespuestasEvaluacionEnMemoria({
@@ -842,6 +852,7 @@ export function crearRepositoriosEnMemoria(
     marca: marca.repo,
     asistencias: asistencias.repo,
     empresasOrigen: asistencias.empresasRepo,
+    vacunas: vacunas.repo,
     plazos: tareas.plazosRepo,
     avisos: tareas.avisosRepo,
     tareas: { ...tareas.tareasRepo, plazos: plazoCapacitacion.tareasPlazos },
@@ -1997,6 +2008,7 @@ export function crearRepositoriosEnMemoria(
     empresaContratistaDe,
     requisitos,
     archivosContratistas,
+    vacunas,
     bucketContratistas,
     identificaciones,
     adminSesiones,

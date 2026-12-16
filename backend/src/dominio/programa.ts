@@ -1,5 +1,6 @@
 import {
   TIPOS_ACTIVIDAD_MANUAL,
+  reglasDeActividad,
   requisitosDeActividad,
   type Actividad,
   type ActividadDocumento,
@@ -11,6 +12,7 @@ import {
   type EstadoActividadValor,
   type Programa,
   type ProgresoPrograma,
+  type ReglaRequisito,
   type TipoActividad,
 } from '@volador/shared';
 import type { RequisitoRegistro } from '../puertos/contratistas.ts';
@@ -80,9 +82,14 @@ function estadoEvaluacion(cursoId: string, fuentes: FuentesLogros): Estado {
   return intentos.length > 0 ? { estado: 'en_progreso', completadaAt: null } : PENDIENTE;
 }
 
+/** Reglas de los requisitos documentales de esas actividades, en orden. */
+export function reglasDeDocumentos(actividades: readonly Actividad[]): readonly ReglaRequisito[] {
+  return actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : []));
+}
+
 /**
  * Documento del contratista: completo cuando todos sus requisitos (uno, o las tres vacunas) están enviados, con
- * novedad o aprobados; un rechazo (o una vacuna con dosis faltantes) lo deja en progreso.
+ * novedad o aprobados; un rechazo (o una vacuna atrasada o sin la primera dosis) lo deja en progreso.
  */
 function estadoDocumento(actividad: ActividadDocumento, fuentes: FuentesLogros): Estado {
   const registros = requisitosDeActividad(actividad.config).map((r) => fuentes.requisitos?.get(r));

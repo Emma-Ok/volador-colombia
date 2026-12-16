@@ -246,7 +246,7 @@ export const adminContenidoContent = {
       vacunas: 'Vacunas exigidas',
       vacunasHint: 'Marca las vacunas y el número de dosis de cada una (1 a 5).',
       dosis: 'Dosis',
-      nombresVacuna: { vacuna_tetano: 'Tétano', vacuna_hepatitis_b: 'Hepatitis B', vacuna_fiebre_amarilla: 'Fiebre amarilla' },
+      nombresVacuna: { vacuna_tetano: 'Tétano', vacuna_fiebre_amarilla: 'Fiebre amarilla' },
       guardar: 'Guardar',
       cancelar: 'Cancelar',
     },

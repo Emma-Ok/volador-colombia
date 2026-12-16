@@ -28,6 +28,9 @@ export const EVENTOS_AVISO = [
   'plazo_vencido',
   // Documentos que se exigen desde la 0036 a quien ya tenía los suyos aprobados.
   'documentos_nuevos',
+  // Vacunas por dosis (0037).
+  'vacuna_atrasada',
+  'vacuna_dosis_rechazada',
 ] as const;
 export type EventoAviso = (typeof EVENTOS_AVISO)[number];
 

@@ -64,10 +64,13 @@ export function crearTareasEnMemoria(fuentes: Fuentes) {
 
   const avisosRepo: AvisosRepository = {
     async crear(nuevos) {
+      const creados: string[] = [];
       for (const a of nuevos) {
         if (tieneAviso(a.trabajadorId, a.clave)) continue;
         avisos.push({ ...a, id: crypto.randomUUID(), leidoEn: null, creadoEn: ahora().toISOString() });
+        creados.push(a.trabajadorId);
       }
+      return creados;
     },
     async listar(trabajadorId, limite) {
       return avisos

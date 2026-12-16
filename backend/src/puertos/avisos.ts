@@ -15,8 +15,8 @@ export interface AvisoNuevo {
 
 /** Bandeja del trabajador y del contratista (0032). Todo se filtra por la persona de la sesión. */
 export interface AvisosRepository {
-  /** Los que ya existen (misma persona y clave) se ignoran. */
-  crear(avisos: readonly AvisoNuevo[]): Promise<void>;
+  /** Los que ya existen (misma persona y clave) se ignoran. Devuelve a quién le llegó uno nuevo (una entrada por aviso). */
+  crear(avisos: readonly AvisoNuevo[]): Promise<readonly string[]>;
   /** Los más recientes primero. */
   listar(trabajadorId: string, limite: number): Promise<AvisoTrabajador[]>;
   contarNoLeidos(trabajadorId: string): Promise<number>;
