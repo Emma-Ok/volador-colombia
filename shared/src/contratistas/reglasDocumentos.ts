@@ -5,7 +5,7 @@
 
 /**
  * pendiente → enviado (lo subió) | no_posee (novedad para el responsable SST) → aprobado | rechazado (con motivo;
- * el contratista vuelve a subir). Una vacuna queda `enviado` cuando tiene el carné de todas sus dosis.
+ * el contratista vuelve a subir). El de una vacuna se calcula a partir de sus dosis (`vacunas.ts`).
  */
 export const ESTADOS_REQUISITO = ['pendiente', 'enviado', 'no_posee', 'aprobado', 'rechazado'] as const;
 export type EstadoRequisito = (typeof ESTADOS_REQUISITO)[number];
@@ -18,10 +18,6 @@ export type EstadoRequisito = (typeof ESTADOS_REQUISITO)[number];
 export function requisitoEditable(estado: EstadoRequisito, fechaVigencia: string | null, hoy: string): boolean {
   return estado !== 'aprobado' || (fechaVigencia !== null && fechaVigencia < hoy);
 }
-
-/** Estado del esquema de una vacuna según las dosis con soporte. */
-export const ESTADOS_VACUNA = ['completo', 'parcial', 'sin_soporte'] as const;
-export type EstadoVacuna = (typeof ESTADOS_VACUNA)[number];
 
 /** Clase de riesgo I…V: la posición 0 es la clase 1. Se muestra siempre en romanos. */
 export const CLASES_RIESGO_ROMANAS = ['I', 'II', 'III', 'IV', 'V'] as const;
@@ -54,10 +50,10 @@ export function conceptoRestringe(concepto: ConceptoAptitudId): boolean {
 }
 
 /**
- * Datos de salud (Ley 1581): el archivo y el concepto los abre solo el rol `sst` y cada apertura queda en la auditoría.
+ * Datos de salud (Ley 1581): los archivos y su detalle los abre solo el rol `sst` y cada apertura queda en la auditoría.
  * La base exige lo mismo con `contratista_requisitos.sensible`.
  */
-export const REQUISITOS_SENSIBLES = ['aptitud_medica'] as const;
+export const REQUISITOS_SENSIBLES = ['aptitud_medica', 'vacuna_tetano', 'vacuna_hepatitis_b', 'vacuna_fiebre_amarilla'] as const;
 
 export function esRequisitoSensible(requisito: string): boolean {
   return (REQUISITOS_SENSIBLES as readonly string[]).includes(requisito);
