@@ -524,7 +524,7 @@ export type Database = {
           dosis: number | null;
           fecha_dosis: string | null;
           id: string;
-          metadatos: Json;
+          metadatos: NonNullable<Json>;
           mime: string;
           nombre_original: string;
           path: string;
@@ -540,7 +540,7 @@ export type Database = {
           dosis?: number | null;
           fecha_dosis?: string | null;
           id?: string;
-          metadatos?: Json;
+          metadatos?: NonNullable<Json>;
           mime: string;
           nombre_original: string;
           path: string;
@@ -555,7 +555,7 @@ export type Database = {
           dosis?: number | null;
           fecha_dosis?: string | null;
           id?: string;
-          metadatos?: Json;
+          metadatos?: NonNullable<Json>;
           mime?: string;
           nombre_original?: string;
           path?: string;
@@ -569,6 +569,49 @@ export type Database = {
             columns: ['trabajador_id'];
             isOneToOne: false;
             referencedRelation: 'trabajadores';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      contratista_dosis_revision: {
+        Row: {
+          archivo_id: string;
+          estado: string;
+          id: string;
+          motivo: string | null;
+          revisado_en: string;
+          revisado_por: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          archivo_id: string;
+          estado: string;
+          id?: string;
+          motivo?: string | null;
+          revisado_en?: string;
+          revisado_por?: string | null;
+        };
+        Update: {
+          archivo_id?: string;
+          estado?: string;
+          id?: string;
+          motivo?: string | null;
+          revisado_en?: string;
+          revisado_por?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contratista_dosis_revision_archivo_id_fkey';
+            columns: ['archivo_id'];
+            isOneToOne: true;
+            referencedRelation: 'contratista_archivos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contratista_dosis_revision_revisado_por_fkey';
+            columns: ['revisado_por'];
+            isOneToOne: false;
+            referencedRelation: 'admins';
             referencedColumns: ['id'];
           },
         ];
@@ -720,6 +763,7 @@ export type Database = {
           certificado_vigencia_meses: number;
           dias_para_completar: number | null;
           empresa_id: string;
+          margen_atraso_vacuna_dias: number;
           recordatorio_cada_dias: number;
           reinduccion_refirma_formatos: boolean;
           updated_at: string;
@@ -734,6 +778,7 @@ export type Database = {
           certificado_vigencia_meses?: number;
           dias_para_completar?: number | null;
           empresa_id: string;
+          margen_atraso_vacuna_dias?: number;
           recordatorio_cada_dias?: number;
           reinduccion_refirma_formatos?: boolean;
           updated_at?: string;
@@ -747,6 +792,7 @@ export type Database = {
           certificado_vigencia_meses?: number;
           dias_para_completar?: number | null;
           empresa_id?: string;
+          margen_atraso_vacuna_dias?: number;
           recordatorio_cada_dias?: number;
           reinduccion_refirma_formatos?: boolean;
           updated_at?: string;
@@ -2250,6 +2296,39 @@ export type Database = {
           },
         ];
       };
+      vacunas_esquema: {
+        Row: {
+          dias_desde_anterior: number | null;
+          dosis: number;
+          empresa_id: string;
+          id: string;
+          vacuna: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          dias_desde_anterior?: number | null;
+          dosis: number;
+          empresa_id: string;
+          id?: string;
+          vacuna: string;
+        };
+        Update: {
+          dias_desde_anterior?: number | null;
+          dosis?: number;
+          empresa_id?: string;
+          id?: string;
+          vacuna?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vacunas_esquema_empresa_id_fkey';
+            columns: ['empresa_id'];
+            isOneToOne: false;
+            referencedRelation: 'empresas';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       videos: {
         Row: {
           creado_por: string | null;
@@ -2710,6 +2789,18 @@ export type Database = {
         Args: { p_pregunta_id: string; p_version_id: string };
         Returns: undefined;
       };
+      contratista_revisar_dosis: {
+        Args: {
+          p_admin_id: string;
+          p_antes: string;
+          p_archivo_id: string;
+          p_detalle: Json;
+          p_empresa_id: string;
+          p_estado: string;
+          p_motivo: string;
+        };
+        Returns: undefined;
+      };
       notificacion_reglas_por_defecto: {
         Args: { p_empresa_id: string };
         Returns: undefined;
@@ -2807,6 +2898,16 @@ export type Database = {
           vence_el: string;
           vencido: boolean;
         }[];
+      };
+      vacunas_guardar_esquema: {
+        Args: {
+          p_admin_id: string;
+          p_detalle: Json;
+          p_empresa_id: string;
+          p_esquema: Json;
+          p_margen: number;
+        };
+        Returns: undefined;
       };
     };
     Enums: {

@@ -4,13 +4,11 @@ import {
   type ColumnaContratista,
   type EstadoContratista,
   type ReglaRequisito,
-  reglasDeActividad,
   type RequisitoContratista,
-  requisitosDeActividad,
   type Semaforo,
 } from '@volador/shared';
 import { fechaBogota } from '../dominio/certificados.ts';
-import { actividadDeEvaluacion, actividadesEnOrden } from '../dominio/programa.ts';
+import { actividadDeEvaluacion, actividadesEnOrden, reglasDeDocumentos } from '../dominio/programa.ts';
 import type { ProgramaEmpresa } from '../puertos/programa.ts';
 
 export const COLUMNA_DE: Readonly<Record<RequisitoContratista, ColumnaContratista>> = {
@@ -65,16 +63,15 @@ export interface Contexto {
 /** Lo que se mide del programa de un contratista: actividades, evaluación, requisitos con sus reglas y formatos. */
 export function contextoDePrograma(programa: ProgramaEmpresa): Contexto {
   const actividades = actividadesEnOrden(programa);
+  const reglas = reglasDeDocumentos(actividades);
   const evaluacionDelPrograma = actividadDeEvaluacion(actividades);
   return {
     programa,
     actividades,
     cursoId: evaluacionDelPrograma?.cursoId ?? null,
     evaluacionActividadId: evaluacionDelPrograma?.id ?? null,
-    requisitos: actividades.flatMap((a) => (a.tipo === 'documento' ? requisitosDeActividad(a.config) : [])),
-    reglas: new Map(
-      actividades.flatMap((a) => (a.tipo === 'documento' ? reglasDeActividad(a.config) : [])).map((r) => [r.requisito, r] as const),
-    ),
+    requisitos: reglas.map((r) => r.requisito),
+    reglas: new Map(reglas.map((r) => [r.requisito, r])),
     formatoActividades: actividades.filter((a): a is Extract<Actividad, { tipo: 'formato' }> => a.tipo === 'formato'),
     formatosRequeridos: actividades.flatMap((a) =>
       a.tipo === 'formato' && a.formatoId ? [{ formatoId: a.formatoId, codigo: a.codigo ?? a.titulo }] : [],

@@ -171,7 +171,7 @@ describe('editor de programas', () => {
     // El contratista (nuevo) recibe las reglas de la versión 2.
     const ctr = sesion(CONTRATISTA, 'contratista');
     const vista = await services.contratistas.documentos(ctr);
-    expect(vista.requisitos.map((r) => [r.requisito, r.permiteNoPosee, r.dosisRequeridas])).toEqual([
+    expect(vista.requisitos.map((r) => [r.requisito, r.permiteNoPosee, r.vacuna?.dosis.length ?? null])).toEqual([
       ['cedula', false, null],
       ['vacuna_tetano', true, 2],
       ['entrega_epp', true, null],

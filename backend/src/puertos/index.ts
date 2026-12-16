@@ -17,6 +17,7 @@ import type { PlazosRepository } from './plazos.ts';
 import type { PlazoCapacitacionRepository } from './plazoCapacitacion.ts';
 import type { AvisosRepository } from './avisos.ts';
 import type { TareasRepository } from './tareas.ts';
+import type { VacunasRepository } from './vacunas.ts';
 import type {
   AdminsRepository,
   AdminSesionesRepository,
@@ -77,4 +78,6 @@ export interface Repositories {
   readonly avisos: AvisosRepository;
   /** Tarea diaria del cron (0032). */
   readonly tareas: TareasRepository;
+  /** Esquema de vacunación y revisión de cada dosis (0037). */
+  readonly vacunas: VacunasRepository;
 }

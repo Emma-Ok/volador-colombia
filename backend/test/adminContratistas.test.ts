@@ -22,6 +22,7 @@ import {
   fechaDe,
   relojEn,
 } from './fakes.ts';
+import { aprobarDosis } from './fakesVacunas.ts';
 
 /** Panel de contratistas (0014): semáforo, revisión de documentos, certificado de ingreso con vigencia y correo. */
 
@@ -63,7 +64,7 @@ function montar(correo?: CorreoService) {
     return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   }
 
-  /** El contratista sube cédula, seguridad social (vence en 9 días), tétano y fiebre amarilla; no tiene hepatitis B. */
+  /** El contratista sube cédula, seguridad social (vence en 9 días), tétano; no tiene fiebre amarilla. */
   async function contratistaConDocumentos() {
     const login = await request('/api/sst/login', {
       method: 'POST',
@@ -80,8 +81,7 @@ function montar(correo?: CorreoService) {
     await subir('cedula');
     await subir('seguridad_social', '?vigencia=2026-12-15');
     for (const n of [1, 2, 3]) await subir('vacuna_tetano', `?dosis=${n}&fecha=2020-01-0${n}`);
-    await subir('vacuna_fiebre_amarilla', '?dosis=1&fecha=2019-05-05');
-    await request('/api/contratistas/documentos/vacuna_hepatitis_b/no-posee', json({ motivo: 'Perdí el carné' }, cookie));
+    await request('/api/contratistas/documentos/vacuna_fiebre_amarilla/no-posee', json({ motivo: 'Perdí el carné' }, cookie));
     return cookie;
   }
 
@@ -195,7 +195,7 @@ describe('API /api/admin/contratistas', () => {
     const cookie = await m.admin();
 
     expect((await m.request(accion('cedula', 'rechazar'), json({ motivo: '' }, cookie))).status).toBe(400);
-    expect((await m.request(accion('vacuna_hepatitis_b', 'aprobar'), json({}, cookie))).status).toBe(409); // es una novedad
+    expect((await m.request(accion('vacuna_fiebre_amarilla', 'aprobar'), json({}, cookie))).status).toBe(410); // se revisa por dosis
     expect((await m.request(accion('cedula', 'aceptar-novedad'), json({}, cookie))).status).toBe(409);
     expect((await m.request(accion('no_existe', 'aprobar'), json({}, cookie))).status).toBe(404);
     expect((await m.request(accion('cedula', 'borrar'), json({}, cookie))).status).toBe(404);
@@ -217,10 +217,10 @@ describe('API /api/admin/contratistas', () => {
 
     await m.request(accion('cedula', 'aprobar'), json({}, cookie));
     const detalle = (await (
-      await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie))
+      await m.request(accion('vacuna_fiebre_amarilla', 'aceptar-novedad'), json({}, cookie))
     ).json()) as ContratistaDetalle;
     expect(detalle.requisitos.find((r) => r.requisito === 'cedula')?.estado).toBe('aprobado');
-    expect(detalle.requisitos.find((r) => r.requisito === 'vacuna_hepatitis_b')).toMatchObject({
+    expect(detalle.requisitos.find((r) => r.requisito === 'vacuna_fiebre_amarilla')).toMatchObject({
       estado: 'no_posee',
       novedadAceptada: true,
     });
@@ -263,14 +263,14 @@ describe('API /api/admin/contratistas', () => {
     expect(((await antes.json()) as { codigo: string }).codigo).toBe('requisitos_incompletos');
 
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
-      await m.request(accion(r, 'aprobar'), json({}, cookie));
+    for (const r of ['cedula', 'seguridad_social']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    await aprobarDosis(m.request, m.memoria.archivosContratistas, ['vacuna_tetano'], cookie);
     await m.enviarFormatos(['TH-FOR-011', 'SST-FOR-057']);
     const leer = async () =>
       (await (await m.request(`/api/admin/contratistas/${ID}`, { headers: { cookie } })).json()) as ContratistaDetalle;
     let detalle = await leer();
-    expect(detalle.faltantes).toEqual(['Formato SST-FOR-065 sin enviar', 'Formato SST-FOR-106 sin enviar', 'Vacuna hepatitis B']);
-    await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
+    expect(detalle.faltantes).toEqual(['Formato SST-FOR-065 sin enviar', 'Formato SST-FOR-106 sin enviar', 'Vacuna fiebre amarilla']);
+    await m.request(accion('vacuna_fiebre_amarilla', 'aceptar-novedad'), json({}, cookie));
 
     // Documentos y evaluación al día, pero faltan dos formatos digitales: no se puede generar ni está "listo".
     detalle = await leer();
@@ -321,9 +321,9 @@ describe('API /api/admin/contratistas', () => {
     let cookie = await m.admin();
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     await m.enviarFormatos();
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
-      await m.request(accion(r, 'aprobar'), json({}, cookie));
-    await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
+    for (const r of ['cedula', 'seguridad_social']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    await aprobarDosis(m.request, m.memoria.archivosContratistas, ['vacuna_tetano'], cookie);
+    await m.request(accion('vacuna_fiebre_amarilla', 'aceptar-novedad'), json({}, cookie));
     const generar = (c: string, body: unknown = {}) => m.request(`/api/admin/contratistas/${ID}/certificado`, json(body, c));
     const primero = ((await (await generar(cookie, { vigenciaMeses: 1 })).json()) as ContratistaDetalle).certificado?.codigo ?? '';
     // Vigente: idempotente, no archiva nada.
@@ -380,9 +380,10 @@ describe('API /api/admin/contratistas', () => {
     const cookie = await m.admin();
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     await m.enviarFormatos();
-    for (const r of ['cedula', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    for (const r of ['cedula']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    await aprobarDosis(m.request, m.memoria.archivosContratistas, ['vacuna_tetano'], cookie);
     await m.request(accion('seguridad_social', 'aprobar'), json({}, cookie));
-    await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
+    await m.request(accion('vacuna_fiebre_amarilla', 'aceptar-novedad'), json({}, cookie));
     await m.request(`/api/admin/contratistas/${ID}/certificado`, json({ vigenciaMeses: 1 }, cookie)); // vence 2027-01-05
     m.reloj.avanzar(22 * 86_400); // 2026-12-28: faltan 8 días
     const otraVez = await m.admin(); // la sesión del panel dura 8 h
@@ -416,9 +417,9 @@ describe('API /api/admin/contratistas', () => {
     expect((await enviar(['sst@empresa.co'])).status).toBe(409); // aún sin certificado
     await m.memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     await m.enviarFormatos();
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla'])
-      await m.request(accion(r, 'aprobar'), json({}, cookie));
-    await m.request(accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, cookie));
+    for (const r of ['cedula', 'seguridad_social']) await m.request(accion(r, 'aprobar'), json({}, cookie));
+    await aprobarDosis(m.request, m.memoria.archivosContratistas, ['vacuna_tetano'], cookie);
+    await m.request(accion('vacuna_fiebre_amarilla', 'aceptar-novedad'), json({}, cookie));
     await m.request(`/api/admin/contratistas/${ID}/certificado`, json({}, cookie));
 
     expect((await enviar(['no-es-correo'])).status).toBe(400);
@@ -451,7 +452,7 @@ describe('API /api/admin/contratistas', () => {
       [`/api/admin/contratistas/archivos/${archivo?.id}/enlace`, json({}, consulta)],
       [accion('cedula', 'aprobar'), json({}, consulta)],
       [accion('cedula', 'rechazar'), json({ motivo: 'Borrosa' }, consulta)],
-      [accion('vacuna_hepatitis_b', 'aceptar-novedad'), json({}, consulta)],
+      [accion('vacuna_fiebre_amarilla', 'aceptar-novedad'), json({}, consulta)],
       [`/api/admin/contratistas/${ID}/certificado`, json({}, consulta)],
       [`/api/admin/contratistas/${ID}/certificado/enviar`, json({ correos: ['sst@empresa.co'] }, consulta)],
     ];

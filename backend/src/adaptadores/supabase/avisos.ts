@@ -23,22 +23,28 @@ function aAviso(fila: Fila): AvisoTrabajador {
 export function avisosRepository(db: Db): AvisosRepository {
   return {
     async crear(avisos) {
+      const creados: string[] = [];
       for (const lote of lotes(avisos)) {
-        const { error } = await db.from('avisos_trabajador').upsert(
-          lote.map((a) => ({
-            empresa_id: a.empresaId,
-            trabajador_id: a.trabajadorId,
-            evento: a.evento,
-            clave: a.clave,
-            dia: a.dia,
-            titulo: a.titulo,
-            mensaje: a.mensaje,
-            enlace: a.enlace,
-          })),
-          { onConflict: 'trabajador_id,clave', ignoreDuplicates: true },
-        );
+        const { data, error } = await db
+          .from('avisos_trabajador')
+          .upsert(
+            lote.map((a) => ({
+              empresa_id: a.empresaId,
+              trabajador_id: a.trabajadorId,
+              evento: a.evento,
+              clave: a.clave,
+              dia: a.dia,
+              titulo: a.titulo,
+              mensaje: a.mensaje,
+              enlace: a.enlace,
+            })),
+            { onConflict: 'trabajador_id,clave', ignoreDuplicates: true },
+          )
+          .select('trabajador_id');
         if (error) fallo('avisos.crear', error);
+        creados.push(...data.map((a) => a.trabajador_id));
       }
+      return creados;
     },
     async listar(trabajadorId, limite) {
       const { data, error } = await db

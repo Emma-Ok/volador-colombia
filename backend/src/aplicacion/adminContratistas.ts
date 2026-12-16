@@ -11,6 +11,7 @@ import {
   claseRiesgoRomana,
   esRequisitoSensible,
   type RequisitoContratista,
+  type RevisarDosis,
   type TipoArchivoDocumento,
 } from '@volador/shared';
 import { hmacSha256Hex, igualesHex } from '../lib/crypto.ts';
@@ -18,6 +19,8 @@ import { escribirCsv } from '../lib/csv.ts';
 import { errores } from '../dominio/errores.ts';
 import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '../puertos/admin.ts';
 import type { ContratistasRepository, EmpresasContratistasRepository, RequisitoRegistro } from '../puertos/contratistas.ts';
+import type { AvisosRepository } from '../puertos/avisos.ts';
+import type { VacunasRepository } from '../puertos/vacunas.ts';
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ProgramasRepository } from '../puertos/programa.ts';
 import type { CertificadosRepository } from '../puertos/certificados.ts';
@@ -25,6 +28,7 @@ import type { EvaluacionRepository, Intento } from '../puertos/evaluacion.ts';
 import type { TrabajadoresRepository } from '../puertos/acceso.ts';
 import type { CertificadoService } from './certificados.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
+import { esRequisito, esVacuna } from '../dominio/contratistas.ts';
 import type { SituacionService } from './situacion.ts';
 import type { CorreoService } from '../puertos/correo.ts';
 import type { Persona, ProgramaService } from './programa.ts';
@@ -34,6 +38,7 @@ import { type Contexto, contextoDePrograma, ETIQUETA_ESTADO, ETIQUETA_SEMAFORO }
 import { conceptoMedico, exigirAprobable, registrarVista } from './adminContratistasSensibles.ts';
 import { json } from './contenidoComun.ts';
 import { enviarCertificado, generarCertificado } from './adminContratistasCertificado.ts';
+import { revisarDosis } from './adminContratistasVacunas.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -41,6 +46,8 @@ export interface AdminContratistasDeps {
   readonly trabajadores: Pick<TrabajadoresRepository, 'findDeEmpresa'>;
   readonly situacion: Pick<SituacionService, 'de' | 'exigirActiva'>;
   readonly contratistas: ContratistasRepository;
+  readonly vacunas: VacunasRepository;
+  readonly avisos: Pick<AvisosRepository, 'crear'>;
   readonly empresasContratistas: Pick<EmpresasContratistasRepository, 'findDeTrabajador'>;
   readonly programas: ProgramasRepository;
   readonly programa: Pick<ProgramaService, 'sincronizar'>;
@@ -67,6 +74,8 @@ export interface AdminContratistasService {
   aprobar(admin: AdminSesionActiva, trabajadorId: string, requisito: string): Promise<ContratistaDetalle>;
   rechazar(admin: AdminSesionActiva, trabajadorId: string, requisito: string, motivo: string): Promise<ContratistaDetalle>;
   aceptarNovedad(admin: AdminSesionActiva, trabajadorId: string, requisito: string): Promise<ContratistaDetalle>;
+  /** Aprobar o rechazar una dosis de vacuna; la vacuna completa no se revisa (410). */
+  revisarDosis(admin: AdminSesionActiva, trabajadorId: string, archivoId: string, revision: RevisarDosis): Promise<ContratistaDetalle>;
   enlaceArchivo(admin: AdminSesionActiva, archivoId: string): Promise<EnlaceFormato>;
   archivo(admin: AdminSesionActiva, token: string): Promise<ArchivoAdjunto>;
   /** Concepto de aptitud médica de un soporte: solo `sst`; cada consulta queda en la auditoría. */
@@ -227,12 +236,18 @@ async function listar(
   };
 }
 
+/** Una vacuna solo cambia de estado por sus dosis (`revisarDosis`). */
+function exigirNoVacuna(requisito: string): void {
+  if (esRequisito(requisito) && esVacuna(requisito)) throw errores.vacunaPorDosis();
+}
+
 async function aprobar(
   ctx: ContextoAdminContratistas,
   ...[admin, trabajadorId, valor]: Parameters<AdminContratistasService['aprobar']>
 ): ReturnType<AdminContratistasService['aprobar']> {
   const { exigirSst, requisitoDe } = ctx;
   await exigirSst(admin, 'aprobar', 'trabajadores', trabajadorId);
+  exigirNoVacuna(valor);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
   if (registro?.estado !== 'enviado' && registro?.estado !== 'rechazado') throw errores.requisitoSinEnvio();
   await exigirAprobable(ctx, t.id, requisito);
@@ -246,6 +261,7 @@ async function rechazar(
 ): ReturnType<AdminContratistasService['rechazar']> {
   const { exigirSst, requisitoDe } = ctx;
   await exigirSst(admin, 'rechazar', 'trabajadores', trabajadorId);
+  exigirNoVacuna(valor);
   const { t, requisito, registro } = await requisitoDe(admin, trabajadorId, valor);
   if (!registro || registro.estado === 'pendiente') throw errores.requisitoSinEnvio();
   await revisar(
@@ -406,6 +422,7 @@ export function createAdminContratistasService(deps: AdminContratistasDeps): Adm
     aprobar: (...args) => aprobar(ctx, ...args),
     rechazar: (...args) => rechazar(ctx, ...args),
     aceptarNovedad: (...args) => aceptarNovedad(ctx, ...args),
+    revisarDosis: (...args) => revisarDosis(ctx, ...args),
     enlaceArchivo: (...args) => enlaceArchivo(ctx, ...args),
     archivo: (...args) => archivo(ctx, ...args),
     conceptoMedico: (...args) => conceptoMedico(ctx, ...args),

@@ -24,6 +24,7 @@ import {
   uuid,
   valor,
 } from './fakes.ts';
+import { aprobarDosis } from './fakesVacunas.ts';
 
 /**
  * El rol `consulta` solo lee: cada ruta de escritura del panel le responde 403 sin cambiar nada, y la misma petición
@@ -85,18 +86,20 @@ async function montar() {
   };
   const revisar = (requisito: string, accion: string) =>
     pedir('POST', `/api/admin/contratistas/${CONTRATISTA.id}/requisitos/${requisito}/${accion}`, sst, {});
-  const sinHepatitis = async () =>
-    pedir('POST', '/api/contratistas/documentos/vacuna_hepatitis_b/no-posee', await ingresar(CEDULA_CONTRATISTA), { motivo: 'Lo perdí' });
+  const sinFiebreAmarilla = async () =>
+    pedir('POST', '/api/contratistas/documentos/vacuna_fiebre_amarilla/no-posee', await ingresar(CEDULA_CONTRATISTA), {
+      motivo: 'Lo perdí',
+    });
 
   /** Contratista con todo aprobado: solo falta generar su certificado. */
   async function contratistaListo() {
     await subir('cedula');
     await subir('seguridad_social', '?vigencia=2027-06-15');
     for (const n of [1, 2, 3]) await subir('vacuna_tetano', `?dosis=${n}&fecha=2020-01-0${n}`);
-    await subir('vacuna_fiebre_amarilla', '?dosis=1&fecha=2019-05-05');
-    await sinHepatitis();
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']) await revisar(r, 'aprobar');
-    await revisar('vacuna_hepatitis_b', 'aceptar-novedad');
+    await sinFiebreAmarilla();
+    for (const r of ['cedula', 'seguridad_social']) await revisar(r, 'aprobar');
+    await aprobarDosis((ruta, init) => app.request(ruta, init, ENV), memoria.archivosContratistas, ['vacuna_tetano'], sst);
+    await revisar('vacuna_fiebre_amarilla', 'aceptar-novedad');
     await memoria.aprobarEvaluacion(CONTRATISTA.id, CURSO_VISITANTES.id);
     for (const f of CTR_FORMATOS) {
       await memoria.repos.formatos.crearRespuesta({
@@ -130,7 +133,7 @@ async function montar() {
     });
     return ((await res.json()) as { id: string }).id;
   };
-  return { ...memoria, services, app, pedir, sst, consulta, subir, sinHepatitis, revisar, contratistaListo, certificar, reportar };
+  return { ...memoria, services, app, pedir, sst, consulta, subir, sinFiebreAmarilla, revisar, contratistaListo, certificar, reportar };
 }
 
 type Montaje = Awaited<ReturnType<typeof montar>>;
@@ -154,6 +157,10 @@ const PREGUNTA = {
     { texto: 'Casco', esCorrecta: true },
     { texto: 'Gorra', esCorrecta: false },
   ],
+};
+const VACUNAS = {
+  esquema: { vacuna_tetano: [null, 28], vacuna_fiebre_amarilla: [null] },
+  margenDias: 15,
 };
 const PLAZOS = { diasSinAvance: 5, repetirCadaDias: 7, vigenciaMeses: 12, avisoVencimientoDias: 30, refirmarFormatos: true };
 const REGLA = {
@@ -235,8 +242,14 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
       return { ruta: `${C}/requisitos/cedula/rechazar`, cuerpo: { motivo: 'La foto está borrosa' } };
     },
     async (m) => {
-      await m.sinHepatitis();
-      return { ruta: `${C}/requisitos/vacuna_hepatitis_b/aceptar-novedad`, cuerpo: {} };
+      await m.sinFiebreAmarilla();
+      return { ruta: `${C}/requisitos/vacuna_fiebre_amarilla/aceptar-novedad`, cuerpo: {} };
+    },
+  ],
+  'POST /api/admin/contratistas/:id/vacunas/dosis/:archivoId/revision': [
+    async (m) => {
+      await m.subir('vacuna_tetano', '?dosis=1&fecha=2026-12-01');
+      return { ruta: `${C}/vacunas/dosis/${m.archivosContratistas[0]?.id}/revision`, cuerpo: { estado: 'aprobada' } };
     },
   ],
   'POST /api/admin/contratistas/:id/certificado': [
@@ -306,6 +319,7 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
   'PUT /api/admin/reportes/canal': [() => ({ ruta: '/api/admin/reportes/canal', cuerpo: { canal: 'interno', url: null } })],
 
   // Configuración
+  'PUT /api/admin/configuracion/vacunas': [() => ({ ruta: '/api/admin/configuracion/vacunas', cuerpo: VACUNAS })],
   'PUT /api/admin/plazos': [() => ({ ruta: '/api/admin/plazos', cuerpo: PLAZOS })],
   'PUT /api/admin/plazos/capacitacion': [
     () => ({ ruta: '/api/admin/plazos/capacitacion', cuerpo: { diasParaCompletar: 20, avisoDiasAntes: 3 } }),

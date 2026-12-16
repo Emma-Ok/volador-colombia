@@ -18,6 +18,7 @@ import type { AvisosRepository } from '../puertos/avisos.ts';
 import type { NotificacionesRepository, ReglaRegistro } from '../puertos/notificaciones.ts';
 import type { PlazosRepository } from '../puertos/plazos.ts';
 import type { TareasRepository } from '../puertos/tareas.ts';
+import type { VacunasService } from './vacunas.ts';
 
 export interface ResumenTareas {
   readonly vencimientos: number;
@@ -25,6 +26,8 @@ export interface ResumenTareas {
   readonly recordatorios: number;
   /** Avisos del plazo de la capacitación por vencer o vencido (0033; solo a la persona). */
   readonly plazos: number;
+  /** Avisos de dosis de vacuna atrasadas (0037; solo al contratista). */
+  readonly vacunas: number;
   /** Empresas en las que algo falló (las demás siguen; se reintenta al día siguiente). */
   readonly fallidas: number;
 }
@@ -38,6 +41,7 @@ export interface TareasDiariasDeps {
   readonly plazos: Pick<PlazosRepository, 'find'>;
   readonly avisos: Pick<AvisosRepository, 'crear'>;
   readonly notificaciones: Pick<NotificacionesRepository, 'listReglas' | 'asegurarReglas' | 'listAdminsActivos' | 'crear'>;
+  readonly vacunas: Pick<VacunasService, 'avisarAtrasadas'>;
   readonly ahora: () => Date;
 }
 
@@ -95,7 +99,8 @@ async function tareasDeEmpresa(deps: TareasDiariasDeps, empresaId: string, hoy: 
   const reinducciones = await deps.tareas.abrirReinducciones(empresaId, hoy);
   const recordatorios = await avisarPendientes(deps, panel, empresaId, hoy, repetirCadaDias);
   const plazos = await avisarPlazos(deps, empresaId, hoy);
-  return { vencimientos, reinducciones, recordatorios, plazos };
+  const vacunas = await deps.vacunas.avisarAtrasadas(empresaId);
+  return { vencimientos, reinducciones, recordatorios, plazos, vacunas };
 }
 
 export function createTareasDiariasService(deps: TareasDiariasDeps): TareasDiariasService {
@@ -103,7 +108,7 @@ export function createTareasDiariasService(deps: TareasDiariasDeps): TareasDiari
     async ejecutar() {
       const hoy = fechaBogota(deps.ahora());
       await deps.tareas.fijarVencimientos();
-      const total = { vencimientos: 0, reinducciones: 0, recordatorios: 0, plazos: 0, fallidas: 0 };
+      const total = { vencimientos: 0, reinducciones: 0, recordatorios: 0, plazos: 0, vacunas: 0, fallidas: 0 };
       for (const empresaId of await deps.tareas.listEmpresas()) {
         try {
           const hecho = await tareasDeEmpresa(deps, empresaId, hoy);
@@ -111,6 +116,7 @@ export function createTareasDiariasService(deps: TareasDiariasDeps): TareasDiari
           total.reinducciones += hecho.reinducciones;
           total.recordatorios += hecho.recordatorios;
           total.plazos += hecho.plazos;
+          total.vacunas += hecho.vacunas;
         } catch (error) {
           // Una empresa con problemas no deja sin avisos a las demás; lo pendiente sale en la próxima corrida.
           total.fallidas += 1;

@@ -28,6 +28,7 @@ import {
   fechaDe,
   relojEn,
 } from './fakes.ts';
+import { aprobarDosis } from './fakesVacunas.ts';
 
 /** Documentos de la 0036: afiliación ARL y concepto de aptitud médica (dato de salud). Hoy = 2026-12-06. */
 
@@ -104,11 +105,10 @@ async function montar({ conNuevos = true } = {}) {
     await subir('cedula');
     await subir('seguridad_social', undefined, '?vigencia=2027-06-15');
     for (const n of [1, 2, 3]) await subir('vacuna_tetano', undefined, `?dosis=${n}&fecha=2020-01-0${n}`);
-    for (const n of [1, 2, 3]) await subir('vacuna_hepatitis_b', undefined, `?dosis=${n}&fecha=2020-01-0${n}`);
     await subir('vacuna_fiebre_amarilla', undefined, '?dosis=1&fecha=2019-05-05');
-    for (const r of ['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_hepatitis_b', 'vacuna_fiebre_amarilla']) {
-      await revisar(r, 'aprobar');
-    }
+    for (const r of ['cedula', 'seguridad_social']) await revisar(r, 'aprobar');
+    const vacunas = ['vacuna_tetano', 'vacuna_fiebre_amarilla'];
+    await aprobarDosis((ruta, init) => app.request(ruta, init, ENV), memoria.archivosContratistas, vacunas, sst);
     await memoria.aprobarEvaluacion(ID, CURSO_VISITANTES.id);
     for (const f of CTR_FORMATOS) {
       await memoria.repos.formatos.crearRespuesta({

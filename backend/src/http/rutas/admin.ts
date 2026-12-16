@@ -10,6 +10,7 @@ import {
   RechazoPayloadSchema,
   FiltrosTrabajadoresSchema,
   ImportarPayloadSchema,
+  RevisarDosis,
   RevocarPayloadSchema,
   SinDatosPayloadSchema,
   SolicitarCodigoPayloadSchema,
@@ -37,6 +38,7 @@ import type { Context } from 'hono';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
 import { adminAsistenciaRoutes } from './adminAsistencia.ts';
 import { adminEmpresaRoutes } from './adminEmpresa.ts';
+import { adminVacunasRoutes } from './adminVacunas.ts';
 import { adminPlazosRoutes } from './adminPlazos.ts';
 import { adminReportesRoutes } from './adminReportes.ts';
 import { contenidoRoutes } from './contenido.ts';
@@ -280,6 +282,13 @@ export const adminRoutes = new Hono<AppEnv>()
     }
   })
 
+  .post('/contratistas/:id/vacunas/dosis/:archivoId/revision', requireAdmin, async (c) => {
+    const id = contratistaId(c.req.param('id'));
+    const archivoId = idDe(c.req.param('archivoId'), errores.archivoNoEncontrado);
+    const revision = await leerJson(c, RevisarDosis);
+    return c.json(await c.var.services.adminContratistas.revisarDosis(c.var.admin, id, archivoId, revision));
+  })
+
   .post('/contratistas/:id/certificado', requireAdmin, async (c) => {
     const id = contratistaId(c.req.param('id'));
     const { vigenciaMeses } = await leerJson(c, GenerarCertificadoPayloadSchema);
@@ -303,6 +312,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .route('/reportes', adminReportesRoutes)
   .route('/empresa', adminEmpresaRoutes)
   .route('/plazos', adminPlazosRoutes)
+  .route('/configuracion/vacunas', adminVacunasRoutes)
 
   .get('/qr-acceso.svg', requireAdmin, (c) => {
     const nombre = `qr-acceso-${c.var.admin.codigoEmpresa.toLowerCase()}.svg`;

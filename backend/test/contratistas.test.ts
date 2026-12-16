@@ -4,7 +4,7 @@ import type { DocumentosContratista, EsquemaFormato, ProgramaTrabajador, Requisi
 import { createApp } from '../src/app.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import type { PreguntaConOpciones } from '../src/puertos/evaluacion.ts';
-import { estadoVacuna, tipoPorFirma } from '../src/dominio/contratistas.ts';
+import { tipoPorFirma } from '../src/dominio/contratistas.ts';
 import { puntuar } from '../src/dominio/evaluacion.ts';
 import { calcularPrellenado } from '../src/dominio/formatos.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -109,12 +109,6 @@ describe('tipo de archivo por firma de bytes', () => {
     expect(tipoPorFirma(EXE)).toBeNull();
     expect(tipoPorFirma(new Uint8Array())).toBeNull();
   });
-
-  it('estado de una vacuna según las dosis con carné', () => {
-    expect(estadoVacuna('vacuna_tetano', [])).toBe('sin_soporte');
-    expect(estadoVacuna('vacuna_tetano', [{ requisito: 'vacuna_tetano', dosis: 1 }])).toBe('parcial');
-    expect(estadoVacuna('vacuna_fiebre_amarilla', [{ requisito: 'vacuna_fiebre_amarilla', dosis: 1 }])).toBe('completo');
-  });
 });
 
 describe('API /api/contratistas/documentos', () => {
@@ -124,15 +118,9 @@ describe('API /api/contratistas/documentos', () => {
     const res = await m.request('/api/contratistas/documentos', { headers: { cookie } });
     expect(res.status).toBe(200);
     const docs = (await res.json()) as DocumentosContratista;
-    expect(docs.requisitos.map((r) => r.requisito)).toEqual([
-      'cedula',
-      'seguridad_social',
-      'vacuna_tetano',
-      'vacuna_hepatitis_b',
-      'vacuna_fiebre_amarilla',
-    ]);
+    expect(docs.requisitos.map((r) => r.requisito)).toEqual(['cedula', 'seguridad_social', 'vacuna_tetano', 'vacuna_fiebre_amarilla']);
     expect(docs.requisitos.every((r) => r.estado === 'pendiente')).toBe(true);
-    expect(requisito(docs, 'vacuna_tetano')).toMatchObject({ dosisRequeridas: 3, estadoVacuna: 'sin_soporte' });
+    expect(requisito(docs, 'vacuna_tetano')).toMatchObject({ vacuna: { estado: 'pendiente', dosis: { length: 3 } } });
   });
 
   it('sube la cédula (PDF): queda enviada, la actividad se completa y el archivo es privado del dueño', async () => {
@@ -204,7 +192,7 @@ describe('API /api/contratistas/documentos', () => {
     expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf', '?vigencia=2027-06-30')).status).toBe(400);
   });
 
-  it('vacunas: un carné y una fecha por dosis; completo, parcial o sin soporte; "No poseo" crea una novedad', async () => {
+  it('vacunas: un carné y una fecha por dosis; "No poseo" crea una novedad', async () => {
     const m = montar();
     const cookie = await m.login(CEDULA_CONTRATISTA);
     const dosis = (vacuna: string, n: number, fecha = '2020-01-15') =>
@@ -215,29 +203,29 @@ describe('API /api/contratistas/documentos', () => {
     expect((await dosis('vacuna_fiebre_amarilla', 2)).status).toBe(400); // solo 1 dosis
     expect((await dosis('vacuna_tetano', 1, '2027-01-01')).status).toBe(400); // fecha futura
 
+    // Primera dosis de 2020: la segunda ya se le pasó.
     let docs = (await (await dosis('vacuna_tetano', 1)).json()) as DocumentosContratista;
-    expect(requisito(docs, 'vacuna_tetano')).toMatchObject({ estado: 'pendiente', estadoVacuna: 'parcial' });
+    expect(requisito(docs, 'vacuna_tetano')).toMatchObject({ estado: 'pendiente', vacuna: { estado: 'atrasada' } });
     expect(await estadoActividad(m, cookie, CTR.vacunas)).toBe('en_progreso');
 
     await dosis('vacuna_tetano', 2);
     docs = (await (await dosis('vacuna_tetano', 3)).json()) as DocumentosContratista;
-    expect(requisito(docs, 'vacuna_tetano')).toMatchObject({ estado: 'enviado', estadoVacuna: 'completo' });
+    expect(requisito(docs, 'vacuna_tetano')).toMatchObject({ estado: 'enviado', vacuna: { estado: 'por_revisar' } });
     expect(requisito(docs, 'vacuna_tetano')?.archivos.map((a) => a.dosis)).toEqual([3, 2, 1]);
-    await dosis('vacuna_fiebre_amarilla', 1);
 
-    const noPosee = await m.request('/api/contratistas/documentos/vacuna_hepatitis_b/no-posee', {
+    const noPosee = await m.request('/api/contratistas/documentos/vacuna_fiebre_amarilla/no-posee', {
       method: 'POST',
       headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify({ motivo: '  Perdí el carné  ' }),
     });
     expect(noPosee.status).toBe(200);
     docs = (await noPosee.json()) as DocumentosContratista;
-    expect(requisito(docs, 'vacuna_hepatitis_b')).toMatchObject({
+    expect(requisito(docs, 'vacuna_fiebre_amarilla')).toMatchObject({
       estado: 'no_posee',
       noPoseeMotivo: 'Perdí el carné',
       novedadAceptada: false,
     });
-    expect(m.memoria.requisitos.find((r) => r.requisito === 'vacuna_hepatitis_b')?.novedadAt).not.toBeNull();
+    expect(m.memoria.requisitos.find((r) => r.requisito === 'vacuna_fiebre_amarilla')?.novedadAt).not.toBeNull();
     // Todas las vacunas con soporte o novedad: la actividad queda completa.
     expect(await estadoActividad(m, cookie, CTR.vacunas)).toBe('completada');
   });
@@ -269,24 +257,6 @@ describe('API /api/contratistas/documentos', () => {
       body: '{}',
     });
     expect(noPosee.status).toBe(409);
-  });
-
-  it('vacuna rechazada con todas sus dosis: cada dosis se reemplaza y vuelve a revisión (el carné nuevo es el que se ve)', async () => {
-    const m = montar();
-    const cookie = await m.login(CEDULA_CONTRATISTA);
-    for (const n of [1, 2, 3]) await subir(m, cookie, 'vacuna_tetano', PDF, 'application/pdf', `?dosis=${n}&fecha=2020-01-0${n}`);
-    const i = m.memoria.requisitos.findIndex((r) => r.requisito === 'vacuna_tetano');
-    const actual = m.memoria.requisitos[i];
-    if (!actual) throw new Error('sin requisito');
-    expect(actual.estado).toBe('enviado');
-    m.memoria.requisitos[i] = { ...actual, estado: 'rechazado', rechazoMotivo: 'La dosis 2 no se lee' };
-
-    const res = await subir(m, cookie, 'vacuna_tetano', PNG, 'image/png', '?dosis=2&fecha=2020-01-02');
-    expect(res.status).toBe(200);
-    const tetano = requisito((await res.json()) as DocumentosContratista, 'vacuna_tetano');
-    expect(tetano).toMatchObject({ estado: 'enviado', rechazoMotivo: null, estadoVacuna: 'completo' });
-    // La dosis 2 conserva el historial y el primero de la lista (lo que muestra el panel) es el reemplazo.
-    expect(tetano?.archivos.filter((a) => a.dosis === 2).map((a) => a.tipo)).toEqual(['image/png', 'application/pdf']);
   });
 
   it('seguridad social aprobada: vigente no se cambia (409); vencida se renueva con un soporte nuevo', async () => {

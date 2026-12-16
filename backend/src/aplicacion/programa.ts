@@ -30,9 +30,12 @@ import {
   cambiosPorPersistir,
   cursosCon,
   cursosDelPrograma,
+  reglasDeDocumentos,
 } from '../dominio/programa.ts';
 import type { FuentesLogros, TipoAutomatico } from '../dominio/programa.ts';
+import type { VacunasRepository } from '../puertos/vacunas.ts';
 import { log } from '../lib/log.ts';
+import { requisitosCalculados } from './vacunas.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -44,6 +47,7 @@ export interface ProgramaServiceDeps {
   readonly formatos: FormatosRepository;
   /** Requisitos documentales de los contratistas (actividades `documento`). */
   readonly contratistas: Pick<ContratistasRepository, 'listRequisitos'>;
+  readonly vacunas: Pick<VacunasRepository, 'config' | 'listDosis'>;
   /** Formularios de asistencia respondidos (módulos que lo llevan). */
   readonly asistencias: Pick<AsistenciaRepository, 'listIntentos'>;
   readonly certificados: CertificadosRepository;
@@ -144,22 +148,32 @@ async function asistenciasValidas(
   return new Map(intentos.filter((i) => i.valida).map((i) => [i.actividadId, i.creadoEn]));
 }
 
+/** Documentos del contratista, con el estado de las vacunas calculado. Sin actividades de documento no consulta nada. */
+async function requisitosDe(
+  deps: ProgramaServiceDeps,
+  persona: { readonly empresaId: string; readonly trabajadorId: string },
+  actividades: readonly Actividad[],
+) {
+  const reglas = reglasDeDocumentos(actividades);
+  if (reglas.length === 0) return [];
+  return (await requisitosCalculados(deps, persona, reglas, await deps.contratistas.listRequisitos(persona.trabajadorId))).registros;
+}
+
 /** Dependencias y ayudantes compartidos por los casos de uso de ProgramaService. */
 function contextoPrograma(deps: ProgramaServiceDeps) {
   const { programas, progreso, evaluacion, peligros, formatos, contratistas, certificados, certificado, ahora } = deps;
 
-  async function leerFuentes(trabajadorId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
+  async function leerFuentes(trabajadorId: string, empresaId: string, actividades: readonly Actividad[]): Promise<FuentesLogros> {
     const cursosDe = (tipo: TipoAutomatico) => cursosCon(actividades, tipo);
     const digitales = actividades.some(esFormatoDigital);
     const ids = actividades.map((a) => a.id);
-    const documentos = actividades.some((a) => a.tipo === 'documento');
     const [registros, videos, intentos, identificaciones, enviados, requisitos, asistencias] = await Promise.all([
       programas.listProgreso(trabajadorId, ids),
       cursosDe('video').length > 0 ? progreso.listDeTrabajador(trabajadorId, cursosDe('video')) : Promise.resolve([]),
       Promise.all(cursosDe('evaluacion').map(async (c) => [c, await evaluacion.listIntentosVigentes(trabajadorId, c)] as const)),
       Promise.all(cursosDe('peligros').map(async (c) => [c, await peligros.findIdentificacion(trabajadorId, c)] as const)),
       digitales ? formatos.listEnviados(trabajadorId) : Promise.resolve([]),
-      documentos ? contratistas.listRequisitos(trabajadorId) : Promise.resolve([]),
+      requisitosDe(deps, { empresaId, trabajadorId }, actividades),
       asistenciasValidas(deps, trabajadorId, actividades),
     ]);
     return {
@@ -176,7 +190,7 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
   async function calcular(trabajadorId: string, programa: ProgramaEmpresa) {
     const actividades = actividadesEnOrden(programa);
     const [fuentes, emitido] = await Promise.all([
-      leerFuentes(trabajadorId, actividades),
+      leerFuentes(trabajadorId, programa.empresaId, actividades),
       certificados.findByTrabajadorPrograma(trabajadorId, programa.id),
     ]);
     return { actividades, fuentes, estados: calcularEstados(actividades, fuentes), certificado: emitido };

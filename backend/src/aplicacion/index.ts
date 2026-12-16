@@ -28,6 +28,7 @@ import { createAsistenciaService, type AsistenciaService } from './asistencia.ts
 import { createAdminAsistenciaService, type AdminAsistenciaService } from './adminAsistencia.ts';
 import { createAdminPreregistroService, type AdminPreregistroService } from './adminPreregistro.ts';
 import { createContenidoFormularioService, type ContenidoFormularioService } from './contenidoFormulario.ts';
+import { createVacunasService, type VacunasService } from './vacunas.ts';
 import { createAdminEmpresaService, type AdminEmpresaService } from './adminEmpresa.ts';
 
 export interface Services {
@@ -73,6 +74,8 @@ export interface Services {
   readonly avisos: AvisosService;
   /** Recordatorios, vigencia del certificado y reinducción (solo rol sst). */
   readonly plazos: PlazosService;
+  /** Esquema de vacunas de los contratistas (solo rol sst) y avisos de dosis atrasadas. */
+  readonly vacunas: VacunasService;
   /** Plazo para completar la capacitación (0033): configuración, ficha, resumen y banner del portal. */
   readonly plazoCapacitacion: PlazoCapacitacionService;
   /** Tarea diaria del cron: avisos de vencimiento, reinducciones y recordatorios. */
@@ -128,6 +131,7 @@ function serviciosComunes(repos: Repositories, config: ServicesConfig) {
     peligros: repos.peligros,
     formatos: repos.formatos,
     contratistas: repos.contratistas,
+    vacunas: repos.vacunas,
     asistencias: repos.asistencias,
     certificados: repos.certificados,
     certificado,
@@ -181,6 +185,7 @@ function serviciosDelTrabajador(
     programa,
     contratistas: createContratistasService({
       contratistas: repos.contratistas,
+      vacunas: repos.vacunas,
       programa,
       notificador: notificaciones,
       ahora,
@@ -282,6 +287,8 @@ function serviciosDelPanel(
       trabajadores: repos.trabajadores,
       situacion,
       contratistas: repos.contratistas,
+      vacunas: repos.vacunas,
+      avisos: repos.avisos,
       empresasContratistas: repos.empresasContratistas,
       programas: repos.programas,
       programa,
@@ -322,12 +329,17 @@ function serviciosDeReportes(
 }
 
 /** Recordatorios, vencimientos y reinducción (0032). */
-function serviciosDePlazos(repos: Repositories, { ahora }: Comunes): Pick<Services, 'avisos' | 'plazos' | 'tareasDiarias'> {
-  const { avisos, plazos, notificaciones, auditoria, tareas } = repos;
+function serviciosDePlazos(
+  repos: Repositories,
+  { ahora, programa }: Comunes,
+): Pick<Services, 'avisos' | 'plazos' | 'vacunas' | 'tareasDiarias'> {
+  const { avisos, plazos, notificaciones, auditoria, tareas, contratistas, programas } = repos;
+  const vacunas = createVacunasService({ vacunas: repos.vacunas, contratistas, programas, programa, avisos, ahora });
   return {
     avisos: createAvisosService({ avisos, ahora }),
     plazos: createPlazosService({ plazos, notificaciones, auditoria, ahora }),
-    tareasDiarias: createTareasDiariasService({ tareas, plazos, avisos, notificaciones, ahora }),
+    vacunas,
+    tareasDiarias: createTareasDiariasService({ tareas, plazos, avisos, notificaciones, vacunas, ahora }),
   };
 }
 

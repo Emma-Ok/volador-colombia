@@ -17,6 +17,7 @@ import {
   estadoContratista,
   semaforoRequisito,
 } from '../dominio/contratistas.ts';
+import { calcularRequisitos, dosisAtrasadas, type DosisAtrasada } from '../dominio/vacunas.ts';
 import type { ContextoAdminContratistas } from './adminContratistas.ts';
 import { ahoraHoy, clavesDe, COLUMNA_DE, type Contexto } from './adminContratistasComun.ts';
 
@@ -26,10 +27,10 @@ export async function filasContratistas(
   admin: AdminSesionActiva,
   info: Contexto | null,
 ): Promise<{ filas: ContratistaFila[]; alertas: AlertaVencimiento[] }> {
-  const { contratistas, programas, ahora } = ctx;
+  const { deps, contratistas, programas, ahora } = ctx;
   const hoy = ahoraHoy(ahora);
   const formatoIds = [...new Set(info?.formatosRequeridos.map((f) => f.formatoId))];
-  const [personas, registros, progreso, certs, respuestas, clases] = await Promise.all([
+  const [personas, registros, progreso, certs, respuestas, clases, config, dosis] = await Promise.all([
     contratistas.listContratistasEmpresa(admin.empresaId),
     contratistas.listRequisitosEmpresa(admin.empresaId),
     // La evaluación en cualquier versión (misma clave) y los certificados de todas las versiones.
@@ -37,13 +38,18 @@ export async function filasContratistas(
     contratistas.listCertificadosContratistas(admin.empresaId),
     contratistas.listFormatosEnviados(formatoIds),
     contratistas.listClasesRiesgoEmpresa(admin.empresaId),
+    deps.vacunas.config(admin.empresaId),
+    deps.vacunas.listDosisEmpresa(admin.empresaId),
   ]);
   const completadas = progreso.filter((p) => p.estado === 'completada');
   const requisitos = info?.requisitos ?? [];
+  const reglas = [...(info?.reglas.values() ?? [])];
   const alertas: AlertaVencimiento[] = [];
 
   const filasCalculadas = personas.map((p: ContratistaBase): ContratistaFila => {
-    const propios = new Map(registros.filter((r) => r.trabajadorId === p.id).map((r) => [r.requisito, r]));
+    const suyas = <T extends { readonly trabajadorId: string }>(filas: readonly T[]) => filas.filter((f) => f.trabajadorId === p.id);
+    const calculados = calcularRequisitos(reglas, suyas(registros), suyas(dosis), config, ahora());
+    const propios = new Map(calculados.registros.map((r) => [r.requisito, r]));
     const induccion = completadas.some((c) => c.trabajadorId === p.id && c.actividadId === info?.evaluacionActividadId);
     // Formatos enviados: las respuestas (inmutables), no la materialización del programa.
     const enviados = new Set(respuestas.filter((r) => r.trabajadorId === p.id).map((r) => r.formatoId)).size;
@@ -51,6 +57,7 @@ export async function filasContratistas(
     const cert = aCertificadoIngreso(certs.find((c) => c.trabajadorId === p.id) ?? null, hoy);
     const semaforo = semaforoDe(induccion, formatosCompletos, requisitos, propios, hoy);
     alertas.push(...alertasDe(p, cert?.revocado ? null : (cert?.venceEl ?? null), propios, hoy));
+    alertas.push(...alertaVacunas(p, dosisAtrasadas(calculados, config.margenDias), hoy));
     return {
       id: p.id,
       nombre: p.nombre,
@@ -123,4 +130,15 @@ function alertasDe(
     const dias = diasEntre(hoy, venceEl);
     return dias <= REGLAS_CONTRATISTAS.diasAlerta ? [{ trabajadorId: p.id, nombre: p.nombre, tipo, venceEl, dias }] : [];
   });
+}
+
+/** Una por persona, la dosis más atrasada. Sin decir cuál vacuna: la lista también la ve el rol consulta. */
+function alertaVacunas(
+  p: { readonly id: string; readonly nombre: string },
+  atrasadas: readonly DosisAtrasada[],
+  hoy: string,
+): AlertaVencimiento[] {
+  const [primera] = atrasadas.map((d) => d.limite).sort((a, b) => a.localeCompare(b));
+  if (primera === undefined) return [];
+  return [{ trabajadorId: p.id, nombre: p.nombre, tipo: 'vacuna_atrasada', venceEl: primera, dias: diasEntre(hoy, primera) }];
 }
