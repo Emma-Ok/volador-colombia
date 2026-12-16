@@ -64,8 +64,9 @@ const tabs = [
         </ul>
       </nav>
     </div>
-    <div class="flex items-center justify-between gap-3 pb-2">
-      <p class="min-w-0 truncate text-xs text-ink-subtle sm:max-w-56">{admin.email}</p>
+    <!-- En 360px solo caben las acciones: el correo aparece desde 390px. -->
+    <div class="flex items-center justify-between gap-2 pb-2 sm:gap-3">
+      <p class="hidden min-w-0 truncate text-xs text-ink-subtle min-[390px]:block sm:max-w-56">{admin.email}</p>
       <NotificacionesCampana client:load verTodasHref={routes.notificaciones} texts={{ campana, prioridades, bandeja, categorias }} />
       <AdminActions client:load urlAcceso={admin.urlAcceso} codigoEmpresa={admin.codigoEmpresa} texts={{ shell, qr, routes }} />
     </div>

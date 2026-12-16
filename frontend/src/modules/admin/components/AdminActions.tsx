@@ -36,7 +36,7 @@ function AdminActionsIsla({ urlAcceso, codigoEmpresa, texts }: AdminActionsProps
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1 sm:gap-2">
       <Button variant="outline" size="sm" icon="qr" onClick={() => setOpen(true)}>
         {texts.shell.qrButton}
       </Button>
