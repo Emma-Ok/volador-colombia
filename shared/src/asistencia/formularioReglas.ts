@@ -111,6 +111,7 @@ export function interpolarFormulario(formulario: FormularioAsistencia, proyecto:
   return {
     ...formulario,
     titulo: t(formulario.titulo),
+    ...(formulario.subtitulo === undefined ? {} : { subtitulo: t(formulario.subtitulo) }),
     ...(formulario.descripcion === undefined ? {} : { descripcion: t(formulario.descripcion) }),
     campos: formulario.campos.map((c) => interpolarCampo(c, t)),
   };

@@ -72,6 +72,8 @@ function ajenasA(campo: CampoFormulario) {
 export const FormularioAsistencia = z
   .object({
     titulo: z.string().min(1),
+    /** Línea bajo el título (empresa y proyecto). */
+    subtitulo: z.string().optional(),
     descripcion: z.string().optional(),
     campos: z.array(CampoFormulario).min(1).max(LIMITES_ASISTENCIA.maxCampos),
     calificacion: Calificacion,
@@ -135,6 +137,7 @@ export type CampoPublico = z.infer<typeof CampoPublico>;
 
 export const FormularioPublico = z.object({
   titulo: z.string(),
+  subtitulo: z.string().optional(),
   descripcion: z.string().optional(),
   campos: z.array(CampoPublico),
   calificacion: Calificacion,

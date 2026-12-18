@@ -8,3 +8,4 @@
 export { actosCondiciones } from './actosCondiciones.ts';
 export { evaluacionPoliticas } from './evaluacionPoliticas.ts';
 export { induccionGeneral } from './induccionGeneral.ts';
+export { peligrosControles } from './peligrosControles.ts';
