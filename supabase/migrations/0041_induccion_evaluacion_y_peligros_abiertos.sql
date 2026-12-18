@@ -428,3 +428,12 @@ revoke all on function public.tareas_recordatorios_induccion(uuid, date, integer
 grant execute on function public.tareas_recordatorios_induccion(uuid, date, integer, integer) to service_role;
 revoke all on function public.tareas_recordatorios(uuid, date, integer, integer) from public, anon, authenticated;
 grant execute on function public.tareas_recordatorios(uuid, date, integer, integer) to service_role;
+
+-- ── Código del certificado IND- ──────────────────────────────────────────────────────────────────────────────
+-- La restricción original solo aceptaba `VC-<año>-<8 caracteres>`. El certificado de la inducción lleva un consecutivo
+-- sin huecos (`IND-0001`, `certificado_emitir_consecutivo`, 0040) y ese INSERT la violaba. Misma restricción con la
+-- forma nueva; los certificados existentes (VC-) siguen cumpliéndola y el trigger de inmutabilidad no cambia.
+alter table public.certificados drop constraint if exists certificados_codigo_check;
+alter table public.certificados
+  add constraint certificados_codigo_check
+  check (codigo ~ '^(VC-[0-9]{4}-[A-HJ-NP-Z2-9]{8}|IND-[0-9]{4,9})$');
