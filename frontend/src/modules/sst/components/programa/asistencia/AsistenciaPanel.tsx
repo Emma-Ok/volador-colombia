@@ -114,6 +114,7 @@ function Formulario({ control, datos }: { readonly control: ControlAsistencia; r
     >
       <header className="flex flex-col gap-1.5">
         <h2 className="text-heading font-semibold text-balance text-ink">{formulario.titulo}</h2>
+        {formulario.subtitulo && <p className="text-label font-medium text-ink-secondary">{formulario.subtitulo}</p>}
         {formulario.descripcion && (
           <p className="text-label text-pretty whitespace-pre-line text-ink-secondary">{formulario.descripcion}</p>
         )}

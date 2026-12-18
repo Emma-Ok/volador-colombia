@@ -60,7 +60,7 @@ const estadoTexto = (a: (typeof actividades)[number]) =>
                 <ul class="flex flex-col gap-1 border-l border-line pl-3">
                   {a.pasos.map((p) => (
                     <li class="flex items-center justify-between gap-3 text-xs" data-paso={p.paso} data-paso-estado={p.estado}>
-                      <span class="text-ink-secondary">{texts.pasosModulo[p.paso]}</span>
+                      <span class="text-ink-secondary">{p.conFormulario ? texts.pasosModulo.asistenciaFormulario : texts.pasosModulo[p.paso]}</span>
                       <span class={cn('font-mono tabular-nums', p.estado === 'completada' ? 'text-success' : 'text-ink-subtle')}>
                         {p.completadaAt ? formatFechaHora(p.completadaAt) : texts.actividadEstados[p.estado]}
                       </span>

@@ -273,7 +273,13 @@ export interface AdminDetalleTexts {
     readonly hash: string;
   };
   /** Pasos de un módulo (detalle con su fecha). */
-  readonly pasosModulo: { readonly video: string; readonly evaluacion: string; readonly peligros: string; readonly asistencia: string };
+  readonly pasosModulo: {
+    readonly video: string;
+    readonly evaluacion: string;
+    readonly peligros: string;
+    readonly asistencia: string;
+    readonly asistenciaFormulario: string;
+  };
   readonly timeline: {
     readonly video: string;
     /** "{porcentaje}% visto". */

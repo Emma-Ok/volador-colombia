@@ -215,6 +215,7 @@ export const adminContent = {
       evaluacion: 'Evaluación',
       peligros: 'Identificación de peligros',
       asistencia: 'Asistencia (automática)',
+      asistenciaFormulario: 'Asistencia (al enviar el formulario)',
     },
     timeline: {
       video: 'Video',
