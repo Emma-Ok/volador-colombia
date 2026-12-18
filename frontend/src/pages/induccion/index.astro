@@ -1,0 +1,53 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu, navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { induccionManifest } from '@modules/sst/manifest';
+import { RECORRIDOS } from '@modules/sst/lib/recorrido';
+import { induccionTrabajadoresContent } from '@modules/sst/data/induccionTrabajadores.data';
+import { actividadHref, avisoOtraAudiencia, certificadoHref, ingresarHref, normalizeCodigoEmpresa } from '@modules/sst/lib/capacitacion';
+import { actividadesEnOrden } from '@modules/sst/lib/programa';
+import { loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+const { api, rutas } = RECORRIDOS.induccion;
+
+/**
+ * Entrada del recorrido de la inducción ("Abrir módulo"). Sin sesión → ingresar (conserva `?empresa=` del QR y vuelve aquí);
+ * con sesión → la siguiente actividad que se puede hacer, o el certificado si ya completó todo.
+ */
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const programa = await loadPrograma(Astro.request, api);
+if (programa.kind === 'unauthenticated') {
+  const empresa = normalizeCodigoEmpresa(Astro.url.searchParams.get('empresa')) || undefined;
+  return Astro.redirect(ingresarHref({ empresa, next: rutas.inicio }));
+}
+// Sesión de trabajador: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = programa.kind === 'otra-audiencia' ? avisoOtraAudiencia('trabajador', Astro.url.pathname) : undefined;
+if (programa.kind === 'ok') {
+  const { progreso } = programa.data;
+  const primera = actividadesEnOrden(programa.data)[0];
+  const destino = progreso.siguienteActividadId
+    ? actividadHref(progreso.siguienteActividadId, rutas)
+    : progreso.certificado.disponible || !primera
+      ? certificadoHref(rutas)
+      : actividadHref(primera.id, rutas);
+  return Astro.redirect(destino);
+}
+const notice = programa.kind === 'not-found' ? capacitacionContent.noProgram : capacitacionContent.apiUnavailable;
+Astro.response.status = aviso ? 403 : programa.kind === 'not-found' ? 404 : 503;
+---
+
+<BaseLayout title={aviso?.metaTitle ?? induccionTrabajadoresContent.title} description={induccionTrabajadoresContent.intro} navItems={navItems}
+  account={accountMenu} module={induccionManifest}>
+  {
+    aviso ? (
+      <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />
+    ) : (
+      <CapacitacionNotice title={notice.title} message={notice.message} />
+    )
+  }
+</BaseLayout>

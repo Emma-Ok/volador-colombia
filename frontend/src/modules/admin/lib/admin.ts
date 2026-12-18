@@ -11,6 +11,7 @@ import type {
   ResumenCambios,
   FormatoAyudas,
   SituacionPersona,
+  AsignacionMasiva,
   ProgramaContenido,
   SubidaVideo,
   VideosContenido,
@@ -361,3 +362,7 @@ export function volverDesde(referer: string | null, origen: string, permitidas: 
  * (otra isla) lo escucha y se vuelve a pedir. El aviso es un toast de `ListaAcciones`.
  */
 export const EVENTO_PERSONA_CREADA = 'volador:persona-creada';
+
+export function isAsignacionMasiva(value: unknown): value is AsignacionMasiva {
+  return isRecord(value) && typeof value['asignadas'] === 'number' && typeof value['programaId'] === 'string';
+}

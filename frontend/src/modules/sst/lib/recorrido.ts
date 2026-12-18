@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { API_CONTRATISTAS, API_SST, type ApiRecorrido, type Audiencia } from '@volador/shared/reglas';
+import { API_CONTRATISTAS, API_SST, apiRecorrido, type ApiRecorrido, type Audiencia } from '@volador/shared/reglas';
 import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 
 /**
@@ -22,6 +22,9 @@ export interface Recorrido {
 
 const { routes } = capacitacionContent;
 
+/** Rutas del recorrido de la inducción de trabajadores y contratistas (las dos audiencias de persona). */
+const API_INDUCCION = apiRecorrido('/api/induccion');
+
 export const RECORRIDOS: Readonly<Record<Audiencia, Recorrido>> = {
   trabajador: {
     audiencia: 'trabajador',
@@ -29,6 +32,7 @@ export const RECORRIDOS: Readonly<Record<Audiencia, Recorrido>> = {
     rutas: { inicio: routes.inicio, actividadBase: routes.actividadBase, certificado: routes.certificado, avisos: routes.avisos },
   },
   contratista: { audiencia: 'contratista', api: API_CONTRATISTAS, rutas: routes.contratistas },
+  induccion: { audiencia: 'induccion', api: API_INDUCCION, rutas: routes.induccion },
 };
 
 export const RecorridoContext = createContext<Recorrido>(RECORRIDOS.trabajador);

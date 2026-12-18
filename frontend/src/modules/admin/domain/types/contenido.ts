@@ -16,6 +16,8 @@ export interface AdminContenidoTexts {
 }
 
 export interface AdminProgramasTexts {
+  /** Asignación masiva de la inducción publicada (0040). `{n}` = personas inscritas. */
+  readonly asignar: { readonly boton: string; readonly confirmar: string; readonly hecho: string; readonly nadie: string };
   readonly title: string;
   readonly intro: string;
   readonly audiencias: Readonly<Record<Audiencia, string>>;

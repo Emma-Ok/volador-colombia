@@ -22,6 +22,13 @@ export const capacitacionContent = {
       certificado: '/contratistas/certificado',
       avisos: '/contratistas/avisos',
     },
+    /** Recorrido de la inducción de trabajadores y contratistas (0040): mismo shell, API `/api/induccion`. */
+    induccion: {
+      inicio: '/induccion',
+      actividadBase: '/induccion/actividad',
+      certificado: '/induccion/certificado',
+      avisos: '/induccion/avisos',
+    },
   },
   login: {
     title: 'Ingresa a tu inducción',
@@ -257,6 +264,12 @@ export const capacitacionContent = {
       metaTitle: 'Sección solo para contratistas',
       title: 'Esta sección es solo para contratistas.',
       message: 'Ingresaste como trabajador de Volador.',
+    },
+    /** La inducción la hacen las dos audiencias: este aviso no se muestra, pero el catálogo es uno por audiencia. */
+    induccion: {
+      metaTitle: 'Inducción de trabajadores y contratistas',
+      title: 'Esta sección es la inducción de trabajadores y contratistas.',
+      message: 'Ingresa con tu cédula, tu fecha de expedición y el código de tu empresa.',
     },
     volver: 'Volver a mi inducción',
     cambiarCuenta: 'Salir e ingresar con otra cuenta',

@@ -1,0 +1,103 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu, navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { induccionManifest } from '@modules/sst/manifest';
+import { RECORRIDOS } from '@modules/sst/lib/recorrido';
+import { induccionTrabajadoresContent } from '@modules/sst/data/induccionTrabajadores.data';
+import { actividadHref, avisoOtraAudiencia, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { buscarActividad, estadoDe } from '@modules/sst/lib/programa';
+import { loadCatalogoPeligros, loadCurso, loadFormato, loadPrograma, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+const { api, rutas } = RECORRIDOS.induccion;
+
+/**
+ * Detalle de una actividad del recorrido con el panel lateral. El panel de la derecha depende del tipo: formato,
+ * módulo (stepper: video → evaluación → peligros → asistencia), video, evaluación, peligros, asistencia o enlace.
+ */
+export const prerender = false;
+
+const actividadId = Astro.params['actividadId'] ?? '';
+const loginHref = ingresarHref({ next: actividadHref(actividadId, rutas) });
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+
+const programa = await loadPrograma(Astro.request, api);
+// Sesión de trabajador: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = programa.kind === 'otra-audiencia' ? avisoOtraAudiencia('trabajador', Astro.url.pathname) : undefined;
+if (programa.kind === 'unauthenticated') return Astro.redirect(loginHref);
+const actividad = programa.kind === 'ok' ? buscarActividad(programa.data, actividadId) : undefined;
+const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, actividad.id).bloqueada : true;
+
+// Datos del panel (solo si la actividad se puede abrir): el video crea su registro en cero (ancla del heartbeat).
+const conVideo = actividad?.tipo === 'video' || actividad?.tipo === 'modulo';
+const conPeligros = actividad?.tipo === 'peligros' || (actividad?.tipo === 'modulo' && actividad.config.peligros);
+const curso = actividad && conVideo && 'cursoId' in actividad && !bloqueada ? await loadCurso(Astro.request, actividad.cursoId, api) : undefined;
+const catalogo = conPeligros && !bloqueada ? await loadCatalogoPeligros(Astro.request, api) : undefined;
+const conFormato = actividad?.tipo === 'formato' && actividad.formatoId !== null && !bloqueada;
+const formato = conFormato ? await loadFormato(Astro.request, actividadId, api) : undefined;
+if (
+  curso?.kind === 'unauthenticated' ||
+  catalogo?.kind === 'unauthenticated' ||
+  formato?.kind === 'unauthenticated'
+) {
+  return Astro.redirect(loginHref);
+}
+
+const fallo =
+  (curso && curso.kind !== 'ok') ||
+  (catalogo && catalogo.kind !== 'ok') ||
+  (formato && formato.kind !== 'ok');
+const notice = aviso
+  ? undefined
+  : programa.kind === 'not-found'
+    ? capacitacionContent.noProgram
+    : programa.kind !== 'ok' || fallo
+      ? capacitacionContent.apiUnavailable
+      : !actividad
+        ? capacitacionContent.notFound
+        : undefined;
+if (aviso) Astro.response.status = 403;
+if (notice) Astro.response.status = notice === capacitacionContent.apiUnavailable ? 503 : 404;
+---
+
+<BaseLayout
+  title={aviso?.metaTitle ?? actividad?.titulo ?? notice?.title ?? induccionTrabajadoresContent.title}
+  description={induccionTrabajadoresContent.intro}
+  navItems={navItems}
+  account={accountMenu}
+  module={induccionManifest}
+  layout={notice || aviso ? 'page' : 'app'}
+>
+  {aviso && <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />}
+  {
+    programa.kind === 'ok' && actividad && !notice ? (
+      <ProgramaShell
+        client:load
+        programa={programa.data}
+        vista={{
+          kind: 'actividad',
+          actividadId: actividad.id,
+          curso: curso?.kind === 'ok' ? curso.data : undefined,
+          catalogo: catalogo?.kind === 'ok' ? catalogo.data : undefined,
+          formato: formato?.kind === 'ok' ? formato.data : undefined,
+        }}
+        audiencia="induccion"
+        content={induccionTrabajadoresContent}
+        capacitacion={capacitacionContent}
+        quickLinks={[]}
+        loginHref={loginHref}
+      />
+    ) : (
+      notice && (
+        <CapacitacionNotice
+          title={notice.title}
+          message={notice.message}
+          action={notice === capacitacionContent.notFound ? { label: induccionTrabajadoresContent.shortTitle, href: rutas.inicio } : undefined}
+        />
+      )
+    )
+  }
+</BaseLayout>

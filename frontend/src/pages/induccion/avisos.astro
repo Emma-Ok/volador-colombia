@@ -1,0 +1,38 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu, navItems } from '@app/modules.config';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { avisosContent } from '@modules/sst/data/avisos.data';
+import { induccionManifest } from '@modules/sst/manifest';
+import { RECORRIDOS } from '@modules/sst/lib/recorrido';
+import { avisoOtraAudiencia, ingresarHref } from '@modules/sst/lib/capacitacion';
+import { loadAvisos, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import AvisosPagina from '@modules/sst/components/avisos/AvisosPagina.astro';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+/** Avisos de la inducción: recordatorios de pendientes y vencimiento de su certificado. */
+export const prerender = false;
+
+const { api, rutas } = RECORRIDOS.induccion;
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const bandeja = await loadAvisos(Astro.request, api);
+if (bandeja.kind === 'unauthenticated') return Astro.redirect(ingresarHref({ next: rutas.avisos }));
+// Sesión de la otra audiencia: un aviso en esta misma página.
+const aviso = bandeja.kind === 'otra-audiencia' ? avisoOtraAudiencia('trabajador', Astro.url.pathname) : undefined;
+if (bandeja.kind !== 'ok') Astro.response.status = aviso ? 403 : 503;
+const { apiUnavailable } = capacitacionContent;
+---
+
+<BaseLayout
+  title={aviso?.metaTitle ?? avisosContent.title}
+  description={avisosContent.intro}
+  navItems={navItems}
+  account={accountMenu}
+  module={induccionManifest}
+  noindex
+>
+  {aviso && <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />}
+  {bandeja.kind === 'ok' && <AvisosPagina bandeja={bandeja.data} audiencia="induccion" />}
+  {bandeja.kind !== 'ok' && !aviso && <CapacitacionNotice title={apiUnavailable.title} message={apiUnavailable.message} />}
+</BaseLayout>

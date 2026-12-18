@@ -179,7 +179,7 @@ export const adminContenidoContent = {
     title: 'Programas',
     intro:
       'Actividades, orden y requisitos del recorrido de cada audiencia. Se edita un borrador; al publicarlo, quien ya empezó termina con su versión.',
-    audiencias: { trabajador: 'Trabajadores', contratista: 'Contratistas' },
+    audiencias: { trabajador: 'Trabajadores', contratista: 'Contratistas', induccion: 'Trabajadores y contratistas' },
     columnas: {
       programa: 'Programa',
       audiencia: 'Audiencia',
@@ -296,5 +296,12 @@ export const adminContenidoContent = {
     },
     guardado: 'Cambios guardados en el borrador.',
     publicado: 'Programa publicado.',
+    asignar: {
+      boton: 'Asignar a activos',
+      confirmar:
+        'Se inscribirá en esta inducción a todas las personas activas (trabajadores y contratistas) que aún no la tengan. No se cambia a nadie más. ¿Continuar?',
+      hecho: 'Inscritas {n} personas.',
+      nadie: 'Todas las personas activas ya estaban inscritas.',
+    },
   },
 } as const satisfies AdminContenidoTexts;

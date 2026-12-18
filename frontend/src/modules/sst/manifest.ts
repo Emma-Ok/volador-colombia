@@ -28,3 +28,15 @@ export const contratistasManifest = defineModule({
   icon: 'id-card',
   order: 2,
 });
+
+/** Inducción de trabajadores y contratistas (0040): mismo motor del recorrido, API `/api/induccion` y rutas `/induccion`. */
+export const induccionManifest = defineModule({
+  id: 'induccion',
+  title: 'Inducción',
+  shortTitle: 'Inducción',
+  description: 'Inducción de trabajadores y contratistas: video, evaluación y peligros.',
+  href: '/induccion',
+  status: 'active',
+  icon: 'shield',
+  order: 3,
+});

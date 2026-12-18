@@ -66,6 +66,13 @@ export interface CapacitacionContent {
       readonly certificado: string;
       readonly avisos: string;
     };
+    /** Recorrido de la inducción de trabajadores y contratistas (0040): mismo shell sobre `/api/induccion`. */
+    readonly induccion: {
+      readonly inicio: string;
+      readonly actividadBase: string;
+      readonly certificado: string;
+      readonly avisos: string;
+    };
   };
   readonly login: CapacitacionLoginTexts;
   readonly player: CapacitacionPlayerTexts;

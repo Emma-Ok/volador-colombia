@@ -15,9 +15,46 @@ interface PiezaProps {
   readonly t: TextsProgramaEditor;
 }
 
+/** «Asignar a activos» (solo `sst`): inscribe a las personas vigentes en la inducción publicada. */
+function BotonAsignar({ editor, t }: PiezaProps) {
+  return (
+    <Button variant="outline" icon="users" disabled={editor.ocupado} onClick={editor.acciones.asignar}>
+      {t.asignar.boton}
+    </Button>
+  );
+}
+
+/** Acciones del rol `sst`: publicar, agregar y descartar (en borrador), crear el borrador o asignar a activos. */
+function AccionesPrograma({ editor, t }: PiezaProps) {
+  const { datos, enEdicion, ocupado, acciones } = editor;
+  const { audiencia, publicada } = datos;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {enEdicion ? (
+        <>
+          <Button icon="send" disabled={ocupado} onClick={acciones.abrirPublicar}>
+            {t.acciones.publicar}
+          </Button>
+          <Button variant="outline" icon="plus" disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'agregar' })}>
+            {t.acciones.agregar}
+          </Button>
+          <Button variant="outline" icon="undo" disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'descartar' })}>
+            {t.acciones.descartar}
+          </Button>
+        </>
+      ) : (
+        <Button icon="pencil" disabled={ocupado} onClick={acciones.crearBorrador}>
+          {t.acciones.crearBorrador}
+        </Button>
+      )}
+      {audiencia === 'induccion' && publicada && <BotonAsignar editor={editor} t={t} />}
+    </div>
+  );
+}
+
 /** Volver, nombre con la audiencia y las versiones, acciones del borrador, aviso y error (sin diálogo abierto). */
 export function EncabezadoPrograma({ editor, t, volverHref }: PiezaProps & { readonly volverHref: string }) {
-  const { datos, version, enEdicion, ocupado, aviso, error, modal, acciones } = editor;
+  const { datos, version, enEdicion, aviso, error, modal } = editor;
   const { audiencia, borrador, publicada, editable } = datos;
   const etiquetaVersion = (n: number) => formatTemplate(t.version, { n });
   return (
@@ -41,27 +78,7 @@ export function EncabezadoPrograma({ editor, t, volverHref }: PiezaProps & { rea
         )}
       </div>
       {editable && <p className="text-sm text-ink-secondary">{enEdicion ? t.enBorradorAviso : t.sinBorradorAviso}</p>}
-      {editable && (
-        <div className="flex flex-wrap gap-2">
-          {enEdicion ? (
-            <>
-              <Button icon="send" disabled={ocupado} onClick={acciones.abrirPublicar}>
-                {t.acciones.publicar}
-              </Button>
-              <Button variant="outline" icon="plus" disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'agregar' })}>
-                {t.acciones.agregar}
-              </Button>
-              <Button variant="outline" icon="undo" disabled={ocupado} onClick={() => acciones.setModal({ tipo: 'descartar' })}>
-                {t.acciones.descartar}
-              </Button>
-            </>
-          ) : (
-            <Button icon="pencil" disabled={ocupado} onClick={acciones.crearBorrador}>
-              {t.acciones.crearBorrador}
-            </Button>
-          )}
-        </div>
-      )}
+      {editable && <AccionesPrograma editor={editor} t={t} />}
       <p aria-live="polite" className={cn('text-sm text-success', !aviso && 'sr-only')}>
         {aviso}
       </p>

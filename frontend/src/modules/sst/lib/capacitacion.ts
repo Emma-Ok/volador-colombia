@@ -66,10 +66,12 @@ export interface AvisoAudiencia {
  * `pagina` su ruta: si ingresa con otra cuenta, vuelve ahí.
  */
 export function avisoOtraAudiencia(seccion: Audiencia, pagina: string): AvisoAudiencia {
-  const { trabajador, contratista, ...botones } = capacitacionContent.otraAudiencia;
+  const { volver, cambiarCuenta, saliendo } = capacitacionContent.otraAudiencia;
   return {
-    ...(seccion === 'trabajador' ? trabajador : contratista),
-    ...botones,
+    ...capacitacionContent.otraAudiencia[seccion],
+    volver,
+    cambiarCuenta,
+    saliendo,
     volverHref: inicioDeOtraAudiencia(seccion),
     ingresarHref: ingresarHref({ next: sinBarraFinal(pagina) }),
   };
