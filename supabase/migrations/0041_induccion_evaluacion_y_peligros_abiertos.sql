@@ -103,7 +103,9 @@ grant select, insert, update, delete on all tables in schema public to service_r
 -- ── Panel: resumen y filtro de la inducción ──────────────────────────────────────────────────────────────────
 -- Asignadas = personas vigentes inscritas en su ciclo actual; completadas = con certificado IND vigente (no
 -- revocado, no archivado, sin vencer) de ese ciclo. Solo cuenta a la inducción: v3 y contratistas no se mezclan.
-create or replace function public.admin_resumen_induccion(p_empresa_id uuid)
+-- `p_incluir_prueba` (interruptor «Incluir personas de prueba», solo rol sst): suma también a las activas de prueba.
+drop function if exists public.admin_resumen_induccion(uuid);
+create or replace function public.admin_resumen_induccion(p_empresa_id uuid, p_incluir_prueba boolean default false)
 returns table (asignadas bigint, completadas bigint, pendientes bigint)
 language sql
 stable
@@ -112,7 +114,8 @@ as $$
   with ins as (
     select i.trabajador_id, i.programa_id, t.ciclo
     from public.programa_inscripciones i
-    join public.trabajadores t on t.id = i.trabajador_id and t.vigente and t.empresa_id = p_empresa_id
+    join public.trabajadores t on t.id = i.trabajador_id and t.empresa_id = p_empresa_id
+      and (t.vigente or (coalesce(p_incluir_prueba, false) and t.estado = 'activo'))
     where i.audiencia = 'induccion' and i.ciclo = t.ciclo
   ),
   comp as (
@@ -128,6 +131,7 @@ $$;
 -- Lista del panel con el filtro «Programa»: misma función de la 0033 y un parámetro más (`p_induccion`:
 -- asignada | sin_asignar | pendiente | completada). Reemplaza la firma anterior (el filtro no cabe en ella).
 drop function if exists public.admin_listar_personas_ciclo(uuid, uuid, uuid, text, text, text, integer, integer, boolean, text);
+drop function if exists public.admin_listar_personas_ciclo(uuid, uuid, uuid, text, text, text, integer, integer, boolean, text, text);
 create or replace function public.admin_listar_personas_ciclo(
   p_empresa_id             uuid,
   p_programa_trabajadores  uuid,
@@ -139,7 +143,8 @@ create or replace function public.admin_listar_personas_ciclo(
   p_offset                 integer default 0,
   p_formatos_pendientes    boolean default false,
   p_situacion              text default null,
-  p_induccion              text default null
+  p_induccion              text default null,
+  p_incluir_prueba         boolean default false
 )
 returns table (
   trabajador_id           uuid,
@@ -201,7 +206,7 @@ as $$
   where case p_situacion
           when 'retirados' then t.estado = 'retirado'
           when 'prueba' then t.es_prueba
-          else t.vigente
+          else (t.vigente or (coalesce(p_incluir_prueba, false) and t.estado = 'activo'))
         end
     and (p_buscar is null or position(lower(p_buscar) in lower(e.nombre)) > 0 or position(p_buscar in e.cedula) > 0)
     and (p_estado is null or (case p_estado
@@ -239,8 +244,8 @@ declare
   f text;
 begin
   foreach f in array array[
-    'admin_resumen_induccion(uuid)',
-    'admin_listar_personas_ciclo(uuid, uuid, uuid, text, text, text, integer, integer, boolean, text, text)'
+    'admin_resumen_induccion(uuid, boolean)',
+    'admin_listar_personas_ciclo(uuid, uuid, uuid, text, text, text, integer, integer, boolean, text, text, boolean)'
   ] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
