@@ -56,6 +56,7 @@ interface ActividadProps<A extends Actividad = Actividad> extends Omit<DetallePr
 /** El detalle: el certificado o la actividad abierta (según su tipo). */
 export function DetalleVista({ vista, ...props }: DetalleProps) {
   if (vista.kind === 'certificado') return <DetalleCertificado {...props} />;
+  if (vista.kind === 'induccion') return null;
   const actividad = buscarActividad(props.programa, vista.actividadId);
   if (!actividad) return null;
   return <DetalleActividad {...props} vista={vista} actividad={actividad} />;

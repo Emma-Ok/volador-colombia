@@ -22,7 +22,10 @@ export interface Recorrido {
 
 const { routes } = capacitacionContent;
 
-/** Rutas del recorrido de la inducción de trabajadores y contratistas (las dos audiencias de persona). */
+/**
+ * API de la inducción de trabajadores y contratistas (las dos audiencias de persona). Se ve dentro del recorrido de cada
+ * una (`/sst/induccion`, `/contratistas/induccion`): solo se usa su API; las rutas de abajo son las de `/induccion`.
+ */
 const API_INDUCCION = apiRecorrido('/api/induccion');
 
 export const RECORRIDOS: Readonly<Record<Audiencia, Recorrido>> = {

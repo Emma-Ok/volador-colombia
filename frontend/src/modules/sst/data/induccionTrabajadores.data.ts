@@ -12,8 +12,15 @@ export const induccionTrabajadoresContent = {
   shortTitle: 'Inducción',
   programa: {
     ...induccionContent.programa,
-    toastComplete: '¡Completaste la inducción! Tu certificado está listo.',
     sidebarTitle: 'Tu inducción',
     sectionsLabel: 'Pasos de la inducción',
+    toastComplete: '¡Completaste la inducción general! Tu certificado IND- está listo.',
+    modulo: {
+      ...induccionContent.programa.modulo,
+      // 1 Video → 2 Evaluación → 3 Identificación de peligros → 4 Certificado.
+      pasos: { video: 'Video', evaluacion: 'Evaluación', peligros: 'Identificación de peligros', asistencia: 'Certificado' },
+      verResultado: 'Ver mi certificado',
+      continuarPeligros: 'Continuar a la identificación de peligros',
+    },
   },
 } satisfies InduccionContent;

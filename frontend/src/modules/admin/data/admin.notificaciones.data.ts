@@ -36,6 +36,10 @@ export const adminNotificacionesContent = {
       titulo: 'Certificado por vencer',
       descripcion: 'Con la anticipación definida en Plazos, una vez por certificado.',
     },
+    induccion_completada: {
+      titulo: 'Inducción general completada',
+      descripcion: 'Cuando alguien completa la inducción general y recibe su certificado IND- (no se envía correo).',
+    },
     certificado_vencido: {
       titulo: 'Certificado vencido',
       descripcion: 'Cuando un certificado vence. A los trabajadores se les abre la reinducción; a los contratistas, no.',
@@ -58,6 +62,7 @@ export const adminNotificacionesContent = {
     categoria: 'Categoría',
     lugar: 'Lugar',
     vence: 'Vence',
+    codigo: 'Código',
   } satisfies Record<VariablePlantilla, string>,
   campana: {
     abrir: 'Notificaciones',

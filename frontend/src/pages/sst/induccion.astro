@@ -1,0 +1,17 @@
+---
+import { RUTA_INDUCCION } from '@volador/shared/reglas';
+import { ingresarHref } from '@modules/sst/lib/capacitacion';
+import { cargarInduccion } from '@modules/sst/services/induccionServer';
+import { PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+import InduccionPagina from '@modules/sst/components/programa/InduccionPagina.astro';
+
+/** La inducción general dentro del recorrido: sidebar del programa y, a la derecha, su módulo y su certificado IND-. */
+export const prerender = false;
+
+const loginHref = ingresarHref({ next: RUTA_INDUCCION.trabajador });
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const cargado = await cargarInduccion(Astro.request, 'trabajador');
+if (cargado.kind === 'unauthenticated') return Astro.redirect(loginHref);
+---
+
+<InduccionPagina audiencia="trabajador" cargado={cargado} loginHref={loginHref} />

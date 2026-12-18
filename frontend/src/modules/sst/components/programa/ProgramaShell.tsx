@@ -13,11 +13,10 @@ import { TooltipProvider } from '@core/ui/primitives/tooltip';
 import type { CapacitacionContent, DocumentosTexts, InduccionContent, QuickLink } from '@modules/sst/domain/types';
 import { ActivityNav } from '@modules/sst/components/ActivityNav';
 import { AvisosEnRecorrido } from '@modules/sst/components/avisos/AvisosEnRecorrido';
-import { InduccionPendienteCard } from '@modules/sst/components/programa/InduccionPendienteCard';
 import { PlazoEnRecorrido } from '@modules/sst/components/plazo/PlazoEnRecorrido';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
 import { adyacentes, buscarActividad, resumenDe } from '@modules/sst/lib/programa';
-import { atajosDe, continuarDe, type ProgramaVista } from '@modules/sst/lib/programaVista';
+import { atajosDe, continuarDe, seccionAbierta, type ProgramaVista } from '@modules/sst/lib/programaVista';
 import { RECORRIDOS, RecorridoContext, useRecorrido } from '@modules/sst/lib/recorrido';
 import { TrabajoEnCursoContext } from '@modules/sst/lib/trabajoEnCurso';
 import { formatTemplate } from '@modules/sst/services/progress';
@@ -25,6 +24,7 @@ import { useAtajosActividad, useEnCurso, useHidratado, useProgramaEnVivo } from 
 import { BarraProgresoMovil, DockMovil } from './shell/BarrasMovil';
 import { EstadoConexion } from './shell/EstadoConexion';
 import { DetalleVista, type DetalleProps } from './shell/DetalleVista';
+import { DetalleInduccion } from './shell/DetalleInduccion';
 import { EncabezadoActividad, EncabezadoCertificado } from './shell/EncabezadoVista';
 import { CabeceraPrograma, ListaPrograma, PanelEscritorio, type PanelLateralProps } from './shell/PanelLateral';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
@@ -90,7 +90,7 @@ function ProgramaShellContenido(props: ProgramaShellProps) {
     titulo,
     summary,
     quickLinks,
-    abierta: vista.kind === 'actividad' ? vista.actividadId : 'certificado',
+    abierta: seccionAbierta(vista),
     isDesktop,
   };
   const dockMovil = hayEnCurso ? null : continuar;
@@ -156,28 +156,47 @@ function ProgramaShellContenido(props: ProgramaShellProps) {
  * nativos) con "Cargando la actividad…".
  */
 function ColumnaDetalle(props: DetalleProps) {
-  const { programa, vista, content, capacitacion } = props;
-  const texts = content.programa;
+  const { vista, capacitacion } = props;
   const hidratado = useHidratado();
   return (
     <div className="relative min-w-0 desk:flex desk:flex-1 desk:flex-col desk:overflow-y-auto desk:pl-10">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-5 desk:py-8">
-        {programa.induccionPendiente && <InduccionPendienteCard />}
         <PlazoEnRecorrido />
         <EstadoConexion onEntregado={props.onLogro} loginHref={props.loginHref} />
         <AvisosEnRecorrido />
-        <Encabezado programa={programa} vista={vista} texts={texts} tituloCertificado={capacitacion.certificado.title} />
-        {!hidratado && (
-          <div data-hidratando>
-            <Cargando tamano="sm" conTexto etiqueta={texts.hydrating} className="text-sm" />
-          </div>
+        {vista.kind === 'induccion' ? (
+          <DetalleInduccion
+            datos={vista.datos}
+            loginHref={props.loginHref}
+            capacitacion={capacitacion}
+            onLogro={props.onLogro}
+            accion={props.accion}
+          />
+        ) : (
+          <CuerpoDeActividad {...props} hidratado={hidratado} />
         )}
-        <fieldset disabled={!hidratado} aria-busy={!hidratado} className="m-0 min-w-0 border-0 p-0" data-detalle>
-          <DetalleVista {...props} />
-        </fieldset>
-        <Navegacion programa={programa} vista={vista} content={content} />
       </div>
     </div>
+  );
+}
+
+/** Encabezado, detalle (bloqueado hasta hidratar) y Anterior/Siguiente de una actividad o del certificado. */
+function CuerpoDeActividad(props: DetalleProps & { readonly hidratado: boolean }) {
+  const { programa, vista, content, capacitacion, hidratado } = props;
+  const texts = content.programa;
+  return (
+    <>
+      <Encabezado programa={programa} vista={vista} texts={texts} tituloCertificado={capacitacion.certificado.title} />
+      {!hidratado && (
+        <div data-hidratando>
+          <Cargando tamano="sm" conTexto etiqueta={texts.hydrating} className="text-sm" />
+        </div>
+      )}
+      <fieldset disabled={!hidratado} aria-busy={!hidratado} className="m-0 min-w-0 border-0 p-0" data-detalle>
+        <DetalleVista {...props} />
+      </fieldset>
+      <Navegacion programa={programa} vista={vista} content={content} />
+    </>
   );
 }
 
@@ -193,6 +212,7 @@ function Encabezado({
   tituloCertificado,
 }: VistaProps & { readonly texts: InduccionContent['programa']; readonly tituloCertificado: string }) {
   if (vista.kind === 'certificado') return <EncabezadoCertificado texts={texts} titulo={tituloCertificado} />;
+  if (vista.kind === 'induccion') return null;
   const actividad = buscarActividad(programa, vista.actividadId);
   return actividad ? <EncabezadoActividad actividad={actividad} texts={texts} /> : null;
 }

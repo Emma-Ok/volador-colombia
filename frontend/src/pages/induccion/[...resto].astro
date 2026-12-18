@@ -1,0 +1,19 @@
+---
+import { RUTA_INDUCCION } from '@volador/shared/reglas';
+import { ingresarHref } from '@modules/sst/lib/capacitacion';
+import { loadSesion, PRIVATE_NO_STORE } from '@modules/sst/services/capacitacionServer';
+
+/**
+ * La inducción general vive dentro del recorrido (`/sst/induccion`, `/contratistas/induccion`). Esta ruta, y las que
+ * tuvo (`/induccion/actividad/…`, `/induccion/certificado`), redirigen con 301 según el tipo de persona (enlaces de
+ * correos y avisos anteriores). Sin sesión, a ingresar y de vuelta aquí.
+ */
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
+const sesion = await loadSesion(Astro.request);
+if (sesion.kind === 'unauthenticated') return Astro.redirect(ingresarHref({ next: '/induccion' }));
+// `/api/sst` solo responde a los trabajadores: la otra audiencia es la del contratista.
+const destino = sesion.kind === 'otra-audiencia' ? RUTA_INDUCCION.contratista : RUTA_INDUCCION.trabajador;
+return Astro.redirect(`${destino}${Astro.url.search}`, 301);
+---

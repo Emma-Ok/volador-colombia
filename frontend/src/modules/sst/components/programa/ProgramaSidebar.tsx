@@ -1,6 +1,7 @@
-import type { Actividad, ProgramaTrabajador, Seccion } from '@volador/shared';
+import type { Actividad, InduccionResumen, ProgramaTrabajador, Seccion } from '@volador/shared';
+import { RUTA_INDUCCION } from '@volador/shared/reglas';
 import { motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import type { StatusDotState } from '@core/ui/atoms/StatusDot';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
@@ -10,7 +11,9 @@ import { TaskRow } from '@core/ui/molecules/TaskRow';
 import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible';
 import { focusRing } from '@core/ui/tokens';
 import type { InduccionContent, ProgramaTexts, TipoActividadUi } from '@modules/sst/domain/types';
+import { induccionGeneralTexts } from '@modules/sst/data/induccionGeneral.data';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
+import { estadoAriaInduccion, puntoInduccion, textoEstadoInduccion } from '@modules/sst/lib/induccionGeneral';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { dependenciaDe, estadoDe, resumenPasos } from '@modules/sst/lib/programa';
 import { activityDomId, formatTemplate } from '@modules/sst/services/progress';
@@ -59,6 +62,15 @@ export function ProgramaSidebar({ programa, content, abierta, tooltips, indicato
   const { certificado } = programa.progreso;
   return (
     <nav aria-label={texts.sectionsLabel} className="flex flex-col gap-3 pb-4 desk:gap-4 desk:pt-1">
+      {programa.induccion && (
+        <SeccionInduccion
+          resumen={programa.induccion}
+          abierta={abierta}
+          tooltips={tooltips}
+          indicatorLayoutId={indicatorLayoutId}
+          domIds={domIds}
+        />
+      )}
       {programa.programa.secciones.map((seccion) => (
         <SeccionGrupo
           key={seccion.id}
@@ -102,18 +114,58 @@ interface SeccionGrupoProps extends Omit<ProgramaSidebarProps, 'programa'> {
 }
 
 function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicatorLayoutId, domIds }: SeccionGrupoProps) {
-  const reduced = useReducedMotion();
   const completadas = seccion.actividades.filter((a) => estadoDe(programa, a.id).estado === 'completada').length;
   const total = seccion.actividades.length;
-  const completa = completadas === total;
-  const contieneAbierta = seccion.actividades.some((a) => a.id === abierta);
+  return (
+    <GrupoPlegable
+      id={seccion.id}
+      orden={seccion.orden}
+      nombre={seccion.nombre}
+      descripcion={seccion.descripcion}
+      contador={formatTemplate(content.labels.stepProgressTemplate, { completed: completadas, total })}
+      completa={completadas === total}
+      contieneAbierta={seccion.actividades.some((a) => a.id === abierta)}
+      domIds={domIds}
+    >
+      {seccion.actividades.map((actividad) => (
+        <li key={actividad.id} className="py-0.5 desk:py-0">
+          <FilaActividad
+            actividad={actividad}
+            programa={programa}
+            content={content}
+            abierta={abierta}
+            tooltips={tooltips}
+            indicatorLayoutId={indicatorLayoutId}
+            domIds={domIds}
+          />
+        </li>
+      ))}
+    </GrupoPlegable>
+  );
+}
+
+interface GrupoPlegableProps {
+  readonly id: string;
+  readonly orden: number | string;
+  readonly nombre: string;
+  readonly descripcion?: string | null | undefined;
+  readonly contador: string;
+  readonly completa: boolean;
+  readonly contieneAbierta: boolean;
+  readonly domIds: boolean | undefined;
+  readonly children: ReactNode;
+}
+
+/** Sección plegable del panel: encabezado con su contador y la lista de filas (las completas se pliegan). */
+function GrupoPlegable({ id, orden, nombre, descripcion, contador, completa, contieneAbierta, domIds, children }: GrupoPlegableProps) {
+  const reduced = useReducedMotion();
   // Abiertas: la de la actividad en pantalla y las que tienen pendientes. Las completas se pliegan.
   const [open, setOpen] = useState(contieneAbierta || !completa);
-  const headingId = `seccion-${seccion.id}${domIds ? '' : '-drawer'}`;
+  const headingId = `seccion-${id}${domIds ? '' : '-drawer'}`;
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} asChild>
-      <section aria-labelledby={headingId} data-seccion={seccion.orden}>
+      <section aria-labelledby={headingId} data-seccion={orden}>
         <h2 id={headingId}>
           <CollapsibleTrigger asChild>
             <button
@@ -126,7 +178,7 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
                 focusRing,
               )}
             >
-              <span className="min-w-0 flex-1 desk:truncate">{seccion.nombre}</span>
+              <span className="min-w-0 flex-1 desk:truncate">{nombre}</span>
               <span
                 data-section-counter
                 className={cn(
@@ -134,7 +186,7 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
                   completa ? 'text-success' : 'text-ink-subtle',
                 )}
               >
-                {formatTemplate(content.labels.stepProgressTemplate, { completed: completadas, total })}
+                {contador}
               </span>
               <motion.span
                 aria-hidden="true"
@@ -150,25 +202,59 @@ function SeccionGrupo({ seccion, programa, content, abierta, tooltips, indicator
         </h2>
 
         <CollapseContent open={open} animate className="desk:-mx-3">
-          {seccion.descripcion && <p className="mt-0.5 text-sm text-ink-secondary desk:hidden">{seccion.descripcion}</p>}
+          {descripcion && <p className="mt-0.5 text-sm text-ink-secondary desk:hidden">{descripcion}</p>}
           <ul className="mt-3 divide-y divide-line-soft rounded-xl border border-line bg-surface p-1 desk:mt-1 desk:divide-y-0 desk:border-0 desk:bg-transparent desk:p-0">
-            {seccion.actividades.map((actividad) => (
-              <li key={actividad.id} className="py-0.5 desk:py-0">
-                <FilaActividad
-                  actividad={actividad}
-                  programa={programa}
-                  content={content}
-                  abierta={abierta}
-                  tooltips={tooltips}
-                  indicatorLayoutId={indicatorLayoutId}
-                  domIds={domIds}
-                />
-              </li>
-            ))}
+            {children}
           </ul>
         </CollapseContent>
       </section>
     </Collapsible>
+  );
+}
+
+/**
+ * «Inducción general» (audiencia `induccion`): una sección aparte, arriba de las del programa, con un solo ítem y su
+ * estado. No suma al N/total del programa. Solo existe si la audiencia está publicada para la empresa.
+ */
+function SeccionInduccion({
+  resumen,
+  abierta,
+  tooltips,
+  indicatorLayoutId,
+  domIds,
+}: Pick<ProgramaSidebarProps, 'abierta' | 'tooltips' | 'indicatorLayoutId' | 'domIds'> & { readonly resumen: InduccionResumen }) {
+  const { audiencia } = useRecorrido();
+  const hecha = resumen.paso === 'completada';
+  return (
+    <GrupoPlegable
+      id="induccion-general"
+      orden="induccion"
+      nombre={induccionGeneralTexts.seccion}
+      contador={hecha ? '1/1' : '0/1'}
+      completa={hecha}
+      contieneAbierta={abierta === 'induccion'}
+      domIds={domIds}
+    >
+      <li className="py-0.5 desk:py-0">
+        <TaskRow
+          id={domIds ? 'actividad-induccion' : undefined}
+          title={induccionGeneralTexts.item}
+          href={RUTA_INDUCCION[audiencia === 'contratista' ? 'contratista' : 'trabajador']}
+          hint={textoEstadoInduccion(resumen)}
+          meta={
+            <>
+              <Icon name={hecha ? 'badge-check' : 'layers'} className="size-3" />
+              <span>{induccionGeneralTexts.encabezado}</span>
+            </>
+          }
+          state={puntoInduccion(resumen)}
+          stateText={estadoAriaInduccion(resumen)}
+          selected={abierta === 'induccion'}
+          tooltip={tooltips}
+          indicatorLayoutId={indicatorLayoutId}
+        />
+      </li>
+    </GrupoPlegable>
   );
 }
 

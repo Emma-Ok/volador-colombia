@@ -17,6 +17,7 @@ import {
   ESTADOS_ACTIVIDAD,
   ESTADOS_REQUISITO,
   REQUISITOS_CONTRATISTA,
+  RUTA_INDUCCION,
   TIPOS_ACTIVIDAD,
   type Audiencia,
 } from '@volador/shared/reglas';
@@ -92,7 +93,8 @@ export function ingresarHref(params: { readonly next?: string | undefined; reado
 }
 
 /** Pantallas con sesión comunes a las dos audiencias (trabajadores y contratistas). */
-const RUTAS_COMUNES: ReadonlySet<string> = new Set([RUTAS_REPORTE.nuevo]);
+/** Rutas que no son de un recorrido en particular: el formulario de reportes y la inducción general (`/induccion` redirige a la suya). */
+const RUTAS_COMUNES: ReadonlySet<string> = new Set([RUTAS_REPORTE.nuevo, '/induccion', ...Object.values(RUTA_INDUCCION)]);
 
 /**
  * `next` solo puede apuntar a una ruta interna del recorrido (`/sst`, `/sst/actividad/…`, `/sst/certificado`, `/sst/avisos`, y
@@ -167,6 +169,11 @@ export function isSesionTrabajador(value: unknown): value is SesionTrabajador {
  * formulario de reportes); si no (un contratista con `?next=/sst/...` o al revés), la entrada de su recorrido.
  */
 export function destinoTrasLogin(destino: string, audiencia: Audiencia): string {
+  // La inducción general: cada persona vuelve a la de su recorrido (la ajena le daría el aviso de otra audiencia).
+  const ruta = destino.split('?')[0] ?? '';
+  if (ruta === '/induccion' || Object.values(RUTA_INDUCCION).includes(ruta)) {
+    return `${RUTA_INDUCCION[audiencia === 'contratista' ? 'contratista' : 'trabajador']}${destino.slice(ruta.length)}`;
+  }
   if (RUTAS_COMUNES.has(destino.split('?')[0] ?? '')) return destino;
   const propio = audiencia === 'contratista' ? routes.contratistas.inicio : routes.inicio;
   const ajeno = audiencia === 'contratista' ? routes.inicio : routes.contratistas.inicio;

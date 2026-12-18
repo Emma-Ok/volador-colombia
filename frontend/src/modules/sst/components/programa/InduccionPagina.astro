@@ -1,0 +1,76 @@
+---
+import BaseLayout from '@core/layouts/BaseLayout.astro';
+import { accountMenu, navItems } from '@app/modules.config';
+import type { AudienciaPersona } from '@volador/shared/reglas';
+import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
+import { contratistasContent } from '@modules/sst/data/contratistas.data';
+import { induccionContent } from '@modules/sst/data/induccion.data';
+import { sstQuickLinks } from '@modules/sst/data/navigation.data';
+import { induccionGeneralTexts } from '@modules/sst/data/induccionGeneral.data';
+import { contratistasManifest, sstManifest } from '@modules/sst/manifest';
+import { avisoOtraAudiencia } from '@modules/sst/lib/capacitacion';
+import type { InduccionCargada } from '@modules/sst/services/induccionServer';
+import { ProgramaShell } from '@modules/sst/components/programa/ProgramaShell';
+import { AvisoOtraAudiencia } from '@modules/sst/components/capacitacion/AvisoOtraAudiencia';
+import CapacitacionNotice from '@modules/sst/components/capacitacion/CapacitacionNotice.astro';
+
+/**
+ * La inducción general dentro del recorrido de la persona: el mismo layout (sidebar del programa + panel derecho) con
+ * el módulo de la audiencia `induccion`. La usan `/sst/induccion` y `/contratistas/induccion`.
+ */
+interface Props {
+  readonly audiencia: AudienciaPersona;
+  readonly cargado: InduccionCargada;
+  readonly loginHref: string;
+}
+const { audiencia, cargado, loginHref } = Astro.props;
+const esContratista = audiencia === 'contratista';
+const content = esContratista ? contratistasContent.induccion : induccionContent;
+const manifest = esContratista ? contratistasManifest : sstManifest;
+const inicio = esContratista ? capacitacionContent.routes.contratistas.inicio : capacitacionContent.routes.inicio;
+
+// Sesión de la otra audiencia: un aviso en esta misma página (redirigir se veía como una recarga sin explicación).
+const aviso = cargado.kind === 'otra-audiencia' ? avisoOtraAudiencia(audiencia, Astro.url.pathname) : undefined;
+const notice =
+  cargado.kind === 'sin-induccion' || cargado.kind === 'not-found'
+    ? { ...capacitacionContent.notFound, message: induccionGeneralTexts.noPublicada }
+    : cargado.kind === 'unavailable'
+      ? capacitacionContent.apiUnavailable
+      : undefined;
+if (aviso) Astro.response.status = 403;
+if (notice) Astro.response.status = cargado.kind === 'unavailable' ? 503 : 404;
+---
+
+<BaseLayout
+  title={aviso?.metaTitle ?? induccionGeneralTexts.item}
+  description={content.intro}
+  navItems={navItems}
+  account={accountMenu}
+  module={manifest}
+  layout={notice || aviso ? 'page' : 'app'}
+>
+  {aviso && <AvisoOtraAudiencia client:load aviso={aviso} textoPendientes={accountMenu.labels.logoutPendientes} />}
+  {
+    cargado.kind === 'ok' ? (
+      <ProgramaShell
+        client:load
+        programa={cargado.programa}
+        vista={{ kind: 'induccion', datos: { programa: cargado.induccion, curso: cargado.curso } }}
+        audiencia={audiencia}
+        content={content}
+        capacitacion={capacitacionContent}
+        quickLinks={esContratista ? [] : sstQuickLinks}
+        loginHref={loginHref}
+        documentosTexts={esContratista ? contratistasContent.documentos : undefined}
+      />
+    ) : (
+      notice && (
+        <CapacitacionNotice
+          title={notice.title}
+          message={notice.message}
+          action={{ label: content.shortTitle, href: inicio }}
+        />
+      )
+    )
+  }
+</BaseLayout>

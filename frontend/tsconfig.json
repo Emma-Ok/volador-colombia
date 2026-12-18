@@ -1,33 +1,14 @@
 {
-  "extends": [
-    "../tsconfig.base.json",
-    "astro/tsconfigs/strictest"
-  ],
-  "include": [
-    ".astro/types.d.ts",
-    "**/*"
-  ],
-  "exclude": [
-    "dist",
-    "playwright-report",
-    "test-results",
-    "blob-report",
-    ".wrangler",
-    "src/sw"
-  ],
+  "extends": ["../tsconfig.base.json", "astro/tsconfigs/strictest"],
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist", "playwright-report", "test-results", "blob-report", ".wrangler", "src/sw"],
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "paths": {
-      "@core/*": [
-        "./src/core/*"
-      ],
-      "@modules/*": [
-        "./src/modules/*"
-      ],
-      "@app/modules.config": [
-        "./src/modules.config.ts"
-      ]
+      "@core/*": ["./src/core/*"],
+      "@modules/*": ["./src/modules/*"],
+      "@app/modules.config": ["./src/modules.config.ts"]
     }
   }
 }
