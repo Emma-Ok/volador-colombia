@@ -318,3 +318,113 @@ revoke all on function public.plazo_induccion(uuid, date) from public, anon, aut
 grant execute on function public.plazo_induccion(uuid, date) to service_role;
 revoke all on function public.tareas_plazos(uuid, date) from public, anon, authenticated;
 grant execute on function public.tareas_plazos(uuid, date) to service_role;
+
+-- ── Recordatorios de pendientes: también la inducción ────────────────────────────────────────────────────────
+-- Misma regla que `tareas_recordatorios` (0032: `p_dias` o más sin avanzar, se repite cada `p_cada` días y un avance
+-- reinicia la cuenta), pero para quien está inscrito en la inducción en su ciclo actual y no la completó. Función
+-- aparte (la firma de la anterior no cambia: el Worker que está en QA la sigue llamando igual). Solo el aviso a la
+-- persona y la campana del panel: ningún correo nuevo. Cada programa lleva su propia clave de aviso, así un
+-- recordatorio del programa principal no tapa el de la inducción ni al revés.
+create or replace function public.tareas_recordatorios_induccion(p_empresa_id uuid, p_hoy date, p_dias integer, p_cada integer)
+returns table (trabajador_id uuid, nombre text, sede text, tipo text, programa text, dias integer)
+language sql
+stable
+set search_path = ''
+as $$
+  with personas as (
+    select t.id, t.nombre, t.sede, t.tipo, t.ciclo, i.programa_id,
+      greatest(
+        t.created_at,
+        i.created_at,
+        (select max(x.updated_at) from public.progreso_actividad x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.updated_at) from public.progreso_video x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(greatest(x.iniciado_at, x.finalizado_at)) from public.intentos x
+         where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.created_at) from public.identificaciones_peligros x where x.trabajador_id = t.id and x.ciclo = t.ciclo)
+      ) as ultimo_avance
+    from public.trabajadores t
+    join public.programa_inscripciones i on i.trabajador_id = t.id and i.ciclo = t.ciclo and i.audiencia = 'induccion'
+    where t.empresa_id = p_empresa_id and t.vigente
+  )
+  select x.id, x.nombre, x.sede, x.tipo, concat_ws(' · ', p.nombre, p.proyecto),
+         p_hoy - (x.ultimo_avance at time zone 'America/Bogota')::date
+  from personas x
+  join public.programas p on p.id = x.programa_id
+  where p_hoy - (x.ultimo_avance at time zone 'America/Bogota')::date >= p_dias
+    and exists (
+      select 1
+      from public.actividades a
+      join public.secciones s on s.id = a.seccion_id
+      where s.programa_id = x.programa_id and a.obligatoria
+        and not exists (
+          select 1 from public.progreso_actividad pa
+          where pa.trabajador_id = x.id and pa.actividad_id = a.id and pa.ciclo = x.ciclo and pa.estado = 'completada'
+        )
+    )
+    and not exists (
+      select 1 from public.avisos_trabajador v
+      where v.trabajador_id = x.id and v.evento = 'recordatorio_pendientes' and v.clave like 'recordatorio_pendientes:induccion:%'
+        and v.creado_en > x.ultimo_avance and v.dia > p_hoy - p_cada
+    )
+  order by x.id
+$$;
+
+-- El recordatorio del programa principal ignora los avisos de la inducción (misma función de la 0032, una condición más).
+create or replace function public.tareas_recordatorios(p_empresa_id uuid, p_hoy date, p_dias integer, p_cada integer)
+returns table (trabajador_id uuid, nombre text, sede text, tipo text, programa text, dias integer)
+language sql
+stable
+set search_path = ''
+as $$
+  with publicados as (
+    select
+      (select p.id from public.programas p
+       where p.empresa_id = p_empresa_id and p.audiencia = 'trabajador' and p.estado = 'publicado') as trabajadores,
+      (select p.id from public.programas p
+       where p.empresa_id = p_empresa_id and p.audiencia = 'contratista' and p.estado = 'publicado') as contratistas
+  ),
+  personas as (
+    select t.id, t.nombre, t.sede, t.tipo, t.ciclo, e.programa_id,
+      greatest(
+        t.created_at,
+        (select max(x.created_at) from public.programa_inscripciones x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.updated_at) from public.progreso_actividad x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.updated_at) from public.progreso_video x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(greatest(x.iniciado_at, x.finalizado_at)) from public.intentos x
+         where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.created_at) from public.identificaciones_peligros x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.enviado_at) from public.formatos_respuestas x where x.trabajador_id = t.id and x.ciclo = t.ciclo),
+        (select max(x.updated_at) from public.contratista_requisitos x where x.trabajador_id = t.id)
+      ) as ultimo_avance
+    from publicados
+    cross join lateral public.admin_personas_ciclo(p_empresa_id, publicados.trabajadores, publicados.contratistas) e
+    join public.trabajadores t on t.id = e.trabajador_id and t.vigente
+    where e.estado <> 'completado' and e.programa_id is not null
+  )
+  select x.id, x.nombre, x.sede, x.tipo, concat_ws(' · ', p.nombre, p.proyecto),
+         p_hoy - (x.ultimo_avance at time zone 'America/Bogota')::date
+  from personas x
+  join public.programas p on p.id = x.programa_id
+  where p_hoy - (x.ultimo_avance at time zone 'America/Bogota')::date >= p_dias
+    and exists (
+      select 1
+      from public.actividades a
+      join public.secciones s on s.id = a.seccion_id
+      where s.programa_id = x.programa_id and a.obligatoria
+        and not exists (
+          select 1 from public.progreso_actividad pa
+          where pa.trabajador_id = x.id and pa.actividad_id = a.id and pa.ciclo = x.ciclo and pa.estado = 'completada'
+        )
+    )
+    and not exists (
+      select 1 from public.avisos_trabajador v
+      where v.trabajador_id = x.id and v.evento = 'recordatorio_pendientes' and v.clave not like 'recordatorio_pendientes:induccion:%'
+        and v.creado_en > x.ultimo_avance and v.dia > p_hoy - p_cada
+    )
+  order by x.id
+$$;
+
+revoke all on function public.tareas_recordatorios_induccion(uuid, date, integer, integer) from public, anon, authenticated;
+grant execute on function public.tareas_recordatorios_induccion(uuid, date, integer, integer) to service_role;
+revoke all on function public.tareas_recordatorios(uuid, date, integer, integer) from public, anon, authenticated;
+grant execute on function public.tareas_recordatorios(uuid, date, integer, integer) to service_role;
