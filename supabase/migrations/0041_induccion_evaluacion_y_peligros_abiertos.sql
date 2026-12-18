@@ -459,6 +459,12 @@ alter table public.notificaciones add constraint notificaciones_evento_check che
   'inscripcion_estancada', 'reporte_condicion_nuevo', 'certificado_por_vencer', 'certificado_vencido',
   'certificado_sin_imagen', 'asistencia_refuerzo', 'aptitud_medica_restriccion', 'induccion_completada'));
 
+-- El enlace de la notificación admite un ancla (`/admin/trabajadores/<id>#induccion-titulo`): lleva a la sección de la
+-- ficha. Misma regla de la 0028 (solo rutas internas del panel) más un `#fragmento` opcional.
+alter table public.notificaciones drop constraint if exists notificaciones_enlace_check;
+alter table public.notificaciones add constraint notificaciones_enlace_check
+  check (enlace is null or enlace ~ '^/admin(/[A-Za-z0-9/_-]*)?(#[A-Za-z0-9_-]+)?$');
+
 -- Misma función de la 0032 con la regla nueva (no pisa las que ya existen). La llama el trigger de empresas nuevas.
 create or replace function public.notificacion_reglas_por_defecto(p_empresa_id uuid)
 returns void
