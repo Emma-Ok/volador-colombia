@@ -9,6 +9,7 @@ import { tarjetasCapacitacion, tarjetasClave, tarjetasVencimientos } from '@modu
 import TrabajadoresTabla from '@modules/admin/components/TrabajadoresTabla.astro';
 import ResumenDescargas from '@modules/admin/components/resumen/ResumenDescargas.astro';
 import ResumenPorTipo from '@modules/admin/components/resumen/ResumenPorTipo.astro';
+import { InduccionResumen } from '@modules/admin/components/induccion/InduccionResumen';
 import TarjetasResumen from '@modules/admin/components/resumen/TarjetasResumen.astro';
 
 interface Props {
@@ -32,6 +33,7 @@ const nombrePrograma = (p: ProgramaAdmin) =>
 <section aria-labelledby="resumen-titulo" class="flex flex-col gap-4">
   <h1 id="resumen-titulo" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{texts.title}</h1>
   <TarjetasResumen tarjetas={tarjetasClave(resumen)} />
+  <InduccionResumen client:visible />
   <TabsDePagina client:load tabs={tabs} etiqueta={etiqueta} inicial={tabInicial('resumen', Astro.url)}>
     <div slot="personas" class="flex flex-col gap-4">
       {

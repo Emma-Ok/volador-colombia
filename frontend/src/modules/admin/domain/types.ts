@@ -174,6 +174,8 @@ export interface AdminListaTexts {
   readonly tipoLabel: string;
   /** Filtro: algún formato digital (TH-FOR-011, SST-FOR-057) sin enviar. */
   readonly formatosPendientes: string;
+  readonly induccionLabel: string;
+  readonly induccionOpciones: Readonly<Record<'asignada' | 'sin_asignar' | 'pendiente' | 'completada', string>>;
   readonly todos: string;
   readonly limpiar: string;
   /** Botón que abre el panel de filtros: "Filtros" y, con alguno aplicado, "Filtros ({n})". */

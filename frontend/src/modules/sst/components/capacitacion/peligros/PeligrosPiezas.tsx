@@ -25,6 +25,7 @@ interface TextFieldProps {
   readonly multiline?: boolean;
   readonly optionalLabel?: string;
   readonly autoComplete?: string;
+  readonly placeholder?: string;
 }
 
 /** `aria-describedby` con la pista y el error que se muestran (o nada). */
@@ -44,6 +45,7 @@ export function TextField({
   multiline = false,
   optionalLabel,
   autoComplete,
+  placeholder,
 }: TextFieldProps) {
   const id = useId();
   const describedBy = describedByDe(id, hint !== undefined && hint !== '', invalid);
@@ -64,7 +66,8 @@ export function TextField({
       {multiline ? (
         <textarea
           {...common}
-          rows={3}
+          rows={placeholder ? 5 : 3}
+          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           className={cn(inputClass, 'min-h-20 py-2 leading-snug')}
         />
@@ -77,17 +80,33 @@ export function TextField({
           className={cn(inputClass, 'h-11')}
         />
       )}
+      <PistaYError id={id} hint={hint} error={invalid ? error : undefined} />
+    </div>
+  );
+}
+
+function PistaYError({
+  id,
+  hint,
+  error,
+}: {
+  readonly id: string;
+  readonly hint?: string | undefined;
+  readonly error?: string | undefined;
+}) {
+  return (
+    <>
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-ink-subtle">
           {hint}
         </p>
       )}
-      {invalid && error && (
+      {error && (
         <p id={`${id}-error`} className="text-xs font-medium text-danger">
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import type { CapacitacionContent, ModuloTexts } from '@modules/sst/domain/types
 import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
+import { PeligrosAbiertos } from '@modules/sst/components/capacitacion/PeligrosAbiertos';
 import { EstadoCard } from '@modules/sst/components/programa/ActividadPaneles';
 import { AsistenciaPanel } from '@modules/sst/components/programa/asistencia/AsistenciaPanel';
 import { esPasoPropio, fechaCorta } from '@modules/sst/lib/programa';
@@ -301,6 +302,9 @@ function PasoPeligros({ m }: { readonly m: Modulo }) {
         {m.botonA('completado')}
       </EstadoCard>
     );
+  }
+  if (m.modulo.config.peligrosModo === 'abierta') {
+    return <PeligrosAbiertos cursoId={m.modulo.cursoId} loginHref={m.loginHref} onRegistrado={m.onLogro} accion={m.botonA('completado')} />;
   }
   return (
     <PeligrosWizard

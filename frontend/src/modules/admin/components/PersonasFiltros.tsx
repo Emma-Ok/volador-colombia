@@ -38,6 +38,8 @@ export function textoChip(f: FiltrosAdministrados, clave: ClaveFiltroAdministrad
       return f.tipo ? `${texts.tipoLabel}: ${tipos[f.tipo]}` : '';
     case 'formatosPendientes':
       return texts.formatosPendientes;
+    case 'induccion':
+      return f.induccion ? `${texts.induccionLabel}: ${texts.induccionOpciones[f.induccion]}` : '';
   }
 }
 

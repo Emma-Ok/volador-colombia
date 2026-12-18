@@ -13,6 +13,7 @@ import { TooltipProvider } from '@core/ui/primitives/tooltip';
 import type { CapacitacionContent, DocumentosTexts, InduccionContent, QuickLink } from '@modules/sst/domain/types';
 import { ActivityNav } from '@modules/sst/components/ActivityNav';
 import { AvisosEnRecorrido } from '@modules/sst/components/avisos/AvisosEnRecorrido';
+import { InduccionPendienteCard } from '@modules/sst/components/programa/InduccionPendienteCard';
 import { PlazoEnRecorrido } from '@modules/sst/components/plazo/PlazoEnRecorrido';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
 import { adyacentes, buscarActividad, resumenDe } from '@modules/sst/lib/programa';
@@ -161,6 +162,7 @@ function ColumnaDetalle(props: DetalleProps) {
   return (
     <div className="relative min-w-0 desk:flex desk:flex-1 desk:flex-col desk:overflow-y-auto desk:pl-10">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 py-5 desk:py-8">
+        {programa.induccionPendiente && <InduccionPendienteCard />}
         <PlazoEnRecorrido />
         <EstadoConexion onEntregado={props.onLogro} loginHref={props.loginHref} />
         <AvisosEnRecorrido />

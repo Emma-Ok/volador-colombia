@@ -17,6 +17,7 @@ import type {
   VideosContenido,
   VistaPreviaEvaluacion,
 } from '@volador/shared';
+import { FILTROS_INDUCCION, type FiltroInduccion } from '@volador/shared/administrados/filtros';
 import {
   ESTADOS_CONTRATISTA,
   FILTROS_ESTADO_TRABAJADOR,
@@ -107,6 +108,8 @@ export interface FiltrosLista {
   readonly formatosPendientes: boolean;
   /** Sin valor: personas activas que no son de prueba. */
   readonly situacion: FiltroSituacion | undefined;
+  /** Estado de la inducción de trabajadores y contratistas. */
+  readonly induccion: FiltroInduccion | undefined;
 }
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
@@ -119,19 +122,21 @@ export function filtrosDesdeUrl(url: URL): FiltrosLista {
   const estado = url.searchParams.get('estado');
   const tipo = url.searchParams.get('tipo');
   const situacion = url.searchParams.get('situacion');
+  const induccion = url.searchParams.get('induccion');
   return {
     buscar: (url.searchParams.get('buscar') ?? '').trim().slice(0, 100),
     estado: isOneOf(estado, FILTROS_ESTADO_TRABAJADOR) ? estado : undefined,
     tipo: isOneOf(tipo, TIPOS_TRABAJADOR) ? tipo : undefined,
     formatosPendientes: url.searchParams.get('formatosPendientes') === '1',
     situacion: isOneOf(situacion, FILTROS_SITUACION) ? situacion : undefined,
+    induccion: isOneOf(induccion, FILTROS_INDUCCION) ? induccion : undefined,
     pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 10_000 ? pagina : 1,
   };
 }
 
 /** `true` si algo filtra la lista (la página no cuenta). */
-export function hayFiltros({ buscar, estado, tipo, formatosPendientes, situacion }: FiltrosLista): boolean {
-  return Boolean(buscar || estado || tipo || formatosPendientes || situacion);
+export function hayFiltros({ buscar, estado, tipo, formatosPendientes, situacion, induccion }: FiltrosLista): boolean {
+  return Boolean(buscar || estado || tipo || formatosPendientes || situacion || induccion);
 }
 
 /** URL de `/admin` con filtros (barra de filtros y paginación). */
@@ -142,6 +147,7 @@ export function listaHref(filtros: FiltrosLista, pagina: number): string {
   if (filtros.tipo) query.set('tipo', filtros.tipo);
   if (filtros.formatosPendientes) query.set('formatosPendientes', '1');
   if (filtros.situacion) query.set('situacion', filtros.situacion);
+  if (filtros.induccion) query.set('induccion', filtros.induccion);
   if (pagina > 1) query.set('pagina', String(pagina));
   const qs = query.toString();
   return qs ? `${routes.inicio}?${qs}` : routes.inicio;

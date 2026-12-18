@@ -127,6 +127,8 @@ export const adminContent = {
     estadoLabel: 'Estado',
     tipoLabel: 'Tipo',
     formatosPendientes: 'Formatos pendientes',
+    induccionLabel: 'Inducción de trabajadores y contratistas',
+    induccionOpciones: { asignada: 'Asignada', sin_asignar: 'Sin asignar', pendiente: 'Pendiente', completada: 'Completada' },
     todos: 'Todos',
     limpiar: 'Limpiar filtros',
     filtros: 'Filtros',

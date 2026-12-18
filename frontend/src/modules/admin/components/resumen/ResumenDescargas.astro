@@ -4,6 +4,7 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { cardSurface } from '@core/ui/tokens';
 import { adminContent } from '@modules/admin/data/admin.data';
+import { adminInduccionContent } from '@modules/admin/data/admin.induccion.data';
 import { adminTabsContent } from '@modules/admin/data/admin.tabs.data';
 
 interface Props {
@@ -20,6 +21,13 @@ const texts = adminContent.resumen;
   <div class="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap">
     <Button href={API_ADMIN.exportarCumplimiento} variant="outline" icon="file-spreadsheet" download>{texts.exportCumplimiento}</Button>
     <Button href={API_ADMIN.exportarPeligros} variant="outline" icon="file-spreadsheet" download>{texts.exportPeligros}</Button>
+    {
+      matrizSociodemografica && (
+        <Button href={`${API_ADMIN.exportarPeligros}?programa=induccion`} variant="outline" icon="file-spreadsheet" download data-exportar-induccion>
+          {adminInduccionContent.exportar}
+        </Button>
+      )
+    }
     {
       matrizSociodemografica && (
         <Button href={API_ADMIN.exportarMatrizSociodemografica} variant="outline" icon="file-spreadsheet" download data-matriz-sociodemografica>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { SIN_FILTROS_ADMINISTRADOS, type FiltrosAdministrados } from '@volador/shared/administrados/filtros';
+import { FILTROS_INDUCCION } from '@volador/shared/administrados/filtros';
 import { FILTROS_ESTADO_TRABAJADOR, FILTROS_SITUACION, TIPOS_TRABAJADOR } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
@@ -60,11 +61,11 @@ function Select<T extends string>({ id, label, valor, opciones, nombres, sinValo
 export function PanelFiltros({ abierto, filtros, onCerrar, onAplicar }: PanelFiltrosProps) {
   const id = useId();
   const [borrador, setBorrador] = useState<FiltrosAdministrados>(filtros);
-  const { estado, tipo, situacion, formatosPendientes } = filtros;
+  const { estado, tipo, situacion, formatosPendientes, induccion } = filtros;
   // Cada vez que se abre, parte de lo aplicado (descarta lo que quedó sin aplicar).
   useEffect(() => {
-    if (abierto) setBorrador({ estado, tipo, situacion, formatosPendientes });
-  }, [abierto, estado, tipo, situacion, formatosPendientes]);
+    if (abierto) setBorrador({ estado, tipo, situacion, formatosPendientes, induccion });
+  }, [abierto, estado, tipo, situacion, formatosPendientes, induccion]);
   const cambiar = (cambio: Partial<FiltrosAdministrados>) => setBorrador((b) => ({ ...b, ...cambio }));
 
   return (
@@ -111,6 +112,15 @@ export function PanelFiltros({ abierto, filtros, onCerrar, onAplicar }: PanelFil
           nombres={tipos}
           sinValor={texts.todos}
           onCambiar={(v) => cambiar({ tipo: v })}
+        />
+        <Select
+          id={`${id}-induccion`}
+          label={texts.induccionLabel}
+          valor={borrador.induccion}
+          opciones={FILTROS_INDUCCION}
+          nombres={texts.induccionOpciones}
+          sinValor={texts.todos}
+          onCambiar={(v) => cambiar({ induccion: v })}
         />
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-label font-medium text-ink">
           <input
