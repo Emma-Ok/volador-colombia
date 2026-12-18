@@ -101,8 +101,24 @@ export type ResultadoIntento = z.infer<typeof ResultadoIntentoSchema>;
 
 // ── Certificado ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Formato del código: 'VC-' + año + '-' + 8 caracteres sin ambiguos (sin 0/O/1/I). */
-export const CODIGO_CERTIFICADO_REGEX = /^VC-\d{4}-[A-HJ-NP-Z2-9]{8}$/;
+/**
+ * Formato del código: 'VC-' + año + '-' + 8 caracteres sin ambiguos (sin 0/O/1/I), o el consecutivo del certificado de
+ * inducción ('IND-0001', 'IND-0002'…, 0040).
+ */
+export const CODIGO_CERTIFICADO_REGEX = /^(?:VC-\d{4}-[A-HJ-NP-Z2-9]{8}|IND-\d{4,9})$/;
+
+/** Certificado del programa «Inducción de trabajadores y contratistas»: su clase, su prefijo, su título y su intensidad inicial. */
+export const CERTIFICADO_INDUCCION = {
+  clase: 'induccion_trabajadores_contratistas',
+  prefijo: 'IND',
+  titulo: 'Certificado de inducción de trabajadores y contratistas',
+  intensidadInicialHoras: 1,
+} as const;
+
+/** Clases de certificado que llevan `clase` en su snapshot (`certificados.datos`); la inducción de trabajadores no tiene clase. */
+export const CLASES_CERTIFICADO = ['ingreso_contratista', CERTIFICADO_INDUCCION.clase] as const;
+export const ClaseCertificadoSchema = z.enum(CLASES_CERTIFICADO);
+export type ClaseCertificado = z.infer<typeof ClaseCertificadoSchema>;
 
 /** Verificación pública (sin sesión) de un certificado: datos mínimos y la cédula enmascarada. */
 export const CertificadoPublicoSchema = z.object({

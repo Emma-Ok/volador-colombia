@@ -46,12 +46,18 @@ export const COOKIE_SESION = 'sst_sesion';
 
 // ── Audiencias (0012): trabajadores y contratistas, cada uno con su programa ────────────────────────────────
 
-/** Audiencia de la persona (`trabajadores.tipo`): decide su programa y su API. */
-export const AUDIENCIAS = ['trabajador', 'contratista'] as const;
+/**
+ * Audiencia de un programa: `trabajador` y `contratista` son las de la persona (`trabajadores.tipo`; deciden su programa
+ * y su API); `induccion` (0040) es la del programa «Inducción de trabajadores y contratistas», que toman las dos
+ * y tiene su propio recorrido (`/induccion`) y su propio certificado. La sesión de una persona nunca la lleva.
+ */
+export const AUDIENCIAS = ['trabajador', 'contratista', 'induccion'] as const;
 export type Audiencia = (typeof AUDIENCIAS)[number];
+/** Las audiencias de una persona (la sesión): lo que `audienciaDeTipo` devuelve. */
+export type AudienciaPersona = Exclude<Audiencia, 'induccion'>;
 
 /** `trabajadores.tipo` → audiencia ('Contratista' → contratista; lo demás, trabajador). */
-export function audienciaDeTipo(tipo: string | null | undefined): Audiencia {
+export function audienciaDeTipo(tipo: string | null | undefined): AudienciaPersona {
   return tipo === 'Contratista' ? 'contratista' : 'trabajador';
 }
 
@@ -59,6 +65,7 @@ export function audienciaDeTipo(tipo: string | null | undefined): Audiencia {
 export const INICIO_AUDIENCIA: Readonly<Record<Audiencia, string>> = {
   trabajador: '/sst',
   contratista: '/contratistas',
+  induccion: '/induccion',
 };
 
 /**

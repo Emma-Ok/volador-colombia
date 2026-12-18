@@ -248,6 +248,8 @@ export const CursoOpcionSchema = z.object({
   videoRespaldo: z.boolean(),
   /** Versión publicada de su evaluación (`null`: sin evaluación publicada). */
   evaluacionVersion: z.number().int().nullable(),
+  /** Preguntas activas de esa versión (0 si no hay versión publicada): sin ellas no se publica el programa. */
+  evaluacionPreguntas: z.number().int().min(0),
 });
 export type CursoOpcion = z.infer<typeof CursoOpcionSchema>;
 
@@ -259,6 +261,12 @@ export const FormatoAyudasSchema = z.object({
   campos: z.array(z.object({ campoId: z.string(), seccion: z.string(), etiqueta: z.string(), ayuda: z.string().nullable() })),
 });
 export type FormatoAyudas = z.infer<typeof FormatoAyudasSchema>;
+
+/** `POST /api/admin/contenido/programas/induccion/asignar`: cuántas personas se inscribieron (las que ya la tenían no cuentan). */
+export const AsignacionMasivaSchema = z.object({ programaId: z.uuid(), version: z.number().int(), asignadas: z.number().int().min(0) });
+export type AsignacionMasiva = z.infer<typeof AsignacionMasivaSchema>;
+/** POST `{}` (solo `sst`): inscribe a las personas vigentes en la inducción publicada (`AsignacionMasiva`). */
+export const rutaAsignarPrograma = (audiencia: string) => `/api/admin/contenido/programas/${encodeURIComponent(audiencia)}/asignar`;
 
 export const ProgramaContenidoSchema = z.object({
   audiencia: z.enum(AUDIENCIAS),
