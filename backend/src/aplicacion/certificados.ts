@@ -296,11 +296,19 @@ async function emitir(
       return ganador;
     }
     // Solo la emisión nueva avisa (la idempotente devuelve el que ya existía sin repetir el aviso).
-    await notificador.notificar('certificado_emitido', {
-      trabajadorId,
-      valores: { programa: tituloPrograma(programa) },
-      entidad: { tipo: 'certificado', id: resultado.certificado.id },
-    });
+    // La inducción general avisa con su propio evento (con el código IND- y un enlace a su sección de la ficha); no
+    // repite el aviso genérico de «certificado emitido».
+    const entidad = { tipo: 'certificado', id: resultado.certificado.id } as const;
+    if (entrada.induccion) {
+      await notificador.notificar('induccion_completada', {
+        trabajadorId,
+        valores: { codigo: resultado.certificado.codigo },
+        entidad,
+        ancla: '#induccion-titulo',
+      });
+    } else {
+      await notificador.notificar('certificado_emitido', { trabajadorId, valores: { programa: tituloPrograma(programa) }, entidad });
+    }
     return publicarEmitido(ctx, resultado.certificado, empresa.id);
   }
   log.error('certificado_sin_codigo_libre');

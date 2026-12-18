@@ -1,4 +1,4 @@
-import { INICIO_AUDIENCIA, audienciaDeTipo, type EventoNotificacion } from '@volador/shared';
+import { INICIO_AUDIENCIA, RUTA_INDUCCION, audienciaDeTipo, type EventoNotificacion } from '@volador/shared';
 import type { AvisoNuevo } from '../puertos/avisos.ts';
 import type { NotificacionNueva, ReglaRegistro } from '../puertos/notificaciones.ts';
 import type { PersonaAvisable, PlazoPendiente, RecordatorioPendiente, VencimientoPendiente } from '../puertos/tareas.ts';
@@ -27,7 +27,9 @@ export function avisoRecordatorio(empresaId: string, r: RecordatorioPendiente, d
     dia,
     titulo: 'Tienes actividades pendientes',
     mensaje: `Llevas ${dias(r.dias)} sin avanzar en ${r.programa}. Continúa donde quedaste.`,
-    enlace: INICIO_AUDIENCIA[r.audiencia ?? audienciaDeTipo(r.tipo)],
+    // La inducción (0041) lleva a su sección dentro del recorrido de la persona.
+    enlace:
+      r.audiencia === 'induccion' ? RUTA_INDUCCION[audienciaDeTipo(r.tipo)] : INICIO_AUDIENCIA[r.audiencia ?? audienciaDeTipo(r.tipo)],
   };
 }
 
@@ -82,7 +84,7 @@ export function avisoPlazo(empresaId: string, p: PlazoPendiente, dia: string): A
       ? `Tu plazo para terminar ${p.programa} venció el ${fecha}. Termínala lo antes posible.`
       : `${faltan(p.diasRestantes)} para terminar ${p.programa} (fecha límite ${fecha}).`,
     // La inducción (0041) lleva a su propio recorrido; los demás, al de la audiencia de la persona.
-    enlace: INICIO_AUDIENCIA[p.audiencia === 'induccion' ? 'induccion' : audienciaDeTipo(p.tipo)],
+    enlace: p.audiencia === 'induccion' ? RUTA_INDUCCION[audienciaDeTipo(p.tipo)] : INICIO_AUDIENCIA[audienciaDeTipo(p.tipo)],
   };
 }
 

@@ -18,6 +18,7 @@ export const EVENTOS_NOTIFICACION = [
   'reporte_condicion_nuevo',
   'certificado_por_vencer',
   'certificado_vencido',
+  'induccion_completada',
 ] as const;
 export type EventoNotificacion = (typeof EVENTOS_NOTIFICACION)[number];
 
@@ -49,6 +50,7 @@ export const VARIABLES_PLANTILLA = [
   'categoria',
   'lugar',
   'vence',
+  'codigo',
 ] as const;
 export type VariablePlantilla = (typeof VARIABLES_PLANTILLA)[number];
 
@@ -62,6 +64,7 @@ export const VARIABLES_POR_EVENTO: Readonly<Record<EventoNotificacion, readonly 
   reporte_condicion_nuevo: ['consecutivo', 'tipo', 'categoria', 'lugar', 'nombre'],
   certificado_por_vencer: ['nombre', 'sede', 'programa', 'vence'],
   certificado_vencido: ['nombre', 'sede', 'programa', 'vence'],
+  induccion_completada: ['nombre', 'sede', 'codigo'],
 };
 
 /** Valores de ejemplo de la vista previa del panel (ficticios). */
@@ -77,6 +80,7 @@ export const EJEMPLO_VARIABLES: Readonly<Record<VariablePlantilla, string>> = {
   categoria: 'Eléctrico',
   lugar: 'Bodega de materiales, frente 3',
   vence: '05/12/2027',
+  codigo: 'IND-0042',
 };
 
 /** Texto de la sede cuando la persona no la tiene registrada. */

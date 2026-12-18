@@ -36,6 +36,7 @@ import {
 import type { FuentesLogros, TipoAutomatico } from '../dominio/programa.ts';
 import type { VacunasRepository } from '../puertos/vacunas.ts';
 import { log } from '../lib/log.ts';
+import { resumenInduccion } from './programaInduccion.ts';
 import { requisitosCalculados } from './vacunas.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -261,13 +262,15 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
 type ContextoPrograma = ReturnType<typeof contextoPrograma>;
 
 async function obtener(ctx: ContextoPrograma, ...[sesion]: Parameters<ProgramaService['obtener']>): ReturnType<ProgramaService['obtener']> {
-  const { programaDe, sincronizarPrograma, programas, certificados } = ctx;
+  const { programaDe, sincronizarPrograma, programas } = ctx;
   const calculado = await sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
   if (sesion.audiencia === 'induccion') return calculado;
-  // Tarjeta del inicio: la inducción está publicada y esta persona aún no tiene su certificado IND.
-  const induccion = await programas.findActivoDeEmpresa(sesion.empresaId, 'induccion');
-  if (!induccion || (await certificados.findByTrabajadorPrograma(sesion.trabajadorId, induccion.id))) return calculado;
-  return { ...calculado, induccionPendiente: true };
+  // Sección «Inducción general» del sidebar: solo si la audiencia está publicada para la empresa.
+  const publicada = await programas.findActivoDeEmpresa(sesion.empresaId, 'induccion');
+  if (!publicada) return calculado;
+  const suya = (await ctx.versionDe({ ...sesion, audiencia: 'induccion' }, false)) ?? publicada;
+  const { estados, certificado } = await ctx.calcular(sesion.trabajadorId, suya);
+  return { ...calculado, induccion: await resumenInduccion(ctx.progreso, sesion.trabajadorId, suya, { estados, certificado }) };
 }
 
 async function completar(

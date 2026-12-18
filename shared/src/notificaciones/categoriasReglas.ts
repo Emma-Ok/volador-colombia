@@ -15,6 +15,7 @@ const CATEGORIA_DE_EVENTO = {
   reporte_riesgo_nuevo: 'reportes',
   evaluacion_reprobada_max_intentos: 'capacitacion',
   formato_firmado: 'capacitacion',
+  induccion_completada: 'capacitacion',
   inscripcion_estancada: 'capacitacion',
   asistencia_refuerzo: 'capacitacion',
   certificado_emitido: 'certificados',

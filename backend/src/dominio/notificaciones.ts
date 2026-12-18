@@ -17,7 +17,7 @@ import type { AdminActivo, NotificacionNueva, PersonaNotificable, ReglaRegistro 
 export type ValoresEvento = Partial<
   Pick<
     Record<VariablePlantilla, string>,
-    'curso' | 'programa' | 'formato' | 'consecutivo' | 'tipo' | 'categoria' | 'lugar' | 'dias' | 'vence'
+    'curso' | 'programa' | 'formato' | 'consecutivo' | 'tipo' | 'categoria' | 'lugar' | 'dias' | 'vence' | 'codigo'
   >
 >;
 

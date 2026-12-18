@@ -62,11 +62,13 @@ export function audienciaDeTipo(tipo: string | null | undefined): AudienciaPerso
 }
 
 /** Entrada del recorrido de cada audiencia (destino después del login). */
-export const INICIO_AUDIENCIA: Readonly<Record<Audiencia, string>> = {
-  trabajador: '/sst',
-  contratista: '/contratistas',
-  induccion: '/induccion',
-};
+export const INICIO_AUDIENCIA: Record<Audiencia, string> = { trabajador: '/sst', contratista: '/contratistas', induccion: '/induccion' };
+
+/**
+ * Página de la inducción general dentro del recorrido de cada audiencia de persona (`/sst/induccion`,
+ * `/contratistas/induccion`). `/induccion` solo redirige.
+ */
+export const RUTA_INDUCCION: Record<AudienciaPersona, string> = { trabajador: '/sst/induccion', contratista: '/contratistas/induccion' };
 
 /**
  * Rutas del recorrido (programa, video, evaluación, peligros, formatos, certificado) bajo una base: `/api/sst`

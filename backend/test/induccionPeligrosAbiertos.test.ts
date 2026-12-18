@@ -172,32 +172,12 @@ describe('panel: respuestas abiertas de la inducción', () => {
   });
 });
 
-describe('tarjeta de la inducción en el inicio', () => {
-  it('sin programa publicado no hay tarjeta', async () => {
-    const reloj = relojEn('2026-12-18T15:00:00.000Z');
-    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [CURSO, CURSO_POLITICAS, CURSO_VISITANTES]);
-    const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
-    const p = await services.programa.obtener({ ...enInduccion(TRABAJADOR), audiencia: 'trabajador' });
-    expect(p.induccionPendiente).toBeUndefined();
-  });
-
-  it('publicada y sin completar aparece; con el certificado IND- ya no', async () => {
-    const m = montar();
-    const ses = { ...enInduccion(TRABAJADOR), audiencia: 'trabajador' as const };
-    expect((await m.services.programa.obtener(ses)).induccionPendiente).toBe(true);
-    await m.aprobarEvaluacion(TRABAJADOR.id, CURSO_INDUCCION.id);
-    await valor(m.services.peligros.registrar(enInduccion(TRABAJADOR), CURSO_INDUCCION.id, ABIERTA));
-    await m.services.programa.obtener(enInduccion(TRABAJADOR));
-    expect((await m.services.programa.obtener(ses)).induccionPendiente).toBeUndefined();
-  });
-});
-
 describe('recordatorios de pendientes: también la inducción (0041)', () => {
   const DIA = 86_400;
   const deInduccion = (m: ReturnType<typeof montar>, id: string) =>
     m.tareas.avisos.filter((a) => a.trabajadorId === id && a.evento === 'recordatorio_pendientes' && a.clave.includes(':induccion:'));
 
-  it('avisa a quien está inscrito y no la completó, con enlace a /induccion, sin repetir el mismo día', async () => {
+  it('avisa a quien está inscrito y no la completó, con enlace a la inducción de su recorrido, sin repetir el mismo día', async () => {
     const m = montar();
     await m.services.contenidoProgramas.asignarAActivos(SST, 'induccion');
     m.reloj.avanzar(7 * DIA);
@@ -205,7 +185,7 @@ describe('recordatorios de pendientes: también la inducción (0041)', () => {
     await m.services.tareasDiarias.ejecutar();
     const avisos = deInduccion(m, TRABAJADOR.id);
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.enlace).toBe('/induccion');
+    expect(avisos[0]?.enlace).toBe('/sst/induccion');
     expect(avisos[0]?.mensaje).toContain('Inducción de trabajadores y contratistas');
   });
 

@@ -89,6 +89,16 @@ export const REGLAS_POR_DEFECTO: readonly Omit<ReglaRegistro, 'id' | 'empresaId'
     destinatarios: 'todos_sst',
     adminsDestino: [],
   },
+  {
+    evento: 'induccion_completada',
+    activa: true,
+    prioridad: 'baja',
+    tituloPlantilla: 'Inducción general completada: {nombre}',
+    mensajePlantilla: '{nombre} completó la inducción general ({codigo}).',
+    parametros: {},
+    destinatarios: 'todos_sst',
+    adminsDestino: [],
+  },
 ];
 
 export type AdminPrueba = AdminCuenta & { rol?: RolAdmin; activo?: boolean };
