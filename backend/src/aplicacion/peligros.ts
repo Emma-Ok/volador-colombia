@@ -161,12 +161,13 @@ export function createPeligrosService(deps: PeligrosServiceDeps): PeligrosServic
       // Otra pestaña la guardó a la vez.
       if (!guardada) return err(errores.peligrosRegistrados());
 
-      const codigo = await programa.sincronizar(sesion);
+      // El aviso al panel va antes de sincronizar: si la emisión del certificado fallara, no se pierde (lo guardado ya existe).
       await notificador.notificar('reporte_riesgo_nuevo', {
         trabajadorId: sesion.trabajadorId,
         valores: { curso: curso.titulo },
         entidad: { tipo: 'identificacion_peligros', id: guardada.id },
       });
+      const codigo = await programa.sincronizar(sesion);
       return ok({
         identificacion: aIdentificacionResumen(guardada),
         certificadoCodigo: codigo,
