@@ -62,7 +62,6 @@ function ModuloInduccion({ datos, capacitacion, loginHref, onLogro, accion, href
           </Badge>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{t.item}</h1>
-        {modulo.descripcion && <p className="text-sm text-pretty text-ink-secondary">{modulo.descripcion}</p>}
       </header>
       {!hidratado && <Cargando tamano="sm" conTexto etiqueta={content.programa.hydrating} className="text-sm" />}
       <fieldset disabled={!hidratado} aria-busy={!hidratado} className="m-0 min-w-0 border-0 p-0" data-detalle data-induccion-general>

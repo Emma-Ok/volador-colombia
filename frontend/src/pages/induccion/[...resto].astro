@@ -13,7 +13,7 @@ export const prerender = false;
 Astro.response.headers.set('Cache-Control', PRIVATE_NO_STORE);
 const sesion = await loadSesion(Astro.request);
 if (sesion.kind === 'unauthenticated') return Astro.redirect(ingresarHref({ next: '/induccion' }));
-// `/api/sst` solo responde a los trabajadores: la otra audiencia es la del contratista.
-const destino = sesion.kind === 'otra-audiencia' ? RUTA_INDUCCION.contratista : RUTA_INDUCCION.trabajador;
+const esContratista = (sesion.kind === 'ok' && sesion.data.audiencia === 'contratista') || sesion.kind === 'otra-audiencia';
+const destino = esContratista ? RUTA_INDUCCION.contratista : RUTA_INDUCCION.trabajador;
 return Astro.redirect(`${destino}${Astro.url.search}`, 301);
 ---
