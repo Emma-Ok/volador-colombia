@@ -442,3 +442,69 @@ alter table public.certificados drop constraint if exists certificados_codigo_ch
 alter table public.certificados
   add constraint certificados_codigo_check
   check (codigo ~ '^(VC-[0-9]{4}-[A-HJ-NP-Z2-9]{8}|IND-[0-9]{4,9})$');
+
+-- ── Aviso al panel: `induccion_completada` ───────────────────────────────────────────────────────────────────
+-- Cuando se emite un certificado IND-, los responsables SST (rol sst) reciben una notificación in-app con un enlace a la
+-- sección de inducción de la ficha. Mismo sistema de reglas de la 0028 (se enciende y apaga desde la configuración), sin
+-- correo. Se amplían las dos restricciones de evento (la lista de `notificaciones` es la de la 0036) y la regla por
+-- defecto se crea encendida en todas las empresas; las que ya la tengan no cambian (`on conflict do nothing`).
+alter table public.notificacion_reglas drop constraint if exists notificacion_reglas_evento_check;
+alter table public.notificacion_reglas add constraint notificacion_reglas_evento_check check (evento in (
+  'reporte_riesgo_nuevo', 'evaluacion_reprobada_max_intentos', 'certificado_emitido', 'formato_firmado',
+  'inscripcion_estancada', 'reporte_condicion_nuevo', 'certificado_por_vencer', 'certificado_vencido',
+  'induccion_completada'));
+alter table public.notificaciones drop constraint if exists notificaciones_evento_check;
+alter table public.notificaciones add constraint notificaciones_evento_check check (evento in (
+  'reporte_riesgo_nuevo', 'evaluacion_reprobada_max_intentos', 'certificado_emitido', 'formato_firmado',
+  'inscripcion_estancada', 'reporte_condicion_nuevo', 'certificado_por_vencer', 'certificado_vencido',
+  'certificado_sin_imagen', 'asistencia_refuerzo', 'aptitud_medica_restriccion', 'induccion_completada'));
+
+-- Misma función de la 0032 con la regla nueva (no pisa las que ya existen). La llama el trigger de empresas nuevas.
+create or replace function public.notificacion_reglas_por_defecto(p_empresa_id uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  insert into public.notificacion_reglas (empresa_id, evento, activa, prioridad, titulo_plantilla, mensaje_plantilla, parametros)
+  values
+    (p_empresa_id, 'reporte_riesgo_nuevo', true, 'alta',
+     'Nuevo reporte de peligros: {nombre}',
+     '{nombre} ({sede}) registró la identificación de peligros de {curso}. Revísala en el consolidado de peligros.',
+     '{}'::jsonb),
+    (p_empresa_id, 'evaluacion_reprobada_max_intentos', true, 'alta',
+     '{nombre} agotó los intentos de la evaluación',
+     '{nombre} ({sede}) reprobó el último intento de la evaluación de {curso}. Debe volver a ver el video antes de repetirla.',
+     '{}'::jsonb),
+    (p_empresa_id, 'certificado_emitido', true, 'baja',
+     'Certificado emitido: {nombre}',
+     '{nombre} ({sede}) completó {programa} y recibió su certificado.',
+     '{}'::jsonb),
+    (p_empresa_id, 'formato_firmado', true, 'media',
+     'Formato firmado: {formato}',
+     '{nombre} ({sede}) firmó el formato {formato}.',
+     '{}'::jsonb),
+    (p_empresa_id, 'inscripcion_estancada', true, 'media',
+     '{nombre} lleva {dias} días sin avanzar',
+     '{nombre} ({sede}) no registra avance en {programa} desde hace {dias} días o más.',
+     '{"dias": 7}'::jsonb),
+    (p_empresa_id, 'reporte_condicion_nuevo', true, 'alta',
+     'Nuevo reporte {consecutivo}: {tipo}',
+     '{nombre} reportó {tipo} en {lugar} (categoría: {categoria}). Revísalo y asigna un responsable.',
+     '{}'::jsonb),
+    (p_empresa_id, 'certificado_por_vencer', true, 'media',
+     'Certificado por vencer: {nombre}',
+     'El certificado de {nombre} ({sede}) en {programa} vence el {vence}.',
+     '{}'::jsonb),
+    (p_empresa_id, 'certificado_vencido', true, 'alta',
+     'Certificado vencido: {nombre}',
+     'El certificado de {nombre} ({sede}) en {programa} venció el {vence}. Debe renovarlo.',
+     '{}'::jsonb),
+    (p_empresa_id, 'induccion_completada', true, 'baja',
+     'Inducción general completada: {nombre}',
+     '{nombre} completó la inducción general ({codigo}).',
+     '{}'::jsonb)
+  on conflict (empresa_id, evento) do nothing;
+$$;
+select public.notificacion_reglas_por_defecto(e.id) from public.empresas e;
+
+grant select, insert, update, delete on all tables in schema public to service_role;
