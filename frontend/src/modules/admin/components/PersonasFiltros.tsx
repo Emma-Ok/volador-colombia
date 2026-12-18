@@ -22,6 +22,7 @@ export interface PersonasFiltrosProps {
   readonly filtros: FiltrosLista;
   readonly onEscribir: (texto: string) => void;
   readonly onFiltrar: (cambio?: Partial<FiltrosLista>) => void;
+  readonly puedeIncluirPrueba?: boolean;
 }
 
 const { lista: texts, estados, tipos, routes } = adminContent;
@@ -38,9 +39,48 @@ export function textoChip(f: FiltrosAdministrados, clave: ClaveFiltroAdministrad
       return f.tipo ? `${texts.tipoLabel}: ${tipos[f.tipo]}` : '';
     case 'formatosPendientes':
       return texts.formatosPendientes;
+    case 'incluirPrueba':
+      return texts.incluirPrueba;
     case 'induccion':
       return f.induccion ? `${texts.induccionLabel}: ${texts.induccionOpciones[f.induccion]}` : '';
   }
+}
+
+function ChipsFiltros({
+  filtros,
+  activos,
+  onFiltrar,
+}: {
+  readonly filtros: FiltrosLista;
+  readonly activos: readonly ClaveFiltroAdministrados[];
+  readonly onFiltrar: PersonasFiltrosProps['onFiltrar'];
+}) {
+  if (activos.length === 0) return null;
+  return (
+    <ul aria-label={texts.filtrosActivos} className="flex flex-wrap gap-2" data-filtros-chips>
+      {activos.map((clave) => {
+        const etiqueta = textoChip(filtros, clave);
+        return (
+          <li key={clave}>
+            <span className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-ink bg-surface-subtle py-0.5 pr-0.5 pl-3 text-label font-medium text-ink">
+              <span className="min-w-0 truncate">{etiqueta}</span>
+              <button
+                type="button"
+                onClick={() => onFiltrar({ [clave]: SIN_FILTROS_ADMINISTRADOS[clave] })}
+                aria-label={texts.quitarFiltro.replace('{filtro}', () => etiqueta)}
+                className={cn(
+                  'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-surface-muted',
+                  focusRing,
+                )}
+              >
+                <Icon name="x" />
+              </button>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 /**
@@ -48,7 +88,7 @@ export function textoChip(f: FiltrosAdministrados, clave: ClaveFiltroAdministrad
  * Modal (hoja desde abajo en el celular), y debajo un chip por filtro aplicado con su X. Nada se desliza de lado.
  * El buscador sigue siendo un formulario GET: antes de hidratar, Enter filtra igual.
  */
-export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar }: PersonasFiltrosProps) {
+export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar, puedeIncluirPrueba = false }: PersonasFiltrosProps) {
   const [abierto, setAbierto] = useState(false);
   const n = contarFiltrosActivos(filtros);
   const activos = CLAVES_FILTRO_ADMINISTRADOS.filter((clave) => filtroActivo(filtros, clave));
@@ -93,35 +133,12 @@ export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar }: 
         </Button>
       </form>
 
-      {activos.length > 0 && (
-        <ul aria-label={texts.filtrosActivos} className="flex flex-wrap gap-2" data-filtros-chips>
-          {activos.map((clave) => {
-            const etiqueta = textoChip(filtros, clave);
-            return (
-              <li key={clave}>
-                <span className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-ink bg-surface-subtle py-0.5 pr-0.5 pl-3 text-label font-medium text-ink">
-                  <span className="min-w-0 truncate">{etiqueta}</span>
-                  <button
-                    type="button"
-                    onClick={() => onFiltrar({ [clave]: SIN_FILTROS_ADMINISTRADOS[clave] })}
-                    aria-label={texts.quitarFiltro.replace('{filtro}', () => etiqueta)}
-                    className={cn(
-                      'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-surface-muted',
-                      focusRing,
-                    )}
-                  >
-                    <Icon name="x" />
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ChipsFiltros filtros={filtros} activos={activos} onFiltrar={onFiltrar} />
 
       <PanelFiltros
         abierto={abierto}
         filtros={filtros}
+        puedeIncluirPrueba={puedeIncluirPrueba}
         onCerrar={() => setAbierto(false)}
         onAplicar={(elegidos) => {
           setAbierto(false);

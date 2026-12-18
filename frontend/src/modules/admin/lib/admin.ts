@@ -110,6 +110,8 @@ export interface FiltrosLista {
   readonly situacion: FiltroSituacion | undefined;
   /** Estado de la inducción de trabajadores y contratistas. */
   readonly induccion: FiltroInduccion | undefined;
+  /** «Incluir personas de prueba» (solo rol sst): suma a las demo a la lista, los filtros y el indicador de inducción. */
+  readonly incluirPrueba: boolean;
 }
 
 function isOneOf<T extends string>(value: unknown, options: readonly T[]): value is T {
@@ -130,13 +132,14 @@ export function filtrosDesdeUrl(url: URL): FiltrosLista {
     formatosPendientes: url.searchParams.get('formatosPendientes') === '1',
     situacion: isOneOf(situacion, FILTROS_SITUACION) ? situacion : undefined,
     induccion: isOneOf(induccion, FILTROS_INDUCCION) ? induccion : undefined,
+    incluirPrueba: url.searchParams.get('incluirPrueba') === '1',
     pagina: Number.isInteger(pagina) && pagina >= 1 && pagina <= 10_000 ? pagina : 1,
   };
 }
 
 /** `true` si algo filtra la lista (la página no cuenta). */
-export function hayFiltros({ buscar, estado, tipo, formatosPendientes, situacion, induccion }: FiltrosLista): boolean {
-  return Boolean(buscar || estado || tipo || formatosPendientes || situacion || induccion);
+export function hayFiltros({ buscar, estado, tipo, formatosPendientes, situacion, induccion, incluirPrueba }: FiltrosLista): boolean {
+  return Boolean(buscar || estado || tipo || formatosPendientes || situacion || induccion || incluirPrueba);
 }
 
 /** URL de `/admin` con filtros (barra de filtros y paginación). */
@@ -148,6 +151,7 @@ export function listaHref(filtros: FiltrosLista, pagina: number): string {
   if (filtros.formatosPendientes) query.set('formatosPendientes', '1');
   if (filtros.situacion) query.set('situacion', filtros.situacion);
   if (filtros.induccion) query.set('induccion', filtros.induccion);
+  if (filtros.incluirPrueba) query.set('incluirPrueba', '1');
   if (pagina > 1) query.set('pagina', String(pagina));
   const qs = query.toString();
   return qs ? `${routes.inicio}?${qs}` : routes.inicio;

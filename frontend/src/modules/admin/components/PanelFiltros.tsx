@@ -12,6 +12,8 @@ import { situacionContent } from '@modules/admin/data/admin.situacion.data';
 export interface PanelFiltrosProps {
   readonly abierto: boolean;
   readonly filtros: FiltrosAdministrados;
+  /** Solo el rol sst ve el interruptor «Incluir personas de prueba». */
+  readonly puedeIncluirPrueba?: boolean;
   readonly onCerrar: () => void;
   readonly onAplicar: (filtros: FiltrosAdministrados) => void;
 }
@@ -54,18 +56,43 @@ function Select<T extends string>({ id, label, valor, opciones, nombres, sinValo
   );
 }
 
+function Casilla({
+  marcada,
+  etiqueta,
+  onCambiar,
+  dato,
+}: {
+  readonly marcada: boolean;
+  readonly etiqueta: string;
+  readonly onCambiar: (marcada: boolean) => void;
+  readonly dato?: string;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-label font-medium text-ink">
+      <input
+        type="checkbox"
+        checked={marcada}
+        onChange={(e) => onCambiar(e.target.checked)}
+        className="size-5 shrink-0 accent-ink"
+        {...(dato ? { [dato]: true } : {})}
+      />
+      {etiqueta}
+    </label>
+  );
+}
+
 /**
  * Todos los filtros de la lista en una columna (Modal: hoja desde abajo en el celular). Se elige en un borrador y
  * nada cambia hasta "Aplicar"; "Limpiar" quita los filtros (el buscador queda como está).
  */
-export function PanelFiltros({ abierto, filtros, onCerrar, onAplicar }: PanelFiltrosProps) {
+export function PanelFiltros({ abierto, filtros, puedeIncluirPrueba = false, onCerrar, onAplicar }: PanelFiltrosProps) {
   const id = useId();
   const [borrador, setBorrador] = useState<FiltrosAdministrados>(filtros);
-  const { estado, tipo, situacion, formatosPendientes, induccion } = filtros;
+  const { estado, tipo, situacion, formatosPendientes, induccion, incluirPrueba } = filtros;
   // Cada vez que se abre, parte de lo aplicado (descarta lo que quedó sin aplicar).
   useEffect(() => {
-    if (abierto) setBorrador({ estado, tipo, situacion, formatosPendientes, induccion });
-  }, [abierto, estado, tipo, situacion, formatosPendientes, induccion]);
+    if (abierto) setBorrador({ estado, tipo, situacion, formatosPendientes, induccion, incluirPrueba });
+  }, [abierto, estado, tipo, situacion, formatosPendientes, induccion, incluirPrueba]);
   const cambiar = (cambio: Partial<FiltrosAdministrados>) => setBorrador((b) => ({ ...b, ...cambio }));
 
   return (
@@ -122,15 +149,19 @@ export function PanelFiltros({ abierto, filtros, onCerrar, onAplicar }: PanelFil
           sinValor={texts.todos}
           onCambiar={(v) => cambiar({ induccion: v })}
         />
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-label font-medium text-ink">
-          <input
-            type="checkbox"
-            checked={borrador.formatosPendientes}
-            onChange={(e) => cambiar({ formatosPendientes: e.target.checked })}
-            className="size-5 shrink-0 accent-ink"
+        <Casilla
+          marcada={borrador.formatosPendientes}
+          etiqueta={texts.formatosPendientes}
+          onCambiar={(v) => cambiar({ formatosPendientes: v })}
+        />
+        {puedeIncluirPrueba && (
+          <Casilla
+            marcada={borrador.incluirPrueba}
+            etiqueta={texts.incluirPrueba}
+            onCambiar={(v) => cambiar({ incluirPrueba: v })}
+            dato="data-incluir-prueba"
           />
-          {texts.formatosPendientes}
-        </label>
+        )}
       </div>
     </Modal>
   );

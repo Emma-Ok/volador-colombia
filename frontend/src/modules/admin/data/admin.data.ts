@@ -127,6 +127,7 @@ export const adminContent = {
     estadoLabel: 'Estado',
     tipoLabel: 'Tipo',
     formatosPendientes: 'Formatos pendientes',
+    incluirPrueba: 'Incluir personas de prueba',
     induccionLabel: 'Inducción de trabajadores y contratistas',
     induccionOpciones: { asignada: 'Asignada', sin_asignar: 'Sin asignar', pendiente: 'Pendiente', completada: 'Completada' },
     todos: 'Todos',

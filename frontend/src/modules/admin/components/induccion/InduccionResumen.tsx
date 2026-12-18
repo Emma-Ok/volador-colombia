@@ -23,12 +23,13 @@ function Cifra({ etiqueta, valor, nombre }: { readonly etiqueta: string; readonl
 }
 
 /** Indicador aparte de la inducción de trabajadores y contratistas (no se mezcla con v3 ni con contratistas). */
-function InduccionResumenIsla() {
+function InduccionResumenIsla({ incluirPrueba = false }: { readonly incluirPrueba?: boolean }) {
   const [r, setR] = useState<ResumenInduccion | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
-    void obtener('/api/admin/induccion/resumen', esResumen).then((x) => (x.ok ? setR(x.data) : setError(true)));
-  }, []);
+    const url = `/api/admin/induccion/resumen${incluirPrueba ? '?incluirPrueba=1' : ''}`;
+    void obtener(url, esResumen).then((x) => (x.ok ? setR(x.data) : setError(true)));
+  }, [incluirPrueba]);
   return (
     <section aria-labelledby="resumen-induccion" className={cn(cardSurface, 'flex flex-col gap-3 p-4 sm:p-5')} data-resumen-induccion>
       <h2 id="resumen-induccion" className="text-sm font-semibold text-ink">
@@ -44,7 +45,12 @@ function InduccionResumenIsla() {
             <Cifra etiqueta={t.completadas} valor={r.completadas} nombre="completadas" />
             <Cifra etiqueta={t.pendientes} valor={r.pendientes} nombre="pendientes" />
           </dl>
-          <Button href="/admin?induccion=pendiente&tab=personas" variant="outline" size="sm" className="self-start">
+          <Button
+            href={`/admin?induccion=pendiente&tab=personas${incluirPrueba ? '&incluirPrueba=1' : ''}`}
+            variant="outline"
+            size="sm"
+            className="self-start"
+          >
             {t.verPendientes}
           </Button>
         </>
