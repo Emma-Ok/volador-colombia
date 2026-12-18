@@ -54,6 +54,9 @@ export const TEXTO_CERTIFICA =
 export const TEXTO_CERTIFICA_CON_PELIGROS =
   'completó satisfactoriamente la inducción, aprobó la evaluación de seguridad y salud en el trabajo y participó en la identificación de peligros para la gestión del riesgo, conforme a los procedimientos internos y la reglamentación normativa vigente en materia de seguridad y salud en el trabajo.';
 
+export const TEXTO_CERTIFICA_INDUCCION =
+  'completó satisfactoriamente la inducción de trabajadores y contratistas y participó en la identificación de peligros para la gestión del riesgo, conforme a los procedimientos internos y la reglamentación normativa vigente en materia de seguridad y salud en el trabajo.';
+
 export const TEXTO_CERTIFICA_INGRESO =
   'cumplió los requisitos de ingreso de seguridad y salud en el trabajo para contratistas: inducción de seguridad con evaluación aprobada, formatos diligenciados y documentos soporte revisados por el responsable SST.';
 
@@ -61,6 +64,11 @@ export const TEXTO_CERTIFICA_INGRESO =
 export function fechaDDMMAAAA(isoDate: string): string {
   const [anio, mes, dia] = isoDate.split('-');
   return `${dia}/${mes}/${anio}`;
+}
+
+/** `aaaa-mm-dd` → `dd-mm-aaaa` (certificado de inducción). */
+export function fechaConGuiones(isoDate: string): string {
+  return fechaDDMMAAAA(isoDate).replaceAll('/', '-');
 }
 
 /** Cédula con separador de miles (123456789 → 123.456.789). */
@@ -197,6 +205,9 @@ function dibujarQr(page: PDFPage, contenido: string, x: number, y: number, lado:
 /** "Cargo: …  ·  Tipo: …" (o la empresa contratista con su NIT en el certificado de ingreso). */
 function lineaCargoTipo(datos: EntradaPdf['datos']): string {
   const cargo = datos.cargo ? `Cargo: ${datos.cargo}` : null;
+  if (datos.clase === CERTIFICADO_INDUCCION.clase) {
+    return [cargo, datos.tipo ? `Tipo de vinculación: ${datos.tipo}` : null].filter(Boolean).join('  ·  ');
+  }
   if (datos.clase !== 'ingreso_contratista') return [cargo, datos.tipo ? `Tipo: ${datos.tipo}` : null].filter(Boolean).join('  ·  ');
   const nit = datos.nit_contratista ? ` (NIT ${datos.nit_contratista})` : '';
   const contratista = datos.empresa_contratista ? `Empresa contratista: ${datos.empresa_contratista}${nit}` : null;
@@ -214,6 +225,8 @@ export function intensidadEnTexto(horas: number): string {
 
 function textoCertificaDe(datos: EntradaPdf['datos']): string {
   if (datos.clase === 'ingreso_contratista') return TEXTO_CERTIFICA_INGRESO;
+  // La intensidad horaria va en el pie, no en el párrafo.
+  if (datos.clase === CERTIFICADO_INDUCCION.clase) return TEXTO_CERTIFICA_INDUCCION;
   const textoBase = datos.requiere_peligros ? TEXTO_CERTIFICA_CON_PELIGROS : TEXTO_CERTIFICA;
   if (!datos.intensidad_horas) return textoBase;
   // Solo los certificados emitidos con la intensidad en el snapshot la mencionan.
@@ -257,13 +270,7 @@ export async function generarPdfCertificado({
     centrado(page, datos.empresa.toUpperCase(), CENTRO, 516, estilo);
   }
 
-  if (datos.clase === CERTIFICADO_INDUCCION.clase) {
-    // Certificado de inducción de trabajadores y contratistas: su título en lugar de «CERTIFICA».
-    const titulo = CERTIFICADO_INDUCCION.titulo.toUpperCase();
-    centrado(page, titulo, CENTRO, 452, ajustar(titulo, 700, { font: negrita, size: 17, color: COLOR.zinc900, tracking: 1.5 }, 10));
-  } else {
-    centrado(page, 'CERTIFICA', CENTRO, 452, { font: negrita, size: 30, color: COLOR.zinc900, tracking: 6 });
-  }
+  centrado(page, 'CERTIFICA', CENTRO, 452, { font: negrita, size: 30, color: COLOR.zinc900, tracking: 6 });
   centrado(page, datos.empresa, CENTRO, 424, ajustar(datos.empresa, 640, { font: negrita, size: 13, color: COLOR.zinc900 }, 9));
   if (datos.nit) centrado(page, `NIT ${datos.nit}`, CENTRO, 409, { font: regular, size: 9.5, color: COLOR.zinc500 });
   centrado(page, 'que el siguiente participante', CENTRO, 384, { font: regular, size: 11.5, color: COLOR.zinc600 });
@@ -350,19 +357,24 @@ function dibujarPie(
 ): void {
   page.drawLine({ start: { x: 48, y: 106 }, end: { x: ANCHO - 48, y: 106 }, thickness: 0.5, color: COLOR.zinc200 });
   const pie: Estilo = { font: regular, size: 8.5, color: COLOR.zinc600 };
-  const curso = lineas(`Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
-  page.drawText(curso, { x: 48, y: 87, font: regular, size: 8.5, color: COLOR.zinc600 });
+  const esInduccion = datos.clase === CERTIFICADO_INDUCCION.clase;
+  const curso = lineas(esInduccion ? CERTIFICADO_INDUCCION.titulo : `Capacitación: ${datos.curso}`, 380, pie)[0] ?? '';
+  page.drawText(texto(regular, curso), { x: 48, y: 87, font: regular, size: 8.5, color: COLOR.zinc600 });
   const intensidad = datos.intensidad_horas ? `  ·  Intensidad horaria: ${intensidadEnTexto(datos.intensidad_horas)}` : '';
-  page.drawText(texto(regular, `Puntaje evaluación: ${datos.puntaje}/${datos.total}${intensidad}`), {
+  const puntaje = esInduccion
+    ? `Puntaje de la evaluación: ${Math.round((datos.puntaje / Math.max(datos.total, 1)) * 100)} %`
+    : `Puntaje evaluación: ${datos.puntaje}/${datos.total}`;
+  page.drawText(texto(regular, `${puntaje}${intensidad}`), {
     x: 48,
     y: 73,
     font: regular,
     size: 8.5,
     color: COLOR.zinc600,
   });
+  const formato = esInduccion ? fechaConGuiones : fechaDDMMAAAA;
   const fechas = datos.vence_el
-    ? `Fecha: ${fechaDDMMAAAA(datos.fecha)}  ·  Vigente hasta: ${fechaDDMMAAAA(datos.vence_el)}`
-    : `Fecha: ${fechaDDMMAAAA(datos.fecha)}`;
+    ? `Fecha: ${formato(datos.fecha)}  ·  Vigente hasta: ${formato(datos.vence_el)}`
+    : `Fecha: ${formato(datos.fecha)}`;
   page.drawText(fechas, { x: 48, y: 59, font: regular, size: 8.5, color: COLOR.zinc600 });
   page.drawText(texto(negrita, `Código: ${codigo}`), { x: 48, y: 42, font: negrita, size: 9.5, color: COLOR.zinc900 });
   if (datos.hash_sha256) {

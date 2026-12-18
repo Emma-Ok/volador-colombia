@@ -3,6 +3,7 @@ import type { Repositories } from '../puertos/index.ts';
 import { createAdminAuthService, type AdminAuthService } from './adminAuth.ts';
 import { createAdminContratistasService, type AdminContratistasService } from './adminContratistas.ts';
 import { createAdminService, type AdminService } from './admin.ts';
+import { createAdminInduccionService, type AdminInduccionService } from './adminInduccion.ts';
 import { correoDeshabilitado, type CorreoService } from '../puertos/correo.ts';
 import { createContenidoProgramasService, type ContenidoProgramasService } from './contenidoProgramas.ts';
 import { createContenidoService, type ContenidoService } from './contenido.ts';
@@ -43,6 +44,7 @@ export interface Services {
   readonly formatos: FormatosService;
   readonly adminAuth: AdminAuthService;
   readonly admin: AdminService;
+  readonly adminInduccion: AdminInduccionService;
   /** Retirar, reactivar y marcar como prueba (rol sst). */
   readonly situacion: SituacionService;
   /** Respuestas de las evaluaciones de una persona (solo lectura, rol sst, auditado). */
@@ -179,6 +181,8 @@ function serviciosDelTrabajador(
       cursos: repos.cursos,
       evaluacion: repos.evaluacion,
       peligros: repos.peligros,
+      trabajadores: repos.trabajadores,
+      empresas: repos.empresas,
       programa,
       notificador: notificaciones,
     }),
@@ -244,7 +248,7 @@ function serviciosDelPanel(
   repos: Repositories,
   config: ServicesConfig,
   comunes: Comunes,
-): Pick<Services, 'adminAuth' | 'admin' | 'situacion' | 'adminContratistas' | 'correo' | 'notificaciones'> {
+): Pick<Services, 'adminAuth' | 'admin' | 'adminInduccion' | 'situacion' | 'adminContratistas' | 'correo' | 'notificaciones'> {
   const { ahora, correo, certificado, programa, notificaciones } = comunes;
   const situacion = createSituacionService({
     situaciones: repos.situaciones,
@@ -283,6 +287,16 @@ function serviciosDelPanel(
       ahora,
       publicSiteUrl: config.publicSiteUrl,
       claveEnlaces: config.claveHmacLogin,
+    }),
+    adminInduccion: createAdminInduccionService({
+      programas: repos.programas,
+      programa,
+      trabajadores: repos.trabajadores,
+      peligros: repos.peligros,
+      evaluacion: repos.evaluacion,
+      consultas: repos.consultasAdmin,
+      auditoria: repos.auditoria,
+      ahora,
     }),
     adminContratistas: createAdminContratistasService({
       trabajadores: repos.trabajadores,

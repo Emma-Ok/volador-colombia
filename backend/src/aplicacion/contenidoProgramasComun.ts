@@ -41,18 +41,25 @@ export async function peligrosActivos(peligros: Pick<PeligrosRepository, 'listCa
   return (await peligros.listCatalogoActivo()).length;
 }
 
-/** Lo que impide publicar un módulo: sin video, con evaluación sin publicar o vacía, o sin catálogo de peligros. */
-function erroresDeModulo(a: Actividad & { readonly tipo: 'modulo' }, curso: CursoOpcion | undefined, peligrosActivos: number): string[] {
-  const lista: string[] = [];
-  if (!curso?.videoListo) lista.push(`el módulo «${a.titulo}» no tiene un video listo.`);
-  if (a.config.evaluacion && curso?.evaluacionVersion === null) lista.push(`el módulo «${a.titulo}» no tiene evaluación publicada.`);
-  // Una evaluación publicada sin preguntas no se puede responder: nadie aprobaría ni recibiría el certificado.
-  if (a.config.evaluacion && curso && curso.evaluacionVersion !== null && curso.evaluacionPreguntas === 0) {
-    lista.push(`la evaluación del módulo «${a.titulo}» no tiene preguntas.`);
-  }
-  if (a.config.peligros && peligrosActivos === 0)
-    lista.push(`el módulo «${a.titulo}» pide identificar peligros y el catálogo de peligros está vacío.`);
-  return lista;
+type Modulo = Actividad & { readonly tipo: 'modulo' };
+
+/** Evaluación del módulo: publicada y con preguntas (sin ellas nadie aprobaría ni recibiría el certificado). */
+function erroresDeEvaluacion(a: Modulo, curso: CursoOpcion | undefined): string[] {
+  if (!a.config.evaluacion) return [];
+  if (curso?.evaluacionVersion === null) return [`el módulo «${a.titulo}» no tiene evaluación publicada.`];
+  return curso?.evaluacionPreguntas === 0 ? [`la evaluación del módulo «${a.titulo}» no tiene preguntas.`] : [];
+}
+
+/** Peligros del módulo: en modo `abierta` las preguntas están en el código; en `catalogo` hace falta el catálogo GTC 45. */
+function erroresDePeligros(a: Modulo, peligrosActivos: number): string[] {
+  if (!a.config.peligros || a.config.peligrosModo === 'abierta' || peligrosActivos > 0) return [];
+  return [`el módulo «${a.titulo}» pide identificar peligros y el catálogo de peligros está vacío.`];
+}
+
+/** Lo que impide publicar un módulo: sin video, con evaluación sin publicar o vacía, o sin peligros que identificar. */
+function erroresDeModulo(a: Modulo, curso: CursoOpcion | undefined, peligrosActivos: number): string[] {
+  const sinVideo = curso?.videoListo ? [] : [`el módulo «${a.titulo}» no tiene un video listo.`];
+  return [...sinVideo, ...erroresDeEvaluacion(a, curso), ...erroresDePeligros(a, peligrosActivos)];
 }
 
 /** Lo que impide publicar: sin actividades obligatorias o algún módulo no publicable (`erroresDeModulo`). */

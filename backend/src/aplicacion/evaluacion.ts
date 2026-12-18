@@ -1,4 +1,5 @@
 import type { EnviarRespuestasPayload, IntentoActivo, ResultadoIntento, SesionTrabajador } from '@volador/shared';
+import { secuenciaDe } from '@volador/shared/asistencia/reglas';
 import { ErrorConflicto, errores } from '../dominio/errores.ts';
 import type { EvaluacionRepository, EvaluacionVersion, Intento, PreguntaConOpciones } from '../puertos/evaluacion.ts';
 import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cursos.ts';
@@ -75,7 +76,8 @@ function contextoEvaluacion(deps: EvaluacionServiceDeps) {
     const preguntas = await preguntasDelIntento(intento);
     return {
       intentoId: intento.id,
-      preguntas: preguntas.map((p) => aPreguntaPublica(p, aleatorio)),
+      // Opciones barajadas con una semilla estable por persona y pregunta: al recargar o reintentar se ven igual.
+      preguntas: preguntas.map((p) => aPreguntaPublica(p, secuenciaDe(`${intento.trabajadorId}:${p.id}`))),
       intentoNumero: numero,
       maxIntentos: version.maxIntentos,
     };

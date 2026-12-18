@@ -80,7 +80,8 @@ export function avisoPlazo(empresaId: string, p: PlazoPendiente, dia: string): A
     mensaje: p.vencido
       ? `Tu plazo para terminar ${p.programa} venció el ${fecha}. Termínala lo antes posible.`
       : `${faltan(p.diasRestantes)} para terminar ${p.programa} (fecha límite ${fecha}).`,
-    enlace: INICIO_AUDIENCIA[audienciaDeTipo(p.tipo)],
+    // La inducción (0041) lleva a su propio recorrido; los demás, al de la audiencia de la persona.
+    enlace: INICIO_AUDIENCIA[p.audiencia === 'induccion' ? 'induccion' : audienciaDeTipo(p.tipo)],
   };
 }
 

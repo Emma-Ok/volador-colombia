@@ -163,6 +163,13 @@ export const errores = {
       'solo_responsable_sst',
       'Tu rol es de consulta: solo el responsable SST puede registrar personas, cambiar sus datos, reiniciarlas o revocar certificados.',
     ),
+  /** Respuestas abiertas de peligros de la inducción (texto de la persona): solo el rol SST. */
+  soloSstPeligros: () =>
+    new ErrorSinPermiso(
+      'solo_responsable_sst',
+      'Tu rol es de consulta: solo el responsable SST puede ver o exportar las respuestas de identificación de peligros.',
+    ),
+  peligrosNoRegistrados: () => new ErrorNoEncontrado('peligros_no_registrados', 'Esta persona aún no envió su identificación de peligros.'),
   /** Respuestas de las evaluaciones de una persona: dato sensible, solo el rol SST. */
   soloSstRespuestas: () =>
     new ErrorSinPermiso(

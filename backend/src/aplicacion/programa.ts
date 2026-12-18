@@ -261,8 +261,13 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
 type ContextoPrograma = ReturnType<typeof contextoPrograma>;
 
 async function obtener(ctx: ContextoPrograma, ...[sesion]: Parameters<ProgramaService['obtener']>): ReturnType<ProgramaService['obtener']> {
-  const { programaDe, sincronizarPrograma } = ctx;
-  return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+  const { programaDe, sincronizarPrograma, programas, certificados } = ctx;
+  const calculado = await sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+  if (sesion.audiencia === 'induccion') return calculado;
+  // Tarjeta del inicio: la inducción está publicada y esta persona aún no tiene su certificado IND.
+  const induccion = await programas.findActivoDeEmpresa(sesion.empresaId, 'induccion');
+  if (!induccion || (await certificados.findByTrabajadorPrograma(sesion.trabajadorId, induccion.id))) return calculado;
+  return { ...calculado, induccionPendiente: true };
 }
 
 async function completar(

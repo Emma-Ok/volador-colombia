@@ -72,6 +72,7 @@ const CAMPOS_POR_TIPO: Readonly<Partial<Record<string, (row: ActividadRow, c: Co
     config: {
       evaluacion: c['evaluacion'] ?? false,
       peligros: c['peligros'] ?? false,
+      ...(c['peligros_modo'] === 'abierta' ? { peligrosModo: 'abierta' } : {}),
       ...(row.formulario_asistencia ? { formularioAsistencia: true } : {}),
     },
   }),

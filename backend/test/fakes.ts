@@ -678,6 +678,16 @@ export function crearRepositoriosEnMemoria(
   const intentos: Intento[] = [];
   const respuestas: (RespuestaCalificada & { intentoId: string })[] = [];
   const certificados: Certificado[] = [];
+  const induccionCompletada = (id: string) =>
+    certificados.some(
+      (c) => c.trabajadorId === id && !c.revocado && c.archivadoAt === null && c.datos.clase === 'induccion_trabajadores_contratistas',
+    );
+  /** Filtro «Programa» del panel (`p_induccion`). */
+  const coincideInduccion = (id: string, filtro: string | undefined): boolean => {
+    const asignada = inscripciones.has(ciclos.clave(id, 'induccion'));
+    const completa = induccionCompletada(id);
+    return { asignada, sin_asignar: !asignada, completada: completa, pendiente: asignada && !completa, '': true }[filtro ?? ''] ?? true;
+  };
   const archivos = new Map<string, Uint8Array>();
   const trabajadores: TrabajadorCertificado[] = [TRABAJADOR, OTRO_TRABAJADOR, TRABAJADOR_OTRA_EMPRESA, CONTRATISTA];
   /** Empresa contratista de cada contratista (`trabajadores.empresa_contratista_id`). */
@@ -1269,6 +1279,8 @@ export function crearRepositoriosEnMemoria(
           actividad: nueva.actividad,
           observaciones: nueva.observaciones,
           createdAt: ahora().toISOString(),
+          respuestas: nueva.respuestas ?? null,
+          datosPersona: nueva.datosPersona ?? null,
           items: nueva.items.map((item) => {
             const peligro = CATALOGO.find((p) => p.id === item.peligroId);
             if (!peligro) throw new Error('peligro inexistente');
@@ -1394,6 +1406,12 @@ export function crearRepositoriosEnMemoria(
         };
         return { Trabajador: conteos('Trabajador'), Contratista: conteos('Contratista') };
       },
+      async resumenInduccion(empresaId) {
+        const vigentes = trabajadores.filter((t) => t.empresaId === empresaId && situaciones.vigente(t.id));
+        const asignadas = vigentes.filter((t) => inscripciones.has(ciclos.clave(t.id, 'induccion'))).length;
+        const completadas = vigentes.filter((t) => induccionCompletada(t.id)).length;
+        return { asignadas, completadas, pendientes: asignadas - completadas };
+      },
       async listar(consulta) {
         // Como `p_situacion` de `admin_listar_personas_situacion`: sin valor, solo las vigentes.
         const enLista = { retirados: situaciones.retirada, prueba: situaciones.esPrueba, vigentes: situaciones.vigente }[
@@ -1407,7 +1425,8 @@ export function crearRepositoriosEnMemoria(
               (!consulta.buscar || f.nombre.toLowerCase().includes(consulta.buscar.toLowerCase()) || f.cedula.includes(consulta.buscar)) &&
               coincideEstado(t, f, consulta.estado) &&
               (!consulta.tipo || f.tipo === consulta.tipo) &&
-              (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId, programaDePersona(t, consulta.programas))),
+              (!consulta.formatosPendientes || formatosPendientesDe(f.trabajadorId, programaDePersona(t, consulta.programas))) &&
+              coincideInduccion(t.id, consulta.induccion),
           )
           .map(({ f }) => f)
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));

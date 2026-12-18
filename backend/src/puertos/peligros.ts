@@ -1,4 +1,4 @@
-import type { CategoriaPeligro, NivelPeligro } from '@volador/shared';
+import type { CategoriaPeligro, DatosPersonaPeligros, NivelPeligro } from '@volador/shared';
 
 // ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
 
@@ -23,6 +23,9 @@ export interface NuevaIdentificacion {
   readonly actividad: string;
   readonly observaciones: string | null;
   readonly items: readonly ItemIdentificacion[];
+  /** Modo `abierta` (0041): las tres respuestas y los datos de la persona al enviar (snapshot). */
+  readonly respuestas?: Readonly<Record<string, string>>;
+  readonly datosPersona?: DatosPersonaPeligros;
 }
 
 export interface ItemIdentificacionGuardado extends ItemIdentificacion {
@@ -39,6 +42,8 @@ export interface IdentificacionGuardada {
   readonly observaciones: string | null;
   readonly createdAt: string;
   readonly items: readonly ItemIdentificacionGuardado[];
+  readonly respuestas: Readonly<Record<string, string>> | null;
+  readonly datosPersona: DatosPersonaPeligros | null;
 }
 
 /** Identificación con los datos del trabajador (consolidado y exportación del admin). */

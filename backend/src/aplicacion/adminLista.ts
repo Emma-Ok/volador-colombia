@@ -78,6 +78,7 @@ export async function listarTrabajadores(
     tipo: filtros.tipo,
     formatosPendientes: filtros.formatosPendientes,
     situacion: filtros.situacion,
+    induccion: filtros.induccion,
     limite: porPagina,
     offset: (filtros.pagina - 1) * porPagina,
   });
