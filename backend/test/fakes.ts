@@ -752,6 +752,7 @@ export function crearRepositoriosEnMemoria(
     ciclos,
     certificados,
     avanceDe,
+    avanceInduccionDe,
     inscribir(trabajadorId) {
       const activo = programas.find((p) => p.audiencia === 'trabajador' && p.estado === 'publicado');
       if (activo) inscripciones.set(ciclos.clave(trabajadorId, 'trabajador'), activo.id);
@@ -787,6 +788,31 @@ export function crearRepositoriosEnMemoria(
       programaId: activo?.id ?? null,
       programa: [activo?.nombre, activo?.proyecto].filter(Boolean).join(' · '),
       completado: filaCumplimiento(t, ids).estado === 'completado',
+      faltanObligatorias: hechas.some(({ a, r }) => a.obligatoria && r?.estado !== 'completada'),
+      ultimoAvance:
+        fechas
+          .flatMap((f) => (f ? [f] : []))
+          .sort()
+          .at(-1) ?? REGISTRO_FALSO,
+    };
+  }
+
+  /** Lo que mira `tareas_recordatorios_induccion` (0041): solo quien está inscrito en la inducción en su ciclo actual. */
+  function avanceInduccionDe(t: TrabajadorCertificado): AvancePersona | null {
+    const inscrito = inscripciones.get(ciclos.clave(t.id, 'induccion'));
+    const activo = programas.find((p) => p.id === inscrito && p.audiencia === 'induccion') ?? null;
+    if (!activo) return null;
+    const hechas = actividadesEnOrden(activo).map((a) => ({ a, r: registrosActividad.get(ciclos.clave(t.id, a.id)) }));
+    const fechas = [
+      REGISTRO_FALSO,
+      ...hechas.map(({ r }) => r?.completadaAt),
+      ...[...progresos].filter(([k]) => ciclos.claveActual(k, t.id)).map(([, p]) => p.updatedAt),
+      ...intentos.filter((i) => i.trabajadorId === t.id && ciclos.esActual(t.id, i.id)).flatMap((i) => [i.iniciadoAt, i.finalizadoAt]),
+    ];
+    return {
+      programaId: activo.id,
+      programa: [activo.nombre, activo.proyecto].filter(Boolean).join(' · '),
+      completado: !hechas.some(({ a, r }) => a.obligatoria && r?.estado !== 'completada'),
       faltanObligatorias: hechas.some(({ a, r }) => a.obligatoria && r?.estado !== 'completada'),
       ultimoAvance:
         fechas

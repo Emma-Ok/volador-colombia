@@ -63,7 +63,7 @@ function montar() {
   const cursos = [CURSO, CURSO_POLITICAS, CURSO_VISITANTES, CURSO_INDUCCION];
   const memoria = crearRepositoriosEnMemoria(reloj.ahora, cursos, undefined, undefined, undefined, PROGRAMA_ABIERTO);
   const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
-  return { ...memoria, services };
+  return { ...memoria, services, reloj };
 }
 
 async function codigoDeError(promesa: Promise<unknown>): Promise<string> {
@@ -189,5 +189,38 @@ describe('tarjeta de la inducción en el inicio', () => {
     await valor(m.services.peligros.registrar(enInduccion(TRABAJADOR), CURSO_INDUCCION.id, ABIERTA));
     await m.services.programa.obtener(enInduccion(TRABAJADOR));
     expect((await m.services.programa.obtener(ses)).induccionPendiente).toBeUndefined();
+  });
+});
+
+describe('recordatorios de pendientes: también la inducción (0041)', () => {
+  const DIA = 86_400;
+  const deInduccion = (m: ReturnType<typeof montar>, id: string) =>
+    m.tareas.avisos.filter((a) => a.trabajadorId === id && a.evento === 'recordatorio_pendientes' && a.clave.includes(':induccion:'));
+
+  it('avisa a quien está inscrito y no la completó, con enlace a /induccion, sin repetir el mismo día', async () => {
+    const m = montar();
+    await m.services.contenidoProgramas.asignarAActivos(SST, 'induccion');
+    m.reloj.avanzar(7 * DIA);
+    await m.services.tareasDiarias.ejecutar();
+    await m.services.tareasDiarias.ejecutar();
+    const avisos = deInduccion(m, TRABAJADOR.id);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]?.enlace).toBe('/induccion');
+    expect(avisos[0]?.mensaje).toContain('Inducción de trabajadores y contratistas');
+  });
+
+  it('no avisa a quien no está inscrito ni a quien ya completó la inducción', async () => {
+    const m = montar();
+    m.reloj.avanzar(7 * DIA);
+    await m.services.tareasDiarias.ejecutar();
+    expect(deInduccion(m, TRABAJADOR.id)).toEqual([]);
+
+    await m.services.contenidoProgramas.asignarAActivos(SST, 'induccion');
+    await m.aprobarEvaluacion(TRABAJADOR.id, CURSO_INDUCCION.id);
+    await valor(m.services.peligros.registrar(enInduccion(TRABAJADOR), CURSO_INDUCCION.id, ABIERTA));
+    await m.services.programa.obtener(enInduccion(TRABAJADOR));
+    m.reloj.avanzar(7 * DIA);
+    await m.services.tareasDiarias.ejecutar();
+    expect(deInduccion(m, TRABAJADOR.id)).toEqual([]);
   });
 });

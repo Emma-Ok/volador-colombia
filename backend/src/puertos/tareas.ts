@@ -11,6 +11,8 @@ export interface RecordatorioPendiente extends PersonaAvisable {
   readonly programa: string;
   /** Días sin avanzar. */
   readonly dias: number;
+  /** `induccion` si el recordatorio es de la inducción de trabajadores y contratistas (0041). */
+  readonly audiencia?: 'induccion';
 }
 
 export interface VencimientoPendiente extends PersonaAvisable {

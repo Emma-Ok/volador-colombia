@@ -25,6 +25,8 @@ interface Fuentes {
   readonly ciclos: CiclosEnMemoria;
   readonly certificados: readonly Certificado[];
   readonly avanceDe: (t: TrabajadorCertificado) => AvancePersona;
+  /** Avance en la inducción (0041); `null` si la persona no está inscrita. */
+  readonly avanceInduccionDe: (t: TrabajadorCertificado) => AvancePersona | null;
   readonly inscribir: (trabajadorId: string) => void;
 }
 
@@ -34,7 +36,7 @@ const sumarDias = (iso: string, dias: number) => new Date(Date.parse(`${iso}T00:
 
 /** Dobles de plazos, avisos y tareas: las mismas condiciones que las funciones SQL de la 0032. */
 export function crearTareasEnMemoria(fuentes: Fuentes) {
-  const { ahora, empresas, trabajadores, situaciones, ciclos, certificados, avanceDe, inscribir } = fuentes;
+  const { ahora, empresas, trabajadores, situaciones, ciclos, certificados, avanceDe, avanceInduccionDe, inscribir } = fuentes;
   const ajustes = new Map<string, AjustesPlazos & { actualizadoEn: string }>();
   const avisos: AvisoGuardado[] = [];
   /** `certificado_vencimientos`: el certificado emitido sin fecha no se toca. */
@@ -122,19 +124,30 @@ export function crearTareasEnMemoria(fuentes: Fuentes) {
       });
     },
     async recordatorios(empresaId, hoy, dias, cadaDias) {
-      return vigentesDe(empresaId).flatMap((t) => {
-        const avance = avanceDe(t);
+      /** Misma condición de las dos funciones SQL; cada programa mira solo sus propios avisos (clave `…:induccion:…`). */
+      const pendiente = (t: TrabajadorCertificado, avance: AvancePersona, deInduccion: boolean) => {
         const sinAvanzar = diasEntre(fechaBogota(new Date(avance.ultimoAvance)), hoy);
         if (avance.completado || !avance.programaId || !avance.faltanObligatorias || sinAvanzar < dias) return [];
         const reciente = avisos.some(
           (a) =>
             a.trabajadorId === t.id &&
             a.evento === 'recordatorio_pendientes' &&
+            a.clave.includes(':induccion:') === deInduccion &&
             a.creadoEn > avance.ultimoAvance &&
             a.dia > sumarDias(hoy, -cadaDias),
         );
-        return reciente ? [] : [{ ...persona(t), programa: avance.programa, dias: sinAvanzar }];
-      });
+        if (reciente) return [];
+        const base = { ...persona(t), programa: avance.programa, dias: sinAvanzar };
+        return [deInduccion ? { ...base, audiencia: 'induccion' as const } : base];
+      };
+      const vigentes = vigentesDe(empresaId);
+      return [
+        ...vigentes.flatMap((t) => pendiente(t, avanceDe(t), false)),
+        ...vigentes.flatMap((t) => {
+          const avance = avanceInduccionDe(t);
+          return avance ? pendiente(t, avance, true) : [];
+        }),
+      ];
     },
     async abrirReinducciones(empresaId, hoy) {
       const vencidos = vigentesDe(empresaId).filter((t) => {

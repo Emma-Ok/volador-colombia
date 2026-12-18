@@ -11,7 +11,8 @@ export const eventoVencimiento = (v: Pick<VencimientoPendiente, 'vencido'>) =>
   v.vencido ? ('certificado_vencido' as const) : ('certificado_por_vencer' as const);
 
 /** Las mismas claves que consultan las funciones SQL `tareas_*`: con ellas el aviso no se repite. */
-const claveRecordatorio = (dia: string) => `recordatorio_pendientes:${dia}`;
+const claveRecordatorio = (dia: string, audiencia?: 'induccion') =>
+  audiencia ? `recordatorio_pendientes:${audiencia}:${dia}` : `recordatorio_pendientes:${dia}`;
 const claveVencimiento = (v: VencimientoPendiente) => `${eventoVencimiento(v)}:${v.certificadoId}`;
 
 const dias = (n: number) => (n === 1 ? '1 día' : `${n} días`);
@@ -22,11 +23,11 @@ export function avisoRecordatorio(empresaId: string, r: RecordatorioPendiente, d
     empresaId,
     trabajadorId: r.trabajadorId,
     evento: 'recordatorio_pendientes',
-    clave: claveRecordatorio(dia),
+    clave: claveRecordatorio(dia, r.audiencia),
     dia,
     titulo: 'Tienes actividades pendientes',
     mensaje: `Llevas ${dias(r.dias)} sin avanzar en ${r.programa}. Continúa donde quedaste.`,
-    enlace: INICIO_AUDIENCIA[audienciaDeTipo(r.tipo)],
+    enlace: INICIO_AUDIENCIA[r.audiencia ?? audienciaDeTipo(r.tipo)],
   };
 }
 
@@ -113,7 +114,7 @@ export function notificacionesRecordatorio(
     persona: r,
     valores: { programa: r.programa, dias: String(r.dias) },
     entidad: { tipo: 'trabajador', id: r.trabajadorId },
-    clave: `${evento}:${r.trabajadorId}:${dia}`,
+    clave: [evento, r.trabajadorId, r.audiencia, dia].filter(Boolean).join(':'),
   });
 }
 
