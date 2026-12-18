@@ -118,7 +118,7 @@ export function interpolarFormulario(formulario: FormularioAsistencia, proyecto:
 }
 
 /** Generador determinista (FNV-1a + mulberry32): la misma semilla da siempre la misma secuencia en [0, 1). */
-function secuenciaDe(semilla: string): () => number {
+export function secuenciaDe(semilla: string): () => number {
   let h = 0x811c9dc5;
   for (const c of semilla) h = Math.imul(h ^ (c.codePointAt(0) ?? 0), 0x01000193);
   return () => {

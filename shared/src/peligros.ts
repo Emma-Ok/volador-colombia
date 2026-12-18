@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { CATEGORIAS_PELIGRO, LIMITES_PELIGROS, NIVELES_PELIGRO } from './reglas.ts';
+import { errorRespuestaAbierta } from './peligrosAbiertos.ts';
 
 /** Texto libre opcional: se recorta y vacío equivale a no enviarlo. */
 function textoOpcional(max: number, mensaje: string) {
@@ -47,6 +48,37 @@ export const IdentificacionPayloadSchema = z.object({
 export type IdentificacionPayload = z.input<typeof IdentificacionPayloadSchema>;
 export type IdentificacionPayloadValidado = z.output<typeof IdentificacionPayloadSchema>;
 
+/** Respuesta abierta: de 20 a 2000 caracteres (el mensaje sale de `errorRespuestaAbierta`, el mismo del navegador). */
+const respuestaAbierta = z
+  .string('Responde esta pregunta.')
+  .trim()
+  .superRefine((texto, ctx) => {
+    const error = errorRespuestaAbierta(texto);
+    if (error) ctx.addIssue({ code: 'custom', message: error });
+  });
+
+/** Identificación en modo `abierta` (inducción): tres respuestas de texto; la persona la completan los datos precargados. */
+export const IdentificacionAbiertaPayloadSchema = z.object({
+  cursoId: z.uuid(),
+  modo: z.literal('abierta'),
+  respuestas: z.object({ peligros_puesto: respuestaAbierta, peligros_urgentes: respuestaAbierta, recomendaciones: respuestaAbierta }),
+});
+export type IdentificacionAbiertaPayload = z.input<typeof IdentificacionAbiertaPayloadSchema>;
+export type IdentificacionAbiertaValidada = z.output<typeof IdentificacionAbiertaPayloadSchema>;
+
+/** Lo que acepta `POST …/cursos/:id/peligros`: el catálogo GTC 45 (por defecto) o las preguntas abiertas. */
+export const EnvioPeligrosPayloadSchema = z.union([IdentificacionAbiertaPayloadSchema, IdentificacionPayloadSchema]);
+
+export type EnvioPeligrosValidado = z.output<typeof EnvioPeligrosPayloadSchema>;
+
+export const DatosPersonaPeligrosSchema = z.object({
+  nombre: z.string(),
+  documento: z.string(),
+  tipoVinculacion: z.enum(['Trabajador', 'Contratista']),
+  cargo: z.string().nullable(),
+  empresaOrigen: z.string().nullable(),
+});
+
 export const IdentificacionItemResumenSchema = z.object({
   peligroId: z.uuid(),
   categoria: z.enum(CATEGORIAS_PELIGRO),
@@ -65,6 +97,9 @@ export const IdentificacionResumenSchema = z.object({
   /** ISO 8601. */
   fecha: z.string(),
   items: z.array(IdentificacionItemResumenSchema),
+  /** Solo en modo `abierta` (inducción): las respuestas y los datos de la persona al enviar. */
+  respuestas: z.record(z.string(), z.string()).nullable().optional(),
+  datosPersona: DatosPersonaPeligrosSchema.nullable().optional(),
 });
 export type IdentificacionResumen = z.infer<typeof IdentificacionResumenSchema>;
 

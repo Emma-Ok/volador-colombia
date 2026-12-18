@@ -6,6 +6,7 @@
  * En el navegador: `import type` de estos tipos y constantes de `@volador/shared/reglas` (sin cargar zod).
  */
 import { z } from 'zod';
+import { MODOS_PELIGROS } from './peligrosAbiertos.ts';
 import {
   ACTIVIDADES_DOCUMENTO,
   ESTADOS_ACTIVIDAD,
@@ -78,7 +79,13 @@ export const ActividadAsistenciaSchema = ActividadBaseSchema.extend({
 export const ActividadModuloSchema = ActividadBaseSchema.extend({
   tipo: z.literal('modulo'),
   cursoId: z.uuid(),
-  config: z.object({ evaluacion: z.boolean(), peligros: z.boolean(), formularioAsistencia: z.boolean().optional() }),
+  config: z.object({
+    evaluacion: z.boolean(),
+    peligros: z.boolean(),
+    formularioAsistencia: z.boolean().optional(),
+    /** Cómo se identifican los peligros (0041). Sin valor = `catalogo` (GTC 45). */
+    peligrosModo: z.enum(MODOS_PELIGROS).optional(),
+  }),
 });
 
 /**
@@ -179,6 +186,8 @@ export const ProgramaTrabajadorSchema = z.object({
   /** Uno por actividad, en el mismo orden que el programa. */
   estados: z.array(EstadoActividadSchema),
   progreso: ProgresoProgramaSchema,
+  /** Solo con `true`: la inducción de trabajadores y contratistas está publicada y la persona aún no la completó (0041). */
+  induccionPendiente: z.literal(true).optional(),
 });
 export type ProgramaTrabajador = z.infer<typeof ProgramaTrabajadorSchema>;
 

@@ -5,8 +5,12 @@
  */
 import type { FiltrosTrabajadores } from '../admin.ts';
 
+/** Estado de la inducción de trabajadores y contratistas (filtro «Programa»; 0041). */
+export const FILTROS_INDUCCION = ['asignada', 'sin_asignar', 'pendiente', 'completada'] as const;
+export type FiltroInduccion = (typeof FILTROS_INDUCCION)[number];
+
 /** Lo que se elige en el panel "Filtros" (todo menos el buscador y la página). */
-export type FiltrosAdministrados = Pick<FiltrosTrabajadores, 'estado' | 'tipo' | 'situacion' | 'formatosPendientes'>;
+export type FiltrosAdministrados = Pick<FiltrosTrabajadores, 'estado' | 'tipo' | 'situacion' | 'formatosPendientes' | 'induccion'>;
 
 /** Orden en que se muestran los filtros (panel y chips). */
 export const CLAVES_FILTRO_ADMINISTRADOS = [
@@ -14,6 +18,7 @@ export const CLAVES_FILTRO_ADMINISTRADOS = [
   'estado',
   'tipo',
   'formatosPendientes',
+  'induccion',
 ] as const satisfies readonly (keyof FiltrosAdministrados)[];
 export type ClaveFiltroAdministrados = (typeof CLAVES_FILTRO_ADMINISTRADOS)[number];
 
@@ -34,4 +39,5 @@ export const SIN_FILTROS_ADMINISTRADOS: FiltrosAdministrados = {
   tipo: undefined,
   situacion: undefined,
   formatosPendientes: false,
+  induccion: undefined,
 };

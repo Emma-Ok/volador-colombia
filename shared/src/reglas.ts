@@ -446,17 +446,17 @@ export interface FiltrosTrabajadoresQuery {
   readonly formatosPendientes?: boolean | undefined;
   /** Sin valor: personas activas que no son de prueba. */
   readonly situacion?: FiltroSituacion | undefined;
+  /** Estado de la inducción de trabajadores y contratistas (0041). */
+  readonly induccion?: string | undefined;
   readonly pagina?: number | undefined;
 }
 
 /** Query string sin depender de `URLSearchParams` (este paquete no carga los tipos del DOM). */
 function conQuery(path: string, filtros: FiltrosTrabajadoresQuery): string {
   const pares: [string, string][] = [];
-  if (filtros.buscar) pares.push(['buscar', filtros.buscar]);
-  if (filtros.estado) pares.push(['estado', filtros.estado]);
-  if (filtros.tipo) pares.push(['tipo', filtros.tipo]);
+  const { buscar, estado, tipo, situacion, induccion } = filtros;
+  for (const [clave, valor] of Object.entries({ buscar, estado, tipo, situacion, induccion })) if (valor) pares.push([clave, valor]);
   if (filtros.formatosPendientes) pares.push(['formatosPendientes', '1']);
-  if (filtros.situacion) pares.push(['situacion', filtros.situacion]);
   if (filtros.pagina && filtros.pagina > 1) pares.push(['pagina', String(filtros.pagina)]);
   const qs = pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   return qs ? `${path}?${qs}` : path;
