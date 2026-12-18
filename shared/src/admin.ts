@@ -199,6 +199,12 @@ export const FiltrosTrabajadoresSchema = z.object({
   situacion: z.enum(FILTROS_SITUACION).optional().catch(undefined),
   /** Estado de la inducción de trabajadores y contratistas (0041). */
   induccion: z.enum(FILTROS_INDUCCION).optional().catch(undefined),
+  /** «Incluir personas de prueba» (solo rol `sst`; el servidor lo ignora para `consulta`). */
+  incluirPrueba: z
+    .enum(['1'])
+    .optional()
+    .catch(undefined)
+    .transform((v) => v === '1'),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
 });
 export type FiltrosTrabajadores = z.output<typeof FiltrosTrabajadoresSchema>;

@@ -10,7 +10,10 @@ export const FILTROS_INDUCCION = ['asignada', 'sin_asignar', 'pendiente', 'compl
 export type FiltroInduccion = (typeof FILTROS_INDUCCION)[number];
 
 /** Lo que se elige en el panel "Filtros" (todo menos el buscador y la página). */
-export type FiltrosAdministrados = Pick<FiltrosTrabajadores, 'estado' | 'tipo' | 'situacion' | 'formatosPendientes' | 'induccion'>;
+export type FiltrosAdministrados = Pick<
+  FiltrosTrabajadores,
+  'estado' | 'tipo' | 'situacion' | 'formatosPendientes' | 'induccion' | 'incluirPrueba'
+>;
 
 /** Orden en que se muestran los filtros (panel y chips). */
 export const CLAVES_FILTRO_ADMINISTRADOS = [
@@ -19,13 +22,14 @@ export const CLAVES_FILTRO_ADMINISTRADOS = [
   'tipo',
   'formatosPendientes',
   'induccion',
+  'incluirPrueba',
 ] as const satisfies readonly (keyof FiltrosAdministrados)[];
 export type ClaveFiltroAdministrados = (typeof CLAVES_FILTRO_ADMINISTRADOS)[number];
 
 /** ¿Ese filtro está aplicado? (`formatosPendientes` solo si es `true`). */
 export function filtroActivo(f: Readonly<Partial<FiltrosAdministrados>>, clave: ClaveFiltroAdministrados): boolean {
   const valor: unknown = f[clave];
-  return clave === 'formatosPendientes' ? valor === true : typeof valor === 'string' && valor.length > 0;
+  return clave === 'formatosPendientes' || clave === 'incluirPrueba' ? valor === true : typeof valor === 'string' && valor.length > 0;
 }
 
 /** Cuántos filtros hay aplicados: el número del botón "Filtros (n)". */
@@ -40,4 +44,5 @@ export const SIN_FILTROS_ADMINISTRADOS: FiltrosAdministrados = {
   situacion: undefined,
   formatosPendientes: false,
   induccion: undefined,
+  incluirPrueba: false,
 };

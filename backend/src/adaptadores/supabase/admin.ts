@@ -356,6 +356,7 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
       ...(consulta.formatosPendientes ? { p_formatos_pendientes: true } : {}),
       ...(consulta.situacion ? { p_situacion: consulta.situacion } : {}),
       ...(consulta.induccion ? { p_induccion: consulta.induccion } : {}),
+      ...(consulta.incluirPrueba ? { p_incluir_prueba: true } : {}),
       p_limite: limite,
       p_offset: offset,
     });
@@ -369,8 +370,8 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
   }
 
   return {
-    async resumenInduccion(empresaId) {
-      const { data, error } = await db.rpc('admin_resumen_induccion', { p_empresa_id: empresaId });
+    async resumenInduccion(empresaId, incluirPrueba = false) {
+      const { data, error } = await db.rpc('admin_resumen_induccion', { p_empresa_id: empresaId, p_incluir_prueba: incluirPrueba });
       if (error) fallo('consultasAdmin.resumenInduccion', error);
       const fila = data[0];
       return {

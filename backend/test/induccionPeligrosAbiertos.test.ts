@@ -224,3 +224,43 @@ describe('recordatorios de pendientes: también la inducción (0041)', () => {
     expect(deInduccion(m, TRABAJADOR.id)).toEqual([]);
   });
 });
+
+describe('indicador y filtro de la inducción con personas de prueba', () => {
+  async function completarYAsignar(m: ReturnType<typeof montar>, t: typeof TRABAJADOR) {
+    await m.services.contenidoProgramas.asignarAActivos(SST, 'induccion');
+    await m.aprobarEvaluacion(t.id, CURSO_INDUCCION.id);
+    await valor(m.services.peligros.registrar(enInduccion(t), CURSO_INDUCCION.id, ABIERTA));
+    await m.services.programa.obtener(enInduccion(t));
+  }
+  const filtros = (extra: Record<string, unknown> = {}) =>
+    ({ buscar: undefined, pagina: 1, formatosPendientes: false, incluirPrueba: false, ...extra }) as Parameters<
+      ReturnType<typeof montar>['services']['admin']['listar']
+    >[1];
+
+  it('una persona que no es de prueba y completó la inducción cuenta como completada y el filtro la trae', async () => {
+    const m = montar();
+    await completarYAsignar(m, TRABAJADOR);
+    const resumen = await m.services.adminInduccion.resumen(SST);
+    expect(resumen.completadas).toBe(1);
+    expect(resumen.asignadas).toBeGreaterThanOrEqual(1);
+    const lista = await m.services.admin.listar(SST, filtros({ induccion: 'completada' }));
+    expect(lista.filas.map((f) => f.id)).toEqual([TRABAJADOR.id]);
+  });
+
+  it('las personas de prueba no cuentan salvo con el interruptor, y solo para sst', async () => {
+    const m = montar();
+    await completarYAsignar(m, TRABAJADOR);
+    await m.situaciones.repo.marcarPrueba(TRABAJADOR.id, EMPRESA.id, true);
+
+    expect((await m.services.adminInduccion.resumen(SST)).completadas).toBe(0);
+    expect((await m.services.admin.listar(SST, filtros({ induccion: 'completada' }))).filas).toEqual([]);
+
+    expect((await m.services.adminInduccion.resumen(SST, true)).completadas).toBe(1);
+    const con = await m.services.admin.listar(SST, filtros({ induccion: 'completada', incluirPrueba: true }));
+    expect(con.filas.map((f) => f.id)).toEqual([TRABAJADOR.id]);
+
+    // `consulta` manda el interruptor y se ignora: sigue sin ver las de prueba.
+    expect((await m.services.adminInduccion.resumen(CONSULTA, true)).completadas).toBe(0);
+    expect((await m.services.admin.listar(CONSULTA, filtros({ induccion: 'completada', incluirPrueba: true }))).filas).toEqual([]);
+  });
+});

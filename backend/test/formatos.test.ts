@@ -530,7 +530,7 @@ describe('formatos en el panel admin', () => {
   it('filtro "formatos pendientes" y CSV de cumplimiento sin respuestas sensibles', async () => {
     const { services } = await conEnvio();
     const admin = adminDe('sst');
-    const pendientes = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
+    const pendientes = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true, incluirPrueba: false });
     // Todos tienen algún formato sin enviar (TRABAJADOR envió solo uno; el contratista, los de su programa).
     expect(pendientes.filas.map((f) => f.id).sort()).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id, CONTRATISTA.id].sort());
     await valor(
@@ -541,7 +541,7 @@ describe('formatos en el panel admin', () => {
         { ip: '1.2.3.4', userAgent: null },
       ),
     );
-    const despues = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
+    const despues = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true, incluirPrueba: false });
     expect(despues.filas.map((f) => f.id).sort()).toEqual([OTRO_TRABAJADOR.id, CONTRATISTA.id].sort());
 
     const csv = await services.admin.exportarCumplimiento(admin);

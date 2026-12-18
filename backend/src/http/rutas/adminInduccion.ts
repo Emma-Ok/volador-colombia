@@ -12,7 +12,7 @@ import { idDe } from '../validacion.ts';
 export const adminInduccionRoutes = new Hono<AppEnv>()
   .use('*', requireAdmin)
 
-  .get('/resumen', async (c) => c.json(await c.var.services.adminInduccion.resumen(c.var.admin)))
+  .get('/resumen', async (c) => c.json(await c.var.services.adminInduccion.resumen(c.var.admin, c.req.query('incluirPrueba') === '1')))
 
   .get('/peligros.csv', async (c) => {
     const { contenido, nombreArchivo } = await c.var.services.adminInduccion.exportarPeligros(c.var.admin);

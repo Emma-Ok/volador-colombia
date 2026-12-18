@@ -28,7 +28,8 @@ export interface AdminInduccionDeps {
 }
 
 export interface AdminInduccionService {
-  resumen(admin: AdminSesionActiva): Promise<ResumenInduccion>;
+  /** `incluirPrueba` (interruptor del panel) solo cuenta para el rol `sst`. */
+  resumen(admin: AdminSesionActiva, incluirPrueba?: boolean): Promise<ResumenInduccion>;
   /** Sección de la ficha: estado por paso, intentos, si hay respuestas de peligros y el certificado IND-. */
   persona(admin: AdminSesionActiva, trabajadorId: string): Promise<InduccionPersona>;
   /** Texto de las respuestas abiertas: solo `sst` (403 `solo_responsable_sst`); queda en `audit_log`. */
@@ -104,9 +105,12 @@ export function createAdminInduccionService(deps: AdminInduccionDeps): AdminIndu
     calculo.actividades.find((a) => a.tipo === 'modulo')?.cursoId ?? null;
 
   return {
-    async resumen(admin) {
+    async resumen(admin, incluirPrueba = false) {
       const publicada = await programas.findActivoDeEmpresa(admin.empresaId, 'induccion');
-      return { publicada: publicada !== null, ...(await consultas.resumenInduccion(admin.empresaId)) };
+      return {
+        publicada: publicada !== null,
+        ...(await consultas.resumenInduccion(admin.empresaId, admin.rol === 'sst' && incluirPrueba)),
+      };
     },
 
     async persona(admin, trabajadorId) {

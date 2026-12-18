@@ -1432,15 +1432,18 @@ export function crearRepositoriosEnMemoria(
         };
         return { Trabajador: conteos('Trabajador'), Contratista: conteos('Contratista') };
       },
-      async resumenInduccion(empresaId) {
-        const vigentes = trabajadores.filter((t) => t.empresaId === empresaId && situaciones.vigente(t.id));
+      async resumenInduccion(empresaId, incluirPrueba = false) {
+        const vigentes = trabajadores.filter(
+          (t) => t.empresaId === empresaId && (situaciones.vigente(t.id) || (incluirPrueba && situaciones.esPrueba(t.id))),
+        );
         const asignadas = vigentes.filter((t) => inscripciones.has(ciclos.clave(t.id, 'induccion'))).length;
         const completadas = vigentes.filter((t) => induccionCompletada(t.id)).length;
         return { asignadas, completadas, pendientes: asignadas - completadas };
       },
       async listar(consulta) {
         // Como `p_situacion` de `admin_listar_personas_situacion`: sin valor, solo las vigentes.
-        const enLista = { retirados: situaciones.retirada, prueba: situaciones.esPrueba, vigentes: situaciones.vigente }[
+        const vigentesYPrueba = (id: string) => situaciones.vigente(id) || (consulta.incluirPrueba === true && situaciones.esPrueba(id));
+        const enLista = { retirados: situaciones.retirada, prueba: situaciones.esPrueba, vigentes: vigentesYPrueba }[
           consulta.situacion ?? 'vigentes'
         ];
         const filas = trabajadores
