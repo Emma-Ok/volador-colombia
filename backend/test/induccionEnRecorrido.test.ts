@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { EnvioPeligrosPayloadSchema, type SesionTrabajador } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -163,5 +164,22 @@ describe('aviso induccion_completada a los responsables SST', () => {
     await m.completar(TRABAJADOR);
     m.notificaciones.fallar.activo = false;
     expect((await m.resumen(TRABAJADOR))?.paso).toBe('completada');
+  });
+});
+
+describe('restricción del enlace en la base (0041)', () => {
+  it('admite el ancla de la ficha: el enlace del aviso cumple la restricción de `notificaciones`', () => {
+    const sql = readFileSync(
+      new URL('../../supabase/migrations/0041_induccion_evaluacion_y_peligros_abiertos.sql', import.meta.url),
+      'utf8',
+    );
+    const patron = /notificaciones_enlace_check\s+check \(enlace is null or enlace ~ '([^']+)'\)/.exec(sql)?.[1];
+    if (!patron) throw new Error('falta la restricción del enlace en la 0041');
+    const regex = new RegExp(patron);
+    expect(regex.test(`/admin/trabajadores/${TRABAJADOR.id}#induccion-titulo`)).toBe(true);
+    expect(regex.test(`/admin/contratistas/${CONTRATISTA.id}#induccion-titulo`)).toBe(true);
+    expect(regex.test('/admin/trabajadores/1')).toBe(true);
+    expect(regex.test('https://otro.example/admin')).toBe(false);
+    expect(regex.test('/admin#<script>')).toBe(false);
   });
 });
