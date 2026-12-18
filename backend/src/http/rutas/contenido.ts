@@ -189,6 +189,12 @@ export const contenidoRoutes = new Hono<AppEnv>()
     return c.json(await c.var.services.contenidoProgramas.publicar(c.var.admin, audiencia(c.req.param('audiencia'))));
   })
 
+  // Inscribe en la versión publicada a las personas vigentes (solo la inducción). Sin cuerpo: `{}`.
+  .post('/programas/:audiencia/asignar', async (c) => {
+    await leerJson(c, SinDatosPayloadSchema);
+    return c.json(await c.var.services.contenidoProgramas.asignarAActivos(c.var.admin, audiencia(c.req.param('audiencia'))));
+  })
+
   .patch('/formatos/:formatoId/ayudas', async (c) => {
     const payload = await leerJson(c, AyudasFormatoPayloadSchema);
     return c.json(await c.var.services.contenidoProgramas.editarAyudas(c.var.admin, formatoId(c.req.param('formatoId')), payload));

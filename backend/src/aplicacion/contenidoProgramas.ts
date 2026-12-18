@@ -7,6 +7,7 @@ import {
   type AyudasFormatoPayload,
   type CursoOpcion,
   type FormatoAyudas,
+  type AsignacionMasiva,
   type ProgramaContenido,
   type ProgramaFila,
   type ProgramasContenido,
@@ -19,6 +20,7 @@ import type { AdminSesionActiva, AuditoriaRepository, EntradaAuditoria } from '.
 import type { FormatosRepository } from '../puertos/formatos.ts';
 import type { ContenidoRepository, VideosRepository } from '../puertos/contenido.ts';
 import type { ProgramasRepository } from '../puertos/programa.ts';
+import type { PeligrosRepository } from '../puertos/peligros.ts';
 import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
 import type { CursosRepository } from '../puertos/cursos.ts';
 import { erroresContenido, exigirEditor, json } from './contenidoComun.ts';
@@ -28,6 +30,8 @@ import {
   actividadDe,
   aplicarCambios,
   erroresDe,
+  peligrosActivos,
+  versionYPreguntas,
   formatosDisponibles,
   nuevaDeFormato,
   nuevaDeRequisito,
@@ -66,15 +70,19 @@ export interface ContenidoProgramasService {
   quitarActividad(admin: AdminSesionActiva, audiencia: Audiencia, actividadId: string): Promise<ProgramaContenido>;
   resumen(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ResumenCambios>;
   publicar(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ProgramaContenido>;
+  /** Inscribe en la versión publicada a quien está vigente (solo la audiencia `induccion`; idempotente; `audit_log`). */
+  asignarAActivos(admin: AdminSesionActiva, audiencia: Audiencia): Promise<AsignacionMasiva>;
   descartar(admin: AdminSesionActiva, audiencia: Audiencia): Promise<ProgramaContenido>;
   editarAyudas(admin: AdminSesionActiva, formatoId: string, payload: AyudasFormatoPayload): Promise<FormatoAyudas>;
 }
 
 export interface ContenidoProgramasDeps {
-  readonly programas: Pick<ProgramasRepository, 'findPorId'>;
+  readonly programas: Pick<ProgramasRepository, 'findPorId' | 'asignarMasivo'>;
   readonly contenido: ContenidoRepository;
   readonly cursos: CursosRepository;
-  readonly evaluacion: Pick<EvaluacionRepository, 'findVersionPublicada'>;
+  readonly evaluacion: Pick<EvaluacionRepository, 'findVersionPublicada' | 'listPreguntasActivas'>;
+  /** Catálogo GTC 45: sin peligros activos no se publica un módulo con identificación de peligros. */
+  readonly peligros: Pick<PeligrosRepository, 'listCatalogoActivo'>;
   readonly videos: Pick<VideosRepository, 'listar'>;
   readonly formatos: Pick<FormatosRepository, 'findFormato'>;
   readonly auditoria: AuditoriaRepository;
@@ -115,7 +123,7 @@ function contextoContenidoProgramas(deps: ContenidoProgramasDeps) {
         videoListo: c.duracionSeg !== null && (c.videoUrl !== null || c.streamId !== null),
         videoTitulo: c.videoId ? (tituloVideo.get(c.videoId) ?? null) : null,
         videoRespaldo: c.streamId === null,
-        evaluacionVersion: (await evaluacion.findVersionPublicada(c.id))?.version ?? null,
+        ...(await versionYPreguntas(evaluacion, c.id)),
       })),
     );
   }
@@ -300,19 +308,27 @@ async function resumen(
   ctx: ContextoContenidoProgramas,
   ...[admin, audiencia]: Parameters<ContenidoProgramasService['resumen']>
 ): ReturnType<ContenidoProgramasService['resumen']> {
-  const { borradorDe, opcionesDeCursos, erroresDe } = ctx;
+  const { borradorDe, opcionesDeCursos, erroresDe, deps } = ctx;
   const { publicada, borrador } = await borradorDe(admin, audiencia);
-  return resumirPrograma(publicada, borrador, erroresDe(borrador, await opcionesDeCursos(admin.empresaId)));
+  return resumirPrograma(
+    publicada,
+    borrador,
+    erroresDe(borrador, await opcionesDeCursos(admin.empresaId), await peligrosActivos(deps.peligros)),
+  );
 }
 
 async function publicar(
   ctx: ContextoContenidoProgramas,
   ...[admin, audiencia]: Parameters<ContenidoProgramasService['publicar']>
 ): ReturnType<ContenidoProgramasService['publicar']> {
-  const { contenido, exigirEditor, auditar, borradorDe, opcionesDeCursos, erroresDe, detalleDe } = ctx;
+  const { contenido, exigirEditor, auditar, borradorDe, opcionesDeCursos, erroresDe, deps, detalleDe } = ctx;
   exigirEditor(admin);
   const { publicada, borrador } = await borradorDe(admin, audiencia);
-  const resumen = resumirPrograma(publicada, borrador, erroresDe(borrador, await opcionesDeCursos(admin.empresaId)));
+  const resumen = resumirPrograma(
+    publicada,
+    borrador,
+    erroresDe(borrador, await opcionesDeCursos(admin.empresaId), await peligrosActivos(deps.peligros)),
+  );
   if (resumen.errores.length > 0) throw erroresContenido.noPublicable(resumen.errores.join(' '));
   if (!(await contenido.publicarPrograma(borrador.id, admin.adminId))) throw erroresContenido.versionCambio();
   await auditar(admin, {
@@ -322,6 +338,25 @@ async function publicar(
     detalle: { audiencia, antes: publicada?.version ?? null, despues: borrador.version, cambios: json(resumen) },
   });
   return detalleDe(admin, audiencia);
+}
+
+async function asignarAActivos(
+  ctx: ContextoContenidoProgramas,
+  ...[admin, audiencia]: Parameters<ContenidoProgramasService['asignarAActivos']>
+): ReturnType<ContenidoProgramasService['asignarAActivos']> {
+  const { programas, exigirEditor, auditar, versiones } = ctx;
+  exigirEditor(admin);
+  if (audiencia !== 'induccion') throw erroresContenido.audienciaSinAsignacion();
+  const { publicada } = await versiones(admin.empresaId, audiencia);
+  if (!publicada) throw erroresContenido.sinProgramaPublicado();
+  const nuevas = await programas.asignarMasivo(admin.empresaId, publicada.id);
+  await auditar(admin, {
+    accion: 'asignar_programa_masivo',
+    entidad: 'programa',
+    entidadId: publicada.id,
+    detalle: { audiencia, version: publicada.version, antes: null, despues: json({ asignadas: nuevas }) },
+  });
+  return { programaId: publicada.id, version: publicada.version, asignadas: nuevas };
 }
 
 async function descartar(
@@ -393,6 +428,7 @@ export function createContenidoProgramasService(deps: ContenidoProgramasDeps): C
     quitarActividad: (...args) => quitarActividad(ctx, ...args),
     resumen: (...args) => resumen(ctx, ...args),
     publicar: (...args) => publicar(ctx, ...args),
+    asignarAActivos: (...args) => asignarAActivos(ctx, ...args),
     descartar: (...args) => descartar(ctx, ...args),
     editarAyudas: (...args) => editarAyudas(ctx, ...args),
   };

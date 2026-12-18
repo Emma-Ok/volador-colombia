@@ -166,6 +166,14 @@ export const CURSO_VISITANTES: CursoPrueba = {
   subtitulo: null,
 };
 
+/** Curso del programa de inducción de trabajadores y contratistas (0040): video → evaluación → peligros. */
+export const CURSO_INDUCCION: CursoPrueba = {
+  ...CURSO,
+  id: '33333333-3333-4333-8333-000000000004',
+  maxIntentos: 20,
+  requierePeligros: true,
+};
+
 /** Ids de las actividades del programa de prueba (`act(n)`). */
 const act = (n: number) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const ACT = {
@@ -314,6 +322,38 @@ export const MOD = {
   induccion: mod(3),
   politicas: mod(4),
 } as const;
+
+/** Programa «Inducción de trabajadores y contratistas» (0040): un módulo con video, evaluación y peligros. */
+export const ACTIVIDAD_INDUCCION = 'aaaaaaaa-0000-4000-8000-0000000000e1';
+export const PROGRAMA_INDUCCION: ProgramaEmpresa = {
+  id: 'bbbbbbbb-bbbb-4bbb-8bbb-0000000000e1',
+  empresaId: EMPRESA.id,
+  audiencia: 'induccion',
+  nombre: 'Inducción de trabajadores y contratistas',
+  proyecto: 'Proyecto Cobrasco',
+  intensidadHoras: 1,
+  ...VERSION_1,
+  secciones: [
+    {
+      id: 'cccccccc-0000-4000-8000-0000000000e1',
+      nombre: 'Inducción',
+      descripcion: null,
+      orden: 1,
+      actividades: [
+        {
+          ...base,
+          id: ACTIVIDAD_INDUCCION,
+          seccionId: 'cccccccc-0000-4000-8000-0000000000e1',
+          titulo: 'Tu trabajo tiene riesgos.',
+          orden: 1,
+          tipo: 'modulo',
+          cursoId: CURSO_INDUCCION.id,
+          config: { evaluacion: true, peligros: true },
+        },
+      ],
+    },
+  ],
+};
 
 /**
  * Programa v2 (recorrido guiado): formatos y módulos. El de inducción recorre video → evaluación → peligros →
@@ -585,6 +625,7 @@ export function crearRepositoriosEnMemoria(
   preguntas: readonly PreguntaConOpciones[] = PREGUNTAS,
   programa: ProgramaEmpresa | null = PROGRAMA,
   programaContratistas: ProgramaEmpresa | null = PROGRAMA_CONTRATISTAS,
+  programaInduccion: ProgramaEmpresa | null = null,
 ) {
   const registrosActividad = new Map<string, RegistroActividad>();
   /** Ciclo de cada persona (0032) y cuándo se abrió su reinducción. */
@@ -629,7 +670,7 @@ export function crearRepositoriosEnMemoria(
   /** Versiones de los programas (las publicadas de prueba) e inscripciones (`trabajador:audiencia` → programa). */
   const conClaves = (p: ProgramaEmpresa): ProgramaEmpresa =>
     Object.keys(p.claves).length > 0 ? p : { ...p, claves: Object.fromEntries(actividadesEnOrden(p).map((a) => [a.id, a.id])) };
-  const programas: ProgramaEmpresa[] = [programa, programaContratistas].flatMap((p) => (p ? [conClaves(p)] : []));
+  const programas: ProgramaEmpresa[] = [programa, programaContratistas, programaInduccion].flatMap((p) => (p ? [conClaves(p)] : []));
   const inscripciones = new Map<string, string>();
   const claveDe = (actividadId: string) => programas.map((p) => p.claves[actividadId]).find((c) => c !== undefined);
   const sesiones = new Map<string, { trabajadorId: string; expiresAt: string }>();
@@ -1143,7 +1184,7 @@ export function crearRepositoriosEnMemoria(
         return c ? tareas.conVencimiento(c) : null;
       },
       async crear(nuevo) {
-        if (certificados.some((c) => c.codigo === nuevo.codigo)) return { kind: 'codigo_repetido' };
+        if (nuevo.codigo !== undefined && certificados.some((c) => c.codigo === nuevo.codigo)) return { kind: 'codigo_repetido' };
         const { ciclo } = ciclos.de(nuevo.trabajadorId);
         // Índice único parcial (0021, con ciclo desde 0032): solo cuentan los no archivados.
         if (
@@ -1154,8 +1195,14 @@ export function crearRepositoriosEnMemoria(
         ) {
           return { kind: 'ya_existe' };
         }
+        // Como `certificado_emitir_consecutivo` (0040): el número se gasta solo si el certificado se crea.
+        const { prefijoConsecutivo, codigo: aleatorio, ...resto } = nuevo;
+        const codigo = prefijoConsecutivo
+          ? `${prefijoConsecutivo}-${String(certificados.filter((c) => c.codigo.startsWith(`${prefijoConsecutivo}-`)).length + 1).padStart(4, '0')}`
+          : (aleatorio ?? '');
         const certificado: Certificado = {
-          ...nuevo,
+          ...resto,
+          codigo,
           venceEl: nuevo.venceEl ?? null,
           ciclo,
           id: uuid(8000 + certificados.length),
@@ -1573,6 +1620,17 @@ export function crearRepositoriosEnMemoria(
           plazoCapacitacion.alInscribir(trabajadorId, audiencia);
         }
         return inscripciones.get(clave) ?? programaId;
+      },
+      async asignarMasivo(empresaId, programaId) {
+        let nuevas = 0;
+        for (const t of trabajadores) {
+          const clave = ciclos.clave(t.id, 'induccion');
+          if (t.empresaId !== empresaId || !situaciones.vigente(t.id) || inscripciones.has(clave)) continue;
+          inscripciones.set(clave, programaId);
+          plazoCapacitacion.alInscribir(t.id, 'induccion');
+          nuevas += 1;
+        }
+        return nuevas;
       },
       async listInscripciones(empresaId, audiencia) {
         return [...inscripciones.entries()].flatMap(([clave, programaId]) => {

@@ -1,3 +1,5 @@
+import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
+import type { PeligrosRepository } from '../puertos/peligros.ts';
 /** Reglas de apoyo de los casos de uso del programa (sin I/O): actividades nuevas, catálogos y cambios. */
 import { err, ok } from '../dominio/resultado.ts';
 import {
@@ -24,18 +26,49 @@ export function actividadDe(programa: ProgramaEmpresa, actividadId: string): Act
   return actividad;
 }
 
-/** Lo que impide publicar: sin actividades obligatorias, módulos sin video o con evaluación sin publicar. */
-export function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpcion[]): string[] {
-  const actividades = actividadesEnOrden(borrador);
+/** Versión publicada de la evaluación y cuántas preguntas activas tiene (0 si no hay versión). */
+export async function versionYPreguntas(
+  evaluacion: Pick<EvaluacionRepository, 'findVersionPublicada' | 'listPreguntasActivas'>,
+  cursoId: string,
+) {
+  const version = await evaluacion.findVersionPublicada(cursoId);
+  const preguntas = version ? (await evaluacion.listPreguntasActivas(version.id)).length : 0;
+  return { evaluacionVersion: version?.version ?? null, evaluacionPreguntas: preguntas };
+}
+
+/** Peligros activos del catálogo (para validar la publicación de los módulos con identificación de peligros). */
+export async function peligrosActivos(peligros: Pick<PeligrosRepository, 'listCatalogoActivo'>): Promise<number> {
+  return (await peligros.listCatalogoActivo()).length;
+}
+
+/** Lo que impide publicar un módulo: sin video, con evaluación sin publicar o vacía, o sin catálogo de peligros. */
+function erroresDeModulo(a: Actividad & { readonly tipo: 'modulo' }, curso: CursoOpcion | undefined, peligrosActivos: number): string[] {
   const lista: string[] = [];
-  if (!actividades.some((a) => a.obligatoria)) lista.push('el programa necesita al menos una actividad obligatoria.');
-  for (const a of actividades) {
-    if (a.tipo !== 'modulo') continue;
-    const curso = opciones.find((c) => c.id === a.cursoId);
-    if (!curso?.videoListo) lista.push(`el módulo «${a.titulo}» no tiene un video listo.`);
-    if (a.config.evaluacion && curso?.evaluacionVersion === null) lista.push(`el módulo «${a.titulo}» no tiene evaluación publicada.`);
+  if (!curso?.videoListo) lista.push(`el módulo «${a.titulo}» no tiene un video listo.`);
+  if (a.config.evaluacion && curso?.evaluacionVersion === null) lista.push(`el módulo «${a.titulo}» no tiene evaluación publicada.`);
+  // Una evaluación publicada sin preguntas no se puede responder: nadie aprobaría ni recibiría el certificado.
+  if (a.config.evaluacion && curso && curso.evaluacionVersion !== null && curso.evaluacionPreguntas === 0) {
+    lista.push(`la evaluación del módulo «${a.titulo}» no tiene preguntas.`);
   }
+  if (a.config.peligros && peligrosActivos === 0)
+    lista.push(`el módulo «${a.titulo}» pide identificar peligros y el catálogo de peligros está vacío.`);
   return lista;
+}
+
+/** Lo que impide publicar: sin actividades obligatorias o algún módulo no publicable (`erroresDeModulo`). */
+export function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpcion[], peligrosActivos: number): string[] {
+  const actividades = actividadesEnOrden(borrador);
+  const sinObligatorias = actividades.some((a) => a.obligatoria) ? [] : ['el programa necesita al menos una actividad obligatoria.'];
+  const modulos = actividades.flatMap((a) =>
+    a.tipo === 'modulo'
+      ? erroresDeModulo(
+          a,
+          opciones.find((c) => c.id === a.cursoId),
+          peligrosActivos,
+        )
+      : [],
+  );
+  return [...sinObligatorias, ...modulos];
 }
 
 export type PayloadFormato = Extract<AgregarActividadPayload, { tipo: 'formato' }>;

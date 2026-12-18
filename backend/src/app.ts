@@ -10,6 +10,7 @@ import { configurarLog, describirError, log } from './lib/log.ts';
 import { responderError } from './http/respuestas.ts';
 import { adminRoutes } from './http/rutas/admin.ts';
 import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
+import { recorridoRoutes } from './http/rutas/recorrido.ts';
 import { publicoRoutes } from './http/rutas/publico.ts';
 import { reportesRoutes, RUTA_FOTO_REPORTE } from './http/rutas/reportes.ts';
 import { sstRoutes } from './http/rutas/sst.ts';
@@ -47,6 +48,7 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   app.get('/api/salud', (c) => c.json({ ok: true }));
   app.route('/api/sst', sstRoutes);
   app.route('/api/contratistas', contratistasRoutes);
+  app.route('/api/induccion', recorridoRoutes('induccion'));
   app.route('/api/reportes', reportesRoutes);
   app.route('/api/publico', publicoRoutes);
   app.route('/api/admin', adminRoutes);

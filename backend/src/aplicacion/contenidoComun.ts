@@ -14,6 +14,10 @@ export function json(valor: unknown): string {
 export const erroresContenido = {
   soloLectura: () => new ErrorSinPermiso('solo_lectura', 'Tu rol es de consulta: solo el responsable SST puede editar el contenido.'),
   sinBorrador: () => new ErrorConflicto('sin_borrador', 'No hay un borrador en edición. Crea uno para hacer cambios.'),
+  sinProgramaPublicado: () =>
+    new ErrorConflicto('sin_programa_publicado', 'Primero publica el programa: solo se asigna la versión publicada.'),
+  audienciaSinAsignacion: () =>
+    new ErrorValidacion('audiencia_sin_asignacion', 'Solo el programa de inducción de trabajadores y contratistas se asigna a todos.'),
   noPublicable: (detalle: string) => new ErrorConflicto('borrador_invalido', `El borrador no se puede publicar: ${detalle}`),
   preguntaNoEncontrada: () => new ErrorNoEncontrado('pregunta_no_encontrada', 'Esta pregunta no está en el borrador.'),
   demasiadasPreguntas: () =>

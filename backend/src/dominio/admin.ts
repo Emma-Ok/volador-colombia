@@ -1,5 +1,6 @@
 import { sinBarraFinal } from '@volador/shared/utilidades';
 import {
+  CERTIFICADO_INDUCCION,
   FechaExpedicionSchema,
   REGLAS_ADMIN,
   TIPOS_TRABAJADOR,
@@ -45,9 +46,9 @@ export function certificadoDeReferencia(
   audiencia: Audiencia,
 ): Certificado | null {
   if (actual) return actual;
-  const previo = todos.find(
-    (c) => c.archivadoAt === null && c.programaId !== null && (c.datos.clase === 'ingreso_contratista') === (audiencia === 'contratista'),
-  );
+  // El certificado de inducción (IND-) es de su propio programa: no se mezcla con el del trabajador ni con el de ingreso.
+  const claseEsperada = { trabajador: undefined, contratista: 'ingreso_contratista', induccion: CERTIFICADO_INDUCCION.clase }[audiencia];
+  const previo = todos.find((c) => c.archivadoAt === null && c.programaId !== null && c.datos.clase === claseEsperada);
   return previo ?? null;
 }
 

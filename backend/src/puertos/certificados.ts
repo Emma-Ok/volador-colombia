@@ -1,3 +1,4 @@
+import type { ClaseCertificado } from '@volador/shared';
 import type { RutasMarca } from './marca.ts';
 
 /** Datos de la empresa que van en el certificado. */
@@ -26,6 +27,8 @@ export interface TrabajadorCertificado {
   readonly tipo: string | null;
   /** `aaaa-mm-dd` o `null`. Nunca entra al snapshot del certificado ni a las exportaciones. */
   readonly fechaExpedicion: string | null;
+  /** Empresa de la que viene (la contratista, la de origen o la que escribió); `null` si no la tiene. */
+  readonly empresaOrigen?: string | null | undefined;
 }
 
 /**
@@ -53,7 +56,7 @@ export interface DatosCertificado {
   /** Cambia el texto del certificado ("y participó en la identificación de peligros…"). */
   readonly requiere_peligros: boolean;
   /** Certificado de ingreso de contratistas (0014): cambia el título y el texto del PDF. */
-  readonly clase?: 'ingreso_contratista' | undefined;
+  readonly clase?: ClaseCertificado | undefined;
   readonly empresa_contratista?: string | null | undefined;
   readonly nit_contratista?: string | null | undefined;
   /** Último día de vigencia (`aaaa-mm-dd`). */
@@ -63,6 +66,9 @@ export interface DatosCertificado {
   readonly evaluacion_version?: number | null | undefined;
   /** Intensidad horaria de la inducción del trabajador; no está en los certificados anteriores ni en los de ingreso. */
   readonly intensidad_horas?: number | undefined;
+  /** Certificado de inducción de trabajadores y contratistas (0040): empresa de la persona (o contratista) y huella SHA-256 del snapshot. */
+  readonly empresa_origen?: string | null | undefined;
+  readonly hash_sha256?: string | undefined;
 }
 
 export interface Certificado {
@@ -88,7 +94,8 @@ export interface Certificado {
 }
 
 export interface NuevoCertificado {
-  readonly codigo: string;
+  /** Aleatorio (`VC-…`); con `prefijoConsecutivo` no se usa: el código sale del consecutivo. */
+  readonly codigo?: string;
   readonly trabajadorId: string;
   readonly cursoId: string;
   readonly programaId: string;
@@ -96,6 +103,8 @@ export interface NuevoCertificado {
   readonly emitidoAt: string;
   readonly venceEl?: string | null;
   readonly datos: DatosCertificado;
+  /** Prefijo del consecutivo (`IND`): el código lo asigna la base, sin huecos, en la misma transacción. */
+  readonly prefijoConsecutivo?: string;
 }
 
 /** Resultado de insertar un certificado (las restricciones únicas resuelven la idempotencia y las colisiones). */

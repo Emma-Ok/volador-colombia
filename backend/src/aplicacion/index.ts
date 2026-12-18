@@ -218,6 +218,7 @@ function serviciosDeContenido(
     contenido: repos.contenido,
     cursos: repos.cursos,
     evaluacion: repos.evaluacion,
+    peligros: repos.peligros,
     videos: repos.videos,
     formatos: repos.formatos,
     auditoria: repos.auditoria,

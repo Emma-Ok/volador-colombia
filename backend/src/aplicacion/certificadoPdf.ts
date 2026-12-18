@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
 import qrcode from 'qrcode-generator';
+import { CERTIFICADO_INDUCCION } from '@volador/shared';
 import type { DatosCertificado } from '../puertos/certificados.ts';
 import { describirError, log } from '../lib/log.ts';
 
@@ -256,7 +257,13 @@ export async function generarPdfCertificado({
     centrado(page, datos.empresa.toUpperCase(), CENTRO, 516, estilo);
   }
 
-  centrado(page, 'CERTIFICA', CENTRO, 452, { font: negrita, size: 30, color: COLOR.zinc900, tracking: 6 });
+  if (datos.clase === CERTIFICADO_INDUCCION.clase) {
+    // Certificado de inducción de trabajadores y contratistas: su título en lugar de «CERTIFICA».
+    const titulo = CERTIFICADO_INDUCCION.titulo.toUpperCase();
+    centrado(page, titulo, CENTRO, 452, ajustar(titulo, 700, { font: negrita, size: 17, color: COLOR.zinc900, tracking: 1.5 }, 10));
+  } else {
+    centrado(page, 'CERTIFICA', CENTRO, 452, { font: negrita, size: 30, color: COLOR.zinc900, tracking: 6 });
+  }
   centrado(page, datos.empresa, CENTRO, 424, ajustar(datos.empresa, 640, { font: negrita, size: 13, color: COLOR.zinc900 }, 9));
   if (datos.nit) centrado(page, `NIT ${datos.nit}`, CENTRO, 409, { font: regular, size: 9.5, color: COLOR.zinc500 });
   centrado(page, 'que el siguiente participante', CENTRO, 384, { font: regular, size: 11.5, color: COLOR.zinc600 });
@@ -358,6 +365,9 @@ function dibujarPie(
     : `Fecha: ${fechaDDMMAAAA(datos.fecha)}`;
   page.drawText(fechas, { x: 48, y: 59, font: regular, size: 8.5, color: COLOR.zinc600 });
   page.drawText(texto(negrita, `Código: ${codigo}`), { x: 48, y: 42, font: negrita, size: 9.5, color: COLOR.zinc900 });
+  if (datos.hash_sha256) {
+    page.drawText(`Huella SHA-256: ${datos.hash_sha256.slice(0, 32)}…`, { x: 48, y: 30, font: regular, size: 7, color: COLOR.zinc500 });
+  }
 
   const ladoQr = 62;
   const xQr = ANCHO - 48 - ladoQr;
