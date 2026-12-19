@@ -46,20 +46,29 @@ export const COOKIE_SESION = 'sst_sesion';
 
 // ── Audiencias (0012): trabajadores y contratistas, cada uno con su programa ────────────────────────────────
 
-/** Audiencia de la persona (`trabajadores.tipo`): decide su programa y su API. */
-export const AUDIENCIAS = ['trabajador', 'contratista'] as const;
+/**
+ * Audiencia de un programa: `trabajador` y `contratista` son las de la persona (`trabajadores.tipo`; deciden su programa
+ * y su API); `induccion` (0040) es la del programa «Inducción de trabajadores y contratistas», que toman las dos
+ * y tiene su propio recorrido (`/induccion`) y su propio certificado. La sesión de una persona nunca la lleva.
+ */
+export const AUDIENCIAS = ['trabajador', 'contratista', 'induccion'] as const;
 export type Audiencia = (typeof AUDIENCIAS)[number];
+/** Las audiencias de una persona (la sesión): lo que `audienciaDeTipo` devuelve. */
+export type AudienciaPersona = Exclude<Audiencia, 'induccion'>;
 
 /** `trabajadores.tipo` → audiencia ('Contratista' → contratista; lo demás, trabajador). */
-export function audienciaDeTipo(tipo: string | null | undefined): Audiencia {
+export function audienciaDeTipo(tipo: string | null | undefined): AudienciaPersona {
   return tipo === 'Contratista' ? 'contratista' : 'trabajador';
 }
 
 /** Entrada del recorrido de cada audiencia (destino después del login). */
-export const INICIO_AUDIENCIA: Readonly<Record<Audiencia, string>> = {
-  trabajador: '/sst',
-  contratista: '/contratistas',
-};
+export const INICIO_AUDIENCIA: Record<Audiencia, string> = { trabajador: '/sst', contratista: '/contratistas', induccion: '/induccion' };
+
+/**
+ * Página de la inducción general dentro del recorrido de cada audiencia de persona (`/sst/induccion`,
+ * `/contratistas/induccion`). `/induccion` solo redirige.
+ */
+export const RUTA_INDUCCION: Record<AudienciaPersona, string> = { trabajador: '/sst/induccion', contratista: '/contratistas/induccion' };
 
 /**
  * Rutas del recorrido (programa, video, evaluación, peligros, formatos, certificado) bajo una base: `/api/sst`
@@ -439,18 +448,19 @@ export interface FiltrosTrabajadoresQuery {
   readonly formatosPendientes?: boolean | undefined;
   /** Sin valor: personas activas que no son de prueba. */
   readonly situacion?: FiltroSituacion | undefined;
+  /** Estado de la inducción de trabajadores y contratistas (0041). */
+  readonly induccion?: string | undefined;
+  readonly incluirPrueba?: boolean | undefined;
   readonly pagina?: number | undefined;
 }
 
 /** Query string sin depender de `URLSearchParams` (este paquete no carga los tipos del DOM). */
 function conQuery(path: string, filtros: FiltrosTrabajadoresQuery): string {
   const pares: [string, string][] = [];
-  if (filtros.buscar) pares.push(['buscar', filtros.buscar]);
-  if (filtros.estado) pares.push(['estado', filtros.estado]);
-  if (filtros.tipo) pares.push(['tipo', filtros.tipo]);
-  if (filtros.formatosPendientes) pares.push(['formatosPendientes', '1']);
-  if (filtros.situacion) pares.push(['situacion', filtros.situacion]);
-  if (filtros.pagina && filtros.pagina > 1) pares.push(['pagina', String(filtros.pagina)]);
+  const { pagina = 1, formatosPendientes, incluirPrueba, ...resto } = filtros;
+  const valores = { ...resto, formatosPendientes: formatosPendientes && '1', incluirPrueba: incluirPrueba && '1' };
+  for (const [clave, valor] of Object.entries(valores)) if (valor) pares.push([clave, valor]);
+  if (pagina > 1) pares.push(['pagina', String(pagina)]);
   const qs = pares.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   return qs ? `${path}?${qs}` : path;
 }

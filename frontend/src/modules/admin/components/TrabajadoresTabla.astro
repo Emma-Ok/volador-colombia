@@ -21,5 +21,5 @@ const { lista: texts, importar, form, tipos, errores } = adminContent;
     <h2 id="lista-titulo" class="text-lg font-semibold text-ink">{texts.title}</h2>
     {editable && <ListaAcciones client:load texts={{ lista: texts, importar, form, tipos }} networkError={errores.network} />}
   </div>
-  <PersonasLista client:load inicial={lista} filtrosIniciales={filtros} />
+  <PersonasLista client:load inicial={lista} filtrosIniciales={filtros} puedeIncluirPrueba={editable} />
 </section>

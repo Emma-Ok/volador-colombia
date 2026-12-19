@@ -18,6 +18,7 @@ const ProgramaRowSchema = z.object({
   proyecto: z.string().nullable(),
   version: z.number().int(),
   estado: z.enum(ESTADOS_VERSION),
+  intensidad_horas: z.number().int().nullable(),
   publicado_at: z.string().nullable(),
   secciones: z.array(
     z.object({
@@ -71,6 +72,7 @@ const CAMPOS_POR_TIPO: Readonly<Partial<Record<string, (row: ActividadRow, c: Co
     config: {
       evaluacion: c['evaluacion'] ?? false,
       peligros: c['peligros'] ?? false,
+      ...(c['peligros_modo'] === 'abierta' ? { peligrosModo: 'abierta' } : {}),
       ...(row.formulario_asistencia ? { formularioAsistencia: true } : {}),
     },
   }),
@@ -135,7 +137,7 @@ const REGISTRO_ACTIVIDAD_COLUMNAS = 'trabajador_id, actividad_id, estado, comple
 const LOTE_IDS = 100;
 
 const PROGRAMA_COLUMNAS =
-  'id, empresa_id, audiencia, nombre, proyecto, version, estado, publicado_at, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id, clave, formulario_asistencia))' as const;
+  'id, empresa_id, audiencia, nombre, proyecto, version, estado, intensidad_horas, publicado_at, secciones(id, nombre, descripcion, orden, actividades(id, seccion_id, codigo, titulo, descripcion, tipo, orden, obligatoria, config, curso_id, depende_de, formato_id, clave, formulario_asistencia))' as const;
 
 /** Fila de `programas` con sus secciones y actividades → programa validado (actividades en su orden). */
 export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
@@ -153,6 +155,7 @@ export function toProgramaEmpresa(data: unknown): ProgramaEmpresa {
     proyecto: row.data.proyecto,
     version: row.data.version,
     estado: row.data.estado,
+    intensidadHoras: row.data.intensidad_horas,
     publicadoAt: row.data.publicado_at,
     claves: Object.fromEntries(secciones.flatMap((s) => s.actividades.map((a) => [a.id, a.clave] as const))),
     formularios: Object.fromEntries(
@@ -257,8 +260,14 @@ function programasRepositoryGrupo2(
   db: Db,
   cicloDe: CicloDe,
   ahora: () => Date,
-): Pick<ProgramasRepository, 'listProgresoDeClaves' | 'listProgreso' | 'guardarProgreso'> {
+): Pick<ProgramasRepository, 'listProgresoDeClaves' | 'listProgreso' | 'guardarProgreso' | 'asignarMasivo'> {
   return {
+    async asignarMasivo(empresaId, programaId) {
+      const { data, error } = await db.rpc('programa_asignar_masivo', { p_empresa_id: empresaId, p_programa_id: programaId });
+      if (error) fallo('programas.asignarMasivo', error);
+      return data;
+    },
+
     async listProgresoDeClaves(claves) {
       const registros: (RegistroActividad & { clave: string })[] = [];
       const Fila = RegistroActividadRowSchema.extend({

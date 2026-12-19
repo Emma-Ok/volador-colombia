@@ -1,5 +1,6 @@
 import { sinBarraFinal } from '@volador/shared/utilidades';
 import {
+  CERTIFICADO_INDUCCION,
   FechaExpedicionSchema,
   REGLAS_ADMIN,
   TIPOS_TRABAJADOR,
@@ -45,9 +46,9 @@ export function certificadoDeReferencia(
   audiencia: Audiencia,
 ): Certificado | null {
   if (actual) return actual;
-  const previo = todos.find(
-    (c) => c.archivadoAt === null && c.programaId !== null && (c.datos.clase === 'ingreso_contratista') === (audiencia === 'contratista'),
-  );
+  // El certificado de inducción (IND-) es de su propio programa: no se mezcla con el del trabajador ni con el de ingreso.
+  const claseEsperada = { trabajador: undefined, contratista: 'ingreso_contratista', induccion: CERTIFICADO_INDUCCION.clase }[audiencia];
+  const previo = todos.find((c) => c.archivadoAt === null && c.programaId !== null && c.datos.clase === claseEsperada);
   return previo ?? null;
 }
 
@@ -303,7 +304,10 @@ export function prepararImportacion(csv: string): Result<ImportacionPreparada, E
   return ok({ validas, errores: erroresFila });
 }
 
-/** Exportación de peligros (una fila por peligro reportado): insumo para la matriz de peligros (GTC 45). */
+/**
+ * Exportación de peligros: una fila por peligro reportado del catálogo GTC 45 (insumo de la matriz) y, para la
+ * inducción (0041), una fila por persona con sus tres respuestas abiertas. La columna «Programa» las distingue.
+ */
 export function csvPeligros(identificaciones: readonly IdentificacionConTrabajador[]): string {
   return escribirCsv(
     [
@@ -319,24 +323,67 @@ export function csvPeligros(identificaciones: readonly IdentificacionConTrabajad
       'Nivel percibido',
       'Control sugerido',
       'Observaciones',
+      'Programa',
+      'Tipo de vinculación',
+      'Empresa de origen',
+      'Peligros del puesto',
+      'Peligros más urgentes',
+      'Recomendaciones',
     ],
-    identificaciones.flatMap((i) =>
-      i.items.map((item) => [
-        fechaBogota(new Date(i.createdAt)),
-        i.trabajador.cedula,
-        i.trabajador.nombre,
-        i.trabajador.cargo,
-        i.area,
-        i.actividad,
-        item.categoria,
-        item.peligro,
-        item.descripcion,
-        item.nivelPercibido,
-        item.controlSugerido,
-        i.observaciones,
-      ]),
-    ),
+    identificaciones.flatMap((i) => (i.respuestas ? [filaAbierta(i)] : i.items.map((item) => filaCatalogo(i, item)))),
   );
+}
+
+const PROGRAMA_CATALOGO = 'Catálogo GTC 45';
+const PROGRAMA_INDUCCION = 'Inducción de trabajadores y contratistas';
+
+function filaCatalogo(i: IdentificacionConTrabajador, item: IdentificacionConTrabajador['items'][number]) {
+  return [
+    fechaBogota(new Date(i.createdAt)),
+    i.trabajador.cedula,
+    i.trabajador.nombre,
+    i.trabajador.cargo,
+    i.area,
+    i.actividad,
+    item.categoria,
+    item.peligro,
+    item.descripcion,
+    item.nivelPercibido,
+    item.controlSugerido,
+    i.observaciones,
+    PROGRAMA_CATALOGO,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ];
+}
+
+/** Datos de la persona al enviar (snapshot); si faltan, los de la ficha. */
+function personaDeIdentificacion(i: IdentificacionConTrabajador) {
+  const p = i.datosPersona;
+  const { cedula, nombre, cargo } = i.trabajador;
+  return [p?.documento ?? cedula, p?.nombre ?? nombre, p?.cargo ?? cargo] as const;
+}
+
+function filaAbierta(i: IdentificacionConTrabajador) {
+  const r = i.respuestas ?? {};
+  const [documento, nombre, cargo] = personaDeIdentificacion(i);
+  const vacias = Array.from({ length: 8 }, () => null);
+  return [
+    fechaBogota(new Date(i.createdAt)),
+    documento,
+    nombre,
+    cargo,
+    ...vacias,
+    PROGRAMA_INDUCCION,
+    i.datosPersona?.tipoVinculacion ?? null,
+    i.datosPersona?.empresaOrigen ?? null,
+    r['peligros_puesto'] ?? null,
+    r['peligros_urgentes'] ?? null,
+    r['recomendaciones'] ?? null,
+  ];
 }
 
 /**

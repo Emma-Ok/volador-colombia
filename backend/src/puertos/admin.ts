@@ -1,6 +1,7 @@
 import type {
   EstadoTrabajador,
   FiltroEstadoTrabajador,
+  FiltroInduccion,
   FiltroSituacion,
   RolAdmin,
   SituacionPersonaId,
@@ -112,6 +113,10 @@ export interface ConsultaTrabajadores {
   readonly formatosPendientes?: boolean | undefined;
   /** `undefined` = solo vigentes (activas y no de prueba): el resumen y los exportes nunca lo mandan. */
   readonly situacion?: FiltroSituacion | undefined;
+  /** Estado de la inducción de trabajadores y contratistas (0041). */
+  readonly induccion?: FiltroInduccion | undefined;
+  /** Suma a las personas de prueba activas (solo rol `sst`; el resumen y los exportes nunca lo mandan). */
+  readonly incluirPrueba?: boolean | undefined;
   /** `undefined` = todas (exportación). */
   readonly limite?: number | undefined;
   readonly offset?: number | undefined;
@@ -195,5 +200,10 @@ export interface AuditoriaRepository {
 export interface ConsultasAdminRepository {
   /** Conteos separados por tipo (siempre los dos, también en cero). */
   resumen(empresaId: string, programas: ProgramasPorAudiencia): Promise<Readonly<Record<TipoTrabajador, ConteosCumplimiento>>>;
+  /** Asignadas / completadas / pendientes de la inducción de trabajadores y contratistas (0041). */
+  resumenInduccion(
+    empresaId: string,
+    incluirPrueba?: boolean,
+  ): Promise<{ readonly asignadas: number; readonly completadas: number; readonly pendientes: number }>;
   listar(consulta: ConsultaTrabajadores): Promise<{ readonly filas: readonly FilaCumplimiento[]; readonly total: number }>;
 }

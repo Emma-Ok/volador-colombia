@@ -1,10 +1,10 @@
-import { CATEGORIAS_PELIGRO, NIVELES_PELIGRO } from '@volador/shared';
+import { CATEGORIAS_PELIGRO, DatosPersonaPeligrosSchema, NIVELES_PELIGRO } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import { errores } from '../../dominio/errores.ts';
 import type { IdentificacionConTrabajador, IdentificacionGuardada, PeligroCatalogo, PeligrosRepository } from '../../puertos/peligros.ts';
 import type { CicloDe } from './ciclos.ts';
-import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
+import { aJson, fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
 
 // ── Fase 3: identificación de peligros ──────────────────────────────────────────────────────────────────────
@@ -27,6 +27,8 @@ const IdentificacionRowSchema = z.object({
   actividad: z.string(),
   observaciones: z.string().nullable(),
   created_at: z.string(),
+  respuestas: z.record(z.string(), z.string()).nullable(),
+  datos_persona: DatosPersonaPeligrosSchema.nullable(),
   identificacion_items: z.array(
     z.object({
       peligro_id: z.string(),
@@ -43,7 +45,7 @@ const IdentificacionConTrabajadorRowSchema = IdentificacionRowSchema.extend({
 });
 
 const IDENTIFICACION_COLUMNAS =
-  'id, trabajador_id, curso_id, area, actividad, observaciones, created_at, identificacion_items(peligro_id, descripcion, nivel_percibido, control_sugerido, peligros_catalogo(categoria, nombre, orden))' as const;
+  'id, trabajador_id, curso_id, area, actividad, observaciones, created_at, respuestas, datos_persona, identificacion_items(peligro_id, descripcion, nivel_percibido, control_sugerido, peligros_catalogo(categoria, nombre, orden))' as const;
 
 function toIdentificacion(raw: unknown): IdentificacionGuardada {
   const row = IdentificacionRowSchema.safeParse(raw);
@@ -65,6 +67,8 @@ function toIdentificacion(raw: unknown): IdentificacionGuardada {
     actividad: r.actividad,
     observaciones: r.observaciones,
     createdAt: r.created_at,
+    respuestas: r.respuestas,
+    datosPersona: r.datos_persona,
     items: items.map((i) => ({
       peligroId: i.peligro_id,
       categoria: i.peligros_catalogo.categoria,
@@ -126,6 +130,8 @@ export function peligrosRepository(db: Db, cicloDe: CicloDe): PeligrosRepository
           area: nueva.area,
           actividad: nueva.actividad,
           observaciones: nueva.observaciones,
+          respuestas: nueva.respuestas ?? null,
+          datos_persona: nueva.datosPersona ? aJson(nueva.datosPersona) : null,
         })
         .select('id')
         .single();
@@ -133,15 +139,17 @@ export function peligrosRepository(db: Db, cicloDe: CicloDe): PeligrosRepository
       if (error?.code === UNIQUE_VIOLATION) return null;
       if (error) fallo('peligros.crearIdentificacion', error);
 
-      const items = await db.from('identificacion_items').insert(
-        nueva.items.map((i) => ({
-          identificacion_id: data.id,
-          peligro_id: i.peligroId,
-          descripcion: i.descripcion,
-          nivel_percibido: i.nivelPercibido,
-          control_sugerido: i.controlSugerido,
-        })),
-      );
+      const items = await (nueva.items.length === 0
+        ? Promise.resolve({ error: null })
+        : db.from('identificacion_items').insert(
+            nueva.items.map((i) => ({
+              identificacion_id: data.id,
+              peligro_id: i.peligroId,
+              descripcion: i.descripcion,
+              nivel_percibido: i.nivelPercibido,
+              control_sugerido: i.controlSugerido,
+            })),
+          ));
       if (items.error) {
         // Sin transacciones en PostgREST: se deshace la cabecera para que el trabajador pueda reintentar.
         const borrado = await db.from('identificaciones_peligros').delete().eq('id', data.id);

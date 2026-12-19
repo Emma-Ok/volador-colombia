@@ -1,8 +1,16 @@
+import { ClaseCertificadoSchema } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type { Tables } from './database.types.ts';
 import { errores } from '../../dominio/errores.ts';
-import type { ArchivosRepository, Certificado, CertificadosRepository, DatosCertificado } from '../../puertos/certificados.ts';
+import type {
+  ArchivosRepository,
+  Certificado,
+  CertificadosRepository,
+  CreacionCertificado,
+  DatosCertificado,
+  NuevoCertificado,
+} from '../../puertos/certificados.ts';
 import type { CicloDe } from './ciclos.ts';
 import { aJson, fallo, UNIQUE_VIOLATION } from './comun.ts';
 import { describirZod, log } from '../../lib/log.ts';
@@ -27,13 +35,15 @@ const DatosCertificadoSchema = z.object({
     .object({ logo: z.string().nullable(), firma_sst: z.string().nullable(), firma_representante: z.string().nullable() })
     .optional(),
   requiere_peligros: z.boolean().default(false),
-  clase: z.literal('ingreso_contratista').optional(),
+  clase: ClaseCertificadoSchema.optional(),
   empresa_contratista: z.string().nullable().optional(),
   nit_contratista: z.string().nullable().optional(),
   vence_el: z.iso.date().nullable().optional(),
   programa_version: z.number().int().optional(),
   evaluacion_version: z.number().int().nullable().optional(),
   intensidad_horas: z.number().positive().optional(),
+  empresa_origen: z.string().nullable().optional(),
+  hash_sha256: z.string().optional(),
 }) satisfies z.ZodType<DatosCertificado>;
 
 export const CERTIFICADO_COLUMNAS =
@@ -84,6 +94,52 @@ export function toCertificado(row: CertificadoRow): Certificado {
   };
 }
 
+/** Código con consecutivo (IND-0001…): la función emite y cuenta en una sola transacción, sin huecos (0040). */
+async function crearConsecutivo(db: Db, nuevo: NuevoCertificado, prefijo: string): Promise<CreacionCertificado> {
+  if (!nuevo.venceEl) throw errores.baseDeDatos();
+  const { data, error } = await db.rpc('certificado_emitir_consecutivo', {
+    p_prefijo: prefijo,
+    p_trabajador: nuevo.trabajadorId,
+    p_curso: nuevo.cursoId,
+    p_programa: nuevo.programaId,
+    p_intento: nuevo.intentoId,
+    p_emitido_at: nuevo.emitidoAt,
+    p_vence_el: nuevo.venceEl,
+    p_datos: aJson(nuevo.datos),
+  });
+  if (error) fallo('certificados.crearConsecutivo', error);
+  const fila = data[0];
+  if (!fila) throw errores.baseDeDatos();
+  if (!fila.creado) return { kind: 'ya_existe' };
+  const { data: creado, error: errorLectura } = await db.from('certificados').select(CERTIFICADO_COLUMNAS).eq('id', fila.id).single();
+  if (errorLectura) fallo('certificados.crearConsecutivo', errorLectura);
+  return { kind: 'creado', certificado: toCertificado(creado) };
+}
+
+/** Código aleatorio (`VC-…`): las restricciones únicas resuelven la idempotencia y las colisiones. */
+async function crearAleatorio(db: Db, { ciclo }: { readonly ciclo: number }, nuevo: NuevoCertificado): Promise<CreacionCertificado> {
+  const { data, error } = await db
+    .from('certificados')
+    .insert({
+      codigo: nuevo.codigo ?? '',
+      trabajador_id: nuevo.trabajadorId,
+      curso_id: nuevo.cursoId,
+      programa_id: nuevo.programaId,
+      intento_id: nuevo.intentoId,
+      ciclo,
+      emitido_at: nuevo.emitidoAt,
+      vence_el: nuevo.venceEl ?? null,
+      datos: aJson(nuevo.datos),
+    })
+    .select(CERTIFICADO_COLUMNAS)
+    .single();
+  if (error?.code === UNIQUE_VIOLATION) {
+    return error.message.includes('certificados_codigo_key') ? { kind: 'codigo_repetido' } : { kind: 'ya_existe' };
+  }
+  if (error) fallo('certificados.crear', error);
+  return { kind: 'creado', certificado: toCertificado(data) };
+}
+
 export function certificadosRepository(db: Db, cicloDe: CicloDe): CertificadosRepository {
   return {
     async findByTrabajadorPrograma(trabajadorId, programaId) {
@@ -114,27 +170,9 @@ export function certificadosRepository(db: Db, cicloDe: CicloDe): CertificadosRe
       return data && toCertificado(data);
     },
     async crear(nuevo) {
-      const { ciclo } = await cicloDe(nuevo.trabajadorId);
-      const { data, error } = await db
-        .from('certificados')
-        .insert({
-          codigo: nuevo.codigo,
-          trabajador_id: nuevo.trabajadorId,
-          curso_id: nuevo.cursoId,
-          programa_id: nuevo.programaId,
-          intento_id: nuevo.intentoId,
-          ciclo,
-          emitido_at: nuevo.emitidoAt,
-          vence_el: nuevo.venceEl ?? null,
-          datos: aJson(nuevo.datos),
-        })
-        .select(CERTIFICADO_COLUMNAS)
-        .single();
-      if (error?.code === UNIQUE_VIOLATION) {
-        return error.message.includes('certificados_codigo_key') ? { kind: 'codigo_repetido' } : { kind: 'ya_existe' };
-      }
-      if (error) fallo('certificados.crear', error);
-      return { kind: 'creado', certificado: toCertificado(data) };
+      return nuevo.prefijoConsecutivo
+        ? crearConsecutivo(db, nuevo, nuevo.prefijoConsecutivo)
+        : crearAleatorio(db, await cicloDe(nuevo.trabajadorId), nuevo);
     },
     async setPdfPath(id, pdfPath) {
       const { error } = await db.from('certificados').update({ pdf_path: pdfPath }).eq('id', id);

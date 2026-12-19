@@ -6,6 +6,7 @@
  * En el navegador: `import type` de estos tipos y constantes de `@volador/shared/reglas` (sin cargar zod).
  */
 import { z } from 'zod';
+import { MODOS_PELIGROS } from './peligrosAbiertos.ts';
 import {
   ACTIVIDADES_DOCUMENTO,
   ESTADOS_ACTIVIDAD,
@@ -78,7 +79,13 @@ export const ActividadAsistenciaSchema = ActividadBaseSchema.extend({
 export const ActividadModuloSchema = ActividadBaseSchema.extend({
   tipo: z.literal('modulo'),
   cursoId: z.uuid(),
-  config: z.object({ evaluacion: z.boolean(), peligros: z.boolean(), formularioAsistencia: z.boolean().optional() }),
+  config: z.object({
+    evaluacion: z.boolean(),
+    peligros: z.boolean(),
+    formularioAsistencia: z.boolean().optional(),
+    /** Cómo se identifican los peligros (0041). Sin valor = `catalogo` (GTC 45). */
+    peligrosModo: z.enum(MODOS_PELIGROS).optional(),
+  }),
 });
 
 /**
@@ -173,12 +180,29 @@ export const ProgresoProgramaSchema = z.object({
 });
 export type ProgresoPrograma = z.infer<typeof ProgresoProgramaSchema>;
 
+/** Paso de la inducción general en que va la persona (`pendiente` = aún no empieza el video). */
+export const PASOS_INDUCCION_RESUMEN = ['pendiente', 'video', 'evaluacion', 'peligros', 'completada'] as const;
+
+export const InduccionResumenSchema = z.object({
+  paso: z.enum(PASOS_INDUCCION_RESUMEN),
+  /** Solo en el paso `video`: avance del video (entero 0–100). */
+  porcentajeVideo: z.number().int().min(0).max(100).optional(),
+  /** Código IND- del certificado, cuando ya lo tiene. */
+  certificadoCodigo: z.string().nullable(),
+});
+export type InduccionResumen = z.infer<typeof InduccionResumenSchema>;
+
 /** `GET /api/sst/programa` (y respuesta de `POST /api/sst/actividades/:id/completar`). */
 export const ProgramaTrabajadorSchema = z.object({
   programa: ProgramaSchema,
   /** Uno por actividad, en el mismo orden que el programa. */
   estados: z.array(EstadoActividadSchema),
   progreso: ProgresoProgramaSchema,
+  /**
+   * Solo si la inducción general (audiencia `induccion`) está publicada para la empresa: dónde va esta persona. No suma
+   * al N/total ni al porcentaje del programa y el "Continuar" del programa no la incluye (0041).
+   */
+  induccion: InduccionResumenSchema.optional(),
 });
 export type ProgramaTrabajador = z.infer<typeof ProgramaTrabajadorSchema>;
 

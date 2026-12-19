@@ -1,0 +1,31 @@
+/** Textos de la identificación de peligros con preguntas abiertas (inducción, 0041). Las preguntas vienen de `@volador/shared/peligros-abiertos`. */
+export const peligrosAbiertosContent = {
+  encabezado: 'Aprobaste la evaluación. Completa tu información para generar el certificado.',
+  datosTitulo: 'Tus datos',
+  datosAviso: 'Si algo está mal, avísale al responsable SST.',
+  datos: {
+    nombre: 'Nombre completo',
+    documento: 'Documento',
+    tipoVinculacion: 'Tipo de vinculación',
+    cargo: 'Cargo',
+    empresaOrigen: 'Empresa de origen',
+    vacio: 'Sin registrar',
+  },
+  cargandoDatos: 'Cargando tus datos…',
+  errorDatos: 'No pudimos cargar tus datos. Revisa tu señal e intenta de nuevo.',
+  seccionTitulo: 'Preguntas sobre identificación de peligros para la gestión del riesgo',
+  seccionAyuda:
+    'Tu participación aquí es lo que permite construir o actualizar la matriz de riesgos de la empresa. Sé específico: describe qué pasa, cómo, cuándo y a quién afecta.',
+  aviso: 'No incluyas datos de salud ni nombres de otras personas.',
+  caracteres: '{n} / {max}',
+  enviar: 'Enviar y generar mi certificado',
+  enviando: 'Enviando…',
+  confirmarTitulo: '¿Enviar tus respuestas?',
+  confirmarMensaje: 'Se guardan una sola vez y no se pueden modificar después.',
+  confirmarCancelar: 'Seguir revisando',
+  confirmarEnviar: 'Sí, enviar',
+  errorEnvio: 'No pudimos enviar tus respuestas. Revisa tu señal e intenta de nuevo: no se perdió lo que escribiste.',
+  faltan: 'Revisa las respuestas marcadas.',
+  listoTitulo: '¡Listo! Guardamos tus respuestas',
+  listoMensaje: 'Gracias por participar: tu información ayuda a prevenir accidentes.',
+} as const;

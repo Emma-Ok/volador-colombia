@@ -1,3 +1,4 @@
+import { CERTIFICADO_INDUCCION } from '@volador/shared';
 import type {
   Actividad,
   ActividadModulo,
@@ -35,6 +36,7 @@ import {
 import type { FuentesLogros, TipoAutomatico } from '../dominio/programa.ts';
 import type { VacunasRepository } from '../puertos/vacunas.ts';
 import { log } from '../lib/log.ts';
+import { resumenInduccion } from './programaInduccion.ts';
 import { requisitosCalculados } from './vacunas.ts';
 
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -130,6 +132,10 @@ async function emitir(
   return certificado.emitir({
     trabajadorId,
     programa: { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, version: programa.version },
+    // Programa de inducción de trabajadores y contratistas (0040): consecutivo IND- y la intensidad de su versión.
+    ...(programa.audiencia === 'induccion'
+      ? { induccion: { intensidadHoras: programa.intensidadHoras ?? CERTIFICADO_INDUCCION.intensidadInicialHoras } }
+      : {}),
     evaluacionVersion: versionEvaluacion?.version ?? null,
     cursoId: evaluacionDelPrograma.cursoId,
     intento: { id: aprobado.id, puntaje: aprobado.puntaje, total: aprobado.total },
@@ -227,7 +233,7 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
     let vigente = emitido;
     // El certificado del trabajador sale solo al completar; el de ingreso del contratista lo genera el admin
     // después de revisar sus documentos.
-    if (!emitido && programa.audiencia === 'trabajador' && programaCompleto(actividades, estados)) {
+    if (!emitido && programa.audiencia !== 'contratista' && programaCompleto(actividades, estados)) {
       vigente = await emitir(deps, trabajadorId, programa, actividades, fuentes);
     }
     const publico = { id: programa.id, nombre: programa.nombre, proyecto: programa.proyecto, secciones: programa.secciones };
@@ -256,8 +262,15 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
 type ContextoPrograma = ReturnType<typeof contextoPrograma>;
 
 async function obtener(ctx: ContextoPrograma, ...[sesion]: Parameters<ProgramaService['obtener']>): ReturnType<ProgramaService['obtener']> {
-  const { programaDe, sincronizarPrograma } = ctx;
-  return sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+  const { programaDe, sincronizarPrograma, programas } = ctx;
+  const calculado = await sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+  if (sesion.audiencia === 'induccion') return calculado;
+  // Sección «Inducción general» del sidebar: solo si la audiencia está publicada para la empresa.
+  const publicada = await programas.findActivoDeEmpresa(sesion.empresaId, 'induccion');
+  if (!publicada) return calculado;
+  const suya = (await ctx.versionDe({ ...sesion, audiencia: 'induccion' }, false)) ?? publicada;
+  const { estados, certificado } = await ctx.calcular(sesion.trabajadorId, suya);
+  return { ...calculado, induccion: await resumenInduccion(ctx.progreso, sesion.trabajadorId, suya, { estados, certificado }) };
 }
 
 async function completar(
@@ -297,13 +310,14 @@ async function asegurarCurso(
   ...[persona, cursoId]: Parameters<ProgramaService['asegurarCurso']>
 ): ReturnType<ProgramaService['asegurarCurso']> {
   const { programas, versionDe } = ctx;
-  const otra: Audiencia = persona.audiencia === 'trabajador' ? 'contratista' : 'trabajador';
-  const [propio, ajeno] = await Promise.all([versionDe(persona, true), programas.findActivoDeEmpresa(persona.empresaId, otra)]);
+  const propio = await versionDe(persona, true);
   if (propio && cursosDelPrograma(propio).has(cursoId)) return;
-  // El contratista solo ve los cursos de su programa; el trabajador, cualquiera que no sea de los contratistas.
-  if (persona.audiencia === 'contratista' || (ajeno && cursosDelPrograma(ajeno).has(cursoId))) {
-    throw errores.cursoNoEncontrado();
-  }
+  // El contratista y el recorrido de inducción solo ven los cursos de su programa; el trabajador, cualquiera que no sea
+  // de los contratistas ni de la inducción (esa se hace por `/induccion`).
+  if (persona.audiencia !== 'trabajador') throw errores.cursoNoEncontrado();
+  const ajenos: readonly Audiencia[] = ['contratista', 'induccion'];
+  const programasAjenos = await Promise.all(ajenos.map((a) => programas.findActivoDeEmpresa(persona.empresaId, a)));
+  if (programasAjenos.some((p) => p && cursosDelPrograma(p).has(cursoId))) throw errores.cursoNoEncontrado();
 }
 
 async function verificarDisponible(

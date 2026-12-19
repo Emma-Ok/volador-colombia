@@ -14,19 +14,19 @@ canvas-confetti (una ráfaga cuando el certificado queda disponible). Todo respe
 
 ## Rutas
 
-| Ruta | Contenido |
-| --- | --- |
-| `/` | Inicio con la grilla de módulos (SG-SST activo; los demás, próximamente) |
-| `/sst` | Entrada de la inducción: sin sesión → `/sst/ingresar` (conserva `?empresa=`); con sesión → siguiente actividad o certificado |
-| `/sst/ingresar` | Ingreso del trabajador (cédula + código de empresa; el QR trae `?empresa=CODIGO`; `?next=` vuelve a la página pedida) |
-| `/sst/actividad/<id>` | Una actividad del programa: panel lateral (secciones, N/12, candados) + detalle según el tipo (formato, video, evaluación, peligros, asistencia) + Anterior/Siguiente y "Continuar" |
-| `/sst/certificado` | Entrada final: vista previa y descarga del certificado (o lo que falta para obtenerlo) |
-| `/sst/capacitaciones` | Biblioteca de capacitaciones (presentaciones y videos, solo consulta) |
-| `/sst/reportes` | Canal de reporte: botón "Reportar ahora", QR (tarjeta en escritorio, drawer en móvil) y conceptos clave |
-| `/sst/capacitacion/**` | Rutas anteriores: 301 a `/sst/ingresar`, `/sst/certificado` o `/sst` (conservan la query) |
-| `/verificar/<codigo>` | Verificación pública de un certificado (sin login) |
-| `/admin/**` | Panel del responsable SST (noindex) |
-| `/api/*` | Proxy al Worker `volador-api` (mismo origen) |
+| Ruta                   | Contenido                                                                                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                    | Inicio con la grilla de módulos (SG-SST activo; los demás, próximamente)                                                                                                            |
+| `/sst`                 | Entrada de la inducción: sin sesión → `/sst/ingresar` (conserva `?empresa=`); con sesión → siguiente actividad o certificado                                                        |
+| `/sst/ingresar`        | Ingreso del trabajador (cédula + código de empresa; el QR trae `?empresa=CODIGO`; `?next=` vuelve a la página pedida)                                                               |
+| `/sst/actividad/<id>`  | Una actividad del programa: panel lateral (secciones, N/12, candados) + detalle según el tipo (formato, video, evaluación, peligros, asistencia) + Anterior/Siguiente y "Continuar" |
+| `/sst/certificado`     | Entrada final: vista previa y descarga del certificado (o lo que falta para obtenerlo)                                                                                              |
+| `/sst/capacitaciones`  | Biblioteca de capacitaciones (presentaciones y videos, solo consulta)                                                                                                               |
+| `/sst/reportes`        | Canal de reporte: botón "Reportar ahora", QR (tarjeta en escritorio, drawer en móvil) y conceptos clave                                                                             |
+| `/sst/capacitacion/**` | Rutas anteriores: 301 a `/sst/ingresar`, `/sst/certificado` o `/sst` (conservan la query)                                                                                           |
+| `/verificar/<codigo>`  | Verificación pública de un certificado (sin login)                                                                                                                                  |
+| `/admin/**`            | Panel del responsable SST (noindex)                                                                                                                                                 |
+| `/api/*`               | Proxy al Worker `volador-api` (mismo origen)                                                                                                                                        |
 
 ## Desarrollo local (Node ≥ 22.23.4 y pnpm workspaces)
 

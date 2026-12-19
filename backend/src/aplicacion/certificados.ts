@@ -1,4 +1,4 @@
-import { CODIGO_CERTIFICADO_REGEX, type CertificadoPublico, type SesionTrabajador } from '@volador/shared';
+import { CERTIFICADO_INDUCCION, CODIGO_CERTIFICADO_REGEX, type CertificadoPublico, type SesionTrabajador } from '@volador/shared';
 import { errores } from '../dominio/errores.ts';
 import type {
   ArchivosRepository,
@@ -21,7 +21,7 @@ import {
   rutaPdf,
   urlVerificacion,
 } from '../dominio/certificados.ts';
-import { bytesSeguros } from '../lib/crypto.ts';
+import { bytesSeguros, sha256Hex } from '../lib/crypto.ts';
 import { describirError, log } from '../lib/log.ts';
 import { notificadorNulo, type Notificador } from './notificaciones.ts';
 
@@ -60,6 +60,8 @@ export interface EmisionCertificado {
   /** El programa incluye la identificación de peligros (cambia el texto del certificado). */
   readonly requierePeligros: boolean;
   /** Certificado de ingreso de contratistas (lo genera el responsable SST): vigencia y empresa contratista. */
+  /** Certificado del programa de inducción de trabajadores y contratistas (0040): consecutivo IND- e intensidad de su versión. */
+  readonly induccion?: { readonly intensidadHoras: number };
   readonly ingreso?: {
     readonly vigenciaMeses: number;
     readonly empresaContratista: { readonly nombre: string; readonly nit: string } | null;
@@ -104,7 +106,7 @@ type SnapshotEntrada = Omit<EmisionCertificado, 'trabajadorId' | 'cursoId'> & {
 
 /** Snapshot inmutable del certificado (`certificados.datos`): copia de la empresa, la persona y el programa al emitir. */
 function snapshotCertificado(
-  { trabajador, empresa, programa, intento, requierePeligros, ingreso, evaluacionVersion }: SnapshotEntrada,
+  { trabajador, empresa, programa, intento, requierePeligros, ingreso, induccion, evaluacionVersion }: SnapshotEntrada,
   fecha: string,
   venceEl: string,
 ): DatosCertificado {
@@ -129,14 +131,28 @@ function snapshotCertificado(
     ...(programa.version !== undefined ? { programa_version: programa.version } : {}),
     ...(evaluacionVersion !== undefined ? { evaluacion_version: evaluacionVersion } : {}),
   };
-  return ingreso
-    ? {
-        ...base,
-        clase: 'ingreso_contratista',
-        empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
-        nit_contratista: ingreso.empresaContratista?.nit ?? null,
-      }
-    : { ...base, intensidad_horas: INTENSIDAD_HORAS_INDUCCION };
+  if (ingreso) {
+    return {
+      ...base,
+      clase: 'ingreso_contratista',
+      empresa_contratista: ingreso.empresaContratista?.nombre ?? null,
+      nit_contratista: ingreso.empresaContratista?.nit ?? null,
+    };
+  }
+  if (induccion) {
+    return {
+      ...base,
+      clase: CERTIFICADO_INDUCCION.clase,
+      intensidad_horas: induccion.intensidadHoras,
+      empresa_origen: trabajador.empresaOrigen ?? null,
+    };
+  }
+  return { ...base, intensidad_horas: INTENSIDAD_HORAS_INDUCCION };
+}
+
+/** Snapshot con su huella (certificado de inducción): cubre todo el snapshot, que nunca se re-renderiza con otros datos. */
+async function conHuella(datos: DatosCertificado): Promise<DatosCertificado> {
+  return { ...datos, hash_sha256: await sha256Hex(JSON.stringify(datos)) };
 }
 
 /** Dependencias y ayudantes compartidos por los casos de uso de CertificadoService. */
@@ -235,12 +251,22 @@ async function publicarEmitido(ctx: ContextoCertificado, certificado: Certificad
   return { ...certificado, pdfPath: publicado.ruta };
 }
 
+/** Snapshot, vencimiento y (en la inducción) huella y prefijo del consecutivo. Todo queda fijo al emitir. */
+async function prepararEmision(entrada: EmisionCertificado, trabajador: TrabajadorCertificado, empresa: EmpresaCertificado, momento: Date) {
+  const fecha = fechaBogota(momento);
+  // Un cambio posterior de la vigencia solo aplica a los certificados nuevos.
+  const venceEl = venceTras(fecha, entrada.ingreso?.vigenciaMeses ?? empresa.vigenciaMeses);
+  const snapshot = snapshotCertificado({ ...entrada, trabajador, empresa }, fecha, venceEl);
+  if (!entrada.induccion) return { datos: snapshot, venceEl, consecutivo: null };
+  return { datos: await conHuella(snapshot), venceEl, consecutivo: { prefijoConsecutivo: CERTIFICADO_INDUCCION.prefijo } };
+}
+
 async function emitir(
   ctx: ContextoCertificado,
   ...[entrada]: Parameters<CertificadoService['emitir']>
 ): ReturnType<CertificadoService['emitir']> {
   const { empresas, trabajadores, certificados, ahora, bytesAleatorios, notificador } = ctx;
-  const { trabajadorId, programa, cursoId, intento, ingreso } = entrada;
+  const { trabajadorId, programa, cursoId, intento } = entrada;
   const existente = await certificados.findByTrabajadorPrograma(trabajadorId, programa.id);
   if (existente) return existente;
 
@@ -249,14 +275,11 @@ async function emitir(
   if (!trabajador || !empresa) throw errores.baseDeDatos();
 
   const momento = ahora();
-  const fecha = fechaBogota(momento);
-  // Queda fija al emitir: un cambio posterior de la vigencia solo aplica a los certificados nuevos.
-  const venceEl = venceTras(fecha, ingreso?.vigenciaMeses ?? empresa.vigenciaMeses);
-  const datos = snapshotCertificado({ ...entrada, trabajador, empresa }, fecha, venceEl);
+  const { datos, venceEl, consecutivo } = await prepararEmision(entrada, trabajador, empresa, momento);
 
   for (let i = 0; i < MAX_REINTENTOS_CODIGO; i++) {
     const resultado = await certificados.crear({
-      codigo: generarCodigoCertificado(momento, bytesAleatorios),
+      ...(consecutivo ?? { codigo: generarCodigoCertificado(momento, bytesAleatorios) }),
       trabajadorId,
       cursoId,
       programaId: programa.id,
@@ -273,11 +296,19 @@ async function emitir(
       return ganador;
     }
     // Solo la emisión nueva avisa (la idempotente devuelve el que ya existía sin repetir el aviso).
-    await notificador.notificar('certificado_emitido', {
-      trabajadorId,
-      valores: { programa: tituloPrograma(programa) },
-      entidad: { tipo: 'certificado', id: resultado.certificado.id },
-    });
+    // La inducción general avisa con su propio evento (con el código IND- y un enlace a su sección de la ficha); no
+    // repite el aviso genérico de «certificado emitido».
+    const entidad = { tipo: 'certificado', id: resultado.certificado.id } as const;
+    if (entrada.induccion) {
+      await notificador.notificar('induccion_completada', {
+        trabajadorId,
+        valores: { codigo: resultado.certificado.codigo },
+        entidad,
+        ancla: '#induccion-titulo',
+      });
+    } else {
+      await notificador.notificar('certificado_emitido', { trabajadorId, valores: { programa: tituloPrograma(programa) }, entidad });
+    }
     return publicarEmitido(ctx, resultado.certificado, empresa.id);
   }
   log.error('certificado_sin_codigo_libre');

@@ -28,6 +28,7 @@ import CertificadosAnteriores from '@modules/admin/components/ficha/Certificados
 import FichaAviso from '@modules/admin/components/ficha/FichaAviso.astro';
 import FichaDato from '@modules/admin/components/ficha/FichaDato.astro';
 import FichaEncabezado from '@modules/admin/components/ficha/FichaEncabezado.astro';
+import { InduccionFicha } from '@modules/admin/components/induccion/InduccionFicha';
 import IntentosLista from '@modules/admin/components/ficha/IntentosLista.astro';
 
 interface Props {
@@ -98,6 +99,7 @@ const acciones = {
       )
     }
     {d.actividades.length > 0 ? <TrabajadorActividades detalle={d} /> : <FichaAviso>{ficha.sinActividades}</FichaAviso>}
+    <InduccionFicha client:visible personaId={persona.id} puedeVerRespuestas={edita} />
     {edita && <AsistenciasPersona client:visible personaId={persona.id} texts={adminAsistenciaContent.ficha} />}
     {!acciones.soloLectura && <TrabajadorAcciones client:load grupo="reiniciar" {...acciones} />}
   </div>

@@ -15,6 +15,8 @@ import { usePersonasLista } from '@modules/admin/services/usePersonasLista';
 export interface PersonasListaProps {
   readonly inicial: ListaTrabajadores;
   readonly filtrosIniciales: FiltrosLista;
+  /** Rol sst: muestra el interruptor «Incluir personas de prueba». */
+  readonly puedeIncluirPrueba?: boolean;
 }
 
 const { lista: texts } = adminContent;
@@ -28,7 +30,7 @@ function textoVacio(filtros: FiltrosLista): string {
 }
 
 /** Lista de personas (isla): barra de filtros, contador y resultados. El primer dibujo llega del servidor. */
-function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
+function PersonasListaIsla({ inicial, filtrosIniciales, puedeIncluirPrueba = false }: PersonasListaProps) {
   const p = usePersonasLista(inicial, filtrosIniciales);
   const buscador = useRef<HTMLInputElement>(null);
   const conFiltros = hayFiltros(p.filtros);
@@ -42,7 +44,14 @@ function PersonasListaIsla({ inicial, filtrosIniciales }: PersonasListaProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <PersonasFiltros ref={buscador} texto={p.texto} filtros={p.filtros} onEscribir={p.escribir} onFiltrar={p.filtrar} />
+      <PersonasFiltros
+        ref={buscador}
+        texto={p.texto}
+        filtros={p.filtros}
+        onEscribir={p.escribir}
+        onFiltrar={p.filtrar}
+        puedeIncluirPrueba={puedeIncluirPrueba}
+      />
 
       <div className="flex min-h-11 items-center gap-3 text-label desk:min-h-6">
         <p role="status" className="text-ink-secondary tabular-nums" data-contador>

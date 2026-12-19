@@ -111,13 +111,14 @@ export function interpolarFormulario(formulario: FormularioAsistencia, proyecto:
   return {
     ...formulario,
     titulo: t(formulario.titulo),
+    ...(formulario.subtitulo === undefined ? {} : { subtitulo: t(formulario.subtitulo) }),
     ...(formulario.descripcion === undefined ? {} : { descripcion: t(formulario.descripcion) }),
     campos: formulario.campos.map((c) => interpolarCampo(c, t)),
   };
 }
 
 /** Generador determinista (FNV-1a + mulberry32): la misma semilla da siempre la misma secuencia en [0, 1). */
-function secuenciaDe(semilla: string): () => number {
+export function secuenciaDe(semilla: string): () => number {
   let h = 0x811c9dc5;
   for (const c of semilla) h = Math.imul(h ^ (c.codePointAt(0) ?? 0), 0x01000193);
   return () => {

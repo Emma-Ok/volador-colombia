@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 /*
  * El portal es solo claro. En Tailwind v4 `dark:` responde por defecto a `prefers-color-scheme: dark`, y las
@@ -147,8 +147,8 @@
   --breakpoint-desk: 64rem;
   --breakpoint-lg: 68.75rem;
 
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui;
-  --font-mono: "Geist Mono Variable", ui-monospace;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui;
+  --font-mono: 'Geist Mono Variable', ui-monospace;
 }
 
 /* Tokens de shadcn/ui sobre la escala zinc (tema claro único). */
@@ -209,7 +209,7 @@
   position: relative;
   isolation: isolate;
   &::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
@@ -224,7 +224,7 @@
   position: relative;
   isolation: isolate;
   &::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     z-index: -1;

@@ -50,6 +50,9 @@ describe('validación con zod de parámetros y query', () => {
   it('el código del certificado se normaliza (minúsculas de un QR tecleado) y se valida su forma', async () => {
     expect(await pedir('/certificados/vc-2026-abcdefgh')).toEqual([200, { codigo: 'VC-2026-ABCDEFGH' }]);
     expect((await pedir('/certificados/VC-2026-ABCDEFG1'))[0]).toBe(404);
+    // El consecutivo de la inducción (0040) también es un código válido; sin dígitos o con pocos, no.
+    expect(await pedir('/certificados/ind-0003')).toEqual([200, { codigo: 'IND-0003' }]);
+    expect((await pedir('/certificados/IND-12'))[0]).toBe(404);
   });
 
   it('requisito y acción de la URL: fuera del catálogo → 404 requisito_no_encontrado', async () => {

@@ -405,6 +405,22 @@ export type Database = {
           },
         ];
       };
+      certificado_consecutivos: {
+        Row: {
+          prefijo: string;
+          ultimo: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          prefijo: string;
+          ultimo?: number;
+        };
+        Update: {
+          prefijo?: string;
+          ultimo?: number;
+        };
+        Relationships: [];
+      };
       certificado_vencimientos: {
         Row: {
           certificado_id: string;
@@ -1122,6 +1138,8 @@ export type Database = {
           ciclo: number;
           datos: NonNullable<Json>;
           enviado_at: string;
+          firma_nombre: string | null
+          firma_tipo: string
           firma_path: string | null;
           formato_id: string;
           hash_sha256: string;
@@ -1137,6 +1155,8 @@ export type Database = {
           ciclo?: number;
           datos: NonNullable<Json>;
           enviado_at?: string;
+          firma_nombre?: string | null
+          firma_tipo?: string
           firma_path?: string | null;
           formato_id: string;
           hash_sha256: string;
@@ -1151,6 +1171,8 @@ export type Database = {
           ciclo?: number;
           datos?: NonNullable<Json>;
           enviado_at?: string;
+          firma_nombre?: string | null
+          firma_tipo?: string
           firma_path?: string | null;
           formato_id?: string;
           hash_sha256?: string;
@@ -1235,8 +1257,10 @@ export type Database = {
           ciclo: number;
           created_at: string;
           curso_id: string;
+          datos_persona: Json | null;
           id: string;
           observaciones: string | null;
+          respuestas: Json | null;
           trabajador_id: string;
         };
         ComputedFields: never;
@@ -1246,8 +1270,10 @@ export type Database = {
           ciclo?: number;
           created_at?: string;
           curso_id: string;
+          datos_persona?: Json | null;
           id?: string;
           observaciones?: string | null;
+          respuestas?: Json | null;
           trabajador_id: string;
         };
         Update: {
@@ -1256,8 +1282,10 @@ export type Database = {
           ciclo?: number;
           created_at?: string;
           curso_id?: string;
+          datos_persona?: Json | null;
           id?: string;
           observaciones?: string | null;
+          respuestas?: Json | null;
           trabajador_id?: string;
         };
         Relationships: [
@@ -1683,6 +1711,7 @@ export type Database = {
           empresa_id: string;
           estado: string;
           id: string;
+          intensidad_horas: number | null;
           nombre: string;
           proyecto: string | null;
           publicado_at: string | null;
@@ -1701,6 +1730,7 @@ export type Database = {
           empresa_id: string;
           estado?: string;
           id?: string;
+          intensidad_horas?: number | null;
           nombre: string;
           proyecto?: string | null;
           publicado_at?: string | null;
@@ -1718,6 +1748,7 @@ export type Database = {
           empresa_id?: string;
           estado?: string;
           id?: string;
+          intensidad_horas?: number | null;
           nombre?: string;
           proyecto?: string | null;
           publicado_at?: string | null;
@@ -2490,6 +2521,8 @@ export type Database = {
           p_empresa_id: string;
           p_estado?: string;
           p_formatos_pendientes?: boolean;
+          p_incluir_prueba?: boolean;
+          p_induccion?: string;
           p_limite?: number;
           p_offset?: number;
           p_programa_contratistas: string;
@@ -2647,6 +2680,14 @@ export type Database = {
           trabajadores: number;
         }[];
       };
+      admin_resumen_induccion: {
+        Args: { p_empresa_id: string; p_incluir_prueba?: boolean };
+        Returns: {
+          asignadas: number;
+          completadas: number;
+          pendientes: number;
+        }[];
+      };
       admin_resumen_personas: {
         Args: {
           p_empresa_id: string;
@@ -2688,6 +2729,22 @@ export type Database = {
         Returns: {
           por_vencer: number;
           vencidos: number;
+        }[];
+      };
+      certificado_emitir_consecutivo: {
+        Args: {
+          p_curso: string;
+          p_datos: Json;
+          p_emitido_at: string;
+          p_intento: string;
+          p_prefijo: string;
+          p_programa: string;
+          p_trabajador: string;
+          p_vence_el: string;
+        };
+        Returns: {
+          creado: boolean;
+          id: string;
         }[];
       };
       certificados_fijar_vencimiento: {
@@ -2809,6 +2866,18 @@ export type Database = {
         Args: { p_empresa_id: string; p_fecha: string };
         Returns: number;
       };
+      plazo_induccion: {
+        Args: { p_empresa_id: string; p_hoy: string };
+        Returns: {
+          audiencia: string;
+          ciclo: number;
+          completado: boolean;
+          dias_restantes: number;
+          estado: string;
+          fecha_limite: string;
+          trabajador_id: string;
+        }[];
+      };
       plazo_pendientes_sin_fecha: {
         Args: { p_empresa_id: string };
         Returns: number;
@@ -2824,6 +2893,10 @@ export type Database = {
           fecha_limite: string;
           trabajador_id: string;
         }[];
+      };
+      programa_asignar_masivo: {
+        Args: { p_empresa_id: string; p_programa_id: string };
+        Returns: number;
       };
       reinducciones_abrir: {
         Args: { p_empresa_id: string; p_hoy: string };
@@ -2871,6 +2944,22 @@ export type Database = {
         }[];
       };
       tareas_recordatorios: {
+        Args: {
+          p_cada: number;
+          p_dias: number;
+          p_empresa_id: string;
+          p_hoy: string;
+        };
+        Returns: {
+          dias: number;
+          nombre: string;
+          programa: string;
+          sede: string;
+          tipo: string;
+          trabajador_id: string;
+        }[];
+      };
+      tareas_recordatorios_induccion: {
         Args: {
           p_cada: number;
           p_dias: number;

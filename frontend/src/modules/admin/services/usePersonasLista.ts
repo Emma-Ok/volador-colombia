@@ -14,6 +14,8 @@ export const SIN_FILTROS: FiltrosLista = {
   tipo: undefined,
   formatosPendientes: false,
   situacion: undefined,
+  induccion: undefined,
+  incluirPrueba: false,
   pagina: 1,
 };
 

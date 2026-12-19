@@ -355,6 +355,8 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
       ...(consulta.tipo ? { p_tipo: consulta.tipo } : {}),
       ...(consulta.formatosPendientes ? { p_formatos_pendientes: true } : {}),
       ...(consulta.situacion ? { p_situacion: consulta.situacion } : {}),
+      ...(consulta.induccion ? { p_induccion: consulta.induccion } : {}),
+      ...(consulta.incluirPrueba ? { p_incluir_prueba: true } : {}),
       p_limite: limite,
       p_offset: offset,
     });
@@ -368,6 +370,16 @@ export function consultasAdminRepository(db: Db): ConsultasAdminRepository {
   }
 
   return {
+    async resumenInduccion(empresaId, incluirPrueba = false) {
+      const { data, error } = await db.rpc('admin_resumen_induccion', { p_empresa_id: empresaId, p_incluir_prueba: incluirPrueba });
+      if (error) fallo('consultasAdmin.resumenInduccion', error);
+      const fila = data[0];
+      return {
+        asignadas: Number(fila?.asignadas ?? 0),
+        completadas: Number(fila?.completadas ?? 0),
+        pendientes: Number(fila?.pendientes ?? 0),
+      };
+    },
     async resumen(empresaId, programas) {
       const { data, error } = await db.rpc('admin_resumen_personas_ciclo', programasRpc(empresaId, programas));
       if (error) fallo('consultasAdmin.resumen', error);

@@ -48,10 +48,12 @@ export function requireAudiencia(audiencia: Audiencia): MiddlewareHandler<AppEnv
       if (token) borrarCookieSesion(c);
       throw errores.noAutenticado();
     }
-    if (sesion.audiencia !== audiencia) {
+    // El recorrido de inducción (`/api/induccion`) lo hacen las dos clases de persona: trabaja con su propio programa
+    // (audiencia `induccion`) sin cambiar quién es la persona.
+    if (audiencia !== 'induccion' && sesion.audiencia !== audiencia) {
       throw errores.audienciaNoPermitida();
     }
-    c.set('sesion', sesion);
+    c.set('sesion', audiencia === 'induccion' ? { ...sesion, audiencia } : sesion);
     await next();
   });
 }

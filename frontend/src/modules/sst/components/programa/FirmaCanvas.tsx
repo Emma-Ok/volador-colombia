@@ -1,4 +1,4 @@
-import { forwardRef, useId, useImperativeHandle } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle } from 'react';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { focusRing } from '@core/ui/tokens';
@@ -33,6 +33,20 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
   const idError = error ? ` ${id}-error` : '';
   const { canvasRef, firmado, perdida, onPointerDown, onPointerMove, terminar, borrar } = useTrazoFirma(disabled, onChange);
 
+  // Navegadores internos (WhatsApp en iPhone): sin esto el gesto sobre el recuadro puede convertirse en desplazamiento
+  // o en selección aunque el CSS diga `touch-action: none`. Los oyentes táctiles no pasivos lo impiden.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const evitar = (e: TouchEvent) => e.preventDefault();
+    canvas.addEventListener('touchstart', evitar, { passive: false });
+    canvas.addEventListener('touchmove', evitar, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', evitar);
+      canvas.removeEventListener('touchmove', evitar);
+    };
+  }, [canvasRef]);
+
   useImperativeHandle(ref, () => ({ png: () => (firmado && canvasRef.current ? canvasRef.current.toDataURL('image/png') : null) }), [
     firmado,
   ]);
@@ -59,7 +73,7 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
         aria-describedby={`${id}-hint${idError}`}
         tabIndex={0}
         data-firma={firmado ? 'firmada' : 'vacia'}
-        style={{ height: ALTO, touchAction: 'none' }}
+        style={{ height: ALTO, touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' }}
         className={cn(
           'w-full max-w-[560px] cursor-crosshair rounded-lg border border-dashed bg-surface',
           error ? 'border-danger' : 'border-line-strong',
@@ -70,7 +84,8 @@ export const FirmaCanvas = forwardRef<FirmaCanvasHandle, FirmaCanvasProps>(funct
         onPointerMove={onPointerMove}
         onPointerUp={terminar}
         onPointerCancel={terminar}
-        onPointerLeave={terminar}
+        onLostPointerCapture={terminar}
+        onContextMenu={(e) => e.preventDefault()}
       />
       {perdida && lostNotice && (
         <p role="alert" className="text-sm font-medium text-warning">

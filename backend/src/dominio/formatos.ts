@@ -4,11 +4,13 @@ import {
   NO_RESPONDE,
   calcularCampos,
   camposConValor,
+  nombreCoincide,
   validarCampo,
   validarDatosFormato,
   type CampoFormato,
   type DatosFormato,
   type EsquemaFormato,
+  type Firma,
   type ModalidadVinculacion,
   type PrellenarDesde,
   type ValorCampo,
@@ -255,6 +257,22 @@ const textoElegido = (valor: ValorCampo): string | null => (typeof valor === 'st
 /** Modalidad diligenciada en el formato (para guardarla en el perfil la primera vez). */
 export function modalidadDiligenciada(esquema: EsquemaFormato, datos: DatosFormato): ModalidadVinculacion | null {
   return perfilDiligenciado(esquema, datos).modalidad ?? null;
+}
+
+/** Firma ya validada: los bytes del trazo, o el nombre escrito aceptado (el registrado, tal como está guardado). */
+export type FirmaResuelta = { readonly tipo: 'trazo'; readonly png: Uint8Array } | { readonly tipo: 'escrita'; readonly nombre: string };
+
+/**
+ * Valida la firma del payload. El trazo debe ser un PNG razonable; la escrita, el nombre registrado (sin tildes,
+ * mayúsculas ni espacios dobles). Nunca se confía en el cliente: se firma con el nombre registrado, no con lo escrito.
+ */
+export function resolverFirma(firma: Firma, nombreRegistrado: string): Result<FirmaResuelta, ErrorValidacion> {
+  if (firma.tipo === 'trazo') {
+    const png = decodificarFirma(firma.imagen);
+    return png.ok ? ok({ tipo: 'trazo', png: png.valor }) : png;
+  }
+  if (!nombreCoincide(firma.nombre, nombreRegistrado)) return err(errores.firmaNombreNoCoincide(nombreRegistrado));
+  return ok({ tipo: 'escrita', nombre: nombreRegistrado });
 }
 
 const PNG_FIRMA = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;

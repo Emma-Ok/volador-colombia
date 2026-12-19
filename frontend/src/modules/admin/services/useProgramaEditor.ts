@@ -13,6 +13,7 @@ import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import { programasApi, type AdminResult } from '@modules/admin/services/adminApi';
 import { asistenciaAdminApi } from '@modules/admin/services/asistenciaAdminApi';
 import { mensajeDeError } from '@core/api/mensajes';
+import { formatTemplate } from '@modules/admin/lib/admin';
 
 export type TextsProgramaEditor = AdminProgramasTexts & {
   readonly estados: Readonly<Record<EstadoVersion, string>>;
@@ -100,6 +101,14 @@ export function useProgramaEditor(inicial: ProgramaContenido, t: TextsProgramaEd
     quitar: (actividadId: string) => void ejecutar(() => programasApi.quitar(audiencia, actividadId), actualizar(t.guardado)),
     publicar: () => void ejecutar(() => programasApi.publicar(audiencia), actualizar(t.publicado)),
     descartar: () => void ejecutar(() => programasApi.descartar(audiencia), actualizar(null)),
+    /** Inscribe a las personas activas en la inducción publicada (solo `sst`; idempotente). */
+    asignar: () => {
+      if (!window.confirm(t.asignar.confirmar)) return;
+      void ejecutar(
+        () => programasApi.asignar(audiencia),
+        (r) => setAviso(r.asignadas === 0 ? t.asignar.nadie : formatTemplate(t.asignar.hecho, { n: r.asignadas })),
+      );
+    },
   };
 
   const version = borrador ?? publicada;

@@ -66,6 +66,13 @@ export interface CapacitacionContent {
       readonly certificado: string;
       readonly avisos: string;
     };
+    /** Recorrido de la inducción de trabajadores y contratistas (0040): mismo shell sobre `/api/induccion`. */
+    readonly induccion: {
+      readonly inicio: string;
+      readonly actividadBase: string;
+      readonly certificado: string;
+      readonly avisos: string;
+    };
   };
   readonly login: CapacitacionLoginTexts;
   readonly player: CapacitacionPlayerTexts;
@@ -189,6 +196,16 @@ export interface CapacitacionFormatoTexts {
   readonly signatureRequired: string;
   /** Al girar el teléfono no se pudo conservar la firma (raro: el navegador no permitió copiarla). */
   readonly signatureLost: string;
+  /** Firma escrita: enlace que abre el nombre, etiquetas, aviso si no coincide ("{nombre}") y casilla. */
+  readonly typedSignature: {
+    readonly link: string;
+    readonly useDrawing: string;
+    readonly nameLabel: string;
+    readonly mismatch: string;
+    readonly accept: string;
+    readonly preview: string;
+    readonly required: string;
+  };
   readonly preview: string;
   readonly previewing: string;
   readonly previewError: string;

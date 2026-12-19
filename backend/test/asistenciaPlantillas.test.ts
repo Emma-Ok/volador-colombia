@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { AsistenciaModulo, FormularioAsistencia, calificarAsistencia, type RespuestaAsistencia } from '@volador/shared';
-import { actosCondiciones, evaluacionPoliticas, induccionGeneral } from '@volador/shared/asistencia/plantillas';
+import { actosCondiciones, evaluacionPoliticas, induccionGeneral, peligrosControles } from '@volador/shared/asistencia/plantillas';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -22,7 +22,7 @@ import {
 /** Los formularios oficiales de la responsable SST, de punta a punta en el portal. */
 const ENV = { SUPABASE_URL: 'http://no-usado', SUPABASE_SERVICE_ROLE_KEY: 'no-usado', PUBLIC_SITE_URL: 'http://localhost:4321' };
 const RUTA = `/api/sst/modulos/${MOD.politicas}/asistencia`;
-const PLANTILLAS = { induccionGeneral, evaluacionPoliticas, actosCondiciones };
+const PLANTILLAS = { induccionGeneral, evaluacionPoliticas, actosCondiciones, peligrosControles };
 
 /** Todo bien respondido: la correcta, "Sí", todas las casillas y las declaraciones aceptadas. */
 function respuestasBien(f: FormularioAsistencia): RespuestaAsistencia {
@@ -33,6 +33,15 @@ function respuestasBien(f: FormularioAsistencia): RespuestaAsistencia {
     if (c.tipo === 'si_no') respuestas[c.id] = 'Sí';
     if (c.tipo === 'casillas') respuestas[c.id] = c.opciones.map((o) => o.replaceAll('{proyecto}', 'Cobrasco'));
     if (c.tipo === 'aceptacion') respuestas[c.id] = true;
+  }
+  return respuestas;
+}
+
+/** Todo bien salvo las preguntas con esos ids. */
+function fallandoIds(f: FormularioAsistencia, ...ids: string[]): RespuestaAsistencia {
+  const respuestas = respuestasBien(f);
+  for (const c of f.campos) {
+    if (c.tipo === 'opcion_unica' && ids.includes(c.id)) respuestas[c.id] = c.opciones.find((o) => o !== c.correcta) ?? '';
   }
   return respuestas;
 }
@@ -109,9 +118,31 @@ describe('plantillas oficiales', () => {
     expect(sembrados).toEqual([induccionGeneral, evaluacionPoliticas]);
   });
 
+  it('la migración 0039 siembra exactamente estas plantillas', () => {
+    const sql = readFileSync(new URL('../../supabase/migrations/0039_formularios_peligros_y_actos.sql', import.meta.url), 'utf8');
+    const sembrados = [...sql.matchAll(/\$form\$(.*?)\$form\$/gs)].map((m) => JSON.parse(m[1] ?? '') as unknown);
+    expect(sembrados).toEqual([peligrosControles, actosCondiciones]);
+  });
+
+  it('peligros y controles: 7 preguntas que suman 100, solo nombre y documento precargados, aprueba con 80', () => {
+    const puntos = peligrosControles.campos.flatMap((c) => (c.tipo === 'opcion_unica' ? [c.puntos] : []));
+    expect(puntos).toEqual([14, 15, 14, 14, 15, 14, 14]);
+    expect(puntos.reduce<number>((a, b) => a + (b ?? 0), 0)).toBe(100);
+    expect(peligrosControles.campos.filter((c) => c.tipo === 'precargado').map((c) => c.id)).toEqual(['nombre', 'documento']);
+    expect(peligrosControles.calificacion).toEqual({ notaMinima: 80, bloqueante: true });
+    const bien = respuestasBien(peligrosControles);
+    expect(calificarAsistencia(peligrosControles, bien).puntaje).toBe(100);
+    expect(calificarAsistencia(peligrosControles, fallandoIds(peligrosControles, 'p1'))).toMatchObject({ puntaje: 86, aprobado: true });
+    expect(calificarAsistencia(peligrosControles, fallandoIds(peligrosControles, 'p2'))).toMatchObject({ puntaje: 85, aprobado: true });
+    expect(calificarAsistencia(peligrosControles, fallandoIds(peligrosControles, 'p1', 'p3'))).toMatchObject({
+      puntaje: 72,
+      aprobado: false,
+    });
+  });
+
   it('la empresa siempre sale del pre-registro, nunca de una lista del formulario', () => {
     for (const { campos } of Object.values(PLANTILLAS)) {
-      expect(campos.filter((c) => /empresa/i.test(c.id)).map((c) => c.tipo)).toEqual(['precargado']);
+      expect(campos.filter((c) => /empresa/i.test(c.id)).every((c) => c.tipo === 'precargado')).toBe(true);
     }
   });
 
@@ -148,6 +179,16 @@ describe('en el portal', () => {
     expect(await m.estado()).toBe('en_progreso');
     expect(m.avisos()).toEqual([ADMIN.id]);
     expect(await m.enviar(fallando(evaluacionPoliticas, 2))).toMatchObject({ puntaje: 80, aprobado: true, registrada: true });
+    expect(await m.estado()).toBe('completada');
+  });
+
+  it('peligros y controles: el GET trae el subtítulo con el proyecto; 72 no aprueba y se repite; 86 aprueba', async () => {
+    const m = await montar(peligrosControles);
+    const { formulario } = AsistenciaModulo.parse(JSON.parse(await m.ver()));
+    expect(formulario.subtitulo).toBe('Volador Colombia S.A.S. – Proyecto Cobrasco');
+    expect(await m.enviar(fallandoIds(peligrosControles, 'p1', 'p3'))).toMatchObject({ puntaje: 72, aprobado: false, registrada: false });
+    expect(await m.estado()).toBe('en_progreso');
+    expect(await m.enviar(fallandoIds(peligrosControles, 'p1'))).toMatchObject({ puntaje: 86, aprobado: true, registrada: true });
     expect(await m.estado()).toBe('completada');
   });
 

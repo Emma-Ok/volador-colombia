@@ -8,6 +8,7 @@ import type { CapacitacionContent, ModuloTexts } from '@modules/sst/domain/types
 import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
 import { PeligrosWizard } from '@modules/sst/components/capacitacion/PeligrosWizard';
+import { PeligrosAbiertos } from '@modules/sst/components/capacitacion/PeligrosAbiertos';
 import { EstadoCard } from '@modules/sst/components/programa/ActividadPaneles';
 import { AsistenciaPanel } from '@modules/sst/components/programa/asistencia/AsistenciaPanel';
 import { esPasoPropio, fechaCorta } from '@modules/sst/lib/programa';
@@ -32,6 +33,11 @@ export interface ModuloPanelProps {
   readonly onLogro: () => void;
   /** "Continuar: <siguiente>" del recorrido (pantalla final). */
   readonly continuar: ReactNode;
+  /**
+   * Cierre propio del módulo (la inducción general: su certificado). Con él, el último paso del stepper es el cierre y
+   * al terminar se muestra esto en vez de "Módulo completado".
+   */
+  readonly cierre?: ReactNode;
 }
 
 type Vista = PasoModulo | 'completado';
@@ -54,6 +60,7 @@ export function ModuloPanel({
   moduloHref,
   onLogro,
   continuar,
+  cierre,
 }: ModuloPanelProps) {
   const [vista, setVista] = useState<Vista>(() => pasoActual(pasosAlCargar));
   const visibles = pasos.filter(esPasoPropio);
@@ -79,6 +86,7 @@ export function ModuloPanel({
     moduloHref,
     onLogro,
     continuar,
+    cierre,
     visibles,
     setVista,
     botonA,
@@ -88,15 +96,16 @@ export function ModuloPanel({
 
   return (
     <div className="flex flex-col gap-4" data-modulo data-paso-actual={vista}>
-      <Stepper pasos={pasos} vista={vista} texts={texts} onVista={setVista} />
+      <Stepper pasos={pasos} vista={vista} texts={texts} onVista={setVista} conCierre={cierre !== undefined} />
       <CuerpoPaso m={m} vista={vista} />
     </div>
   );
 }
 
 /** Lo que comparten los pasos del módulo. */
-interface Modulo extends Omit<ModuloPanelProps, 'continuar'> {
+interface Modulo extends Omit<ModuloPanelProps, 'continuar' | 'cierre'> {
   readonly continuar: ReactNode;
+  readonly cierre?: ReactNode;
   readonly visibles: readonly EstadoPaso[];
   readonly setVista: (vista: Vista) => void;
   readonly botonA: (destino: Vista) => ReactNode;
@@ -116,15 +125,28 @@ interface StepperProps {
   readonly vista: Vista;
   readonly texts: ModuloTexts;
   readonly onVista: (vista: Vista) => void;
+  /** El último paso (asistencia automática) es el cierre del módulo: se muestra al terminar. */
+  readonly conCierre?: boolean;
 }
 
 /** 1 Video · 2 Evaluación · 3 Peligros · ✓ Asistencia: se puede volver a un paso hecho o al actual. */
-function Stepper({ pasos, vista, texts, onVista }: StepperProps) {
+function Stepper({ pasos, vista, texts, onVista, conCierre = false }: StepperProps) {
+  // Con cierre propio, el paso automático del final es la pantalla de cierre («completado»).
+  const esCierre = (paso: PasoModulo) => conCierre && paso === 'asistencia';
   return (
     <nav aria-label={texts.stepperLabel}>
       <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm" data-modulo-stepper>
         {pasos.map((p, i) => (
-          <PasoStepper key={p.paso} p={p} i={i} total={pasos.length} actual={p.paso === vista} texts={texts} onVista={onVista} />
+          <PasoStepper
+            key={p.paso}
+            p={p}
+            i={i}
+            total={pasos.length}
+            actual={esCierre(p.paso) ? vista === 'completado' : p.paso === vista}
+            cierre={esCierre(p.paso)}
+            texts={texts}
+            onVista={(v) => onVista(esCierre(p.paso) ? 'completado' : v)}
+          />
         ))}
       </ol>
     </nav>
@@ -146,14 +168,15 @@ interface PasoStepperProps {
   readonly i: number;
   readonly total: number;
   readonly actual: boolean;
+  readonly cierre: boolean;
   readonly texts: ModuloTexts;
   readonly onVista: (vista: Vista) => void;
 }
 
-function PasoStepper({ p, i, total, actual, texts, onVista }: PasoStepperProps) {
+function PasoStepper({ p, i, total, actual, cierre, texts, onVista }: PasoStepperProps) {
   const hecho = p.estado === 'completada';
   const estado = actual ? texts.estadoPaso.actual : texts.estadoPaso[p.estado];
-  const navegable = esPasoPropio(p) && (hecho || actual);
+  const navegable = (esPasoPropio(p) || cierre) && (hecho || actual);
   const ariaLabel = formatTemplate(texts.pasoAria, { n: i + 1, total, paso: texts.pasos[p.paso], estado });
   const contenido = (
     <>
@@ -251,6 +274,7 @@ function PasoCompletado({ m }: { readonly m: Modulo }) {
       </EstadoCard>
     );
   }
+  if (m.cierre !== undefined) return <div data-modulo-cierre>{m.cierre}</div>;
   return (
     <EstadoCard
       icon="circle-check"
@@ -301,6 +325,9 @@ function PasoPeligros({ m }: { readonly m: Modulo }) {
         {m.botonA('completado')}
       </EstadoCard>
     );
+  }
+  if (m.modulo.config.peligrosModo === 'abierta') {
+    return <PeligrosAbiertos cursoId={m.modulo.cursoId} loginHref={m.loginHref} onRegistrado={m.onLogro} accion={m.botonA('completado')} />;
   }
   return (
     <PeligrosWizard

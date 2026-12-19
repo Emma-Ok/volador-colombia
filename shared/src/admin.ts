@@ -6,7 +6,8 @@
  */
 import { z } from 'zod';
 import { CedulaSchema, FechaExpedicionSchema } from './capacitacion.ts';
-import { IdentificacionResumenSchema } from './peligros.ts';
+import { DatosPersonaPeligrosSchema, IdentificacionResumenSchema } from './peligros.ts';
+import { FILTROS_INDUCCION } from './administrados/filtros.ts';
 import { EstadoPasoSchema } from './programa.ts';
 import { FormatoAdminSchema } from './formatos.ts';
 import { SituacionPersonaSchema } from './situacion.ts';
@@ -131,6 +132,53 @@ export const ResumenAdminSchema = ConteosAdminSchema.extend({
 });
 export type ResumenAdmin = z.infer<typeof ResumenAdminSchema>;
 
+/** Indicador aparte de la inducción de trabajadores y contratistas (no se mezcla con v3 ni con contratistas). */
+export const ResumenInduccionSchema = z.object({
+  /** `false` si la empresa no tiene el programa publicado. */
+  publicada: z.boolean(),
+  asignadas: z.number().int().min(0),
+  completadas: z.number().int().min(0),
+  pendientes: z.number().int().min(0),
+});
+export type ResumenInduccion = z.infer<typeof ResumenInduccionSchema>;
+
+/** Sección «Inducción de trabajadores y contratistas» de la ficha de una persona. */
+export const InduccionPersonaSchema = z.object({
+  programa: z.string().nullable(),
+  estado: z.enum(['sin_asignar', 'pendiente', 'en_curso', 'completada']),
+  pasos: z.array(z.object({ paso: z.string(), estado: z.string(), completadaAt: z.string().nullable() })),
+  intentos: z.array(
+    z.object({
+      finalizadoAt: z.string().nullable(),
+      puntaje: z.number().nullable(),
+      total: z.number().nullable(),
+      aprobado: z.boolean().nullable(),
+    }),
+  ),
+  /** Las respuestas abiertas existen (el texto lo abre solo `sst`: `InduccionPeligrosSchema`). */
+  peligrosEnviados: z.boolean(),
+  peligrosFecha: z.string().nullable(),
+  certificado: z
+    .object({
+      codigo: z.string(),
+      fecha: z.string(),
+      venceEl: z.string().nullable(),
+      puntaje: z.number(),
+      total: z.number(),
+      revocado: z.boolean(),
+    })
+    .nullable(),
+});
+export type InduccionPersona = z.infer<typeof InduccionPersonaSchema>;
+
+/** Texto de las respuestas abiertas y los datos precargados (solo `sst`; cada consulta va a `audit_log`). */
+export const InduccionPeligrosSchema = z.object({
+  fecha: z.string(),
+  datosPersona: DatosPersonaPeligrosSchema.nullable(),
+  respuestas: z.record(z.string(), z.string()),
+});
+export type InduccionPeligros = z.infer<typeof InduccionPeligrosSchema>;
+
 /** Query de `GET /api/admin/trabajadores` (los valores vacíos se ignoran). */
 export const FiltrosTrabajadoresSchema = z.object({
   buscar: z
@@ -149,6 +197,14 @@ export const FiltrosTrabajadoresSchema = z.object({
     .transform((v) => v === '1'),
   /** `retirados` o `prueba`; sin valor, solo las personas activas que no son de prueba. */
   situacion: z.enum(FILTROS_SITUACION).optional().catch(undefined),
+  /** Estado de la inducción de trabajadores y contratistas (0041). */
+  induccion: z.enum(FILTROS_INDUCCION).optional().catch(undefined),
+  /** «Incluir personas de prueba» (solo rol `sst`; el servidor lo ignora para `consulta`). */
+  incluirPrueba: z
+    .enum(['1'])
+    .optional()
+    .catch(undefined)
+    .transform((v) => v === '1'),
   pagina: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
 });
 export type FiltrosTrabajadores = z.output<typeof FiltrosTrabajadoresSchema>;

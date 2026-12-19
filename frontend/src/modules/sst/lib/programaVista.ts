@@ -19,9 +19,24 @@ export type ProgramaVista =
       /** Documento del contratista: estado de sus requisitos y archivos. */
       readonly documentos?: DocumentosContratista | undefined;
     }
-  | { readonly kind: 'certificado' };
+  | { readonly kind: 'certificado' }
+  /** La inducción general dentro del recorrido: su propio programa (audiencia `induccion`), video y peligros. */
+  | { readonly kind: 'induccion'; readonly datos: DatosInduccion };
+
+/** Lo que la página de la inducción general carga por SSR de `/api/induccion`. */
+export interface DatosInduccion {
+  readonly programa: ProgramaTrabajador;
+  /** Curso (video) del módulo de la inducción. */
+  readonly curso?: CursoDetalle | undefined;
+}
 
 export type VistaActividad = Extract<ProgramaVista, { kind: 'actividad' }>;
+
+/** Lo que resalta el panel lateral: la actividad abierta, `certificado` o `induccion`. */
+export function seccionAbierta(vista: ProgramaVista): string {
+  if (vista.kind === 'actividad') return vista.actividadId;
+  return vista.kind;
+}
 
 /** "Continuar: …" (o "Ver mi certificado"): texto, destino e icono. */
 export interface Continuar {
@@ -58,6 +73,7 @@ export interface Atajos {
 }
 
 export function atajosDe(programa: ProgramaTrabajador, vista: ProgramaVista, rutas: RutasRecorrido): Atajos {
+  if (vista.kind === 'induccion') return {};
   if (vista.kind === 'certificado') {
     const ultima = programa.programa.secciones.flatMap((s) => s.actividades).at(-1);
     return { prev: ultima ? actividadHref(ultima.id, rutas) : undefined };

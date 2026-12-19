@@ -20,6 +20,8 @@ describe('filtros de personas en la URL', () => {
       tipo: 'Contratista',
       formatosPendientes: true,
       situacion: 'retirados',
+      induccion: 'pendiente',
+      incluirPrueba: true,
       pagina: 2,
     };
     expect(filtrosDesdeUrl(new URL(listaHref(filtros, 2), 'https://portal.test'))).toEqual(filtros);

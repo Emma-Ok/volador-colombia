@@ -1,3 +1,4 @@
+import { CODIGO_CERTIFICADO_REGEX } from '@volador/shared';
 import { ACCIONES_REQUISITO, REQUISITOS_CONTRATISTA } from '@volador/shared/reglas';
 import type { Context } from 'hono';
 import { z } from 'zod';
@@ -9,12 +10,8 @@ import { ErrorTipoNoSoportado, ErrorValidacion, errores, type AppError } from '.
  * tiene la forma".
  */
 export const IdSchema = z.uuid();
-/** `VC-<año>-<8 de ABCDEFGHJKLMNPQRSTUVWXYZ23456789>` (ver certificadoService). Admite minúsculas (QR tecleados). */
-export const CodigoCertificadoSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^VC-\d{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);
+/** `VC-<año>-<8 caracteres>` o `IND-<consecutivo>` (ver certificadoService). Admite minúsculas (QR tecleados). */
+export const CodigoCertificadoSchema = z.string().trim().toUpperCase().regex(CODIGO_CERTIFICADO_REGEX);
 export const RequisitoSchema = z.enum(REQUISITOS_CONTRATISTA);
 export const AccionRequisitoSchema = z.enum(ACCIONES_REQUISITO);
 /** Enlace firmado de 60 s (`?t=`): más largo que esto no es uno nuestro. */

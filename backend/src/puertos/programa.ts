@@ -9,6 +9,8 @@ export interface ProgramaEmpresa extends Programa {
   /** Versión (0016): 1, 2…; los programas anteriores al versionado quedan en 0, -1… */
   readonly version: number;
   readonly estado: EstadoVersion;
+  /** Horas del certificado de esta versión (0040; solo el programa de inducción). */
+  readonly intensidadHoras?: number | null | undefined;
   readonly publicadoAt: string | null;
   /** Actividad → su clave, la misma en todas las versiones (panel y exportación). */
   readonly claves: Readonly<Record<string, string>>;
@@ -38,6 +40,11 @@ export interface ProgramasRepository {
     empresaId: string,
     audiencia: Audiencia,
   ): Promise<readonly { readonly trabajadorId: string; readonly programaId: string }[]>;
+  /**
+   * Inscribe en esa versión publicada de la audiencia `induccion` a las personas vigentes de la empresa (no retiradas ni de
+   * prueba) que aún no tienen inscripción en su ciclo. Devuelve cuántas inscripciones nuevas hizo (0033: fija su plazo).
+   */
+  asignarMasivo(empresaId: string, programaId: string): Promise<number>;
   /** Registros de todos los trabajadores en las actividades con esas claves, en cualquier versión. */
   listProgresoDeClaves(claves: readonly string[]): Promise<readonly (RegistroActividad & { readonly clave: string })[]>;
   listProgreso(trabajadorId: string, actividadIds: readonly string[]): Promise<readonly RegistroActividad[]>;

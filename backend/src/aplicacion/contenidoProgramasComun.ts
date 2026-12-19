@@ -1,3 +1,5 @@
+import type { EvaluacionRepository } from '../puertos/evaluacion.ts';
+import type { PeligrosRepository } from '../puertos/peligros.ts';
 /** Reglas de apoyo de los casos de uso del programa (sin I/O): actividades nuevas, catálogos y cambios. */
 import { err, ok } from '../dominio/resultado.ts';
 import {
@@ -24,18 +26,56 @@ export function actividadDe(programa: ProgramaEmpresa, actividadId: string): Act
   return actividad;
 }
 
-/** Lo que impide publicar: sin actividades obligatorias, módulos sin video o con evaluación sin publicar. */
-export function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpcion[]): string[] {
+/** Versión publicada de la evaluación y cuántas preguntas activas tiene (0 si no hay versión). */
+export async function versionYPreguntas(
+  evaluacion: Pick<EvaluacionRepository, 'findVersionPublicada' | 'listPreguntasActivas'>,
+  cursoId: string,
+) {
+  const version = await evaluacion.findVersionPublicada(cursoId);
+  const preguntas = version ? (await evaluacion.listPreguntasActivas(version.id)).length : 0;
+  return { evaluacionVersion: version?.version ?? null, evaluacionPreguntas: preguntas };
+}
+
+/** Peligros activos del catálogo (para validar la publicación de los módulos con identificación de peligros). */
+export async function peligrosActivos(peligros: Pick<PeligrosRepository, 'listCatalogoActivo'>): Promise<number> {
+  return (await peligros.listCatalogoActivo()).length;
+}
+
+type Modulo = Actividad & { readonly tipo: 'modulo' };
+
+/** Evaluación del módulo: publicada y con preguntas (sin ellas nadie aprobaría ni recibiría el certificado). */
+function erroresDeEvaluacion(a: Modulo, curso: CursoOpcion | undefined): string[] {
+  if (!a.config.evaluacion) return [];
+  if (curso?.evaluacionVersion === null) return [`el módulo «${a.titulo}» no tiene evaluación publicada.`];
+  return curso?.evaluacionPreguntas === 0 ? [`la evaluación del módulo «${a.titulo}» no tiene preguntas.`] : [];
+}
+
+/** Peligros del módulo: en modo `abierta` las preguntas están en el código; en `catalogo` hace falta el catálogo GTC 45. */
+function erroresDePeligros(a: Modulo, peligrosActivos: number): string[] {
+  if (!a.config.peligros || a.config.peligrosModo === 'abierta' || peligrosActivos > 0) return [];
+  return [`el módulo «${a.titulo}» pide identificar peligros y el catálogo de peligros está vacío.`];
+}
+
+/** Lo que impide publicar un módulo: sin video, con evaluación sin publicar o vacía, o sin peligros que identificar. */
+function erroresDeModulo(a: Modulo, curso: CursoOpcion | undefined, peligrosActivos: number): string[] {
+  const sinVideo = curso?.videoListo ? [] : [`el módulo «${a.titulo}» no tiene un video listo.`];
+  return [...sinVideo, ...erroresDeEvaluacion(a, curso), ...erroresDePeligros(a, peligrosActivos)];
+}
+
+/** Lo que impide publicar: sin actividades obligatorias o algún módulo no publicable (`erroresDeModulo`). */
+export function erroresDe(borrador: ProgramaEmpresa, opciones: readonly CursoOpcion[], peligrosActivos: number): string[] {
   const actividades = actividadesEnOrden(borrador);
-  const lista: string[] = [];
-  if (!actividades.some((a) => a.obligatoria)) lista.push('el programa necesita al menos una actividad obligatoria.');
-  for (const a of actividades) {
-    if (a.tipo !== 'modulo') continue;
-    const curso = opciones.find((c) => c.id === a.cursoId);
-    if (!curso?.videoListo) lista.push(`el módulo «${a.titulo}» no tiene un video listo.`);
-    if (a.config.evaluacion && curso?.evaluacionVersion === null) lista.push(`el módulo «${a.titulo}» no tiene evaluación publicada.`);
-  }
-  return lista;
+  const sinObligatorias = actividades.some((a) => a.obligatoria) ? [] : ['el programa necesita al menos una actividad obligatoria.'];
+  const modulos = actividades.flatMap((a) =>
+    a.tipo === 'modulo'
+      ? erroresDeModulo(
+          a,
+          opciones.find((c) => c.id === a.cursoId),
+          peligrosActivos,
+        )
+      : [],
+  );
+  return [...sinObligatorias, ...modulos];
 }
 
 export type PayloadFormato = Extract<AgregarActividadPayload, { tipo: 'formato' }>;

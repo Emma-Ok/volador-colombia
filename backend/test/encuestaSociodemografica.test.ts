@@ -509,6 +509,7 @@ describe('encuesta sociodemográfica: prellenado desde el perfil y cruzado con e
         modalidad: { valor: 'en_mision' },
       },
       firmaPath: 'x.png',
+      firmaTipo: 'trazo',
       pdfPath: 'x.pdf',
       enviadoAt: T,
       hashSha256: 'h',

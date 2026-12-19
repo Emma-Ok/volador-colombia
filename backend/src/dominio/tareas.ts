@@ -1,4 +1,4 @@
-import { INICIO_AUDIENCIA, audienciaDeTipo, type EventoNotificacion } from '@volador/shared';
+import { INICIO_AUDIENCIA, RUTA_INDUCCION, audienciaDeTipo, type EventoNotificacion } from '@volador/shared';
 import type { AvisoNuevo } from '../puertos/avisos.ts';
 import type { NotificacionNueva, ReglaRegistro } from '../puertos/notificaciones.ts';
 import type { PersonaAvisable, PlazoPendiente, RecordatorioPendiente, VencimientoPendiente } from '../puertos/tareas.ts';
@@ -11,7 +11,8 @@ export const eventoVencimiento = (v: Pick<VencimientoPendiente, 'vencido'>) =>
   v.vencido ? ('certificado_vencido' as const) : ('certificado_por_vencer' as const);
 
 /** Las mismas claves que consultan las funciones SQL `tareas_*`: con ellas el aviso no se repite. */
-const claveRecordatorio = (dia: string) => `recordatorio_pendientes:${dia}`;
+const claveRecordatorio = (dia: string, audiencia?: 'induccion') =>
+  audiencia ? `recordatorio_pendientes:${audiencia}:${dia}` : `recordatorio_pendientes:${dia}`;
 const claveVencimiento = (v: VencimientoPendiente) => `${eventoVencimiento(v)}:${v.certificadoId}`;
 
 const dias = (n: number) => (n === 1 ? '1 día' : `${n} días`);
@@ -22,11 +23,13 @@ export function avisoRecordatorio(empresaId: string, r: RecordatorioPendiente, d
     empresaId,
     trabajadorId: r.trabajadorId,
     evento: 'recordatorio_pendientes',
-    clave: claveRecordatorio(dia),
+    clave: claveRecordatorio(dia, r.audiencia),
     dia,
     titulo: 'Tienes actividades pendientes',
     mensaje: `Llevas ${dias(r.dias)} sin avanzar en ${r.programa}. Continúa donde quedaste.`,
-    enlace: INICIO_AUDIENCIA[audienciaDeTipo(r.tipo)],
+    // La inducción (0041) lleva a su sección dentro del recorrido de la persona.
+    enlace:
+      r.audiencia === 'induccion' ? RUTA_INDUCCION[audienciaDeTipo(r.tipo)] : INICIO_AUDIENCIA[r.audiencia ?? audienciaDeTipo(r.tipo)],
   };
 }
 
@@ -80,7 +83,8 @@ export function avisoPlazo(empresaId: string, p: PlazoPendiente, dia: string): A
     mensaje: p.vencido
       ? `Tu plazo para terminar ${p.programa} venció el ${fecha}. Termínala lo antes posible.`
       : `${faltan(p.diasRestantes)} para terminar ${p.programa} (fecha límite ${fecha}).`,
-    enlace: INICIO_AUDIENCIA[audienciaDeTipo(p.tipo)],
+    // La inducción (0041) lleva a su propio recorrido; los demás, al de la audiencia de la persona.
+    enlace: p.audiencia === 'induccion' ? RUTA_INDUCCION[audienciaDeTipo(p.tipo)] : INICIO_AUDIENCIA[audienciaDeTipo(p.tipo)],
   };
 }
 
@@ -112,7 +116,7 @@ export function notificacionesRecordatorio(
     persona: r,
     valores: { programa: r.programa, dias: String(r.dias) },
     entidad: { tipo: 'trabajador', id: r.trabajadorId },
-    clave: `${evento}:${r.trabajadorId}:${dia}`,
+    clave: [evento, r.trabajadorId, r.audiencia, dia].filter(Boolean).join(':'),
   });
 }
 

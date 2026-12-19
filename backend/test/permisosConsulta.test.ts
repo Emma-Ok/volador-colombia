@@ -13,6 +13,7 @@ import {
   CONFIG_PRUEBAS,
   CONTRATISTA,
   CTR_FORMATOS,
+  PROGRAMA_INDUCCION,
   CURSO,
   CURSO_VISITANTES,
   EMPRESA,
@@ -415,6 +416,12 @@ const ESCRITURAS: Readonly<Record<string, readonly Preparar[]>> = {
       const borrador = m.programas.find((p) => p.estado === 'borrador' && p.audiencia === 'contratista');
       const modulo = borrador?.secciones.flatMap((s) => s.actividades).find((a) => a.tipo === 'modulo');
       return { ruta: `${PR}/actividades/${modulo?.id ?? ''}/formulario-asistencia`, cuerpo: { formulario: null } };
+    },
+  ],
+  'POST /api/admin/contenido/programas/:audiencia/asignar': [
+    (m) => {
+      m.programas.push(PROGRAMA_INDUCCION);
+      return { ruta: '/api/admin/contenido/programas/induccion/asignar', cuerpo: {} };
     },
   ],
   'POST /api/admin/contenido/programas/:audiencia/borrador/publicar': [

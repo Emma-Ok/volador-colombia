@@ -78,6 +78,9 @@ export async function listarTrabajadores(
     tipo: filtros.tipo,
     formatosPendientes: filtros.formatosPendientes,
     situacion: filtros.situacion,
+    induccion: filtros.induccion,
+    // Interruptor solo del rol sst: para `consulta` se ignora.
+    incluirPrueba: admin.rol === 'sst' && filtros.incluirPrueba,
     limite: porPagina,
     offset: (filtros.pagina - 1) * porPagina,
   });

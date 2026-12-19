@@ -9,6 +9,7 @@ export function aIdentificacionResumen(identificacion: IdentificacionGuardada): 
     actividad: identificacion.actividad,
     observaciones: identificacion.observaciones,
     fecha: identificacion.createdAt,
+    ...(identificacion.respuestas ? { respuestas: identificacion.respuestas, datosPersona: identificacion.datosPersona } : {}),
     items: identificacion.items.map((i) => ({
       peligroId: i.peligroId,
       categoria: i.categoria,

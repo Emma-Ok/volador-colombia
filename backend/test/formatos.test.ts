@@ -1,4 +1,11 @@
-import { EsquemaFormatoSchema, NO_RESPONDE, validarDatosFormato, type EsquemaFormato, type SesionTrabajador } from '@volador/shared';
+import {
+  EnviarFormatoPayloadSchema,
+  EsquemaFormatoSchema,
+  NO_RESPONDE,
+  validarDatosFormato,
+  type EsquemaFormato,
+  type SesionTrabajador,
+} from '@volador/shared';
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +14,7 @@ import type { AdminSesionActiva } from '../src/puertos/admin.ts';
 import type { FormatoDefinicion } from '../src/puertos/formatos.ts';
 import type { ProgramaEmpresa } from '../src/puertos/programa.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
-import { enmascararIp } from '../src/aplicacion/formatoPdf.ts';
+import { enmascararIp, leyendaFirmaEscrita } from '../src/aplicacion/formatoPdf.ts';
 import { huellaEnvio } from '../src/aplicacion/formatos.ts';
 import { calcularPrellenado, decodificarFirma } from '../src/dominio/formatos.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -168,7 +175,8 @@ function png(ancho = 300, alto = 100): Uint8Array {
     ]),
   );
 }
-const FIRMA = `data:image/png;base64,${Buffer.from(png()).toString('base64')}`;
+const FIRMA_IMAGEN = `data:image/png;base64,${Buffer.from(png()).toString('base64')}`;
+const FIRMA = { tipo: 'trazo' as const, imagen: FIRMA_IMAGEN };
 
 const DATOS_SALUD = {
   edad: 34,
@@ -287,7 +295,7 @@ describe('validación de formatos (shared, sin zod)', () => {
   });
 
   it('firma: solo PNG real y de tamaño razonable', () => {
-    expect(desenvolver(decodificarFirma(FIRMA)).length).toBeGreaterThan(64);
+    expect(desenvolver(decodificarFirma(FIRMA_IMAGEN)).length).toBeGreaterThan(64);
     const jpeg = `data:image/png;base64,${Buffer.from([0xff, 0xd8, ...new Array(100).fill(0)]).toString('base64')}`;
     expect(decodificarFirma(jpeg)).toMatchObject({ ok: false, error: { codigo: 'firma_invalida' } });
     expect(decodificarFirma(`data:image/png;base64,${Buffer.from(png(10, 10)).toString('base64')}`)).toMatchObject({
@@ -371,7 +379,7 @@ describe('formatos digitales (trabajador)', () => {
   });
 
   it('la huella del pie depende de los datos y la firma, no del orden de las claves', async () => {
-    const base = { codigo: 'SST-FOR-057', version: '4', cedula: '1', enviadoAt: T, firma: png() };
+    const base = { codigo: 'SST-FOR-057', version: '4', cedula: '1', enviadoAt: T, firma: { tipo: 'trazo' as const, png: png() } };
     const a = await huellaEnvio({ ...base, datos: { a: '1', b: { valor: 'si', cual: 'x' } } });
     const b = await huellaEnvio({ ...base, datos: { b: { cual: 'x', valor: 'si' }, a: '1' } });
     const c = await huellaEnvio({ ...base, datos: { a: '2', b: { valor: 'si', cual: 'x' } } });
@@ -421,9 +429,11 @@ describe('formatos digitales (trabajador)', () => {
       ),
     ).toBe('400 formato_invalido');
     const noPng = `data:image/png;base64,${Buffer.from('no es una imagen, solo texto para la prueba de firma inválida').toString('base64')}`;
-    expect(await codigoDeError(services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: noPng }, origen))).toBe(
-      '400 firma_invalida',
-    );
+    expect(
+      await codigoDeError(
+        services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: { tipo: 'trazo', imagen: noPng } }, origen),
+      ),
+    ).toBe('400 firma_invalida');
     expect(memoria.formatosRespuestas).toHaveLength(0);
     expect(memoria.archivosFormatos.size).toBe(0);
   });
@@ -467,9 +477,18 @@ describe('formatos en el panel admin', () => {
         titulo: 'Formato SST-FOR-057',
         sensible: true,
         enviadoAt: T,
+        firmaTipo: 'trazo',
         hash: expect.stringMatching(/^[0-9a-f]{64}$/),
       },
-      { formatoId: F_DATOS, codigo: 'TH-FOR-011', titulo: 'Formato TH-FOR-011', sensible: false, enviadoAt: null, hash: null },
+      {
+        formatoId: F_DATOS,
+        codigo: 'TH-FOR-011',
+        titulo: 'Formato TH-FOR-011',
+        sensible: false,
+        enviadoAt: null,
+        firmaTipo: null,
+        hash: null,
+      },
     ]);
     expect(JSON.stringify(detalle)).not.toContain('metformina');
   });
@@ -530,7 +549,7 @@ describe('formatos en el panel admin', () => {
   it('filtro "formatos pendientes" y CSV de cumplimiento sin respuestas sensibles', async () => {
     const { services } = await conEnvio();
     const admin = adminDe('sst');
-    const pendientes = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
+    const pendientes = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true, incluirPrueba: false });
     // Todos tienen algún formato sin enviar (TRABAJADOR envió solo uno; el contratista, los de su programa).
     expect(pendientes.filas.map((f) => f.id).sort()).toEqual([TRABAJADOR.id, OTRO_TRABAJADOR.id, CONTRATISTA.id].sort());
     await valor(
@@ -541,11 +560,71 @@ describe('formatos en el panel admin', () => {
         { ip: '1.2.3.4', userAgent: null },
       ),
     );
-    const despues = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true });
+    const despues = await services.admin.listar(admin, { buscar: undefined, pagina: 1, formatosPendientes: true, incluirPrueba: false });
     expect(despues.filas.map((f) => f.id).sort()).toEqual([OTRO_TRABAJADOR.id, CONTRATISTA.id].sort());
 
     const csv = await services.admin.exportarCumplimiento(admin);
     expect(csv.contenido).not.toContain('metformina');
     expect(csv.contenido).not.toContain('O+');
+  });
+  describe('firma escrita (0042)', () => {
+    const origen = { ip: '1.2.3.4', userAgent: 'Prueba/1.0' };
+    const escrita = (nombre: string) => ({ tipo: 'escrita' as const, nombre, aceptada: true as const });
+
+    it('nombre que no coincide → 400 con el nombre registrado en el mensaje', async () => {
+      const { services, memoria } = montar();
+      const r = await services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: escrita('Pedro Pérez') }, origen);
+      expect(r).toMatchObject({ ok: false, error: { codigo: 'firma_nombre_no_coincide', status: 400 } });
+      expect(!r.ok && r.error.message).toContain(TRABAJADOR.nombre);
+      expect(memoria.formatosRespuestas).toHaveLength(0);
+    });
+
+    it('sin aceptar la casilla → 400 (el contrato lo rechaza)', () => {
+      const base = { datos: {}, firma: { tipo: 'escrita', nombre: TRABAJADOR.nombre } };
+      expect(EnviarFormatoPayloadSchema.safeParse(base).success).toBe(false);
+      expect(EnviarFormatoPayloadSchema.safeParse({ ...base, firma: { ...base.firma, aceptada: false } }).success).toBe(false);
+      expect(EnviarFormatoPayloadSchema.safeParse({ ...base, firma: { ...base.firma, aceptada: true } }).success).toBe(true);
+    });
+
+    it('un texto suelto sigue siendo un trazo (envíos en cola de antes)', () => {
+      const r = EnviarFormatoPayloadSchema.safeParse({ datos: {}, firma: FIRMA_IMAGEN });
+      expect(r.success && r.data.firma).toEqual({ tipo: 'trazo', imagen: FIRMA_IMAGEN });
+    });
+
+    it('sin tildes, en otras mayúsculas y con espacios dobles pasa; el PDF lleva la leyenda y no hay PNG', async () => {
+      const { services, memoria } = montar();
+      const r = await valor(
+        services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: escrita('  andres  FELIPE castaneda ') }, origen),
+      );
+      const [guardada] = memoria.formatosRespuestas;
+      expect(guardada).toMatchObject({ firmaTipo: 'escrita', firmaPath: null });
+      const pdf = memoria.archivosFormatos.get(guardada?.pdfPath ?? '');
+      expect(r.hash).toBe(sha256(pdf?.contenido ?? new Uint8Array()));
+      // La fuente manuscrita viaja dentro del PDF (subconjunto): pesa más que la firma trazada de la prueba.
+      const trazado = montar();
+      await valor(trazado.services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, origen));
+      const pdfTrazo = trazado.memoria.archivosFormatos.get(trazado.memoria.formatosRespuestas[0]?.pdfPath ?? '');
+      expect(pdf?.contenido.length ?? 0).toBeGreaterThan((pdfTrazo?.contenido.length ?? 0) + 3_000);
+      expect(leyendaFirmaEscrita(TRABAJADOR.nombre, '1020300777', T)).toBe(
+        `Firmado electrónicamente por ${TRABAJADOR.nombre} · CC 1.020.300.777 · 06/12/2026 16:30`,
+      );
+      expect([...memoria.archivosFormatos.keys()].some((k) => k.endsWith('.png'))).toBe(false);
+    });
+
+    it('el trazo sigue guardándose como trazo y la vista previa de la escrita valida el nombre', async () => {
+      const { services, memoria } = montar();
+      await valor(services.formatos.enviar(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: FIRMA }, origen));
+      expect(memoria.formatosRespuestas[0]).toMatchObject({ firmaTipo: 'trazo' });
+      const otro = montar();
+      const previa = await otro.services.formatos.vistaPrevia(SESION, ACT.formato1, { datos: DATOS_SALUD, firma: escrita('Otra Persona') });
+      expect(previa).toMatchObject({ ok: false, error: { codigo: 'firma_nombre_no_coincide' } });
+    });
+
+    it('la huella distingue la firma escrita de la trazada', async () => {
+      const base = { codigo: 'X', version: '1', cedula: '1', enviadoAt: T, datos: { a: '1' } };
+      const trazo = await huellaEnvio({ ...base, firma: { tipo: 'trazo', png: png() } });
+      const escritaH = await huellaEnvio({ ...base, firma: { tipo: 'escrita', nombre: 'Ana' } });
+      expect(escritaH).not.toBe(trazo);
+    });
   });
 });

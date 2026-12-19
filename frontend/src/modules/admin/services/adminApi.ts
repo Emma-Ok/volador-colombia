@@ -12,6 +12,7 @@ import type {
   AgregarActividadPayload,
   Audiencia,
   FormatoAyudas,
+  AsignacionMasiva,
   ProgramaContenido,
   SubidaVideo,
   VideoCambios,
@@ -41,6 +42,7 @@ import {
   isListaTrabajadores,
   isResumenCambios,
   isFormatoAyudas,
+  isAsignacionMasiva,
   isProgramaContenido,
   isSubidaVideo,
   isVideosContenido,
@@ -229,6 +231,8 @@ export const programasApi = {
   resumen: (a: Audiencia): Promise<AdminResult<ResumenCambios>> => pedir(API_ADMIN.programaResumen(a), { method: 'GET' }, isResumenCambios),
   publicar: (a: Audiencia): Promise<AdminResult<ProgramaContenido>> =>
     pedir(API_ADMIN.programaPublicar(a), json('POST', {}), isProgramaContenido),
+  asignar: (a: Audiencia): Promise<AdminResult<AsignacionMasiva>> =>
+    pedir(`${API_ADMIN.programaBorrador(a).replace(/\/borrador$/, '')}/asignar`, json('POST', {}), isAsignacionMasiva),
   ayudas: (
     formatoId: string,
     ayudas: readonly { readonly campoId: string; readonly ayuda: string }[],

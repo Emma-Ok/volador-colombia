@@ -11,6 +11,7 @@
     "./evaluaciones/respuestas": "./src/evaluaciones/respuestas.ts",
     "./evaluaciones/rutas": "./src/evaluaciones/rutas.ts",
     "./peligros": "./src/peligros.ts",
+    "./peligros-abiertos": "./src/peligrosAbiertos.ts",
     "./admin": "./src/admin.ts",
     "./auth/sesion-admin": "./src/auth/sesionAdmin.ts",
     "./programa": "./src/programa.ts",

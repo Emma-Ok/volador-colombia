@@ -174,6 +174,9 @@ export interface AdminListaTexts {
   readonly tipoLabel: string;
   /** Filtro: algún formato digital (TH-FOR-011, SST-FOR-057) sin enviar. */
   readonly formatosPendientes: string;
+  readonly incluirPrueba: string;
+  readonly induccionLabel: string;
+  readonly induccionOpciones: Readonly<Record<'asignada' | 'sin_asignar' | 'pendiente' | 'completada', string>>;
   readonly todos: string;
   readonly limpiar: string;
   /** Botón que abre el panel de filtros: "Filtros" y, con alguno aplicado, "Filtros ({n})". */
@@ -271,9 +274,18 @@ export interface AdminDetalleTexts {
     /** El rol `consulta` no ve los formatos con datos de salud. */
     readonly soloSst: string;
     readonly hash: string;
+    /** Cómo firmó la persona. */
+    readonly firmaTrazada: string;
+    readonly firmaEscrita: string;
   };
   /** Pasos de un módulo (detalle con su fecha). */
-  readonly pasosModulo: { readonly video: string; readonly evaluacion: string; readonly peligros: string; readonly asistencia: string };
+  readonly pasosModulo: {
+    readonly video: string;
+    readonly evaluacion: string;
+    readonly peligros: string;
+    readonly asistencia: string;
+    readonly asistenciaFormulario: string;
+  };
   readonly timeline: {
     readonly video: string;
     /** "{porcentaje}% visto". */

@@ -13,7 +13,7 @@
   // www → apex con 301: Redirect Rule de la zona (los estáticos no pasan por el Worker; ver docs/03).
   "routes": [
     { "pattern": "sstvoladorsas.com", "custom_domain": true },
-    { "pattern": "www.sstvoladorsas.com", "custom_domain": true }
+    { "pattern": "www.sstvoladorsas.com", "custom_domain": true },
   ],
   // `/api/*` se reenvía a este Worker (llamada interna, sin pasar por internet ni CORS).
   "services": [{ "binding": "API", "service": "volador-api" }],
@@ -21,7 +21,7 @@
   // y ambiente (noindex, robots.txt y X-Robots-Tag fuera de producción).
   "vars": {
     "PUBLIC_SITE_URL": "https://sstvoladorsas.com",
-    "PUBLIC_DEPLOY_ENV": "production"
+    "PUBLIC_DEPLOY_ENV": "production",
   },
   "env": {
     // QA: `pnpm deploy:qa` (compila con CLOUDFLARE_ENV=qa). Worker propio y su propia API (volador-api-qa).
@@ -33,8 +33,8 @@
       "services": [{ "binding": "API", "service": "volador-api-qa" }],
       "vars": {
         "PUBLIC_SITE_URL": "https://qa.sstvoladorsas.com",
-        "PUBLIC_DEPLOY_ENV": "qa"
-      }
-    }
-  }
+        "PUBLIC_DEPLOY_ENV": "qa",
+      },
+    },
+  },
 }

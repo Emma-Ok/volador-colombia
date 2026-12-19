@@ -38,6 +38,7 @@ import type { Context } from 'hono';
 import type { DatosTrabajador } from '../../puertos/admin.ts';
 import { adminAsistenciaRoutes } from './adminAsistencia.ts';
 import { adminEmpresaRoutes } from './adminEmpresa.ts';
+import { adminInduccionRoutes } from './adminInduccion.ts';
 import { adminVacunasRoutes } from './adminVacunas.ts';
 import { adminPlazosRoutes } from './adminPlazos.ts';
 import { adminReportesRoutes } from './adminReportes.ts';
@@ -195,7 +196,10 @@ export const adminRoutes = new Hono<AppEnv>()
   })
 
   .get('/exportar/peligros.csv', requireAdmin, async (c) => {
-    const { contenido, nombreArchivo } = await c.var.services.admin.exportarPeligros(c.var.admin);
+    // `?programa=induccion`: las respuestas abiertas de la inducción (mismo CSV, columna «Programa»; solo `sst`).
+    const { contenido, nombreArchivo } = await (c.req.query('programa') === 'induccion'
+      ? c.var.services.adminInduccion.exportarPeligros(c.var.admin)
+      : c.var.services.admin.exportarPeligros(c.var.admin));
     return responderDescarga(c, contenido, CSV, nombreArchivo);
   })
 
@@ -311,6 +315,7 @@ export const adminRoutes = new Hono<AppEnv>()
   .route('/notificaciones', notificacionesRoutes)
   .route('/reportes', adminReportesRoutes)
   .route('/empresa', adminEmpresaRoutes)
+  .route('/induccion', adminInduccionRoutes)
   .route('/plazos', adminPlazosRoutes)
   .route('/configuracion/vacunas', adminVacunasRoutes)
 

@@ -7,10 +7,17 @@ import type { LoginEventosRepository, EmpresasRepository, SesionesRepository, Tr
 import { fallo, UNIQUE_VIOLATION, todasLasPaginas } from './comun.ts';
 import { log } from '../../lib/log.ts';
 
-const TRABAJADOR_COLUMNAS = 'id, empresa_id, nombre, cedula, cargo, tipo, fecha_expedicion' as const;
+const TRABAJADOR_COLUMNAS =
+  'id, empresa_id, nombre, cedula, cargo, tipo, fecha_expedicion, empresa_origen_otro, empresas_contratistas(nombre), empresas_origen(nombre)' as const;
 
 function toTrabajador(
-  row: Pick<Tables<'trabajadores'>, 'id' | 'empresa_id' | 'nombre' | 'cedula' | 'cargo' | 'tipo' | 'fecha_expedicion'>,
+  row: Pick<
+    Tables<'trabajadores'>,
+    'id' | 'empresa_id' | 'nombre' | 'cedula' | 'cargo' | 'tipo' | 'fecha_expedicion' | 'empresa_origen_otro'
+  > & {
+    readonly empresas_contratistas?: { readonly nombre: string } | null;
+    readonly empresas_origen?: { readonly nombre: string } | null;
+  },
 ): TrabajadorCertificado {
   return {
     id: row.id,
@@ -20,6 +27,7 @@ function toTrabajador(
     cargo: row.cargo,
     tipo: row.tipo,
     fechaExpedicion: row.fecha_expedicion,
+    empresaOrigen: row.empresas_contratistas?.nombre ?? row.empresas_origen?.nombre ?? row.empresa_origen_otro,
   };
 }
 

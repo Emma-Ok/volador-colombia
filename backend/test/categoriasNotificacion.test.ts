@@ -27,6 +27,7 @@ describe('categorías de notificaciones', () => {
     expect(eventosDeCategoria('capacitacion')).toEqual([
       'evaluacion_reprobada_max_intentos',
       'formato_firmado',
+      'induccion_completada',
       'inscripcion_estancada',
       'asistencia_refuerzo',
     ]);

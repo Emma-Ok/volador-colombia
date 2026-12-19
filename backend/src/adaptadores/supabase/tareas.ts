@@ -34,21 +34,28 @@ export function tareasRepository(db: Db): TareasRepository {
       }));
     },
     async recordatorios(empresaId, hoy, dias, cadaDias) {
-      const filas = await todasLasPaginas(async (desde, hasta) => {
-        const { data, error } = await db
-          .rpc('tareas_recordatorios', { p_empresa_id: empresaId, p_hoy: hoy, p_dias: dias, p_cada: cadaDias })
-          .range(desde, hasta);
-        if (error) fallo('tareas.recordatorios', error);
-        return data;
-      });
-      return filas.map((f) => ({
+      const params = { p_empresa_id: empresaId, p_hoy: hoy, p_dias: dias, p_cada: cadaDias };
+      const [principal, induccion] = await Promise.all([
+        todasLasPaginas(async (desde, hasta) => {
+          const { data, error } = await db.rpc('tareas_recordatorios', params).range(desde, hasta);
+          if (error) fallo('tareas.recordatorios', error);
+          return data;
+        }),
+        todasLasPaginas(async (desde, hasta) => {
+          const { data, error } = await db.rpc('tareas_recordatorios_induccion', params).range(desde, hasta);
+          if (error) fallo('tareas.recordatoriosInduccion', error);
+          return data;
+        }),
+      ]);
+      const aRecordatorio = (f: (typeof principal)[number]) => ({
         trabajadorId: f.trabajador_id,
         nombre: f.nombre,
         sede: f.sede,
         tipo: f.tipo,
         programa: f.programa,
         dias: f.dias,
-      }));
+      });
+      return [...principal.map(aRecordatorio), ...induccion.map((f) => ({ ...aRecordatorio(f), audiencia: 'induccion' as const }))];
     },
     async plazos(empresaId, hoy) {
       const filas = await todasLasPaginas(async (desde, hasta) => {

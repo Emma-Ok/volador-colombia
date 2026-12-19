@@ -371,3 +371,14 @@ function calcular(calculo: Calculo, datos: Readonly<Record<string, unknown>>, ho
   if (calculo.tipo === 'imc') return imc;
   return calculo.tipo === 'imc_redondeado' ? imcRedondeado(imc) : clasificacionOms(imc);
 }
+
+/** Nombre para comparar: sin tildes, en minúsculas y con los espacios dobles reducidos a uno. */
+export function normalizarNombre(nombre: string): string {
+  return nombre.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase().replaceAll(/\s+/gu, ' ').trim();
+}
+
+/** ¿El nombre escrito es el registrado? (firma escrita: sin tildes, mayúsculas ni espacios dobles). */
+export function nombreCoincide(escrito: string, registrado: string): boolean {
+  const esperado = normalizarNombre(registrado);
+  return esperado !== '' && normalizarNombre(escrito) === esperado;
+}

@@ -3,7 +3,7 @@ import {
   EnviarFormatoPayloadSchema,
   EnviarRespuestasPayloadSchema,
   HeartbeatPayloadSchema,
-  IdentificacionPayloadSchema,
+  EnvioPeligrosPayloadSchema,
   RegistrarAsistenciaPayload,
   VistaPreviaFormatoPayloadSchema,
   type Audiencia,
@@ -62,9 +62,11 @@ export function recorridoRoutes(audiencia: Audiencia) {
 
       .get('/peligros/catalogo', sesion, async (c) => c.json(await c.var.services.peligros.catalogo()))
 
+      .get('/peligros/datos-persona', sesion, async (c) => c.json(await c.var.services.peligros.datosPersona(c.var.sesion)))
+
       .post('/cursos/:id/peligros', sesion, async (c) => {
         const id = cursoId(c.req.param('id'));
-        const payload = await leerJson(c, IdentificacionPayloadSchema);
+        const payload = await leerJson(c, EnvioPeligrosPayloadSchema);
         return responderResultado(c, await c.var.services.peligros.registrar(c.var.sesion, id, payload), 201);
       })
 
