@@ -91,8 +91,15 @@ function useConservarAlGirar(
       }
       onPerdida();
     };
+    // ResizeObserver y no solo `resize`: en los navegadores internos (WhatsApp, Instagram) el recuadro puede nacer con
+    // ancho 0 y tomar su ancho real después, sin que la ventana cambie de tamaño; entonces quedaba sin resolución.
+    const observador = typeof ResizeObserver === 'function' && canvasRef.current ? new ResizeObserver(onResize) : null;
+    if (observador && canvasRef.current) observador.observe(canvasRef.current);
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      observador?.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
   }, [canvasRef, firmadoRef, dimensionar, onPerdida]);
 }
 
@@ -133,6 +140,8 @@ export function useTrazoFirma(disabled: boolean, onChange: ((firmado: boolean) =
 
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (disabled) return;
+    // Si el recuadro nació sin ancho, se prepara ahora (si no, el trazo no se vería ni se exportaría).
+    if (event.currentTarget.width === 0) dimensionar();
     event.currentTarget.setPointerCapture(event.pointerId);
     trazando.current = true;
     const p = punto(event);

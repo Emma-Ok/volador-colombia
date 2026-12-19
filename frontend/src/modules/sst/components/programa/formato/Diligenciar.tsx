@@ -8,7 +8,7 @@ import { progressFill, progressTrack } from '@core/ui/tokens';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useDiligenciarFormato, type DiligenciarFormato } from '@modules/sst/services/useDiligenciarFormato';
-import { FirmaCanvas } from '@modules/sst/components/programa/FirmaCanvas';
+import { FirmaCampo } from '@modules/sst/components/programa/FirmaCampo';
 import { Campo } from './Campo';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 
@@ -108,8 +108,10 @@ function PasoFirma({ f, formato, texts }: ParteProps) {
   if (!firma) return null;
   return (
     <div className="flex flex-col gap-4">
-      <FirmaCanvas
+      <FirmaCampo
         ref={f.firmaRef}
+        nombreRegistrado={formato.firmante.nombre}
+        texts={texts.typedSignature}
         label={firma.etiqueta}
         hint={texts.signatureHint}
         clearLabel={texts.clearSignature}

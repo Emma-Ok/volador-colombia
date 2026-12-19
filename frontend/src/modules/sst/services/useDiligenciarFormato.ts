@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, type Dispatch, type RefObject } from 'react';
-import type { FormatoEnviado, FormatoTrabajador, ResultadoEnvioFormato } from '@volador/shared';
+import type { Firma, FormatoEnviado, FormatoTrabajador, ResultadoEnvioFormato } from '@volador/shared';
 import { calcularCampos, validarCampo, validarDatosFormato, type ErrorCampo, type SeccionFormato } from '@volador/shared/formatos-reglas';
 import { toast } from 'sonner';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
@@ -9,7 +9,7 @@ import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { enviarFormato, vistaPreviaFormato } from '@modules/sst/services/capacitacionApi';
 import { borrarBorradorFormato, guardarBorradorFormato, leerBorradorFormato } from '@modules/sst/services/formatoDraft';
-import type { FirmaCanvasHandle } from '@modules/sst/components/programa/FirmaCanvas';
+import type { FirmaCampoHandle } from '@modules/sst/components/programa/FirmaCampo';
 import type { ErrorApi } from '@core/api/cliente';
 import { abrirPdf } from '@core/lib/abrirPdf';
 import { mensajeDeError } from '@core/api/mensajes';
@@ -61,7 +61,7 @@ function useBorradorFormato(
 interface EnvioOptions extends UseDiligenciarOptions {
   readonly estado: EstadoFormato;
   readonly dispatch: Dispatch<AccionFormato>;
-  readonly firmaRef: RefObject<FirmaCanvasHandle | null>;
+  readonly firmaRef: RefObject<FirmaCampoHandle | null>;
   readonly validarTodo: () => boolean;
 }
 
@@ -90,7 +90,7 @@ function useFormatoEnCola(actividadId: string, alEnviarse: (resultado: Resultado
     // Ya estaba enviado: la página lo muestra de solo lectura.
     else if (desenlace.tipo === 'ya_enviado') window.location.reload();
   });
-  const encolar = async (payload: { readonly datos: Valores; readonly firma: string | null }, etiqueta: string) => {
+  const encolar = async (payload: { readonly datos: Valores; readonly firma: Firma | null }, etiqueta: string) => {
     const pendiente = await encolarSst({ datos: { tipo: 'formato', audiencia, actividadId, payload }, ref, etiqueta });
     if (pendiente) toast(sinConexionContent.encolado, { id: `formato-cola-${actividadId}` });
     else toast.error(sinConexionContent.noEncolado);
@@ -114,7 +114,7 @@ function useEnvioFormato(opciones: EnvioOptions) {
     toast.error(error.status === 0 ? texts.networkError : mensajeDeError(error, { respaldo: porDefecto }));
   };
 
-  const firmaActual = () => (conFirma ? (firmaRef.current?.png() ?? null) : null);
+  const firmaActual = () => (conFirma ? (firmaRef.current?.firma() ?? null) : null);
 
   const verPdf = async () => {
     if (previsualizando || !validarTodo()) return;
@@ -131,7 +131,7 @@ function useEnvioFormato(opciones: EnvioOptions) {
   const enviar = async () => {
     if (enviando || enCola || !validarTodo()) return;
     const firma = firmaActual();
-    if (conFirma && !firma) return dispatch({ tipo: 'firmaFaltante', mensaje: texts.signatureRequired });
+    if (conFirma && !firma) return dispatch({ tipo: 'firmaFaltante', mensaje: texts.typedSignature.required });
     dispatch({ tipo: 'enviando', activo: true });
     const result = await enviarFormato(api, actividadId, { datos: valores, firma });
     dispatch({ tipo: 'enviando', activo: false });
@@ -168,7 +168,7 @@ export function useDiligenciarFormato(opciones: UseDiligenciarOptions) {
 
   const [estado, dispatch] = useReducer(reducirFormato, formato.prellenado, formatoInicial);
   const { valores, paso } = estado;
-  const firmaRef = useRef<FirmaCanvasHandle | null>(null);
+  const firmaRef = useRef<FirmaCampoHandle | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const navegado = useRef(false);
 
