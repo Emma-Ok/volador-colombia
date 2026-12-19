@@ -1138,6 +1138,8 @@ export type Database = {
           ciclo: number;
           datos: NonNullable<Json>;
           enviado_at: string;
+          firma_nombre: string | null
+          firma_tipo: string
           firma_path: string | null;
           formato_id: string;
           hash_sha256: string;
@@ -1153,6 +1155,8 @@ export type Database = {
           ciclo?: number;
           datos: NonNullable<Json>;
           enviado_at?: string;
+          firma_nombre?: string | null
+          firma_tipo?: string
           firma_path?: string | null;
           formato_id: string;
           hash_sha256: string;
@@ -1167,6 +1171,8 @@ export type Database = {
           ciclo?: number;
           datos?: NonNullable<Json>;
           enviado_at?: string;
+          firma_nombre?: string | null
+          firma_tipo?: string
           firma_path?: string | null;
           formato_id?: string;
           hash_sha256?: string;

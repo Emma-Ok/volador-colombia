@@ -13,7 +13,8 @@ import { describirZod, log } from '../../lib/log.ts';
 
 const BUCKET_FORMATOS = 'formatos';
 const FORMATO_COLUMNAS = 'id, empresa_id, codigo, titulo, proceso, version, fecha_version, esquema' as const;
-const RESPUESTA_FORMATO_COLUMNAS = 'id, trabajador_id, formato_id, datos, firma_path, pdf_path, enviado_at, hash_sha256' as const;
+const RESPUESTA_FORMATO_COLUMNAS =
+  'id, trabajador_id, formato_id, datos, firma_path, firma_tipo, pdf_path, enviado_at, hash_sha256' as const;
 const DatosFormatoRowSchema = z.record(z.string(), ValorCampoSchema);
 
 function datosDeFila(origen: string, datos: Json): DatosFormato {
@@ -88,6 +89,7 @@ function toRespuestaFormato(row: {
   formato_id: string;
   datos: Json;
   firma_path: string | null;
+  firma_tipo: string;
   pdf_path: string;
   enviado_at: string;
   hash_sha256: string;
@@ -98,6 +100,7 @@ function toRespuestaFormato(row: {
     formatoId: row.formato_id,
     datos: datosDeFila(`formatos_respuestas ${row.id}`, row.datos),
     firmaPath: row.firma_path,
+    firmaTipo: row.firma_tipo === 'escrita' ? 'escrita' : 'trazo',
     pdfPath: row.pdf_path,
     enviadoAt: row.enviado_at,
     hashSha256: row.hash_sha256,
@@ -195,6 +198,8 @@ function respuestasRepository(db: Db, cicloDe: CicloDe): Pick<FormatosRepository
           programa_id: nueva.programaId ?? null,
           datos: datosJson(nueva.datos),
           firma_path: nueva.firmaPath,
+          firma_tipo: nueva.firmaTipo ?? 'trazo',
+          firma_nombre: nueva.firmaNombre ?? null,
           pdf_path: nueva.pdfPath,
           enviado_at: nueva.enviadoAt,
           ip_hash: nueva.ipHash,

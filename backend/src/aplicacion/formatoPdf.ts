@@ -1,6 +1,9 @@
 import { camposConValor, textoValor, type CampoFormato, type DatosFormato, type EsquemaFormato } from '@volador/shared';
+import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib';
+import { FUENTE_FIRMA_WOFF_BASE64 } from '../assets/fuenteFirma.ts';
 import { LOGO_FORMATOS_PNG_BASE64 } from '../assets/logoFormatos.ts';
+import type { FirmaResuelta } from '../dominio/formatos.ts';
 import { fechaDDMMAAAA, formatearCedula, incrustar } from './certificadoPdf.ts';
 import { describirError, log } from '../lib/log.ts';
 
@@ -65,8 +68,10 @@ export interface EntradaPdfFormato {
   readonly empresa: string;
   /** Logo de la empresa (PNG o JPEG); sin él, o si no se puede usar, el del formato original. */
   readonly logo?: Uint8Array | null;
-  /** PNG de la firma (`null` en una vista previa sin firmar). */
-  readonly firma: Uint8Array | null;
+  /** Firma validada: el trazo (PNG) o el nombre escrito (`null` en una vista previa sin firmar). */
+  readonly firma: FirmaResuelta | null;
+  /** Fecha y hora (ISO) que lleva la leyenda de la firma escrita. */
+  readonly fechaFirma: string;
   readonly envio: EnvioPdf | null;
 }
 
@@ -149,6 +154,27 @@ export function base64ABytes(base64: string): Uint8Array {
   const bytes = new Uint8Array(binario.length);
   for (let i = 0; i < binario.length; i++) bytes[i] = binario.codePointAt(i) ?? 0;
   return bytes;
+}
+
+/** Leyenda bajo la firma escrita. */
+export function leyendaFirmaEscrita(nombre: string, cedula: string, fechaIso: string): string {
+  return `Firmado electrónicamente por ${nombre} · CC ${formatearCedula(cedula)} · ${fechaHoraBogota(fechaIso)}`;
+}
+
+/** Cómo se dibuja la firma: la imagen del trazo o el nombre escrito con su leyenda. */
+interface DibujoFirma {
+  readonly imagen: PDFImage | null;
+  readonly manuscrita?: { readonly fuente: PDFFont; readonly nombre: string; readonly leyenda: string };
+}
+
+/** Fuente manuscrita empaquetada (Caveat, OFL). Si no se puede cargar, queda la cursiva estándar. */
+async function fuenteManuscrita(pdf: PDFDocument): Promise<PDFFont> {
+  try {
+    pdf.registerFontkit(fontkit);
+    return await pdf.embedFont(base64ABytes(FUENTE_FIRMA_WOFF_BASE64), { subset: true });
+  } catch {
+    return pdf.embedFont(StandardFonts.HelveticaOblique);
+  }
 }
 
 class Lienzo {
@@ -271,8 +297,9 @@ class Lienzo {
     this.y -= 7;
   }
 
-  /** Caja de firma con la imagen, el nombre y la cédula. */
-  firma(etiqueta: string, imagen: PDFImage | null, nombre: string, cedula: string): void {
+  /** Caja de firma con la imagen (o el nombre en letra manuscrita), el nombre y la cédula. */
+  firma(etiqueta: string, dibujo: DibujoFirma, nombre: string, cedula: string): void {
+    const imagen = dibujo.imagen;
     const alto = 110;
     this.espacio(alto + 10);
     this.y -= 10;
@@ -285,6 +312,13 @@ class Lienzo {
       const w = imagen.width * escala;
       const h = imagen.height * escala;
       this.pagina.drawImage(imagen, { x: MARGEN + (ancho - w) / 2, y: abajo + 36, width: w, height: h });
+    } else if (dibujo.manuscrita) {
+      const { fuente, nombre: escrito } = dibujo.manuscrita;
+      const texto = limpio(fuente, escrito);
+      let tamano = 24;
+      while (tamano > 10 && fuente.widthOfTextAtSize(texto, tamano) > ancho - 24) tamano -= 1;
+      const x = MARGEN + (ancho - fuente.widthOfTextAtSize(texto, tamano)) / 2;
+      this.pagina.drawText(texto, { x, y: abajo + 44, font: fuente, size: tamano, color: COLOR.zinc900 });
     } else {
       this.texto('Sin firmar', MARGEN + 8, abajo + 56, { font: this.regular, size: 8, color: COLOR.zinc500 });
     }
@@ -297,6 +331,10 @@ class Lienzo {
     this.texto(nombre, MARGEN + 10, abajo + 20, { font: this.negrita, size: 8, color: COLOR.zinc900 });
     this.texto(`C.C. ${cedula}`, MARGEN + 10, abajo + 9, { font: this.regular, size: 8, color: COLOR.zinc700 });
     this.y = abajo;
+    if (dibujo.manuscrita) {
+      this.y -= 4;
+      this.parrafo(dibujo.manuscrita.leyenda, { font: this.regular, size: 7, color: COLOR.zinc700 }, { despues: 2 });
+    }
   }
 
   /** Pie de cada página: trazabilidad del envío (o la marca de vista previa) y "Página n de m". */
@@ -389,7 +427,21 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
   pdf.setProducer('Volador Colombia');
 
   const [regular, negrita] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold)]);
-  const [logoEmpresa, imagenFirma] = await Promise.all([incrustar(pdf, entrada.logo ?? null), incrustarPng(pdf, firma)]);
+  const [logoEmpresa, imagenFirma] = await Promise.all([
+    incrustar(pdf, entrada.logo ?? null),
+    incrustarPng(pdf, firma?.tipo === 'trazo' ? firma.png : null),
+  ]);
+  const dibujo: DibujoFirma =
+    firma?.tipo === 'escrita'
+      ? {
+          imagen: null,
+          manuscrita: {
+            fuente: await fuenteManuscrita(pdf),
+            nombre: firma.nombre,
+            leyenda: leyendaFirmaEscrita(firma.nombre, firmante.cedula, entrada.fechaFirma),
+          },
+        }
+      : { imagen: imagenFirma };
   const logo = logoEmpresa ?? (await incrustarPng(pdf, base64ABytes(LOGO_FORMATOS_PNG_BASE64)));
   const lienzo = new Lienzo(pdf, regular, negrita, logo, formato);
 
@@ -405,7 +457,7 @@ export async function generarPdfFormato(entrada: EntradaPdfFormato): Promise<Uin
   }
 
   if (formato.esquema.firma) {
-    lienzo.firma(formato.esquema.firma.etiqueta, imagenFirma, firmante.nombre, formatearCedula(firmante.cedula));
+    lienzo.firma(formato.esquema.firma.etiqueta, dibujo, firmante.nombre, formatearCedula(firmante.cedula));
   } else {
     // El formato original no pide firma (la encuesta): queda quién lo diligenció.
     lienzo.titulo(TEXTOS_PDF.diligenciadoPor);

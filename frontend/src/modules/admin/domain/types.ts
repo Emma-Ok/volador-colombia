@@ -274,6 +274,9 @@ export interface AdminDetalleTexts {
     /** El rol `consulta` no ve los formatos con datos de salud. */
     readonly soloSst: string;
     readonly hash: string;
+    /** Cómo firmó la persona. */
+    readonly firmaTrazada: string;
+    readonly firmaEscrita: string;
   };
   /** Pasos de un módulo (detalle con su fecha). */
   readonly pasosModulo: {

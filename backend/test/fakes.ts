@@ -1491,6 +1491,7 @@ export function crearRepositoriosEnMemoria(
           formatoId: nueva.formatoId,
           datos: nueva.datos,
           firmaPath: nueva.firmaPath,
+          firmaTipo: nueva.firmaTipo ?? 'trazo',
           pdfPath: nueva.pdfPath,
           enviadoAt: nueva.enviadoAt,
           hashSha256: nueva.hashSha256,

@@ -122,6 +122,9 @@ export const errores = {
   enlaceVencido: () => new ErrorYaNoDisponible('enlace_vencido', 'El enlace venció. Vuelve a pedir la descarga desde el panel.'),
   formatoNoEnviado: () => new ErrorNoEncontrado('formato_no_enviado', 'Todavía no has enviado este formato.'),
   formatoInvalido: (campo: string) => new ErrorValidacion('formato_invalido', `Revisa el campo «${campo}» antes de enviar.`),
+  /** La firma escrita no es el nombre registrado (400): el mensaje lo dice para que la persona lo corrija. */
+  firmaNombreNoCoincide: (registrado: string) =>
+    new ErrorValidacion('firma_nombre_no_coincide', `Escribe tu nombre tal como está registrado: ${registrado}`),
   firmaInvalida: () => new ErrorValidacion('firma_invalida', 'Firma de nuevo en el recuadro antes de enviar.'),
   /** Respuestas con datos de salud: solo el rol SST (403, y queda en la auditoría el intento). */
   matrizNoDisponible: () =>

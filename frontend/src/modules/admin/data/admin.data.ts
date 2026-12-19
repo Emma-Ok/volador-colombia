@@ -212,6 +212,8 @@ export const adminContent = {
       descargando: 'Preparando…',
       soloSst: 'Solo el responsable SST puede abrir los datos de salud.',
       hash: 'SHA-256',
+      firmaTrazada: 'Firma trazada',
+      firmaEscrita: 'Firma escrita (nombre)',
     },
     pasosModulo: {
       video: 'Video',

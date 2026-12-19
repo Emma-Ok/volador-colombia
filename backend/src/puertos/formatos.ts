@@ -22,6 +22,8 @@ export interface RespuestaFormato {
   readonly datos: DatosFormato;
   /** `null` en los formatos sin firma (la encuesta sociodemográfica). */
   readonly firmaPath: string | null;
+  /** `trazo` (recuadro) o `escrita` (nombre escrito). Lo firmado antes de la 0042 es `trazo`. */
+  readonly firmaTipo: 'trazo' | 'escrita';
   readonly pdfPath: string;
   readonly enviadoAt: string;
   /** SHA-256 (hex) del PDF guardado. */
@@ -35,6 +37,9 @@ export interface NuevaRespuestaFormato {
   readonly programaId?: string | null;
   readonly datos: DatosFormato;
   readonly firmaPath: string | null;
+  readonly firmaTipo?: 'trazo' | 'escrita';
+  /** Nombre aceptado como firma (solo la escrita). */
+  readonly firmaNombre?: string | null;
   readonly pdfPath: string;
   readonly enviadoAt: string;
   /** HMAC-SHA256 (hex) de la IP: trazabilidad sin guardar la IP. */

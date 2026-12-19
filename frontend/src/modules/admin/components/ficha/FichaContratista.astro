@@ -121,7 +121,7 @@ const conPuntaje = aprobado && puntaje !== null && total !== null;
         <TrabajadorFormatos
           client:load
           trabajadorId={d.id}
-          formatos={d.formatos.map((f) => ({ ...f, hash: null }))}
+          formatos={d.formatos.map((f) => ({ ...f, hash: null, firmaTipo: null }))}
           rol={rol}
           texts={detalleTexts.formatos}
           networkError={texts.networkError}

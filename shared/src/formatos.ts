@@ -123,6 +123,8 @@ export const FormatoTrabajadorSchema = z.object({
   /** Campos que no se pueden cambiar (los prellenados; la modalidad solo si ya está en el perfil). */
   bloqueados: z.array(z.string()),
   respuesta: FormatoEnviadoSchema.nullable(),
+  /** Nombre registrado de la persona: con el que debe coincidir la firma escrita. */
+  firmante: z.object({ nombre: z.string() }),
 });
 export interface FormatoTrabajador {
   readonly actividadId: string;
@@ -130,13 +132,29 @@ export interface FormatoTrabajador {
   readonly prellenado: Readonly<Record<string, ValorCampo>>;
   readonly bloqueados: readonly string[];
   readonly respuesta: FormatoEnviado | null;
+  readonly firmante: { readonly nombre: string };
 }
 
-/** Firma: PNG en data URL (`data:image/png;base64,…`). */
-const FirmaSchema = z
+/** Imagen de la firma trazada: PNG en data URL (`data:image/png;base64,…`). */
+const FirmaImagenSchema = z
   .string()
   .max(Math.ceil((LIMITES_FORMATO.firmaBytes * 4) / 3) + 64, 'La firma es muy grande.')
   .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/, 'Firma inválida.');
+
+/**
+ * Firma de la persona: trazo en el recuadro o nombre escrito (que vale como firma electrónica si lo acepta). El
+ * servidor compara el nombre con el registrado. Un texto suelto es el formato anterior (solo trazo): así no se
+ * pierden los envíos que quedaron en la cola sin conexión.
+ */
+export const FirmaSchema = z.preprocess(
+  (valor) => (typeof valor === 'string' ? { tipo: 'trazo', imagen: valor } : valor),
+  z.discriminatedUnion('tipo', [
+    z.object({ tipo: z.literal('trazo'), imagen: FirmaImagenSchema }),
+    z.object({ tipo: z.literal('escrita'), nombre: z.string().trim().min(1).max(200), aceptada: z.literal(true) }),
+  ]),
+);
+export type Firma =
+  { readonly tipo: 'trazo'; readonly imagen: string } | { readonly tipo: 'escrita'; readonly nombre: string; readonly aceptada: true };
 
 /** `POST …/vista-previa` (PDF sin guardar) y `POST …/enviar`. */
 export const EnviarFormatoPayloadSchema = z.object({
@@ -170,6 +188,8 @@ export const FormatoAdminSchema = z.object({
   sensible: z.boolean(),
   enviadoAt: z.string().nullable(),
   hash: z.string().nullable(),
+  /** Cómo firmó: `trazo` (recuadro) o `escrita` (nombre escrito); `null` si no lleva firma o aún no lo envía. */
+  firmaTipo: z.enum(['trazo', 'escrita']).nullable(),
 });
 export type FormatoAdmin = z.infer<typeof FormatoAdminSchema>;
 

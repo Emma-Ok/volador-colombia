@@ -154,6 +154,7 @@ async function formatosDe(
           sensible: tieneDatosSensibles(definicion.esquema),
           enviadoAt: respuesta?.enviadoAt ?? null,
           hash: respuesta?.hashSha256 ?? null,
+          firmaTipo: respuesta && definicion.esquema.firma ? respuesta.firmaTipo : null,
         }
       );
     }),

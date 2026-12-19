@@ -20,6 +20,22 @@ export interface TrabajadorFormatosProps {
   readonly networkError: string;
 }
 
+/** "Enviado el …" con la huella y el tipo de firma, o "Pendiente". */
+function LineaEnvio({ f, texts }: { readonly f: FormatoAdmin; readonly texts: AdminDetalleTexts['formatos'] }) {
+  if (!f.enviadoAt) return <p className="text-xs font-medium text-warning">{texts.pendiente}</p>;
+  return (
+    <p className="text-xs text-ink-secondary">
+      {formatTemplate(texts.enviado, { fecha: formatFechaHora(f.enviadoAt) })}
+      {f.hash && (
+        <span className="ml-2 font-mono text-ink-subtle" title={f.hash}>
+          {texts.hash} {f.hash.slice(0, 12)}…
+        </span>
+      )}
+      {f.firmaTipo && <span className="ml-2 text-ink-subtle">· {f.firmaTipo === 'escrita' ? texts.firmaEscrita : texts.firmaTrazada}</span>}
+    </p>
+  );
+}
+
 /**
  * Formatos digitales del trabajador (enviados o pendientes). "Descargar PDF" pide al backend un enlace firmado de
  * 60 s (la consulta queda en la auditoría) y lo abre; los formatos con datos de salud solo los abre el rol SST.
@@ -65,18 +81,7 @@ function TrabajadorFormatosIsla({ trabajadorId, formatos, rol, texts, networkErr
                   )}
                 </div>
                 <p className="text-sm text-pretty text-ink">{f.titulo}</p>
-                {f.enviadoAt ? (
-                  <p className="text-xs text-ink-secondary">
-                    {formatTemplate(texts.enviado, { fecha: formatFechaHora(f.enviadoAt) })}
-                    {f.hash && (
-                      <span className="ml-2 font-mono text-ink-subtle" title={f.hash}>
-                        {texts.hash} {f.hash.slice(0, 12)}…
-                      </span>
-                    )}
-                  </p>
-                ) : (
-                  <p className="text-xs font-medium text-warning">{texts.pendiente}</p>
-                )}
+                <LineaEnvio f={f} texts={texts} />
                 {f.enviadoAt && restringido && <p className="text-xs text-ink-subtle">{texts.soloSst}</p>}
               </div>
               {f.enviadoAt && !restringido && (

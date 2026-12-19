@@ -21,11 +21,11 @@ import {
   calcularPrellenado,
   prepararDatos,
   perfilDiligenciado,
-  decodificarFirma,
+  resolverFirma,
   canonico,
   nombreArchivoFormato,
 } from '../dominio/formatos.ts';
-import type { PerfilFormato, Prellenado } from '../dominio/formatos.ts';
+import type { FirmaResuelta, PerfilFormato, Prellenado } from '../dominio/formatos.ts';
 import { notificadorNulo, type Notificador } from './notificaciones.ts';
 import { describirError, log } from '../lib/log.ts';
 
@@ -42,10 +42,12 @@ export async function huellaEnvio(entrada: {
   readonly enviadoAt: string;
   readonly datos: DatosFormato;
   /** `null` en los formatos sin firma. */
-  readonly firma: Uint8Array | null;
+  readonly firma: FirmaResuelta | null;
 }): Promise<string> {
   const { firma, ...resto } = entrada;
-  const texto = canonico({ ...resto, firma: firma ? await sha256Bytes(firma) : null });
+  // El trazo conserva la huella de siempre (SHA-256 de la imagen); la escrita lleva su tipo y el nombre.
+  const huellaFirma = firma?.tipo === 'escrita' ? { tipo: 'escrita', nombre: firma.nombre } : null;
+  const texto = canonico({ ...resto, firma: firma?.tipo === 'trazo' ? await sha256Bytes(firma.png) : huellaFirma });
   return sha256Bytes(new TextEncoder().encode(texto));
 }
 
@@ -172,6 +174,7 @@ function contextoFormatos(deps: FormatosServiceDeps) {
     formato: FormatoDefinicion,
     prellenado: Prellenado,
     respuesta: RespuestaFormato | null,
+    firmante: string,
   ): FormatoTrabajador {
     return {
       actividadId,
@@ -187,6 +190,7 @@ function contextoFormatos(deps: FormatosServiceDeps) {
       prellenado: { ...prellenado.valores },
       bloqueados: [...prellenado.bloqueados],
       respuesta: respuesta ? { enviadoAt: respuesta.enviadoAt, hash: respuesta.hashSha256, datos: { ...respuesta.datos } } : null,
+      firmante: { nombre: firmante },
     };
   }
 
@@ -213,20 +217,20 @@ async function obtener(
   ...[sesion, actividadId]: Parameters<FormatosService['obtener']>
 ): ReturnType<FormatosService['obtener']> {
   const { contexto, aPublico } = ctx;
-  const { formato, prellenado, respuesta } = await contexto(sesion, actividadId);
-  return aPublico(actividadId, formato, prellenado, respuesta);
+  const { formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
+  return aPublico(actividadId, formato, prellenado, respuesta, perfil.nombre);
 }
 
 async function vistaPrevia(
   ctx: ContextoFormatos,
   ...[sesion, actividadId, payload]: Parameters<FormatosService['vistaPrevia']>
 ): ReturnType<FormatosService['vistaPrevia']> {
-  const { contexto } = ctx;
+  const { contexto, ahora } = ctx;
   const { logo, formato, perfil, prellenado, respuesta } = await contexto(sesion, actividadId);
   if (respuesta) return err(errores.formatoEnviado());
   const datos = prepararDatos(formato.esquema, payload.datos, prellenado, perfil.hoy);
   if (!datos.ok) return datos;
-  const firma = payload.firma && formato.esquema.firma ? decodificarFirma(payload.firma) : ok(null);
+  const firma = payload.firma && formato.esquema.firma ? resolverFirma(payload.firma, perfil.nombre) : ok(null);
   if (!firma.ok) return firma;
   const contenido = await generarPdfFormato({
     formato,
@@ -235,6 +239,7 @@ async function vistaPrevia(
     empresa: perfil.empresa,
     logo: await logo(),
     firma: firma.valor,
+    fechaFirma: ahora().toISOString(),
     envio: null,
   });
   return ok({ contenido, nombreArchivo: `vista-previa-${nombreArchivoFormato(formato.codigo, perfil.cedula)}` });
@@ -246,12 +251,22 @@ function validarEnvio(
   payload: EnviarFormatoPayload,
   prellenado: Prellenado,
   hoy: string,
-): Result<{ readonly datos: DatosFormato; readonly firma: Uint8Array | null }, ErrorValidacion> {
+  nombreRegistrado: string,
+): Result<{ readonly datos: DatosFormato; readonly firma: FirmaResuelta | null }, ErrorValidacion> {
   const datos = prepararDatos(esquema, payload.datos, prellenado, hoy);
   if (!datos.ok) return datos;
   if (!esquema.firma) return ok({ datos: datos.valor, firma: null });
-  const firma = payload.firma ? decodificarFirma(payload.firma) : err(errores.firmaInvalida());
+  const firma = payload.firma ? resolverFirma(payload.firma, nombreRegistrado) : err(errores.firmaInvalida());
   return firma.ok ? ok({ datos: datos.valor, firma: firma.valor }) : firma;
+}
+
+/** Lo que se guarda de la firma: ruta del PNG (solo el trazo), tipo y nombre (solo la escrita). */
+function columnasFirma(firma: FirmaResuelta | null, base: string) {
+  return {
+    firmaPath: firma?.tipo === 'trazo' ? `${base}.png` : null,
+    firmaTipo: firma?.tipo ?? 'trazo',
+    firmaNombre: firma?.tipo === 'escrita' ? firma.nombre : null,
+  } as const;
 }
 
 async function enviar(
@@ -262,7 +277,7 @@ async function enviar(
   const { logo, formato, perfil, prellenado, respuesta, programaId } = await contexto(sesion, actividadId);
   // Inmutable: una vez enviado no se reemplaza (el trigger de la base también lo impide).
   if (respuesta) return err(errores.formatoEnviado());
-  const validado = validarEnvio(formato.esquema, payload, prellenado, perfil.hoy);
+  const validado = validarEnvio(formato.esquema, payload, prellenado, perfil.hoy, perfil.nombre);
   if (!validado.ok) return validado;
   const { datos, firma } = validado.valor;
   const enviadoAt = ahora().toISOString();
@@ -275,6 +290,7 @@ async function enviar(
     empresa: perfil.empresa,
     logo: await logo(),
     firma,
+    fechaFirma: enviadoAt,
     envio: { enviadoAt, ipEnmascarada: enmascararIp(origen.ip), huella },
   });
   const hash = await sha256Bytes(pdf);
@@ -282,7 +298,7 @@ async function enviar(
   // Paths únicos por envío (el bucket no sobrescribe): <empresa>/<trabajador>/<código>-<aleatorio>.
   const sufijo = Array.from(aleatorios(12), (b) => b.toString(16).padStart(2, '0')).join('');
   const base = `${sesion.empresaId}/${sesion.trabajadorId}/${formato.codigo}-${sufijo}`;
-  if (firma) await formatos.subirArchivo(`${base}.png`, firma, 'image/png');
+  if (firma?.tipo === 'trazo') await formatos.subirArchivo(`${base}.png`, firma.png, 'image/png');
   await formatos.subirArchivo(`${base}.pdf`, pdf, 'application/pdf');
 
   const creada = await formatos.crearRespuesta({
@@ -290,7 +306,7 @@ async function enviar(
     formatoId: formato.id,
     programaId,
     datos,
-    firmaPath: firma ? `${base}.png` : null,
+    ...columnasFirma(firma, base),
     pdfPath: `${base}.pdf`,
     enviadoAt,
     ipHash: await hmacSha256Hex(claveHmac, `ip:${origen.ip}`),
