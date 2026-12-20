@@ -81,13 +81,15 @@ describe('evaluación con puntaje por pregunta', () => {
     puntuar(
       preguntas,
       preguntas.map((p, i) => ({ preguntaId: p.id, correcta: !malas.includes(i) })),
+      'puntaje',
+      80,
     );
 
   it('suma los puntos de las correctas sobre 100', () => {
-    expect(calificar([])).toEqual({ puntaje: 100, total: 100 });
-    expect(calificar([1])).toEqual({ puntaje: 86, total: 100 }); // aprueba (≥ 80)
-    expect(calificar([1, 2])).toEqual({ puntaje: 72, total: 100 }); // reprueba
-    expect(calificar([0])).toEqual({ puntaje: 85, total: 100 });
+    expect(calificar([])).toEqual({ puntaje: 100, total: 100, aprobado: true });
+    expect(calificar([1])).toEqual({ puntaje: 86, total: 100, aprobado: true });
+    expect(calificar([1, 2])).toEqual({ puntaje: 72, total: 100, aprobado: false });
+    expect(calificar([0])).toEqual({ puntaje: 85, total: 100, aprobado: true });
   });
 
   it('sin puntos configurados cuenta respuestas correctas (como antes de 0013)', () => {
@@ -96,8 +98,10 @@ describe('evaluación con puntaje por pregunta', () => {
       puntuar(
         simples,
         simples.map((p, i) => ({ preguntaId: p.id, correcta: i < 5 })),
+        'puntaje',
+        5,
       ),
-    ).toEqual({ puntaje: 5, total: 7 });
+    ).toEqual({ puntaje: 5, total: 7, aprobado: true });
   });
 });
 

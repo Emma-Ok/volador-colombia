@@ -2,6 +2,7 @@ export * from './capacitacion.ts';
 export * from './evaluacion.ts';
 export * from './evaluaciones/respuestas.ts';
 export * from './evaluaciones/rutas.ts';
+export * from './evaluaciones/calificar.ts';
 export * from './peligros.ts';
 export * from './peligrosAbiertos.ts';
 export * from './situacion.ts';

@@ -81,11 +81,17 @@ export const ResultadoIntentoSchema = z.object({
   aprobado: z.boolean(),
   /** Respuestas correctas (solo cuentan las preguntas que se califican solas). */
   puntaje: z.number().int().min(0),
-  /** Preguntas del intento (incluye las que revisa el responsable). */
+  /**
+   * Puntos de las preguntas que se califican solas (sin las que revisa el responsable: «8 de 10, 2 para revisar»).
+   * En los intentos anteriores a esta regla se guardó el total con todas.
+   */
   total: z.number().int().min(1),
-  /** Correctas necesarias para aprobar. */
+  /**
+   * Nota mínima configurada, sobre el total de puntos con todas las preguntas (p. ej. 10 de 12). Con preguntas que
+   * no se califican se exige la misma proporción sobre `total` (`apruebaIntento`).
+   */
   notaMinima: z.number().int().min(1),
-  /** Nota de 0 a 10 con un decimal: puntaje × 10 / total (SST-FOR-093: 0,83 por respuesta correcta). */
+  /** Nota de 0 a 10 con un decimal: puntaje × 10 / total. */
   nota: z.number().min(0).max(10),
   /** Escala del formato: insatisfactorio (0–7 de 12), bueno (8–9), alto desempeño (10–12). */
   desempeno: z.enum(DESEMPENOS),

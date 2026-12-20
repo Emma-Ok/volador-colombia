@@ -148,30 +148,37 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
     expect(JSON.stringify(intento)).not.toMatch(/esCorrecta|es_correcta/i);
   });
 
-  it('umbral 10/12: con las 10 calificables correctas aprueba (8,3, alto desempeño) y 2 quedan para revisión', async () => {
-    const { services, intento } = await intentoAbierto();
-    const resultado = await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
-      intentoId: intento.intentoId,
-      respuestas: intento.preguntas.map((p) => respuesta093(p, true)),
+  /** Responde el intento con las únicas de `malas` (números del formato) equivocadas. */
+  async function responder(malas: readonly number[]) {
+    const m = await intentoAbierto();
+    const resultado = await m.services.evaluacion.enviarRespuestas(SESION, m.intento.intentoId, {
+      intentoId: m.intento.intentoId,
+      respuestas: m.intento.preguntas.map((p) => respuesta093(p, !malas.some((n) => P(n).id === p.id))),
     });
+    return { ...m, resultado };
+  }
+
+  it('las 2 que no se califican salen del denominador: 10 de 10 aprueba y 2 quedan para revisión', async () => {
+    const { resultado } = await responder([]);
     expect(resultado).toMatchObject({
       aprobado: true,
       puntaje: 10,
-      total: 12,
+      total: 10,
       notaMinima: 10,
-      nota: 8.3,
+      nota: 10,
       desempeno: 'alto',
       pendientesRevision: 2,
     });
   });
 
-  it('una calificable mal (9/12): reprueba con desempeño bueno', async () => {
-    const { services, intento } = await intentoAbierto();
-    const resultado = await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
-      intentoId: intento.intentoId,
-      respuestas: intento.preguntas.map((p) => respuesta093(p, p.tipo !== 'grupos')),
-    });
-    expect(resultado).toMatchObject({ aprobado: false, puntaje: 9, nota: 7.5, desempeno: 'bueno', intentosRestantes: 2 });
+  it('mínimo 10 de 12 con 2 para revisar: 9 de 10 aprueba (9 × 12 = 108 ≥ 10 × 10 = 100)', async () => {
+    const { resultado } = await responder([2]);
+    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10, nota: 9, desempeno: 'alto' });
+  });
+
+  it('8 de 10 no aprueba (8 × 12 = 96 < 100): desempeño bueno y le quedan 2 intentos', async () => {
+    const { resultado } = await responder([2, 3]);
+    expect(resultado).toMatchObject({ aprobado: false, puntaje: 8, total: 10, nota: 8, desempeno: 'bueno', intentosRestantes: 2 });
   });
 
   it('una respuesta que no encaja con su tipo → 400 y el intento sigue abierto', async () => {
@@ -212,7 +219,7 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
     };
     const detalle = await services.admin.detalle(admin, TRABAJADOR.id);
     expect(detalle.revision.map((r) => r.enunciado)).toEqual(['SST-FOR-093 pregunta 1', 'SST-FOR-093 pregunta 7']);
-    expect(detalle.intentos[0]).toMatchObject({ puntaje: 10, total: 12, aprobado: true });
+    expect(detalle.intentos[0]).toMatchObject({ puntaje: 10, total: 10, aprobado: true });
   });
 
   it('nota mínima inalcanzable (más que las calificables) → evaluación no disponible', async () => {

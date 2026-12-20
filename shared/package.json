@@ -10,6 +10,7 @@
     "./evaluacion": "./src/evaluacion.ts",
     "./evaluaciones/respuestas": "./src/evaluaciones/respuestas.ts",
     "./evaluaciones/rutas": "./src/evaluaciones/rutas.ts",
+    "./evaluaciones/calificar": "./src/evaluaciones/calificar.ts",
     "./peligros": "./src/peligros.ts",
     "./peligros-abiertos": "./src/peligrosAbiertos.ts",
     "./admin": "./src/admin.ts",

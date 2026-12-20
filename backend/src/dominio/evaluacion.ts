@@ -1,4 +1,5 @@
 import type { EnviarRespuestasPayload, PreguntaPublica, RespuestaPayload } from '@volador/shared';
+import { apruebaIntento, totalesDelIntento, type TotalesIntento } from '@volador/shared/evaluaciones/calificar';
 import {
   ESCALA_DESEMPENO,
   gruposCompletos,
@@ -42,18 +43,26 @@ export function puntosDe(pregunta: PreguntaConOpciones, modo: ModoNota = 'puntaj
   return modo === 'aciertos' ? 1 : (pregunta.puntos ?? 1);
 }
 
+/** Puntos de todas las preguntas del intento y de las que se califican solas (en el modo de nota de la versión). */
+export function totales(preguntas: readonly PreguntaConOpciones[], modo: ModoNota = 'puntaje'): TotalesIntento {
+  return totalesDelIntento(preguntas.map((p) => ({ puntos: puntosDe(p, modo), califica: seCalifica(p) })));
+}
+
 /**
- * Puntaje del intento: suma de los puntos de las respuestas correctas sobre la suma de los puntos de todas las
- * preguntas (con 1 punto cada una: correctas / preguntas, como antes de 0013).
+ * Puntaje del intento: suma de los puntos de las respuestas correctas. `total` = puntos de las preguntas que se
+ * califican solas (las que revisa el responsable no cuentan en el denominador) y `aprobado` exige la proporción de
+ * la nota mínima sobre el total configurado (`apruebaIntento`: 10 de 12 con 2 para revisar → 9 de 10 aprueba).
  */
 export function puntuar(
   preguntas: readonly PreguntaConOpciones[],
   calificadas: readonly { readonly preguntaId: string; readonly correcta: boolean | null }[],
-  modo: ModoNota = 'puntaje',
-): { readonly puntaje: number; readonly total: number } {
+  modo: ModoNota,
+  notaMinima: number,
+): { readonly puntaje: number; readonly total: number; readonly aprobado: boolean } {
   const puntos = new Map(preguntas.map((p) => [p.id, puntosDe(p, modo)]));
   const puntaje = calificadas.reduce((t, r) => t + (r.correcta === true ? (puntos.get(r.preguntaId) ?? 0) : 0), 0);
-  return { puntaje, total: preguntas.reduce((t, p) => t + puntosDe(p, modo), 0) };
+  const t = totales(preguntas, modo);
+  return { puntaje, total: t.calificable, aprobado: apruebaIntento(puntaje, notaMinima, t) };
 }
 
 /**

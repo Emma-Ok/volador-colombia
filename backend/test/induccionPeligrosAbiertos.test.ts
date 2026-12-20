@@ -79,9 +79,8 @@ describe('evaluación de la inducción: 5 preguntas de 20 puntos, nota mínima 8
   const preguntas = Array.from({ length: 5 }, (_, i) => ({ id: uuid(i + 1), enunciado: `P${i}`, opciones: [], puntos: 20 }));
   const respuestas = (aciertos: number) => preguntas.map((p, i) => ({ preguntaId: p.id, correcta: i < aciertos }));
   it('4 de 5 aprueba (80) y 3 de 5 no (60)', () => {
-    expect(puntuar(preguntas, respuestas(4))).toEqual({ puntaje: 80, total: 100 });
-    expect(puntuar(preguntas, respuestas(3))).toEqual({ puntaje: 60, total: 100 });
-    expect(80 >= 80 && !(60 >= 80)).toBe(true);
+    expect(puntuar(preguntas, respuestas(4), 'puntaje', 80)).toEqual({ puntaje: 80, total: 100, aprobado: true });
+    expect(puntuar(preguntas, respuestas(3), 'puntaje', 80)).toEqual({ puntaje: 60, total: 100, aprobado: false });
   });
 });
 
