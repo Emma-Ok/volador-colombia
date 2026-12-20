@@ -9,6 +9,7 @@
 | [Plantillas de correo](plantillas-correo/README.md) | Desarrollo / despliegue | Textos en español de los correos del panel (Magic Link y Confirm signup), para pegar en el dashboard de Supabase. |
 | [03 · Guía del trabajador](03-guia-trabajador.md) | Trabajadores | Cómo hacer la capacitación desde el celular, paso a paso. |
 | [04 · Guía del responsable SST](04-guia-administrador.md) | Responsable SST | Uso del panel `/admin`: cumplimiento, registro, seguimiento, certificados y exportaciones. |
+| [Evaluaciones](evaluaciones.md) | Responsable SST / desarrollo | Tipos de pregunta, preguntas por grupos, nota sin las preguntas para revisar, intentos y reinicio automático. |
 | [Inducción general](induccion-general.md) | Responsable SST / desarrollo | Qué es, publicación, «Asignar a activos», personas de prueba, CSV de peligros, certificado IND, avisos y firma escrita. |
 | [Notificaciones del panel](notificaciones.md) | Responsable SST / desarrollo | Campana, bandeja y configuración de reglas por evento; modelo de datos, API, permisos y fase 2. |
 | [Reportes de actos y condiciones inseguras](reportes-condicion.md) | Responsable SST / desarrollo | Cómo se reporta, gestión en el panel, categorías, canal y QR; modelo de datos, API y permisos. |
