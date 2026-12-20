@@ -6,8 +6,7 @@ import type { Curso, CursosRepository, ProgresoRepository } from '../puertos/cur
 import type { ProgramaService } from './programa.ts';
 import {
   barajar,
-  seCalifica,
-  puntosDe,
+  totales,
   puntuar,
   preguntaValida,
   aPreguntaPublica,
@@ -147,14 +146,16 @@ async function iniciarIntento(
   const disponibles = (await evaluacion.listPreguntasActivas(version.id)).filter(preguntaValida);
   // Orden fijo (SST-FOR-093): las primeras en su `orden`; si no, al azar.
   const elegidas = (version.ordenFijo ? disponibles : barajar(disponibles, aleatorio)).slice(0, version.preguntasPorIntento);
-  const calificables = elegidas.filter(seCalifica).reduce((t, p) => t + puntosDe(p, version.modoNota), 0);
-  if (disponibles.length < version.preguntasPorIntento || calificables < version.notaMinima) {
-    // Error de configuración: sin suficientes preguntas válidas la nota mínima podría ser inalcanzable.
+  const { calificable } = totales(elegidas, version.modoNota);
+  // Error de configuración: el banco no alcanza para el intento, o el intento no tendría nada que calificar. Las
+  // preguntas que no se califican salen del denominador (`apruebaIntento`), así que no hace falta que las
+  // calificables sumen la nota mínima.
+  if (disponibles.length < version.preguntasPorIntento || calificable <= 0) {
     log.error('evaluacion_mal_configurada', {
       cursoId: curso.id,
       version: version.version,
       validas: disponibles.length,
-      calificables,
+      calificables: calificable,
       porIntento: version.preguntasPorIntento,
       notaMinima: version.notaMinima,
     });

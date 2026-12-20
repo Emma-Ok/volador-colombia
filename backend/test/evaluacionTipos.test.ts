@@ -226,14 +226,40 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
     expect(detalle.intentos[0]).toMatchObject({ puntaje: 10, total: 10, aprobado: true });
   });
 
-  it('nota mínima inalcanzable (más que las calificables) → evaluación no disponible', async () => {
+  /** Abre un intento con el curso del formato cambiado (`cambios`) y, opcionalmente, otras preguntas. */
+  async function abrirCon(cambios: Partial<typeof CURSO_093>, preguntas: readonly PreguntaConOpciones[] = PREGUNTAS_093) {
     const reloj = relojEn('2026-12-06T15:00:00.000Z');
-    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [{ ...CURSO_093, notaMinima: 11 }], PREGUNTAS_093, PROGRAMA_MODULOS);
+    const memoria = crearRepositoriosEnMemoria(reloj.ahora, [{ ...CURSO_093, ...cambios }, CURSO_POLITICAS], preguntas, PROGRAMA_MODULOS);
     const services = createServices(memoria.repos, { ...CONFIG_PRUEBAS, ahora: reloj.ahora });
     await memoria.completarVideo(TRABAJADOR.id, CURSO_093.id);
-    await expect(services.evaluacion.iniciarIntento(SESION, CURSO_093.id)).rejects.toMatchObject({
-      status: 404,
-      codigo: 'evaluacion_no_disponible',
+    return { services, abrir: () => services.evaluacion.iniciarIntento(SESION, CURSO_093.id) };
+  }
+  const noDisponible = { status: 404, codigo: 'evaluacion_no_disponible' };
+
+  it('2 para revisar y nota mínima 10 de 12: abre y se aprueba con 9 de 10', async () => {
+    const { services, abrir } = await abrirCon({});
+    const intento = await abrir();
+    expect(intento.preguntas.filter((p) => !p.califica)).toHaveLength(2);
+    const resultado = await services.evaluacion.enviarRespuestas(SESION, intento.intentoId, {
+      intentoId: intento.intentoId,
+      respuestas: intento.preguntas.map((p) => respuesta093(p, p.id !== P(2).id)),
     });
+    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10 });
+  });
+
+  it('nota mínima mayor que las calificables (11 de 12 con 10 calificables): abre; ya no la bloquea', async () => {
+    const { abrir } = await abrirCon({ notaMinima: 11 });
+    await expect(abrir()).resolves.toMatchObject({ intentoNumero: 1 });
+  });
+
+  it('el banco no alcanza para preguntasPorIntento → evaluación no disponible', async () => {
+    const { abrir } = await abrirCon({ preguntasPorIntento: 13 });
+    await expect(abrir()).rejects.toMatchObject(noDisponible);
+  });
+
+  it('un intento sin ninguna pregunta calificable → evaluación no disponible', async () => {
+    const sinCalificar = PREGUNTAS_093.filter((p) => p.tipo === 'abierta' || p.califica === false);
+    const { abrir } = await abrirCon({ preguntasPorIntento: 2, notaMinima: 1 }, sinCalificar);
+    await expect(abrir()).rejects.toMatchObject(noDisponible);
   });
 });
