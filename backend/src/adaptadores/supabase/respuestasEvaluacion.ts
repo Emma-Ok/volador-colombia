@@ -1,4 +1,4 @@
-import { TIPOS_PREGUNTA } from '@volador/shared';
+import { MODOS_NOTA, TIPOS_PREGUNTA } from '@volador/shared';
 import { z } from 'zod';
 import type { Db } from './cliente.ts';
 import type {
@@ -22,11 +22,17 @@ const IntentoRowSchema = z.object({
   aprobado: z.boolean(),
   archivado: z.boolean(),
   cursos: z.object({ titulo: z.string() }),
-  evaluacion_versiones: z.object({ version: z.number().int() }),
+  evaluacion_versiones: z.object({ version: z.number().int(), modo_nota: z.enum(MODOS_NOTA) }),
 });
 
 /** `respuestas.detalle`: lo que marcó o escribió la persona (null en las filas anteriores a 0009). */
-const DetalleSchema = z.object({ opcionIds: z.array(z.string()).optional(), texto: z.string().nullable().optional() }).nullable();
+const DetalleSchema = z
+  .object({
+    opcionIds: z.array(z.string()).optional(),
+    grupos: z.record(z.string(), z.array(z.string())).optional(),
+    texto: z.string().nullable().optional(),
+  })
+  .nullable();
 
 const RespuestaRowSchema = z.object({
   intento_id: z.string(),
@@ -41,8 +47,17 @@ const PreguntaRowSchema = z.object({
   tipo: z.enum(TIPOS_PREGUNTA),
   enunciado: z.string(),
   califica: z.boolean(),
+  puntos: z.number().int(),
+  grupos: z.array(z.object({ id: z.string(), titulo: z.string().optional() })).nullable(),
   opciones: z.array(
-    z.object({ id: z.string(), texto: z.string(), es_correcta: z.boolean(), orden: z.number().int().nullable(), fija: z.boolean() }),
+    z.object({
+      id: z.string(),
+      texto: z.string(),
+      es_correcta: z.boolean(),
+      grupo: z.string().nullable(),
+      orden: z.number().int().nullable(),
+      fija: z.boolean(),
+    }),
   ),
 });
 
@@ -61,6 +76,7 @@ function aIntento(f: z.output<typeof IntentoRowSchema>): IntentoGuardado {
     cursoId: f.curso_id,
     cursoTitulo: f.cursos.titulo,
     versionEvaluacion: f.evaluacion_versiones.version,
+    modoNota: f.evaluacion_versiones.modo_nota,
     preguntasIds: f.preguntas_ids,
     iniciadoAt: f.iniciado_at,
     finalizadoAt: f.finalizado_at,
@@ -78,6 +94,7 @@ function aRespuesta(f: z.output<typeof RespuestaRowSchema>): RespuestaGuardada {
     opcionId: f.opcion_id,
     opcionIds: f.detalle?.opcionIds ?? [],
     texto: f.detalle?.texto ?? null,
+    grupos: f.detalle?.grupos ?? null,
     correcta: f.correcta,
   };
 }
@@ -92,7 +109,9 @@ function aPregunta(f: z.output<typeof PreguntaRowSchema>): PreguntaGuardada {
     tipo: f.tipo,
     enunciado: f.enunciado,
     califica: f.califica,
-    opciones: opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.es_correcta })),
+    puntos: f.puntos,
+    grupos: f.grupos?.map((g) => ({ id: g.id, titulo: g.titulo ?? '' })) ?? null,
+    opciones: opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.es_correcta, grupo: o.grupo })),
   };
 }
 
@@ -102,7 +121,7 @@ export function respuestasEvaluacionRepository(db: Db): RespuestasEvaluacionRepo
       const { data, error } = await db
         .from('intentos')
         .select(
-          'id, curso_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado, archivado, cursos(titulo), evaluacion_versiones!intentos_version_fk(version)',
+          'id, curso_id, preguntas_ids, iniciado_at, finalizado_at, puntaje, total, aprobado, archivado, cursos(titulo), evaluacion_versiones!intentos_version_fk(version, modo_nota)',
         )
         .eq('trabajador_id', trabajadorId)
         .not('finalizado_at', 'is', null)
@@ -139,7 +158,7 @@ export function respuestasEvaluacionRepository(db: Db): RespuestasEvaluacionRepo
     for (const lote of lotes(ids, 100)) {
       const { data, error } = await db
         .from('preguntas')
-        .select('id, tipo, enunciado, califica, opciones(id, texto, es_correcta, orden, fija)')
+        .select('id, tipo, enunciado, califica, puntos, grupos, opciones(id, texto, es_correcta, grupo, orden, fija)')
         .in('id', lote);
       if (error) fallo('respuestasEvaluacion.preguntas', error);
       filas.push(...data);

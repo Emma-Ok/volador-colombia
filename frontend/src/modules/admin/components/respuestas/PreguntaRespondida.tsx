@@ -3,6 +3,7 @@ import { cn } from '@core/lib/cn';
 import { Badge } from '@core/ui/atoms/Badge';
 import { Icon } from '@core/ui/icons/Icon';
 import type { RespuestasEvaluacionTexts } from '@modules/admin/domain/types/respuestas';
+import { formatTemplate } from '@modules/admin/lib/admin';
 
 interface Props {
   readonly respuesta: RespuestaPregunta;
@@ -19,6 +20,30 @@ function Resultado({ acerto, texts }: { readonly acerto: boolean | null; readonl
     <Badge variant="danger">
       <Icon name="x" className="size-3" /> ✗ {texts.fallo}
     </Badge>
+  );
+}
+
+/**
+ * Pregunta por grupos: el grupo de la opción y, si la persona la puso en otro grupo, en cuál (así se entiende un
+ * «Falló» con dos opciones del mismo grupo).
+ */
+function GrupoDeOpcion({
+  grupo,
+  puestaEn,
+  texts,
+}: {
+  readonly grupo: string | null | undefined;
+  readonly puestaEn: string | undefined;
+  readonly texts: RespuestasEvaluacionTexts;
+}) {
+  if (!grupo) return null;
+  return (
+    <>
+      <Badge variant="mono">{formatTemplate(texts.grupoDeOpcion, { grupo })}</Badge>
+      {puestaEn !== undefined && puestaEn !== grupo && (
+        <Badge variant="danger">{formatTemplate(texts.puestaEn, { grupo: puestaEn })}</Badge>
+      )}
+    </>
   );
 }
 
@@ -44,6 +69,7 @@ export function PreguntaRespondida({ respuesta: r, texts }: Props) {
                 className={cn('flex flex-wrap items-center gap-2 text-sm', elegida || o.correcta ? 'text-ink' : 'text-ink-secondary')}
               >
                 <span>{o.texto}</span>
+                <GrupoDeOpcion grupo={o.grupo} puestaEn={r.elegidasEnGrupo?.[o.id]} texts={texts} />
                 {elegida && (
                   <Badge variant={o.correcta ? 'success' : 'danger'}>
                     {o.correcta ? '✓' : '✗'} {texts.elegida}

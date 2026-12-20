@@ -19,7 +19,11 @@ export function IntentoRespondido({ intento: i, abierto, texts }: Props) {
         <Icon name="chevron-right" className="size-4 text-ink-subtle transition-transform group-open:rotate-90" />
         <span className="font-medium text-ink">{formatTemplate(texts.intento, { n: i.numeroIntento })}</span>
         <span className="text-ink-secondary">{formatFechaHora(i.fecha)}</span>
-        <span className="font-mono text-ink tabular-nums">{formatTemplate(texts.puntaje, { puntaje: i.puntaje, total: i.total })}</span>
+        <span className="font-mono text-ink tabular-nums">
+          {i.paraRevisar
+            ? formatTemplate(texts.puntajeConRevision, { puntaje: i.puntaje, total: i.total, n: i.paraRevisar })
+            : formatTemplate(texts.puntaje, { puntaje: i.puntaje, total: i.total })}
+        </span>
         <Badge variant={i.aprobado ? 'success' : 'danger'}>{i.aprobado ? `✓ ${texts.aprobado}` : `✗ ${texts.reprobado}`}</Badge>
         {i.archivado && <Badge variant="default">{texts.archivado}</Badge>}
         <span className="font-mono text-xs text-ink-subtle">{formatTemplate(texts.version, { n: i.versionEvaluacion })}</span>

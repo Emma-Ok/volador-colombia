@@ -12,7 +12,17 @@ export const RespuestaPregunta = z.object({
   orden: z.number().int(),
   tipo: z.enum(TIPOS_PREGUNTA),
   enunciado: z.string(),
-  opciones: z.array(z.object({ id: z.string(), texto: z.string(), correcta: z.boolean() })),
+  opciones: z.array(
+    z.object({
+      id: z.string(),
+      texto: z.string(),
+      correcta: z.boolean(),
+      /** Pregunta `grupos`: título del grupo al que pertenece la opción. */
+      grupo: z.string().nullable().optional(),
+    }),
+  ),
+  /** Pregunta `grupos`: en qué grupo puso la persona cada opción elegida (opcionId → título del grupo). */
+  elegidasEnGrupo: z.record(z.string(), z.string()).optional(),
   /** La opción marcada si fue una sola; `null` si no marcó ninguna o marcó varias (ver `opcionesElegidasIds`). */
   opcionElegidaId: z.string().nullable(),
   opcionesElegidasIds: z.array(z.string()),
@@ -34,6 +44,11 @@ export const IntentoEvaluacionDetalle = z.object({
   fecha: z.iso.datetime({ offset: true }),
   puntaje: z.number(),
   total: z.number(),
+  /**
+   * Preguntas del intento que no se califican solas y quedaron fuera de `total` («8 de 10, 2 para revisar»).
+   * `null` en los intentos anteriores a esa regla (su `total` las incluye) o si no hay ninguna.
+   */
+  paraRevisar: z.number().int().min(0).nullable().optional(),
   aprobado: z.boolean(),
   /** Archivado al agotar los intentos (sigue siendo historial). */
   archivado: z.boolean(),

@@ -21,6 +21,7 @@ export function crearRespuestasEvaluacionEnMemoria(fuentes: {
           cursoId: i.cursoId,
           cursoTitulo: fuentes.tituloDe(i.cursoId),
           versionEvaluacion: fuentes.versiones.find((v) => v.id === i.versionId)?.version ?? 1,
+          modoNota: fuentes.versiones.find((v) => v.id === i.versionId)?.modoNota ?? 'puntaje',
           preguntasIds: i.preguntasIds,
           iniciadoAt: i.iniciadoAt,
           finalizadoAt: i.finalizadoAt ?? '',
@@ -37,6 +38,7 @@ export function crearRespuestasEvaluacionEnMemoria(fuentes: {
             opcionId: r.opcionIds.length === 1 && !r.grupos ? (r.opcionIds[0] ?? null) : null,
             opcionIds: r.opcionIds,
             texto: r.texto,
+            grupos: r.grupos,
             correcta: r.correcta,
           })),
         preguntas: [...preguntas.values()].map((p) => ({
@@ -44,7 +46,9 @@ export function crearRespuestasEvaluacionEnMemoria(fuentes: {
           tipo: p.tipo ?? 'unica',
           enunciado: p.enunciado,
           califica: p.califica ?? true,
-          opciones: p.opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.esCorrecta })),
+          puntos: p.puntos ?? 1,
+          grupos: p.grupos?.map((g) => ({ id: g.id, titulo: g.titulo })) ?? null,
+          opciones: p.opciones.map((o) => ({ id: o.id, texto: o.texto, esCorrecta: o.esCorrecta, grupo: o.grupo ?? null })),
         })),
       };
     },

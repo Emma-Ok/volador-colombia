@@ -9,6 +9,7 @@ export const respuestasEvaluacionTexts: RespuestasEvaluacionTexts = {
   intento: 'Intento {n}',
   version: 'Versión {n}',
   puntaje: '{puntaje} de {total}',
+  puntajeConRevision: '{puntaje} de {total} ({n} para revisar)',
   aprobado: 'Aprobado',
   reprobado: 'No aprobado',
   archivado: 'Archivado',
@@ -20,5 +21,7 @@ export const respuestasEvaluacionTexts: RespuestasEvaluacionTexts = {
   correcta: 'Correcta',
   sinRespuesta: 'Sin respuesta',
   textoEscrito: 'Respuesta escrita',
+  grupoDeOpcion: 'Grupo: {grupo}',
+  puestaEn: 'La puso en: {grupo}',
   networkError: 'No pudimos cargar las respuestas. Revisa tu conexión e inténtalo de nuevo.',
 };

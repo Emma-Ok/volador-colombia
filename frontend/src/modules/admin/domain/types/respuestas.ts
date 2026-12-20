@@ -11,6 +11,8 @@ export interface RespuestasEvaluacionTexts {
   readonly version: string;
   /** "{puntaje} de {total}". */
   readonly puntaje: string;
+  /** Intentos con preguntas fuera del total: "{puntaje} de {total} ({n} para revisar)". */
+  readonly puntajeConRevision: string;
   readonly aprobado: string;
   readonly reprobado: string;
   readonly archivado: string;
@@ -22,5 +24,9 @@ export interface RespuestasEvaluacionTexts {
   readonly correcta: string;
   readonly sinRespuesta: string;
   readonly textoEscrito: string;
+  /** Pregunta por grupos: el grupo de la opción, "Grupo: {grupo}". */
+  readonly grupoDeOpcion: string;
+  /** Pregunta por grupos: la persona la puso en otro grupo, "La puso en: {grupo}". */
+  readonly puestaEn: string;
   readonly networkError: string;
 }

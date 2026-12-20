@@ -1,4 +1,4 @@
-import type { TipoPregunta } from '@volador/shared/reglas';
+import type { ModoNota, TipoPregunta } from '@volador/shared/reglas';
 
 /** Intento cerrado de una persona (abiertos no: aún no tienen puntaje). */
 export interface IntentoGuardado {
@@ -6,6 +6,8 @@ export interface IntentoGuardado {
   readonly cursoId: string;
   readonly cursoTitulo: string;
   readonly versionEvaluacion: number;
+  /** Modo de nota de esa versión (`aciertos`: cada pregunta vale 1). */
+  readonly modoNota: ModoNota;
   /** Las preguntas que se le mostraron, en ese orden. */
   readonly preguntasIds: readonly string[];
   readonly iniciadoAt: string;
@@ -24,6 +26,8 @@ export interface RespuestaGuardada {
   readonly opcionId: string | null;
   readonly opcionIds: readonly string[];
   readonly texto: string | null;
+  /** `grupos`: en qué grupo puso cada opción (`null` en las demás o en filas viejas). */
+  readonly grupos: Readonly<Record<string, readonly string[]>> | null;
   /** `null` si la pregunta no se califica (o la fila es anterior a 0009). */
   readonly correcta: boolean | null;
 }
@@ -34,7 +38,17 @@ export interface PreguntaGuardada {
   readonly tipo: TipoPregunta;
   readonly enunciado: string;
   readonly califica: boolean;
-  readonly opciones: readonly { readonly id: string; readonly texto: string; readonly esCorrecta: boolean }[];
+  /** Puntos que vale (modo `puntaje`). */
+  readonly puntos: number;
+  /** `grupos`: sus grupos en orden (id y título). */
+  readonly grupos: readonly { readonly id: string; readonly titulo: string }[] | null;
+  readonly opciones: readonly {
+    readonly id: string;
+    readonly texto: string;
+    readonly esCorrecta: boolean;
+    /** `grupos`: id del grupo de la opción. */
+    readonly grupo: string | null;
+  }[];
 }
 
 export interface RespuestasEvaluacionPersona {

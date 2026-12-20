@@ -185,6 +185,7 @@ describe('armarRespuestasPersona (puro)', () => {
     cursoId,
     cursoTitulo: 'M',
     versionEvaluacion: 1,
+    modoNota: 'puntaje',
     preguntasIds: ['p1'],
     iniciadoAt,
     finalizadoAt: iniciadoAt,
@@ -206,16 +207,18 @@ describe('armarRespuestasPersona (puro)', () => {
   it('fila anterior a 0009 (solo opcion_id, sin resultado): deduce el acierto de una opción única', () => {
     const r = armarRespuestasPersona('t', {
       intentos: [intento('a', 'm1', '2026-12-01T00:00:00Z')],
-      respuestas: [{ intentoId: 'a', preguntaId: 'p1', opcionId: 'o1', opcionIds: [], texto: null, correcta: null }],
+      respuestas: [{ intentoId: 'a', preguntaId: 'p1', opcionId: 'o1', opcionIds: [], texto: null, grupos: null, correcta: null }],
       preguntas: [
         {
           id: 'p1',
           tipo: 'unica',
           enunciado: '¿?',
           califica: true,
+          puntos: 1,
+          grupos: null,
           opciones: [
-            { id: 'o1', texto: 'Sí', esCorrecta: true },
-            { id: 'o2', texto: 'No', esCorrecta: false },
+            { id: 'o1', texto: 'Sí', esCorrecta: true, grupo: null },
+            { id: 'o2', texto: 'No', esCorrecta: false, grupo: null },
           ],
         },
       ],
@@ -226,9 +229,86 @@ describe('armarRespuestasPersona (puro)', () => {
   it('pregunta abierta: texto y sin calificar (acerto null)', () => {
     const r = armarRespuestasPersona('t', {
       intentos: [intento('a', 'm1', '2026-12-01T00:00:00Z')],
-      respuestas: [{ intentoId: 'a', preguntaId: 'p1', opcionId: null, opcionIds: [], texto: 'En 2010', correcta: null }],
-      preguntas: [{ id: 'p1', tipo: 'abierta', enunciado: '¿Año?', califica: false, opciones: [] }],
+      respuestas: [{ intentoId: 'a', preguntaId: 'p1', opcionId: null, opcionIds: [], texto: 'En 2010', grupos: null, correcta: null }],
+      preguntas: [{ id: 'p1', tipo: 'abierta', enunciado: '¿Año?', califica: false, puntos: 1, grupos: null, opciones: [] }],
     });
     expect(r.intentos[0]?.respuestas[0]).toMatchObject({ texto: 'En 2010', acerto: null, opcionElegidaId: null });
+  });
+
+  const preguntaSimple = (id: string, califica = true) => ({
+    id,
+    tipo: califica ? ('unica' as const) : ('abierta' as const),
+    enunciado: id,
+    califica,
+    puntos: 1,
+    grupos: null,
+    opciones: [],
+  });
+  const tres = { ...intento('a', 'm1', '2026-12-01T00:00:00Z'), preguntasIds: ['p1', 'p2', 'p3'], puntaje: 2, aprobado: false };
+
+  it('intento nuevo (total sin las que no califican): 2 de 2, 1 para revisar', () => {
+    const r = armarRespuestasPersona('t', {
+      intentos: [{ ...tres, total: 2 }],
+      respuestas: [],
+      preguntas: [preguntaSimple('p1'), preguntaSimple('p2'), preguntaSimple('p3', false)],
+    });
+    expect(r.intentos[0]).toMatchObject({ puntaje: 2, total: 2, paraRevisar: 1 });
+  });
+
+  it('intento viejo (su total incluye las que no califican): se muestra como se guardó, sin «para revisar»', () => {
+    const r = armarRespuestasPersona('t', {
+      intentos: [{ ...tres, total: 3 }],
+      respuestas: [],
+      preguntas: [preguntaSimple('p1'), preguntaSimple('p2'), preguntaSimple('p3', false)],
+    });
+    expect(r.intentos[0]).toMatchObject({ puntaje: 2, total: 3, paraRevisar: null });
+  });
+
+  it('sin preguntas que no califiquen: paraRevisar null', () => {
+    const r = armarRespuestasPersona('t', {
+      intentos: [{ ...tres, total: 3 }],
+      respuestas: [],
+      preguntas: [preguntaSimple('p1'), preguntaSimple('p2'), preguntaSimple('p3')],
+    });
+    expect(r.intentos[0]?.paraRevisar).toBeNull();
+  });
+
+  it('grupos: cada opción con el título de su grupo y dónde la puso la persona («Grupo N» sin título)', () => {
+    const r = armarRespuestasPersona('t', {
+      intentos: [intento('a', 'm1', '2026-12-01T00:00:00Z')],
+      respuestas: [
+        {
+          intentoId: 'a',
+          preguntaId: 'p1',
+          opcionId: null,
+          opcionIds: ['t1', 't2'],
+          texto: null,
+          grupos: { trab: ['t1'], emp: ['t2'] },
+          correcta: false,
+        },
+      ],
+      preguntas: [
+        {
+          id: 'p1',
+          tipo: 'grupos',
+          enunciado: 'Una obligación de cada uno',
+          califica: true,
+          puntos: 1,
+          grupos: [
+            { id: 'trab', titulo: 'Obligación del trabajador' },
+            { id: 'emp', titulo: '' },
+          ],
+          opciones: [
+            { id: 't1', texto: 'Usar EPP', esCorrecta: true, grupo: 'trab' },
+            { id: 't2', texto: 'Cumplir normas', esCorrecta: true, grupo: 'trab' },
+            { id: 'e1', texto: 'Capacitar', esCorrecta: true, grupo: 'emp' },
+          ],
+        },
+      ],
+    });
+    const respuesta = r.intentos[0]?.respuestas[0];
+    expect(respuesta?.opciones.map((o) => o.grupo)).toEqual(['Obligación del trabajador', 'Obligación del trabajador', 'Grupo 2']);
+    expect(respuesta?.elegidasEnGrupo).toEqual({ t1: 'Obligación del trabajador', t2: 'Grupo 2' });
+    expect(respuesta?.acerto).toBe(false);
   });
 });

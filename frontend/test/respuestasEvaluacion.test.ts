@@ -67,3 +67,42 @@ describe('respuestas de evaluaciones (panel)', () => {
     expect(viejo).toContain('Este intento es anterior al registro de respuestas.');
   });
 });
+
+describe('puntaje y grupos en la ficha', () => {
+  const html = (i: IntentoEvaluacionDetalle) =>
+    renderToStaticMarkup(createElement(IntentoRespondido, { intento: i, abierto: true, texts }));
+
+  it('intento nuevo: «8 de 10 (2 para revisar)»; uno viejo, como se guardó', () => {
+    expect(html({ ...intento('n', 'm1'), puntaje: 8, total: 10, paraRevisar: 2 })).toContain('8 de 10 (2 para revisar)');
+    const viejo = html({ ...intento('v', 'm1'), puntaje: 8, total: 12, paraRevisar: null });
+    expect(viejo).toContain('8 de 12');
+    expect(viejo).not.toContain('para revisar');
+  });
+
+  it('grupos: cada opción dice su grupo y avisa si la persona la puso en otro', () => {
+    const conGrupos: IntentoEvaluacionDetalle = {
+      ...intento('g', 'm1'),
+      respuestas: [
+        {
+          preguntaId: 'p11',
+          orden: 11,
+          tipo: 'grupos',
+          enunciado: 'Una obligación del trabajador y una del empleador',
+          opciones: [
+            { id: 't1', texto: 'Cumplir normas', correcta: true, grupo: 'Obligación del trabajador' },
+            { id: 't2', texto: 'Participar en capacitaciones', correcta: true, grupo: 'Obligación del trabajador' },
+            { id: 'e1', texto: 'Capacitar', correcta: true, grupo: 'Obligación del empleador' },
+          ],
+          elegidasEnGrupo: { t1: 'Obligación del trabajador', t2: 'Obligación del empleador' },
+          opcionElegidaId: null,
+          opcionesElegidasIds: ['t1', 't2'],
+          texto: null,
+          acerto: false,
+        },
+      ],
+    };
+    const salida = html(conGrupos);
+    expect(salida).toContain('Grupo: Obligación del empleador');
+    expect(salida.match(/La puso en: Obligación del empleador/g)).toHaveLength(1);
+  });
+});
