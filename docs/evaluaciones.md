@@ -60,10 +60,11 @@ Ejemplo del módulo 1 (12 preguntas de 1 punto, 2 para revisar, nota mínima 10)
 
 ## Intentos y reinicio
 
-- Cada versión de la evaluación define sus intentos (3 en las evaluaciones actuales). Solo cuentan los no archivados.
+- Cada versión de la evaluación define sus intentos; cada persona usa los de la versión a la que quedó fijada. Solo
+  cuentan los no archivados.
 - **Al reprobar el último intento, el reinicio es automático**: el video de ese módulo vuelve a cero, los intentos
-  se archivan (siguen en el historial de la ficha) y, al volver a ver el video, la persona tiene otra vez sus
-  3 intentos. Los admins reciben el aviso «agotó los intentos».
+  se archivan (siguen en el historial de la ficha) y, al volver a ver el video, la persona recibe sus intentos de
+  nuevo. La ficha dice cuántos, según la evaluación de su versión. Los admins reciben el aviso «agotó los intentos».
 - **Reiniciar capacitación** (ficha → Acciones) es para una reinducción: reinicia el video y archiva los intentos
   aunque la persona no haya reprobado. El certificado y la identificación de peligros se conservan. No hace falta
   para que alguien que reprobó vuelva a intentarlo.

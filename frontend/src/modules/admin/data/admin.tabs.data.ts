@@ -34,8 +34,12 @@ export const adminTabsContent = {
     datosTitle: 'Datos de la persona',
     empresa: 'Empresa contratista',
     intentosTitle: 'Intentos de la evaluación',
+    /** Con la evaluación de la versión fijada de la persona: {n} = sus intentos configurados. */
     intentosIntro:
-      'Al reprobar el último intento, el video de ese módulo se reinicia solo y la persona recibe 3 intentos nuevos (los de la evaluación). Los anteriores quedan aquí como archivados.',
+      'Al reprobar el último intento, el video de ese módulo se reinicia solo y la persona recibe de nuevo sus {n} intentos. Los anteriores quedan aquí como archivados.',
+    /** Sin una evaluación concreta (o sin intentos configurados). */
+    intentosIntroGeneral:
+      'Al reprobar el último intento, el video de ese módulo se reinicia solo y la persona recibe sus intentos de nuevo. Los anteriores quedan aquí como archivados.',
     sinFormatos: 'No tiene formatos digitales en su programa.',
     sinActividades: 'No tiene actividades de inducción para mostrar.',
     respuestasSoloSst: 'Las respuestas de las evaluaciones solo las abre el responsable SST.',

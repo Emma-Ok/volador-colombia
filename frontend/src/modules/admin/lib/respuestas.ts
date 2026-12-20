@@ -1,4 +1,5 @@
 import type { IntentoEvaluacionDetalle, RespuestasPersona } from '@volador/shared';
+import { formatTemplate } from './admin';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -24,4 +25,15 @@ export function agruparPorModulo(intentos: readonly IntentoEvaluacionDetalle[]):
     grupos.set(intento.moduloId, grupo);
   }
   return [...grupos].map(([moduloId, g]) => ({ moduloId, moduloTitulo: g.moduloTitulo, intentos: g.intentos }));
+}
+
+/**
+ * Aviso del reinicio automático en la ficha: con los intentos configurados en la evaluación de la versión fijada de
+ * la persona (`{n}`) o, sin una evaluación concreta, el texto general («recibe sus intentos de nuevo»).
+ */
+export function textoReinicioAutomatico(
+  maxIntentos: number | null | undefined,
+  texts: { readonly intentosIntro: string; readonly intentosIntroGeneral: string },
+): string {
+  return maxIntentos && maxIntentos > 0 ? formatTemplate(texts.intentosIntro, { n: maxIntentos }) : texts.intentosIntroGeneral;
 }

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { IntentoRespondido } from '@modules/admin/components/respuestas/IntentoRespondido';
 import { respuestasEvaluacionTexts as texts } from '@modules/admin/data/admin.respuestas.data';
-import { agruparPorModulo, isRespuestasPersona } from '@modules/admin/lib/respuestas';
+import { agruparPorModulo, isRespuestasPersona, textoReinicioAutomatico } from '@modules/admin/lib/respuestas';
 
 const intento = (intentoId: string, moduloId: string): IntentoEvaluacionDetalle => ({
   intentoId,
@@ -104,5 +104,22 @@ describe('puntaje y grupos en la ficha', () => {
     const salida = html(conGrupos);
     expect(salida).toContain('Grupo: Obligación del empleador');
     expect(salida.match(/La puso en: Obligación del empleador/g)).toHaveLength(1);
+  });
+});
+
+describe('aviso del reinicio automático en la ficha', () => {
+  const ficha = {
+    intentosIntro: 'recibe de nuevo sus {n} intentos',
+    intentosIntroGeneral: 'recibe sus intentos de nuevo',
+  };
+
+  it('usa los intentos de la evaluación de su versión fijada', () => {
+    expect(textoReinicioAutomatico(3, ficha)).toBe('recibe de nuevo sus 3 intentos');
+    expect(textoReinicioAutomatico(20, ficha)).toBe('recibe de nuevo sus 20 intentos');
+  });
+
+  it('sin evaluación concreta, el texto general sin número', () => {
+    expect(textoReinicioAutomatico(undefined, ficha)).toBe('recibe sus intentos de nuevo');
+    expect(textoReinicioAutomatico(0, ficha)).toBe('recibe sus intentos de nuevo');
   });
 });
