@@ -30,7 +30,7 @@ export interface OpcionPregunta {
   readonly id: string;
   readonly texto: string;
   readonly esCorrecta: boolean;
-  /** `grupos`: id del grupo al que pertenece (NUNCA sale del backend: delataría la respuesta). */
+  /** `grupos`: id del grupo al que pertenece (sale en la vista pública para mostrarla dentro de su grupo). */
   readonly grupo?: string | null;
   /** Queda al final aunque se barajen las demás ("Todas las anteriores", "No aplica"). */
   readonly fija?: boolean;

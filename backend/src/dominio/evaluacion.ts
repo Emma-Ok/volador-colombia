@@ -1,5 +1,5 @@
 import type { EnviarRespuestasPayload, PreguntaPublica, RespuestaPayload } from '@volador/shared';
-import { apruebaIntento, totalesDelIntento, type TotalesIntento } from '@volador/shared/evaluaciones/calificar';
+import { apruebaIntento, opcionesEnSuGrupo, totalesDelIntento, type TotalesIntento } from '@volador/shared/evaluaciones/calificar';
 import {
   ESCALA_DESEMPENO,
   gruposCompletos,
@@ -104,8 +104,8 @@ function gruposValidos(pregunta: PreguntaConOpciones, correctas: readonly Pregun
 }
 
 /**
- * Vista pública: enunciado, ayuda, tipo y opciones barajadas SIN `esCorrecta` ni `grupo`. Las opciones fijas
- * ("Todas las anteriores", "No aplica") quedan al final, en su orden.
+ * Vista pública: enunciado, ayuda, tipo y opciones barajadas SIN `esCorrecta` (en `grupos`, con el id de su grupo
+ * para mostrarlas dentro de él). Las opciones fijas ("Todas las anteriores", "No aplica") quedan al final.
  */
 export function aPreguntaPublica(pregunta: PreguntaConOpciones, aleatorio: () => number): PreguntaPublica {
   const libres = pregunta.opciones.filter((o) => !o.fija);
@@ -118,7 +118,9 @@ export function aPreguntaPublica(pregunta: PreguntaConOpciones, aleatorio: () =>
     seleccionar: tipoDe(pregunta) === 'multiple_n' ? (pregunta.seleccionar ?? null) : null,
     grupos: tipoDe(pregunta) === 'grupos' ? (pregunta.grupos ?? []).map((g) => ({ ...g })) : null,
     califica: seCalifica(pregunta),
-    opciones: [...barajar(libres, aleatorio), ...fijas].map(({ id, texto }) => ({ id, texto })),
+    opciones: [...barajar(libres, aleatorio), ...fijas].map(({ id, texto, grupo }) =>
+      tipoDe(pregunta) === 'grupos' && grupo ? { id, texto, grupo } : { id, texto },
+    ),
   };
 }
 
@@ -155,7 +157,10 @@ function respuestaDeOpciones(
   return { preguntaId: pregunta.id, opcionIds, grupos: null, texto: null };
 }
 
-/** Grupos: solo `grupos`, uno por cada grupo de la pregunta con exactamente sus opciones, sin repetir opciones. */
+/**
+ * Grupos: solo `grupos`, uno por cada grupo de la pregunta con exactamente las opciones que pide, cada una de ESE
+ * grupo y sin repetir opciones. Una opción puesta en otro grupo no encaja (400 sin gastar el intento).
+ */
 function respuestaDeGrupos(pregunta: PreguntaConOpciones, r: RespuestaPayload): RespuestaElegida | null {
   const grupos = pregunta.grupos ?? [];
   const enviados = r.grupos;
@@ -171,8 +176,10 @@ function respuestaDeGrupos(pregunta: PreguntaConOpciones, r: RespuestaPayload): 
     porGrupo[g.id] = ids;
     todas.push(...ids);
   }
-  // Una opción no puede ir en dos grupos.
+  // Una opción no puede ir en dos grupos, y cada una va en el suyo.
   if (!idsValidos(todas, pregunta)) return null;
+  const grupoDe = new Map(pregunta.opciones.map((o) => [o.id, o.grupo]));
+  if (!opcionesEnSuGrupo(porGrupo, (id) => grupoDe.get(id))) return null;
   return { preguntaId: pregunta.id, opcionIds: todas, grupos: porGrupo, texto: null };
 }
 

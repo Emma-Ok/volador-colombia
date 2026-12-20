@@ -11,14 +11,21 @@ import { DESEMPENOS, MAX_RESPUESTA_ABIERTA, REGLAS_CONTENIDO, TIPOS_PREGUNTA } f
 
 // ── Evaluación ───────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Opción tal como la ve el trabajador: sin indicar si es la correcta. */
+/**
+ * Opción tal como la ve el trabajador: sin indicar si es la correcta. En `grupos` lleva el id del grupo al que
+ * pertenece (para mostrarla dentro de él; no dice si es correcta).
+ */
 export const OpcionPublicaSchema = z.object({
   id: z.uuid(),
   texto: z.string(),
+  grupo: z.string().min(1).max(40).optional(),
 });
 export type OpcionPublica = z.infer<typeof OpcionPublicaSchema>;
 
-/** Grupo de una pregunta `grupos`: el trabajador marca `seleccionar` opciones para él. */
+/**
+ * Grupo de una pregunta `grupos`: el trabajador marca `seleccionar` opciones de ese grupo. Sin `titulo` (vacío), la
+ * vista muestra «Grupo N» (`tituloDeGrupo`).
+ */
 export const GrupoPreguntaSchema = z.object({
   id: z.string().min(1).max(40),
   titulo: z.string().max(REGLAS_CONTENIDO.maxTextoOpcion),
@@ -27,8 +34,8 @@ export const GrupoPreguntaSchema = z.object({
 export type GrupoPregunta = z.infer<typeof GrupoPreguntaSchema>;
 
 /**
- * Pregunta tal como la ve el trabajador. NUNCA incluye `es_correcta` ni el grupo de cada opción (en `grupos` cada
- * grupo se elige entre todas las opciones: el servidor sabe a cuál pertenece cada una).
+ * Pregunta tal como la ve el trabajador. NUNCA incluye `es_correcta`. En `grupos` cada opción dice su grupo y solo se
+ * elige dentro de él (el servidor responde 400 a una opción puesta en otro grupo, sin gastar el intento).
  */
 export const PreguntaPublicaSchema = z.object({
   id: z.uuid(),

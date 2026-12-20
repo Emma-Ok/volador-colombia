@@ -2208,10 +2208,9 @@ export function respuesta093(p: PreguntaPublica, correcta: boolean) {
     case 'multiple_exacta':
       return { preguntaId: p.id, opcionIds: [uuid(107, 1), uuid(107, 2)] };
     case 'grupos':
-      // Correcta: una de cada grupo. Incorrecta: las del empleador en el grupo del trabajador y viceversa.
-      return correcta
-        ? { preguntaId: p.id, grupos: { trabajador: [uuid(111, 1)], empleador: [uuid(111, 3)] } }
-        : { preguntaId: p.id, grupos: { trabajador: [uuid(111, 3)], empleador: [uuid(111, 1)] } };
+      // Una de cada grupo. Todas las del grupo son válidas: no hay forma de fallarla eligiendo dentro de su grupo (una
+      // opción en el grupo ajeno es un 400, ver evaluacionGrupos.test.ts).
+      return { preguntaId: p.id, grupos: { trabajador: [uuid(111, 1)], empleador: [uuid(111, 3)] } };
   }
 }
 

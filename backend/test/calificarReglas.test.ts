@@ -1,4 +1,4 @@
-import { apruebaIntento, totalesDelIntento } from '@volador/shared/evaluaciones/calificar';
+import { apruebaIntento, opcionesEnSuGrupo, totalesDelIntento, tituloDeGrupo } from '@volador/shared/evaluaciones/calificar';
 import { describe, expect, it } from 'vitest';
 
 /** Reglas puras de `@volador/shared/evaluaciones/calificar` (las usan el servidor y el portal). */
@@ -36,5 +36,22 @@ describe('totales y aprobación con preguntas que no califican', () => {
 
   it('sin nada calificable nunca aprueba sola', () => {
     expect(apruebaIntento(0, 1, { total: 3, calificable: 0 })).toBe(false);
+  });
+});
+
+describe('grupos', () => {
+  const grupoDe = (id: string) => ({ a1: 'a', a2: 'a', b1: 'b' })[id];
+
+  it('cada opción elegida va en su propio grupo', () => {
+    expect(opcionesEnSuGrupo({ a: ['a1'], b: ['b1'] }, grupoDe)).toBe(true);
+    expect(opcionesEnSuGrupo({ a: ['a1'], b: ['a2'] }, grupoDe)).toBe(false);
+    expect(opcionesEnSuGrupo({ a: ['b1'], b: ['a1'] }, grupoDe)).toBe(false);
+    expect(opcionesEnSuGrupo({ a: ['x'] }, grupoDe)).toBe(false);
+  });
+
+  it('título visible: el suyo o «Grupo N»', () => {
+    expect(tituloDeGrupo('Obligación del trabajador', 0)).toBe('Obligación del trabajador');
+    expect(tituloDeGrupo('  ', 1)).toBe('Grupo 2');
+    expect(tituloDeGrupo(undefined, 0)).toBe('Grupo 1');
   });
 });

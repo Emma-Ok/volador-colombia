@@ -51,12 +51,15 @@ describe('tipos de pregunta (lógica pura)', () => {
     expect(preguntaValida({ ...P(1), opciones: P(2).opciones })).toBe(false);
   });
 
-  it('vista pública: sin la clave ni el grupo; las fijas al final', () => {
+  it('vista pública: sin la clave; en grupos, cada opción con su grupo; las fijas al final', () => {
     const publica = aPreguntaPublica(P(5), () => 0.99);
     expect(publica.opciones.at(-1)?.id).toBe(uuid(105, 6));
+    expect(publica.opciones.every((o) => !('grupo' in o))).toBe(true);
     const grupos = aPreguntaPublica(P(11), sinAzar);
     expect(grupos.grupos?.map((g) => g.id)).toEqual(['trabajador', 'empleador']);
-    expect(JSON.stringify([publica, grupos])).not.toMatch(/correcta|esCorrecta|grupo"\s*:\s*"/i);
+    expect(grupos.opciones.find((o) => o.id === uuid(111, 1))?.grupo).toBe('trabajador');
+    expect(grupos.opciones.find((o) => o.id === uuid(111, 4))?.grupo).toBe('empleador');
+    expect(JSON.stringify([publica, grupos])).not.toMatch(/correcta|esCorrecta/i);
     expect(aPreguntaPublica(P(1), sinAzar)).toMatchObject({ tipo: 'abierta', califica: false, opciones: [] });
   });
 
@@ -99,12 +102,13 @@ describe('tipos de pregunta (lógica pura)', () => {
     expect(epp && esCorrecta(P(7), epp)).toBeNull();
   });
 
-  it('grupos: una por grupo, sin repetir; correcta si cada una es de su grupo', () => {
+  it('grupos: una por grupo, cada una del suyo y sin repetir; 1 y 1 acierta', () => {
     const v = (grupos: Record<string, string[]>) => validarRespuesta(P(11), { preguntaId: P(11).id, grupos });
     const bien = v({ trabajador: [uuid(111, 2)], empleador: [uuid(111, 4)] });
-    const cruzada = v({ trabajador: [uuid(111, 4)], empleador: [uuid(111, 1)] });
     expect(bien && esCorrecta(P(11), bien)).toBe(true);
-    expect(cruzada && esCorrecta(P(11), cruzada)).toBe(false);
+    // Opciones en el grupo ajeno, o las dos del mismo grupo: no encaja (la ruta responde 400).
+    expect(v({ trabajador: [uuid(111, 4)], empleador: [uuid(111, 1)] })).toBeNull();
+    expect(v({ trabajador: [uuid(111, 1)], empleador: [uuid(111, 2)] })).toBeNull();
     expect(v({ trabajador: [uuid(111, 1)] })).toBeNull();
     expect(v({ trabajador: [uuid(111, 1)], empleador: [uuid(111, 1)] })).toBeNull();
     expect(v({ trabajador: [uuid(111, 1)], otro: [uuid(111, 3)] })).toBeNull();
