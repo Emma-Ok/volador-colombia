@@ -107,6 +107,7 @@ const acciones = {
   <div slot="evaluaciones" class="flex flex-col gap-4">
     <section aria-labelledby="intentos-titulo" class={cn(cardSurface, 'p-4 sm:p-5')}>
       <h2 id="intentos-titulo" class="text-sm font-semibold text-ink">{ficha.intentosTitle}</h2>
+      <p class="mt-1 text-xs text-pretty text-ink-subtle">{ficha.intentosIntro}</p>
       {
         d.intentos.length > 0 ? (
           <IntentosLista intentos={d.intentos} />

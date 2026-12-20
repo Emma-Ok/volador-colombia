@@ -250,7 +250,8 @@ export const adminContent = {
       title: 'Acciones',
       editar: 'Editar datos',
       reiniciar: 'Reiniciar capacitación',
-      reiniciarHint: 'Reinducción: el video vuelve a cero y los intentos se archivan. El certificado se conserva.',
+      reiniciarHint:
+        'Reinducción: el video vuelve a cero y los intentos se archivan. El certificado se conserva. No hace falta para dar más intentos: al reprobar el último, el video de ese módulo se reinicia solo y la persona recibe 3 intentos nuevos.',
       verPdf: 'Ver PDF',
       descargarPdf: 'Descargar PDF',
       revocar: 'Revocar certificado',
@@ -258,7 +259,7 @@ export const adminContent = {
     reiniciarDialog: {
       title: '¿Reiniciar la capacitación?',
       message:
-        'El trabajador deberá ver el video completo y presentar la evaluación otra vez. Su certificado y su identificación de peligros no se borran.',
+        'El trabajador deberá ver el video completo y presentar la evaluación otra vez (sus intentos quedan archivados). Su certificado y su identificación de peligros no se borran. Si solo reprobó, no hace falta: al reprobar el último intento el video se reinicia solo y recibe 3 intentos nuevos.',
       cancel: 'Cancelar',
       confirm: 'Sí, reiniciar',
       done: 'Capacitación reiniciada.',

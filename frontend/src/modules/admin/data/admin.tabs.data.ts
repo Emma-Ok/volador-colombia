@@ -34,6 +34,8 @@ export const adminTabsContent = {
     datosTitle: 'Datos de la persona',
     empresa: 'Empresa contratista',
     intentosTitle: 'Intentos de la evaluación',
+    intentosIntro:
+      'Al reprobar el último intento, el video de ese módulo se reinicia solo y la persona recibe 3 intentos nuevos (los de la evaluación). Los anteriores quedan aquí como archivados.',
     sinFormatos: 'No tiene formatos digitales en su programa.',
     sinActividades: 'No tiene actividades de inducción para mostrar.',
     respuestasSoloSst: 'Las respuestas de las evaluaciones solo las abre el responsable SST.',
