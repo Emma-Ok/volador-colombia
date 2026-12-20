@@ -148,6 +148,12 @@ export interface CapacitacionEvaluacionTexts {
   /** "Selecciona {n}." */
   readonly selectN: string;
   readonly selectMany: string;
+  /** Grupos con la misma cantidad: "Elige {n} de cada grupo." */
+  readonly selectPerGroup: string;
+  /** Grupos con cantidades distintas: "Elige en cada grupo lo que indica." */
+  readonly selectPerGroupMixed: string;
+  /** Leyenda de un grupo con su cantidad: "Elige {n}". */
+  readonly selectInGroup: string;
   /** "{n} de {total} elegidas". */
   readonly selectedCount: string;
   readonly openLabel: string;
@@ -162,6 +168,8 @@ export interface CapacitacionEvaluacionTexts {
   /** "{n} respuestas quedan para revisión del responsable SST." */
   readonly pendingReview: string;
   readonly pendingReviewOne: string;
+  /** Puntaje con preguntas para revisar: "Obtuviste {puntaje} de {total} ({n} para revisar)". */
+  readonly scoreWithReview: string;
 }
 
 /** Paso 3: identificación de peligros (GTC 45). */

@@ -177,7 +177,7 @@ describe('evaluación SST-FOR-093 (servicio)', () => {
 
   it('mínimo 10 de 12 con 2 para revisar: 9 de 10 aprueba (9 × 12 = 108 ≥ 10 × 10 = 100)', async () => {
     const { resultado } = await responder([2]);
-    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10, nota: 9, desempeno: 'alto' });
+    expect(resultado).toMatchObject({ aprobado: true, puntaje: 9, total: 10, minimoParaAprobar: 9, nota: 9, desempeno: 'alto' });
   });
 
   it('8 de 10 no aprueba (8 × 12 = 96 < 100): desempeño bueno y le quedan 2 intentos', async () => {

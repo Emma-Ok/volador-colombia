@@ -98,6 +98,8 @@ export const ResultadoIntentoSchema = z.object({
    * no se califican se exige la misma proporción sobre `total` (`apruebaIntento`).
    */
   notaMinima: z.number().int().min(1),
+  /** Puntaje mínimo para aprobar sobre `total` (p. ej. 9 de 10 con nota mínima 10 de 12 y 2 para revisar). */
+  minimoParaAprobar: z.number().int().min(0).optional(),
   /** Nota de 0 a 10 con un decimal: puntaje × 10 / total. */
   nota: z.number().min(0).max(10),
   /** Escala del formato: insatisfactorio (0–7 de 12), bueno (8–9), alto desempeño (10–12). */

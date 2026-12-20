@@ -50,3 +50,12 @@ export function apruebaIntento(puntaje: number, notaMinima: number, totales: Tot
   if (totales.calificable <= 0) return false;
   return puntaje * totales.total >= notaMinima * totales.calificable;
 }
+
+/**
+ * Puntaje mínimo para aprobar sobre `calificable` (lo que ve la persona: «necesitas 9 de 10»). Es el menor entero
+ * que cumple `apruebaIntento`. Sin preguntas que no califiquen es la nota mínima.
+ */
+export function minimoParaAprobar(notaMinima: number, totales: TotalesIntento): number {
+  if (totales.total <= 0) return notaMinima;
+  return Math.ceil((notaMinima * totales.calificable) / totales.total);
+}

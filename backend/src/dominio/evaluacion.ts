@@ -1,5 +1,11 @@
 import type { EnviarRespuestasPayload, PreguntaPublica, RespuestaPayload } from '@volador/shared';
-import { apruebaIntento, opcionesEnSuGrupo, totalesDelIntento, type TotalesIntento } from '@volador/shared/evaluaciones/calificar';
+import {
+  apruebaIntento,
+  minimoParaAprobar,
+  opcionesEnSuGrupo,
+  totalesDelIntento,
+  type TotalesIntento,
+} from '@volador/shared/evaluaciones/calificar';
 import {
   ESCALA_DESEMPENO,
   gruposCompletos,
@@ -58,11 +64,11 @@ export function puntuar(
   calificadas: readonly { readonly preguntaId: string; readonly correcta: boolean | null }[],
   modo: ModoNota,
   notaMinima: number,
-): { readonly puntaje: number; readonly total: number; readonly aprobado: boolean } {
+): { readonly puntaje: number; readonly total: number; readonly aprobado: boolean; readonly minimo: number } {
   const puntos = new Map(preguntas.map((p) => [p.id, puntosDe(p, modo)]));
   const puntaje = calificadas.reduce((t, r) => t + (r.correcta === true ? (puntos.get(r.preguntaId) ?? 0) : 0), 0);
   const t = totales(preguntas, modo);
-  return { puntaje, total: t.calificable, aprobado: apruebaIntento(puntaje, notaMinima, t) };
+  return { puntaje, total: t.calificable, aprobado: apruebaIntento(puntaje, notaMinima, t), minimo: minimoParaAprobar(notaMinima, t) };
 }
 
 /**

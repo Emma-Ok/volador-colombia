@@ -86,10 +86,10 @@ describe('evaluación con puntaje por pregunta', () => {
     );
 
   it('suma los puntos de las correctas sobre 100', () => {
-    expect(calificar([])).toEqual({ puntaje: 100, total: 100, aprobado: true });
-    expect(calificar([1])).toEqual({ puntaje: 86, total: 100, aprobado: true });
-    expect(calificar([1, 2])).toEqual({ puntaje: 72, total: 100, aprobado: false });
-    expect(calificar([0])).toEqual({ puntaje: 85, total: 100, aprobado: true });
+    expect(calificar([])).toEqual({ puntaje: 100, total: 100, aprobado: true, minimo: 80 });
+    expect(calificar([1])).toEqual({ puntaje: 86, total: 100, aprobado: true, minimo: 80 });
+    expect(calificar([1, 2])).toEqual({ puntaje: 72, total: 100, aprobado: false, minimo: 80 });
+    expect(calificar([0])).toEqual({ puntaje: 85, total: 100, aprobado: true, minimo: 80 });
   });
 
   it('sin puntos configurados cuenta respuestas correctas (como antes de 0013)', () => {
@@ -101,7 +101,7 @@ describe('evaluación con puntaje por pregunta', () => {
         'puntaje',
         5,
       ),
-    ).toEqual({ puntaje: 5, total: 7, aprobado: true });
+    ).toEqual({ puntaje: 5, total: 7, aprobado: true, minimo: 5 });
   });
 });
 

@@ -1,4 +1,10 @@
-import { apruebaIntento, opcionesEnSuGrupo, totalesDelIntento, tituloDeGrupo } from '@volador/shared/evaluaciones/calificar';
+import {
+  apruebaIntento,
+  minimoParaAprobar,
+  opcionesEnSuGrupo,
+  totalesDelIntento,
+  tituloDeGrupo,
+} from '@volador/shared/evaluaciones/calificar';
 import { describe, expect, it } from 'vitest';
 
 /** Reglas puras de `@volador/shared/evaluaciones/calificar` (las usan el servidor y el portal). */
@@ -32,6 +38,12 @@ describe('totales y aprobación con preguntas que no califican', () => {
     const t = { total: 100, calificable: 80 };
     expect(apruebaIntento(64, 80, t)).toBe(true);
     expect(apruebaIntento(63, 80, t)).toBe(false);
+  });
+
+  it('mínimo para aprobar sobre lo calificable: 9 de 10, o la nota mínima sin preguntas para revisar', () => {
+    expect(minimoParaAprobar(10, totalesDelIntento(DOCE_CON_DOS))).toBe(9);
+    expect(minimoParaAprobar(10, { total: 12, calificable: 12 })).toBe(10);
+    expect(minimoParaAprobar(80, { total: 100, calificable: 80 })).toBe(64);
   });
 
   it('sin nada calificable nunca aprueba sola', () => {

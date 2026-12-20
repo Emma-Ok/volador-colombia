@@ -1,4 +1,5 @@
 import type { PreguntaPublica, RespuestaPayload } from '@volador/shared';
+import { opcionesEnSuGrupo, tituloDeGrupo } from '@volador/shared/evaluaciones/calificar';
 import { MAX_RESPUESTA_ABIERTA, gruposCompletos, seleccionCompleta, textoAbiertoCompleto } from '@volador/shared/reglas';
 
 /**
@@ -15,6 +16,22 @@ export interface RespuestaUi {
 }
 
 const sin = (ids: readonly string[], id: string) => ids.filter((x) => x !== id);
+
+/**
+ * Opciones de un grupo. Si la pregunta no trae el grupo de cada opción (respuesta de un servidor anterior), todas:
+ * el servidor igual rechaza una opción puesta en un grupo ajeno.
+ */
+export function opcionesDelGrupo(pregunta: PreguntaPublica, grupoId: string): PreguntaPublica['opciones'] {
+  if (!pregunta.opciones.some((o) => o.grupo !== undefined)) return pregunta.opciones;
+  return pregunta.opciones.filter((o) => o.grupo === grupoId);
+}
+
+/** ¿Cada opción elegida está en su grupo? (Siempre sí si la pregunta no trae los grupos de las opciones.) */
+function enSusGrupos(pregunta: PreguntaPublica, grupos: Readonly<Record<string, readonly string[]>>): boolean {
+  if (!pregunta.opciones.some((o) => o.grupo !== undefined)) return true;
+  const grupoDe = new Map(pregunta.opciones.map((o) => [o.id, o.grupo]));
+  return opcionesEnSuGrupo(grupos, (id) => grupoDe.get(id));
+}
 
 /** Marca o desmarca una opción (en `grupos`, dentro de `grupoId`), respetando cuántas se pueden elegir. */
 export function alternar(pregunta: PreguntaPublica, actual: RespuestaUi | undefined, opcionId: string, grupoId?: string): RespuestaUi {
@@ -39,9 +56,15 @@ function alternarElegirN(ids: readonly string[], opcionId: string, n: number): r
   return ids.length >= n ? ids : [...ids, opcionId];
 }
 
+/** El grupo `grupoId` si la opción es suya (`undefined` si no existe o la opción es de otro grupo). */
+function grupoDeLaOpcion(pregunta: PreguntaPublica, opcionId: string, grupoId: string | undefined) {
+  const grupo = pregunta.grupos?.find((g) => g.id === grupoId);
+  return grupo && opcionesDelGrupo(pregunta, grupo.id).some((o) => o.id === opcionId) ? grupo : undefined;
+}
+
 /** Grupos: una opción va en un solo grupo (se quita de los demás); el grupo conserva las últimas que admite. */
 function alternarEnGrupo(pregunta: PreguntaPublica, actual: RespuestaUi | undefined, opcionId: string, grupoId?: string): RespuestaUi {
-  const grupo = pregunta.grupos?.find((g) => g.id === grupoId);
+  const grupo = grupoDeLaOpcion(pregunta, opcionId, grupoId);
   if (!grupo) return actual ?? {};
   const previos = actual?.grupos ?? {};
   const grupos: Record<string, readonly string[]> = {};
@@ -62,7 +85,7 @@ export function respuestaCompleta(pregunta: PreguntaPublica, r: RespuestaUi | un
     case 'multiple_n':
       return seleccionCompleta(pregunta.tipo, ids.length, pregunta.seleccionar);
     case 'grupos':
-      return gruposCompletos(pregunta.grupos ?? [], (id) => r.grupos?.[id]?.length ?? 0);
+      return gruposCompletos(pregunta.grupos ?? [], (id) => r.grupos?.[id]?.length ?? 0) && enSusGrupos(pregunta, r.grupos ?? {});
     case 'abierta':
       return textoAbiertoCompleto(r.texto);
   }
@@ -89,7 +112,9 @@ export function resumenRespuesta(pregunta: PreguntaPublica, r: RespuestaUi | und
   const texto = (id: string) => pregunta.opciones.find((o) => o.id === id)?.texto ?? '';
   if (pregunta.tipo === 'abierta') return r.texto?.trim() ?? null;
   if (pregunta.tipo === 'grupos') {
-    return (pregunta.grupos ?? []).map((g) => `${g.titulo}: ${(r.grupos?.[g.id] ?? []).map(texto).join(', ')}`).join(' · ');
+    return (pregunta.grupos ?? [])
+      .map((g, i) => `${tituloDeGrupo(g.titulo, i)}: ${(r.grupos?.[g.id] ?? []).map(texto).join(', ')}`)
+      .join(' · ');
   }
   return (r.opcionIds ?? []).map(texto).join(' · ');
 }
@@ -105,8 +130,9 @@ function gruposValidos(
   const grupos: Record<string, readonly string[]> = {};
   const usadas = new Set<string>();
   for (const g of pregunta.grupos ?? []) {
+    const propias = new Set(opcionesDelGrupo(pregunta, g.id).map((o) => o.id));
     const ids = validos(r.grupos?.[g.id])
-      .filter((id) => !usadas.has(id))
+      .filter((id) => propias.has(id) && !usadas.has(id))
       .slice(0, g.seleccionar);
     ids.forEach((id) => usadas.add(id));
     grupos[g.id] = ids;

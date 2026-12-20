@@ -101,6 +101,9 @@ export const capacitacionContent = {
     answerToContinueMany: 'Completa tu selección para continuar.',
     selectN: 'Selecciona {n}.',
     selectMany: 'Selecciona todas las que apliquen.',
+    selectPerGroup: 'Elige {n} de cada grupo.',
+    selectPerGroupMixed: 'Elige en cada grupo la cantidad que indica.',
+    selectInGroup: 'Elige {n}',
     selectedCount: '{n} de {total} elegidas',
     openLabel: 'Tu respuesta',
     openPlaceholder: 'Escribe tu respuesta…',
@@ -111,6 +114,7 @@ export const capacitacionContent = {
     desempenos: { insatisfactorio: 'Insatisfactorio', bueno: 'Bueno', alto: 'Alto desempeño' },
     pendingReview: '{n} respuestas quedan para revisión del responsable SST.',
     pendingReviewOne: '1 respuesta queda para revisión del responsable SST.',
+    scoreWithReview: 'Obtuviste {puntaje} de {total} ({n} para revisar)',
   },
   formato: {
     stepCounter: 'Paso {n} de {total}',

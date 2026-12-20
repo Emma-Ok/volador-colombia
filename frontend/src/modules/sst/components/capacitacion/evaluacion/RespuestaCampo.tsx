@@ -3,7 +3,8 @@ import type { PreguntaPublica } from '@volador/shared';
 import { MAX_RESPUESTA_ABIERTA } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { choiceChecked, choiceIdle, fieldControl } from '@core/ui/tokens';
-import type { RespuestaUi } from '@modules/sst/lib/evaluacion';
+import { tituloDeGrupo } from '@volador/shared/evaluaciones/calificar';
+import { opcionesDelGrupo, type RespuestaUi } from '@modules/sst/lib/evaluacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import type { EvaluacionTexts } from './Pantallas';
 
@@ -81,20 +82,20 @@ function Opcion({ tipo, name, opcion, checked, disabled = false, onChange }: Opc
 function CampoGrupos({ pregunta, respuesta, texts, onChoose }: RespuestaCampoProps) {
   return (
     <div className="flex flex-col gap-4">
-      {(pregunta.grupos ?? []).map((grupo) => {
+      {(pregunta.grupos ?? []).map((grupo, indice) => {
         const propias = respuesta?.grupos?.[grupo.id] ?? [];
         const unica = grupo.seleccionar === 1;
         return (
           <fieldset key={grupo.id} className="flex flex-col gap-2" data-grupo={grupo.id}>
             <legend className="mb-1 flex w-full items-baseline justify-between gap-2 text-sm font-medium text-ink">
-              <span>{grupo.titulo}</span>
-              {!unica && (
-                <span className="font-mono text-xs text-ink-subtle tabular-nums">
-                  {formatTemplate(texts.selectedCount, { n: propias.length, total: grupo.seleccionar })}
-                </span>
-              )}
+              <span>{tituloDeGrupo(grupo.titulo, indice)}</span>
+              <span className="font-mono text-xs text-ink-subtle tabular-nums">
+                {unica
+                  ? formatTemplate(texts.selectInGroup, { n: grupo.seleccionar })
+                  : formatTemplate(texts.selectedCount, { n: propias.length, total: grupo.seleccionar })}
+              </span>
             </legend>
-            {pregunta.opciones.map((opcion) => (
+            {opcionesDelGrupo(pregunta, grupo.id).map((opcion) => (
               <Opcion
                 key={opcion.id}
                 tipo={unica ? 'radio' : 'checkbox'}

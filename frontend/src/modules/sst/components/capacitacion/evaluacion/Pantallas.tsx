@@ -72,7 +72,11 @@ function Puntaje({ resultado, texts }: { readonly resultado: ResultadoIntento; r
   return (
     <div className="flex flex-col gap-1.5" data-resultado-desempeno={resultado.desempeno}>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-sm text-ink tabular-nums">
-        <span>{formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}</span>
+        <span>
+          {resultado.pendientesRevision > 0
+            ? formatTemplate(texts.scoreWithReview, { puntaje: resultado.puntaje, total: resultado.total, n: resultado.pendientesRevision })
+            : formatTemplate(texts.score, { puntaje: resultado.puntaje, total: resultado.total })}
+        </span>
         <span>{formatTemplate(texts.grade, { nota: notaTexto })}</span>
       </p>
       <p className="text-sm text-ink-secondary">
@@ -128,7 +132,7 @@ export function ResultScreen({ headingRef, resultado, videoHref, texts, accion, 
       icon="alert"
       tone="danger"
       title={texts.failedTitle}
-      message={`${formatTemplate(texts.failedMessage, { minima: resultado.notaMinima, total: resultado.total })} ${restantes}`}
+      message={`${formatTemplate(texts.failedMessage, { minima: resultado.minimoParaAprobar ?? resultado.notaMinima, total: resultado.total })} ${restantes}`}
     >
       <div className="flex w-full flex-col items-start gap-4">
         {score}

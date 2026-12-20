@@ -193,7 +193,7 @@ async function enviarRespuestas(
   if (!respuestas) throw errores.respuestasInvalidas();
 
   const calificadas = calificarRespuestas(preguntas, respuestas);
-  const { puntaje, total, aprobado } = puntuar(preguntas, calificadas, version.modoNota, version.notaMinima);
+  const { puntaje, total, aprobado, minimo } = puntuar(preguntas, calificadas, version.modoNota, version.notaMinima);
   const cerrado = await evaluacion.cerrarIntento(intento.id, {
     respuestas: calificadas,
     puntaje,
@@ -209,6 +209,7 @@ async function enviarRespuestas(
     puntaje,
     total,
     notaMinima: version.notaMinima,
+    minimoParaAprobar: minimo,
     nota: nota(puntaje, total),
     desempeno: desempeno(puntaje, total),
     pendientesRevision: calificadas.filter((r) => r.correcta === null).length,

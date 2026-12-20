@@ -30,6 +30,13 @@ function textoFalta(pregunta: PreguntaPublica, texts: EvaluacionTexts): string {
   return texts.answerToContinueMany;
 }
 
+/** «Elige N de cada grupo» (o, si los grupos piden cantidades distintas, que mire cada uno). */
+function instruccionGrupos(pregunta: PreguntaPublica, texts: EvaluacionTexts): string {
+  const cantidades = new Set((pregunta.grupos ?? []).map((g) => g.seleccionar));
+  const [n] = [...cantidades];
+  return cantidades.size === 1 && n !== undefined ? formatTemplate(texts.selectPerGroup, { n }) : texts.selectPerGroupMixed;
+}
+
 /** Una pregunta por pantalla: contador, barra de avance, enunciado, campo y Anterior / Siguiente. */
 export function QuestionScreen({
   headingRef,
@@ -109,6 +116,7 @@ function AyudaPregunta({
         <p className="font-medium text-zinc-700">{formatTemplate(texts.selectN, { n: pregunta.seleccionar })}</p>
       )}
       {pregunta.tipo === 'multiple_exacta' && <p className="font-medium text-zinc-700">{texts.selectMany}</p>}
+      {pregunta.tipo === 'grupos' && <p className="font-medium text-zinc-700">{instruccionGrupos(pregunta, texts)}</p>}
       {!pregunta.califica && (
         <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
           <Icon name="eye" className="size-3.5" />
