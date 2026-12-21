@@ -48,6 +48,7 @@ export const sstAccountMenu = {
   afterLogoutHref: '/',
   adminHref: '/admin',
   adminLoginHref: '/admin/ingresar',
+  reporte: { href: unsafeReportChannel.pageHref, label: unsafeReportChannel.quickAccessLabel },
   labels: {
     greeting: 'Hola, {nombre}',
     logout: 'Salir',

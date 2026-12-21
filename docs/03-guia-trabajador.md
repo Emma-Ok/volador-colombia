@@ -19,7 +19,8 @@ Son **12 actividades** en tres secciones: **Formatos**, **Capacitación** y **Ev
 
 La fecha de expedición sirve para que nadie más entre con tu cédula. No aparece en tu certificado.
 
-Arriba verás tu nombre ("Hola, …") y el botón **Salir**.
+Arriba verás tu nombre ("Hola, …") y el botón **Salir**. Al lado, el icono rojo de alerta (**!**) te lleva a
+**Reportar riesgo** desde cualquier página.
 
 ## Tu recorrido
 

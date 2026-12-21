@@ -16,6 +16,8 @@ export interface AccountMenuConfig {
   readonly adminHref: string;
   /** Ingreso al panel (sin sesión de admin): ocupa el mismo lugar que el acceso al panel. */
   readonly adminLoginHref: string;
+  /** Acceso directo a reportar un riesgo: siempre visible en el header del portal (no en el panel). */
+  readonly reporte: { readonly href: string; readonly label: string };
   readonly labels: {
     /** "Hola, {nombre}". */
     readonly greeting: string;
@@ -77,12 +79,13 @@ interface ViewProps {
 }
 
 /**
- * Enlace al panel del header. En el celular, "Panel SST" queda como icono y el ingreso solo va en el menú. Con el
+ * Enlace al panel del header. En el celular, "Panel SST" queda como icono (por debajo de 360px, solo en el menú: no
+ * cabe junto a "Reportar riesgo") y el ingreso solo va en el menú. Con el
  * saludo del trabajador al lado, el texto aparece desde 1024px (antes no cabía junto a la navegación).
  */
 function AccesoAdminHeader({ status, config }: Pick<ViewProps, 'status' | 'config'>) {
   const acceso = accesoAdmin(status, config);
-  const enCelular = acceso.tipo === 'panel' ? 'inline-flex' : 'hidden sm:inline-flex';
+  const enCelular = acceso.tipo === 'panel' ? 'inline-flex max-[359px]:hidden' : 'hidden sm:inline-flex';
   const conTexto = status?.trabajador ? 'hidden lg:inline' : 'hidden sm:inline';
   return (
     <a

@@ -1,7 +1,7 @@
-import type { InduccionResumen } from '@volador/shared';
+import type { Actividad, InduccionResumen, Seccion } from '@volador/shared';
 import { describe, expect, it } from 'vitest';
 import { destinoTrasLogin, safeNextPath } from '../src/modules/sst/lib/capacitacion';
-import { estadoAriaInduccion, puntoInduccion, textoEstadoInduccion } from '../src/modules/sst/lib/induccionGeneral';
+import { estadoAriaInduccion, posicionInduccion, puntoInduccion, textoEstadoInduccion } from '../src/modules/sst/lib/induccionGeneral';
 import { seccionAbierta } from '../src/modules/sst/lib/programaVista';
 
 /** La inducción general dentro del recorrido: la línea de estado del sidebar, el ítem abierto y los destinos de ingreso. */
@@ -35,6 +35,26 @@ describe('estado de «Inducción general» en el sidebar', () => {
     expect(seccionAbierta({ kind: 'actividad', actividadId: 'abc' })).toBe('abc');
     expect(seccionAbierta({ kind: 'certificado' })).toBe('certificado');
     expect(seccionAbierta({ kind: 'induccion', datos: {} as never })).toBe('induccion');
+  });
+});
+
+describe('lugar de «Inducción general» en el recorrido', () => {
+  const seccion = (...tipos: Actividad['tipo'][]) => ({ actividades: tipos.map((tipo) => ({ tipo })) }) as unknown as Seccion;
+  const formatos = seccion('formato', 'formato', 'formato');
+  const modulos = seccion('modulo', 'modulo');
+
+  it('trabajadores: formatos, inducción general y después los módulos', () => {
+    expect(posicionInduccion([formatos, modulos])).toBe(1);
+  });
+
+  it('si el programa no empieza por formatos (contratistas), va de primera', () => {
+    expect(posicionInduccion([modulos, formatos, seccion('documento')])).toBe(0);
+    expect(posicionInduccion([seccion('formato', 'modulo'), modulos])).toBe(0);
+  });
+
+  it('sin módulos va al final, y sin secciones no falla', () => {
+    expect(posicionInduccion([formatos])).toBe(1);
+    expect(posicionInduccion([])).toBe(0);
   });
 });
 

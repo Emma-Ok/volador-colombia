@@ -12,7 +12,8 @@ certificados. Se creó en **borrador**: nada está publicado ni asignado.
 
 ## Dónde la ve la persona
 
-Vive en el **sidebar del recorrido** (`/sst` o `/contratistas`), como una sección más con su avance. Solo aparece si la
+Vive en el **sidebar del recorrido** (`/sst` o `/contratistas`), como una sección más con su avance: en trabajadores,
+después de **Formatos** y antes de **Módulos**; en contratistas, de primera. Solo aparece si la
 inducción está **publicada** y la persona está **inscrita**; mientras sea borrador no se ve. Su recorrido propio está
 en `/induccion` (sin sesión lleva a ingresar y vuelve), con sus avisos y su certificado.
 

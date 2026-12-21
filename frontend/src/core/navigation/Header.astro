@@ -25,6 +25,8 @@ const { siteName, identity, homeHref = '/', items, navLabel, section, account, c
 const pathname = Astro.url.pathname;
 /** El menú del celular solo existe si tiene algo dentro: sin enlaces ni cuenta sería un panel en blanco. */
 const conMenuMovil = items.length > 0 || Boolean(account);
+/** Reportar un riesgo, a un toque desde cualquier página del portal. En el panel no: allí se gestionan los reportes. */
+const reporte = account && !isActivePath(pathname, account.adminHref) ? account.reporte : undefined;
 const linkClass = (active: boolean) => [
   'relative flex items-center text-sm font-medium transition-colors',
   focusRing,
@@ -38,6 +40,23 @@ const linkClass = (active: boolean) => [
       <BrandMark name={siteName} identity={identity} />
     </a>
     <div class="flex min-w-0 items-center gap-1">
+    {/* Enlace estático (sin isla): funciona sin JavaScript y con la página guardada sin conexión. */}
+    {reporte && (
+    <a
+      href={reporte.href}
+      aria-label={reporte.label}
+      aria-current={isActivePath(pathname, reporte.href) ? 'page' : undefined}
+      title={reporte.label}
+      data-reportar-riesgo
+      class:list={[
+        'inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-danger-line bg-danger-soft text-sm font-medium text-danger transition-colors hover:border-danger md:mr-2 xl:w-auto xl:px-3',
+        focusRing,
+      ]}
+    >
+      <Icon name="alert" className="size-5" />
+      <span class="hidden xl:inline">{reporte.label}</span>
+    </a>
+    )}
     {account && <AccountMenu client:load config={account} />}
     {/* Desde 640px el menú va en línea; en el celular, en un drawer (a 360px no cabía y desbordaba la página). */}
     <nav aria-label={navLabel} class="hidden sm:block">

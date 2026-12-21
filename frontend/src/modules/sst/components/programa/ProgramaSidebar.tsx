@@ -13,7 +13,7 @@ import { focusRing } from '@core/ui/tokens';
 import type { InduccionContent, ProgramaTexts, TipoActividadUi } from '@modules/sst/domain/types';
 import { induccionGeneralTexts } from '@modules/sst/data/induccionGeneral.data';
 import { actividadHref, certificadoHref } from '@modules/sst/lib/capacitacion';
-import { estadoAriaInduccion, puntoInduccion, textoEstadoInduccion } from '@modules/sst/lib/induccionGeneral';
+import { estadoAriaInduccion, posicionInduccion, puntoInduccion, textoEstadoInduccion } from '@modules/sst/lib/induccionGeneral';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { dependenciaDe, estadoDe, resumenPasos } from '@modules/sst/lib/programa';
 import { activityDomId, formatTemplate } from '@modules/sst/services/progress';
@@ -60,8 +60,23 @@ export function ProgramaSidebar({ programa, content, abierta, tooltips, indicato
   const { rutas } = useRecorrido();
   const texts = content.programa;
   const { certificado } = programa.progreso;
+  const { secciones } = programa.programa;
+  const corte = posicionInduccion(secciones);
+  const grupo = (seccion: Seccion) => (
+    <SeccionGrupo
+      key={seccion.id}
+      seccion={seccion}
+      programa={programa}
+      content={content}
+      abierta={abierta}
+      tooltips={tooltips}
+      indicatorLayoutId={indicatorLayoutId}
+      domIds={domIds}
+    />
+  );
   return (
     <nav aria-label={texts.sectionsLabel} className="flex flex-col gap-3 pb-4 desk:gap-4 desk:pt-1">
+      {secciones.slice(0, corte).map(grupo)}
       {programa.induccion && (
         <SeccionInduccion
           resumen={programa.induccion}
@@ -71,18 +86,7 @@ export function ProgramaSidebar({ programa, content, abierta, tooltips, indicato
           domIds={domIds}
         />
       )}
-      {programa.programa.secciones.map((seccion) => (
-        <SeccionGrupo
-          key={seccion.id}
-          seccion={seccion}
-          programa={programa}
-          content={content}
-          abierta={abierta}
-          tooltips={tooltips}
-          indicatorLayoutId={indicatorLayoutId}
-          domIds={domIds}
-        />
-      ))}
+      {secciones.slice(corte).map(grupo)}
       <ul className="rounded-xl border border-line bg-surface p-1 desk:-mx-3 desk:border-0 desk:bg-transparent desk:p-0">
         <li>
           <TaskRow
@@ -213,8 +217,8 @@ function GrupoPlegable({ id, orden, nombre, descripcion, contador, completa, con
 }
 
 /**
- * «Inducción general» (audiencia `induccion`): una sección aparte, arriba de las del programa, con un solo ítem y su
- * estado. No suma al N/total del programa. Solo existe si la audiencia está publicada para la empresa.
+ * «Inducción general» (audiencia `induccion`): una sección aparte, después de los formatos (`posicionInduccion`), con un solo
+ * ítem y su estado. No suma al N/total del programa. Solo existe si la audiencia está publicada para la empresa.
  */
 function SeccionInduccion({
   resumen,
