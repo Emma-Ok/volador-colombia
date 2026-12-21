@@ -5,6 +5,8 @@ export interface NavItem {
   readonly href: string;
   /** Si es `true`, solo se marca activo en la ruta exacta (no en subrutas). */
   readonly exact?: boolean;
+  /** Otro destino y texto según la audiencia de la sesión (`/cuenta`); sin sesión o sin red queda el de siempre. */
+  readonly porAudiencia?: Readonly<Record<string, { readonly href: string; readonly label: string }>>;
 }
 
 /** Navegación propia de una sección (módulo) que el header muestra bajo el logotipo. */

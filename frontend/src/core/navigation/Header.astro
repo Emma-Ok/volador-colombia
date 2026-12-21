@@ -148,6 +148,8 @@ const linkClass = (active: boolean) => [
               <li class="shrink-0">
                 <a
                   href={item.href}
+                  data-por-audiencia={item.porAudiencia && account ? JSON.stringify(item.porAudiencia) : undefined}
+                  data-cuenta={item.porAudiencia && account ? account.endpoint : undefined}
                   aria-current={active ? 'page' : undefined}
                   class:list={[
                     'relative flex h-11 items-center px-3 text-sm font-medium transition-colors',
@@ -169,6 +171,22 @@ const linkClass = (active: boolean) => [
 </header>
 
 <script>
+  import { cargarCuenta } from '@core/navigation/useCuenta';
+  import type { NavItem } from '@core/navigation/types';
+
+  // Pestañas con otro destino según la audiencia (p. ej. el contratista va a su ingreso). Comparte el pedido de la
+  // cuenta con el saludo; sin sesión o sin red queda el enlace del HTML.
+  for (const enlace of document.querySelectorAll<HTMLAnchorElement>('a[data-por-audiencia]')) {
+    const { porAudiencia = '{}', cuenta = '' } = enlace.dataset;
+    void cargarCuenta(cuenta).then((status) => {
+      const destinos = JSON.parse(porAudiencia) as NonNullable<NavItem['porAudiencia']>;
+      const destino = destinos[status?.trabajador?.audiencia ?? ''];
+      if (!destino) return;
+      enlace.href = destino.href;
+      enlace.textContent = destino.label;
+    });
+  }
+
   // Menú del celular: <dialog> nativo (foco atrapado, Escape y fondo inerte sin dependencias). Clic en el fondo cierra.
   const dialogo = document.querySelector<HTMLDialogElement>('[data-nav-movil]');
   document.querySelector('[data-nav-abrir]')?.addEventListener('click', () => dialogo?.showModal());

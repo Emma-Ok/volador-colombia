@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReporteCreado } from '@volador/shared';
 import { destinoTrasLogin, safeNextPath } from '../src/modules/sst/lib/capacitacion';
+import { sstNav } from '../src/modules/sst/data/navigation.data';
 import { destinoReporte, volverAlRecorrido } from '../src/modules/sst/lib/reportes';
 import { reporteNuevoContent } from '../src/modules/sst/data/reporteNuevo.data';
 import {
@@ -98,4 +99,10 @@ describe('volver desde la página de reportes', () => {
     expect(volverAlRecorrido('trabajador')).toEqual({ href: '/sst', label: 'Volver a la inducción' });
     expect(volverAlRecorrido(undefined)).toEqual({ href: '/sst', label: 'Volver a la inducción' });
   });
+});
+
+it('la pestaña «Inducción» del contratista lleva al mismo recorrido que el enlace de volver', () => {
+  const [induccion] = sstNav.items;
+  expect(induccion.href).toBe('/sst');
+  expect(induccion.porAudiencia.contratista).toEqual({ label: 'Tu ingreso', href: volverAlRecorrido('contratista').href });
 });

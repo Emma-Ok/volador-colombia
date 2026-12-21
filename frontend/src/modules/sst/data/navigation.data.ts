@@ -1,4 +1,4 @@
-import { API_SST } from '@volador/shared/reglas';
+import { API_SST, INICIO_AUDIENCIA } from '@volador/shared/reglas';
 import type { AccountMenuConfig } from '@core/navigation/AccountMenu';
 import type { NavItem } from '@core/navigation/types';
 import type { QuickLink } from '@modules/sst/domain/types';
@@ -9,7 +9,12 @@ import { sstTrainingLibrary } from '@modules/sst/data/trainings.data';
 export const sstNav = {
   label: 'Secciones de SG-SST',
   items: [
-    { label: 'Inducción', href: '/sst', exact: true },
+    {
+      label: 'Inducción',
+      href: INICIO_AUDIENCIA.trabajador,
+      exact: true,
+      porAudiencia: { contratista: { label: 'Tu ingreso', href: INICIO_AUDIENCIA.contratista } },
+    },
     { label: 'Capacitaciones', href: sstTrainingLibrary.pageHref },
     { label: 'Reportes', href: unsafeReportChannel.pageHref },
   ],

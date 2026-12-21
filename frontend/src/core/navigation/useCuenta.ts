@@ -24,7 +24,7 @@ export function isAccountStatus(value: unknown): value is AccountStatus {
 /** Un solo pedido por página aunque lo usen varias islas (header y menú del celular). */
 const pedidos = new Map<string, Promise<AccountStatus | null>>();
 
-function cargarCuenta(endpoint: string): Promise<AccountStatus | null> {
+export function cargarCuenta(endpoint: string): Promise<AccountStatus | null> {
   const enCurso = pedidos.get(endpoint);
   if (enCurso) return enCurso;
   const pedido = obtener(endpoint, isAccountStatus).then((r) => (r.ok ? r.data : null));
