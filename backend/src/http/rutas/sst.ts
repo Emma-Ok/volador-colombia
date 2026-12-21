@@ -31,7 +31,7 @@ export const sstRoutes = new Hono<AppEnv>()
 
   /**
    * Saludo del header en todo el portal: siempre 200 (sin sesión, `null`), así las páginas públicas no generan
-   * errores 401 en la consola. No expone más que el nombre.
+   * errores 401 en la consola. No expone más que el nombre y la audiencia (a qué recorrido vuelve).
    */
   .get('/cuenta', async (c) => {
     const tokenTrabajador = leerTokenSesion(c);
@@ -42,7 +42,7 @@ export const sstRoutes = new Hono<AppEnv>()
     ]);
     c.header('Cache-Control', 'private, no-store');
     return c.json({
-      trabajador: trabajador && { nombre: trabajador.nombre },
+      trabajador: trabajador && { nombre: trabajador.nombre, audiencia: trabajador.audiencia },
       admin: admin && { nombre: admin.nombre },
     });
   })

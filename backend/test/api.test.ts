@@ -107,7 +107,7 @@ describe('API /api/sst', () => {
     expect(await anonimo.json()).toEqual({ trabajador: null, admin: null });
     const { cookie } = await login(request);
     expect(await (await request('/api/sst/cuenta', { headers: { cookie } })).json()).toEqual({
-      trabajador: { nombre: TRABAJADOR.nombre },
+      trabajador: { nombre: TRABAJADOR.nombre, audiencia: 'trabajador' },
       admin: null,
     });
   });

@@ -1,5 +1,7 @@
 import type { CanalPublico, MiReporte, MisReportes, ReporteCreado } from '@volador/shared';
+import { INICIO_AUDIENCIA } from '@volador/shared/reglas';
 import { RUTAS_REPORTE, esEstadoReporte, esTipoReporte } from '@volador/shared/reportes-reglas';
+import { unsafeReportChannel } from '@modules/sst/data/reports.data';
 
 /** Reportes de actos y condiciones inseguras: enlace del canal y guardas de la API (el navegador no carga zod). */
 
@@ -50,4 +52,11 @@ function esMiReporte(v: unknown): v is MiReporte {
 
 export function esMisReportes(v: unknown): v is MisReportes {
   return esRegistro(v) && Array.isArray(v['reportes']) && v['reportes'].every(esMiReporte);
+}
+
+/** A dónde vuelve cada persona desde la página de reportes: el contratista, a su ingreso; el resto, a la inducción. */
+export function volverAlRecorrido(audiencia: string | undefined): { readonly href: string; readonly label: string } {
+  return audiencia === 'contratista'
+    ? { href: INICIO_AUDIENCIA.contratista, label: unsafeReportChannel.backLabelContratista }
+    : { href: unsafeReportChannel.backHref, label: unsafeReportChannel.backLabel };
 }

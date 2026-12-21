@@ -3,11 +3,10 @@ export const prerender = true;
 
 import BaseLayout from '@core/layouts/BaseLayout.astro';
 import Container from '@core/ui/layout/Container.astro';
-import { Icon } from '@core/ui/icons/Icon';
-import { focusRing } from '@core/ui/tokens';
 import { unsafeReportChannel } from '@modules/sst/data/reports.data';
 import { safetyConcepts } from '@modules/sst/data/concepts.data';
 import { sstManifest } from '@modules/sst/manifest';
+import { VolverRecorrido } from '@modules/sst/components/reportes/VolverRecorrido';
 import UnsafeReportPanel from '@modules/sst/components/UnsafeReportPanel.astro';
 import { accountMenu, navItems } from '@app/modules.config';
 ---
@@ -21,13 +20,7 @@ import { accountMenu, navItems } from '@app/modules.config';
 >
   <!-- Móvil: espacio para la barra fija de "Reportar ahora" al final de la página. -->
   <Container class="pt-4 pb-28 md:pt-6 lg:pb-16">
-    <a
-      href={unsafeReportChannel.backHref}
-      class:list={['-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-secondary hover:text-ink', focusRing]}
-    >
-      <Icon name="arrow-left" />
-      {unsafeReportChannel.backLabel}
-    </a>
+    <VolverRecorrido client:load />
     <div class="mt-4">
       <UnsafeReportPanel channel={unsafeReportChannel} concepts={safetyConcepts} />
     </div>

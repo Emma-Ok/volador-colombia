@@ -15,16 +15,8 @@ export const sstNav = {
   ],
 } as const satisfies { readonly label: string; readonly items: readonly NavItem[] };
 
-/** Accesos destacados del panel lateral de la inducción: Reportar (prioritario) y Biblioteca. */
+/** Accesos destacados del panel lateral de la inducción: la Biblioteca (Reportar riesgo está siempre en el header). */
 export const sstQuickLinks = [
-  {
-    id: 'reportes',
-    title: unsafeReportChannel.quickAccessLabel,
-    description: 'Actos o condiciones inseguras',
-    href: unsafeReportChannel.pageHref,
-    icon: 'alert',
-    tone: 'danger',
-  },
   {
     id: 'capacitaciones',
     title: sstTrainingLibrary.quickAccessLabel,

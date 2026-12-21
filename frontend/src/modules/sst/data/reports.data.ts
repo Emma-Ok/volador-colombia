@@ -41,5 +41,6 @@ export const unsafeReportChannel = {
   pageHref: '/sst/reportes',
   backHref: '/sst',
   backLabel: 'Volver a la inducción',
+  backLabelContratista: 'Volver a tu ingreso',
   quickAccessLabel: 'Reportar riesgo',
 } satisfies UnsafeReportChannel;

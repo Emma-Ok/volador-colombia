@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { MODOS_PELIGROS } from './peligrosAbiertos.ts';
 import {
+  AUDIENCIAS,
   ACTIVIDADES_DOCUMENTO,
   ESTADOS_ACTIVIDAD,
   FORMATOS_ARCHIVO,
@@ -213,7 +214,7 @@ export const CompletarActividadPayloadSchema = z.object({}).strict();
 
 /** `GET /api/sst/cuenta`: siempre 200; `null` en lo que no tenga sesión. */
 export const CuentaSchema = z.object({
-  trabajador: z.object({ nombre: z.string() }).nullable(),
+  trabajador: z.object({ nombre: z.string(), audiencia: z.enum(AUDIENCIAS) }).nullable(),
   admin: z.object({ nombre: z.string().nullable() }).nullable(),
 });
 export type Cuenta = z.infer<typeof CuentaSchema>;

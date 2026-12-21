@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReporteCreado } from '@volador/shared';
 import { destinoTrasLogin, safeNextPath } from '../src/modules/sst/lib/capacitacion';
-import { destinoReporte } from '../src/modules/sst/lib/reportes';
+import { destinoReporte, volverAlRecorrido } from '../src/modules/sst/lib/reportes';
 import { reporteNuevoContent } from '../src/modules/sst/data/reporteNuevo.data';
 import {
   erroresReporte,
@@ -89,5 +89,13 @@ describe('formulario de reportes', () => {
     expect(problemaFoto(new File(['x'], 'a.webp', { type: 'image/webp' }), foto)).toBeNull();
     expect(problemaFoto(new File(['x'], 'a.heic', { type: 'image/heic' }), foto)).toBe(foto.tipoInvalido);
     expect(problemaFoto(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'a.jpg', { type: 'image/jpeg' }), foto)).toBe(foto.demasiadoGrande);
+  });
+});
+
+describe('volver desde la página de reportes', () => {
+  it('el contratista vuelve a su ingreso; el trabajador y quien no tiene sesión, a la inducción', () => {
+    expect(volverAlRecorrido('contratista')).toEqual({ href: '/contratistas', label: 'Volver a tu ingreso' });
+    expect(volverAlRecorrido('trabajador')).toEqual({ href: '/sst', label: 'Volver a la inducción' });
+    expect(volverAlRecorrido(undefined)).toEqual({ href: '/sst', label: 'Volver a la inducción' });
   });
 });

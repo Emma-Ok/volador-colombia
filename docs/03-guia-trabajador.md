@@ -35,10 +35,9 @@ Toca **Actividades** para ver la lista completa por secciones:
 - Punto negro: la siguiente que te toca.
 - 🔒 candado: todavía no se puede; debajo dice qué debes completar primero.
 
-![Lista de actividades en el panel: secciones, avance y accesos a Reportar riesgo y Biblioteca](img/trabajador-panel.png)
+![Lista de actividades en el panel: secciones, avance y acceso a la Biblioteca](img/trabajador-panel.png)
 
-En el panel también tienes **Reportar riesgo** (para avisar un acto o condición insegura) y la **Biblioteca** de
-capacitaciones. Puedes moverte con **Anterior** y **Siguiente** al final de cada actividad.
+En el panel también tienes la **Biblioteca** de capacitaciones. Puedes moverte con **Anterior** y **Siguiente** al final de cada actividad.
 
 En el computador se ve igual, con la lista a la izquierda:
 

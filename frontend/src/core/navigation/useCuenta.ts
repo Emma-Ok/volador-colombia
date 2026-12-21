@@ -7,7 +7,7 @@ import { obtener } from '@core/api/cliente';
  * cookies httpOnly: el navegador no puede inventarse el acceso al panel (y la API del panel lo vuelve a exigir).
  */
 export interface AccountStatus {
-  readonly trabajador: { readonly nombre: string } | null;
+  readonly trabajador: { readonly nombre: string; readonly audiencia?: string } | null;
   readonly admin: { readonly nombre: string | null } | null;
 }
 

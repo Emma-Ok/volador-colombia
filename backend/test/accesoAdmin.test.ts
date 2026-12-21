@@ -103,7 +103,7 @@ describe('acceso al panel admin', () => {
     const { request, loginTrabajador, loginAdmin } = montar();
     const trabajador = await loginTrabajador();
     const soloTrabajador = (await (await request('/api/sst/cuenta', conCookie(trabajador))).json()) as Cuenta;
-    expect(soloTrabajador).toEqual({ trabajador: { nombre: TRABAJADOR.nombre }, admin: null });
+    expect(soloTrabajador).toEqual({ trabajador: { nombre: TRABAJADOR.nombre, audiencia: 'trabajador' }, admin: null });
 
     const admin = await loginAdmin();
     const conAdmin = (await (await request('/api/sst/cuenta', conCookie(admin))).json()) as Cuenta;

@@ -58,6 +58,8 @@ export interface UnsafeReportChannel {
   readonly pageHref: string;
   readonly backHref: string;
   readonly backLabel: string;
+  /** Con sesión de contratista, el regreso va a su recorrido. */
+  readonly backLabelContratista: string;
   /** Etiqueta del acceso desde el encabezado de la inducción. */
   readonly quickAccessLabel: string;
 }
