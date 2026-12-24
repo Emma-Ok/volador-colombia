@@ -16,6 +16,7 @@
 | [Logo, firmas y cargos](logo-y-firmas.md) | Responsable SST / desarrollo | Qué llevan los certificados nuevos, vista previa, avisos cuando falta una imagen, datos y API. |
 | [Retirar personas](retirar-personas.md) | Responsable SST / desarrollo | Retirar, reactivar y marcar cuentas de prueba: qué deja de contar, datos y API. |
 | [Recordatorios y reinducción](recordatorios-vencimiento.md) | Responsable SST / desarrollo | Plazos, avisos, vencimiento y ciclos; tarea diaria, API y despliegue conjunto de la migración y el Worker. |
+| [Rendimiento y caché](rendimiento-cache.md) | Desarrollo | Cómo medir la API, dónde corre el Worker, qué se guarda en memoria (y qué nunca) y caché del navegador. |
 
 Las capturas están en [`img/`](img/). Se regeneran con `pnpm docs:capturas` (con la app corriendo) y los enlaces
 se revisan con `pnpm docs:verificar`.
