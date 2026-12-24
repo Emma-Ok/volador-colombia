@@ -12,7 +12,7 @@ import type { z } from 'zod';
 import { EXTENSION_FOTO, aMiReporte, enlaceReporte, erroresReportes, tipoFotoPorFirma, valoresNotificacion } from '../dominio/reportes.ts';
 import { errores } from '../dominio/errores.ts';
 import { log } from '../lib/log.ts';
-import { qrSvg } from '../lib/qr.ts';
+import { qrReportesSvg } from '../lib/qr.ts';
 import type { EmpresaCanal, ReporteRegistro, ReportesRepository } from '../puertos/reportes.ts';
 import type { Notificador } from './notificaciones.ts';
 
@@ -210,7 +210,7 @@ export function createReportesService(deps: ReportesServiceDeps): ReportesServic
       const { codigoEmpresa } = await canal(ctx, origen);
       const query = codigoEmpresa ? `?empresa=${encodeURIComponent(codigoEmpresa)}` : '';
       const destino = `${origenUrl}${RUTAS_REPORTE.nuevo}${query}`;
-      return qrSvg(destino, 'Reportar actos y condiciones inseguras');
+      return qrReportesSvg(destino, 'Reportar actos y condiciones inseguras');
     },
   };
 }

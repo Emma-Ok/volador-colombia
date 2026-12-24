@@ -299,6 +299,7 @@ describe('canal público y QR', () => {
     };
     const local = await qr(`http://localhost:4321/api/publico/reportes/qr.svg?empresa=${CODIGO}`);
     expect(local).toContain('<svg');
+    expect(local).toContain('href="data:image/jpeg;base64,');
     expect(await qr(`https://qa.ejemplo.com/api/publico/reportes/qr.svg?empresa=${CODIGO}`)).not.toBe(local);
     expect(await qr('http://localhost:4321/api/publico/reportes/qr.svg')).not.toBe(local);
   });

@@ -41,6 +41,8 @@ admin activo con rol `sst`. El rol `consulta` ve todo, fotos incluidas, pero no 
 
 - El QR lleva siempre a `<portal>/sst/reportes/nuevo?empresa=CODIGO`. Con el canal externo, esa página redirige a la
   dirección configurada: **el QR impreso sirve para los dos canales**.
+- Lleva el diseño de la marca (degradado y rana, `qrReportesSvg`). El destino va dibujado en el propio código: una
+  imagen de QR hecha por fuera no se puede redirigir al portal, hay que generarla aquí.
 - Usa el dominio desde donde se abre: descárgalo desde el portal de producción, no desde QA.
 - Con el canal externo los reportes no llegan al panel ni a la campana, y "Mis reportes" no se puede abrir.
 
