@@ -80,7 +80,7 @@ const conPuntaje = aprobado && puntaje !== null && total !== null;
 
   {/* Los requisitos y el certificado comparten estado (aprobar recalcula lo que falta): van juntos, sin cambios. */}
   <div slot="requisitos">
-    <ContratistaRevision client:load detalle={d} rol={rol} texts={texts} />
+    <ContratistaRevision client:visible detalle={d} rol={rol} texts={texts} />
   </div>
 
   <div slot="evaluaciones" class="flex flex-col gap-4">
@@ -96,7 +96,7 @@ const conPuntaje = aprobado && puntaje !== null && total !== null;
     {
       plazo && (
         <PlazoFicha
-          client:load
+          client:visible
           personaId={d.id}
           plazo={plazo}
           puedeAmpliar={rol === 'sst' && !retirada}
@@ -119,7 +119,7 @@ const conPuntaje = aprobado && puntaje !== null && total !== null;
     {
       d.formatos.length > 0 ? (
         <TrabajadorFormatos
-          client:load
+          client:visible
           trabajadorId={d.id}
           formatos={d.formatos.map((f) => ({ ...f, hash: null, firmaTipo: null }))}
           rol={rol}

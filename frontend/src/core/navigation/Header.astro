@@ -57,7 +57,7 @@ const linkClass = (active: boolean) => [
       <span class="hidden xl:inline">{reporte.label}</span>
     </a>
     )}
-    {account && <AccountMenu client:load config={account} />}
+    {account && <AccountMenu client:idle config={account} />}
     {/* Desde 640px el menú va en línea; en el celular, en un drawer (a 360px no cabía y desbordaba la página). */}
     <nav aria-label={navLabel} class="hidden sm:block">
       <ul class="-mr-3 flex h-14 items-stretch">
@@ -135,7 +135,7 @@ const linkClass = (active: boolean) => [
       </ul>
     </nav>
     {/* Acceso al panel también en el celular: "Panel SST" con sesión de admin; si no, "Ingreso administrador". */}
-    {account && <AccountDrawer client:load config={account} />}
+    {account && <AccountDrawer client:idle config={account} />}
   </dialog>
   )}
   {

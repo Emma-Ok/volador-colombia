@@ -91,7 +91,7 @@ const acciones = {
     {
       plazo && (
         <PlazoFicha
-          client:load
+          client:visible
           personaId={d.trabajador.id}
           plazo={plazo}
           puedeAmpliar={edita && !retirada}
@@ -102,7 +102,7 @@ const acciones = {
     {d.actividades.length > 0 ? <TrabajadorActividades detalle={d} /> : <FichaAviso>{ficha.sinActividades}</FichaAviso>}
     <InduccionFicha client:visible personaId={persona.id} puedeVerRespuestas={edita} />
     {edita && <AsistenciasPersona client:visible personaId={persona.id} texts={adminAsistenciaContent.ficha} />}
-    {!acciones.soloLectura && <TrabajadorAcciones client:load grupo="reiniciar" {...acciones} />}
+    {!acciones.soloLectura && <TrabajadorAcciones client:visible grupo="reiniciar" {...acciones} />}
   </div>
 
   <div slot="evaluaciones" class="flex flex-col gap-4">
@@ -131,7 +131,7 @@ const acciones = {
     {
       d.formatos.length > 0 ? (
         <TrabajadorFormatos
-          client:load
+          client:visible
           trabajadorId={d.trabajador.id}
           formatos={d.formatos}
           rol={rol}
@@ -150,7 +150,7 @@ const acciones = {
         <h2 id="certificado-titulo" class="text-sm font-semibold text-ink">{ficha.certificadoTitle}</h2>
         <CertificadoDatos certificado={d.certificado} />
       </div>
-      {d.certificado && <TrabajadorAcciones client:load grupo="certificado" {...acciones} />}
+      {d.certificado && <TrabajadorAcciones client:visible grupo="certificado" {...acciones} />}
     </section>
     {d.certificadosAnteriores.length > 0 && <CertificadosAnteriores certificados={d.certificadosAnteriores} />}
   </div>
