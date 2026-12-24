@@ -14,6 +14,7 @@ import {
   type Estado,
   type OpcionForm,
 } from '@modules/admin/services/usePreguntaForm';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 export interface PreguntaFormProps {
   readonly inicial: PreguntaEditable | null;
@@ -313,14 +314,13 @@ function ErroresPregunta({
   readonly texts: Texts;
 }) {
   return (
-    <ul
-      role="alert"
-      className="flex list-disc flex-col gap-1 rounded-lg border border-danger-line bg-danger-soft py-2 pr-3 pl-7 text-sm text-danger"
-    >
-      {vacias && <li>{formatTemplate(texts.form.opcionTexto, { n: '' }).trim()}</li>}
-      {errores.map((m) => (
-        <li key={m}>{m}</li>
-      ))}
-    </ul>
+    <Aviso role="alert" tono="danger">
+      <ul className="flex list-disc flex-col gap-1 pl-4">
+        {vacias && <li>{formatTemplate(texts.form.opcionTexto, { n: '' }).trim()}</li>}
+        {errores.map((m) => (
+          <li key={m}>{m}</li>
+        ))}
+      </ul>
+    </Aviso>
   );
 }

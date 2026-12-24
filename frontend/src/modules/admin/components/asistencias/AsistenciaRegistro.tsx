@@ -3,6 +3,7 @@ import { Badge } from '@core/ui/atoms/Badge';
 import { Icon } from '@core/ui/icons/Icon';
 import type { AdminAsistenciaTexts } from '@modules/admin/data/admin.asistencia.data';
 import { formatFechaHora, formatTemplate } from '@modules/admin/lib/admin';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 type Texts = AdminAsistenciaTexts['ficha'];
 
@@ -33,14 +34,13 @@ export function AsistenciaRegistro({ asistencia: a, abierta, texts }: Props) {
           {[nombre, documento, empresa, cargo, correo].filter(Boolean).join(' · ')}
         </p>
         {a.alertas.length > 0 && (
-          <div className="rounded-lg border border-warning-line bg-warning-soft p-3 text-warning" data-alertas>
-            <p className="font-medium">{texts.alertas}</p>
+          <Aviso titulo={texts.alertas} data-alertas>
             <ul className="list-disc pl-5">
               {a.alertas.map((alerta) => (
                 <li key={alerta}>{alerta}</li>
               ))}
             </ul>
-          </div>
+          </Aviso>
         )}
         <dl className="flex flex-col gap-2">
           {a.respuestas.map((r) => (

@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@core/ui/icons/Icon';
 import type { Activity, DocumentFileType, InductionLabels } from '@modules/sst/domain/types';
 import { MediaFrame } from '@modules/sst/components/MediaFrame';
 import { documentFileLabel } from '@modules/sst/lib/document-file';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 const fileTypeIcon: Readonly<Record<DocumentFileType, IconName>> = {
   pdf: 'file-pdf',
@@ -28,12 +29,7 @@ export function TaskDetailBody({ activity, labels, formReturned }: TaskDetailBod
       return (
         <div className="flex flex-col gap-4">
           {description}
-          {activity.requiresSignature && (
-            <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2.5 text-sm text-warning">
-              <Icon name="alert" className="mt-0.5 text-warning-graphic" />
-              {labels.signatureNotice}
-            </p>
-          )}
+          {activity.requiresSignature && <Aviso>{labels.signatureNotice}</Aviso>}
         </div>
       );
     case 'video':

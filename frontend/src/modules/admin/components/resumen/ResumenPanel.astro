@@ -11,6 +11,7 @@ import ResumenDescargas from '@modules/admin/components/resumen/ResumenDescargas
 import ResumenPorTipo from '@modules/admin/components/resumen/ResumenPorTipo.astro';
 import { InduccionResumen } from '@modules/admin/components/induccion/InduccionResumen';
 import TarjetasResumen from '@modules/admin/components/resumen/TarjetasResumen.astro';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 interface Props {
   readonly resumen: ResumenAdmin;
@@ -38,9 +39,9 @@ const nombrePrograma = (p: ProgramaAdmin) =>
     <div slot="personas" class="flex flex-col gap-4">
       {
         resumen.sinFechaExpedicion > 0 && (
-          <p role="status" class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" data-aviso-sin-fecha>
+          <Aviso role="status" data-aviso-sin-fecha>
             {resumen.sinFechaExpedicion === 1 ? texts.sinFechaUno : formatTemplate(texts.sinFechaVarios, { n: resumen.sinFechaExpedicion })}
-          </p>
+          </Aviso>
         )
       }
       <TrabajadoresTabla lista={lista} filtros={filtros} editable={edita} />

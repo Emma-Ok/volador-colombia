@@ -4,8 +4,8 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Cargando, TEXTO_CARGANDO } from '@core/ui/atoms/Cargando';
 import { Skeleton, type SkeletonVariante } from '@core/ui/atoms/Skeleton';
-import { Icon } from '@core/ui/icons/Icon';
 import { cardSurface } from '@core/ui/tokens';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 /** Textos por defecto (cada vista puede pasar los suyos). */
 export const TEXTOS_ESTADO_CARGA = {
@@ -30,7 +30,7 @@ export interface EstadoCargaProps {
   readonly children?: ReactNode;
 }
 
-function AvisoError({
+function ErrorConReintento({
   mensaje,
   onReintentar,
   texto,
@@ -40,17 +40,19 @@ function AvisoError({
   readonly texto: string;
 }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-soft p-3 text-label">
-      <p className="flex min-w-0 flex-1 items-start gap-2 text-danger">
-        <Icon name="alert" className="mt-0.5 shrink-0" />
-        <span className="min-w-0">{mensaje}</span>
-      </p>
-      {onReintentar && (
-        <Button variant="outline" size="sm" icon="refresh" onClick={onReintentar}>
-          {texto}
-        </Button>
-      )}
-    </div>
+    <Aviso
+      role="alert"
+      tono="danger"
+      accion={
+        onReintentar && (
+          <Button variant="outline" size="sm" icon="refresh" onClick={onReintentar}>
+            {texto}
+          </Button>
+        )
+      }
+    >
+      {mensaje}
+    </Aviso>
   );
 }
 
@@ -74,7 +76,7 @@ export function EstadoCarga({
   if (estado === 'error') {
     return (
       <div className={className}>
-        <AvisoError mensaje={mensajeError ?? TEXTOS_ESTADO_CARGA.error} onReintentar={onReintentar} texto={textoReintentar} />
+        <ErrorConReintento mensaje={mensajeError ?? TEXTOS_ESTADO_CARGA.error} onReintentar={onReintentar} texto={textoReintentar} />
       </div>
     );
   }

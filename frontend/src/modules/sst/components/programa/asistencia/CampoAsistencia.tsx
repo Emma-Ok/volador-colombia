@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import type { CampoPublico, RespuestaAsistencia } from '@volador/shared';
 import { cn } from '@core/lib/cn';
-import { choiceChecked, choiceIdle, fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
+import { fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
 import { asistenciaContent as texts } from '@modules/sst/data/asistencia.data';
+import { Opcion } from '@core/ui/molecules/Opcion';
 
 type Valor = RespuestaAsistencia[string];
 type CampoDe<T extends CampoPublico['tipo']> = Extract<CampoPublico, { tipo: T }>;
@@ -19,15 +20,6 @@ interface CampoProps<C extends CampoPorLlenar = CampoPorLlenar> {
 
 /** Id del control en la página: al enviar con errores, el foco va al primero. */
 export const idDeCampo = (campoId: string) => `asistencia-${campoId}`;
-
-export const opcionClass = (checked: boolean) =>
-  cn(
-    'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-surface px-3 py-2.5 text-body text-ink',
-    'transition-colors duration-150 motion-reduce:transition-none',
-    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
-    checked ? choiceChecked : choiceIdle,
-  );
-const marcaClass = 'mt-1 size-4 shrink-0 accent-brand';
 
 /** Ids de la ayuda y el error para `aria-describedby`. */
 export function descritoPor(id: string, ayuda: string | undefined, error: string | undefined): string | undefined {
@@ -136,17 +128,17 @@ function CampoOpciones({ campo, valor, error, onChange }: CampoProps<CampoDe<'op
     <Grupo campo={campo} error={error} rol="radiogroup">
       <div className={cn('grid gap-2', campo.tipo === 'si_no' && 'sm:grid-cols-3')}>
         {campo.opciones.map((opcion) => (
-          <label key={opcion} className={opcionClass(valor === opcion)}>
-            <input
-              type="radio"
-              name={idDeCampo(campo.id)}
-              value={opcion}
-              checked={valor === opcion}
-              onChange={() => onChange(opcion)}
-              className={marcaClass}
-            />
-            <span className="min-w-0 text-pretty">{opcion}</span>
-          </label>
+          <Opcion
+            key={opcion}
+            tipo="radio"
+            name={idDeCampo(campo.id)}
+            value={opcion}
+            checked={valor === opcion}
+            onChange={() => onChange(opcion)}
+            className="text-body"
+          >
+            {opcion}
+          </Opcion>
         ))}
       </div>
     </Grupo>
@@ -159,16 +151,16 @@ function CampoCasillas({ campo, valor, error, onChange }: CampoProps<CampoDe<'ca
   return (
     <Grupo campo={campo} error={error}>
       {campo.opciones.map((opcion) => (
-        <label key={opcion} className={opcionClass(marcadas.includes(opcion))}>
-          <input
-            type="checkbox"
-            checked={marcadas.includes(opcion)}
-            aria-invalid={error ? true : undefined}
-            onChange={() => alternar(opcion)}
-            className={marcaClass}
-          />
-          <span className="min-w-0 text-pretty">{opcion}</span>
-        </label>
+        <Opcion
+          key={opcion}
+          tipo="checkbox"
+          checked={marcadas.includes(opcion)}
+          aria-invalid={error ? true : undefined}
+          onChange={() => alternar(opcion)}
+          className="text-body"
+        >
+          {opcion}
+        </Opcion>
       ))}
     </Grupo>
   );
@@ -179,17 +171,16 @@ function CampoAceptacion({ campo, valor, error, onChange }: CampoProps<CampoDe<'
   const aceptado = valor === true;
   return (
     <Grupo campo={campo} error={error}>
-      <label className={opcionClass(aceptado)}>
-        <input
-          type="checkbox"
-          checked={aceptado}
-          required={campo.obligatorio}
-          aria-invalid={error ? true : undefined}
-          onChange={(e) => onChange(e.target.checked)}
-          className={marcaClass}
-        />
-        <span className="min-w-0 text-pretty whitespace-pre-line">{campo.texto}</span>
-      </label>
+      <Opcion
+        tipo="checkbox"
+        checked={aceptado}
+        required={campo.obligatorio}
+        aria-invalid={error ? true : undefined}
+        onChange={(e) => onChange(e.target.checked)}
+        className="text-body whitespace-pre-line"
+      >
+        {campo.texto}
+      </Opcion>
     </Grupo>
   );
 }

@@ -4,14 +4,15 @@ import { LIMITES_PLAZOS } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { cardSurface, fieldControl, fieldError, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
+import { cardSurface, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
 import { Interruptor } from '@modules/admin/components/Interruptor';
-import { Aviso } from '@modules/admin/components/reportes/Aviso';
+import { ResultadoGuardado } from '@modules/admin/components/reportes/ResultadoGuardado';
 import { adminContent } from '@modules/admin/data/admin.data';
 import type { AdminPlazosTexts } from '@modules/admin/data/admin.plazos.data';
 import { formatFechaHora, formatTemplate } from '@modules/admin/lib/admin';
 import type { CampoPlazo } from '@modules/admin/lib/plazos';
 import { useConfigPlazos } from '@modules/admin/services/useConfigPlazos';
+import { Campo } from '@core/ui/molecules/Campo';
 
 export interface ConfigPlazosProps {
   readonly datos: PlazosEmpresa;
@@ -75,7 +76,7 @@ function ConfigPlazosIsla({ datos, texts }: ConfigPlazosProps) {
         <Button type="submit" icon="check" cargando={ocupado} disabled={!puedeGuardar}>
           {ocupado ? texts.guardando : texts.guardar}
         </Button>
-        <Aviso aviso={aviso} />
+        <ResultadoGuardado aviso={aviso} />
         {guardado.actualizadoEn && (
           <p className="text-label text-ink-subtle">
             {formatTemplate(texts.actualizado, { fecha: formatFechaHora(guardado.actualizadoEn) })}
@@ -108,38 +109,24 @@ interface CampoNumeroProps {
 }
 
 function CampoNumero({ campo, control, texts }: CampoNumeroProps) {
-  const id = useId();
   const { label, ayuda, unidad } = texts.campos[campo];
   const { min, max } = LIMITES_PLAZOS[campo];
-  const error = control.errores[campo];
-  const idError = error ? ` ${id}-error` : '';
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={fieldLabel}>
-        {label} ({unidad})
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        name={campo}
-        min={min}
-        max={max}
-        value={control.borrador[campo]}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-ayuda${idError}`}
-        onChange={(e) => control.cambiar({ [campo]: e.target.value })}
-        className={cn(fieldControl, 'h-11 w-32')}
-      />
-      <p id={`${id}-ayuda`} className={fieldHint}>
-        {ayuda}
-      </p>
-      {error && (
-        <p id={`${id}-error`} role="alert" className={fieldError}>
-          {error}
-        </p>
+    <Campo etiqueta={`${label} (${unidad})`} ayuda={ayuda} ayudaAbajo error={control.errores[campo]} anunciarError>
+      {(props) => (
+        <input
+          {...props}
+          type="number"
+          inputMode="numeric"
+          name={campo}
+          min={min}
+          max={max}
+          value={control.borrador[campo]}
+          onChange={(e) => control.cambiar({ [campo]: e.target.value })}
+          className={cn(props.className, 'w-32')}
+        />
       )}
-    </div>
+    </Campo>
   );
 }
 

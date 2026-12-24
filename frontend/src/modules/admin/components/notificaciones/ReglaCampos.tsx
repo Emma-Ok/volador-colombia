@@ -7,19 +7,13 @@ import {
   type EventoNotificacion,
   type VariablePlantilla,
 } from '@volador/shared/notificaciones-reglas';
-import { choiceChecked, choiceIdle, fieldControl, fieldError, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
+import { fieldControl, fieldError, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
 import type { NotificacionesTexts } from '@modules/admin/data/admin.notificaciones.data';
 import { insertarVariable, type CampoPlantilla, type EditorRegla } from '@modules/admin/services/useReglaNotificacion';
+import { Opcion } from '@core/ui/molecules/Opcion';
 
 type Textos = Pick<NotificacionesTexts, 'reglas' | 'variables' | 'destinatarios'>;
-
-const opcionClass = (checked: boolean) =>
-  cn(
-    'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border bg-surface px-3 py-2.5 text-label text-ink',
-    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
-    checked ? choiceChecked : choiceIdle,
-  );
 
 /** Chips de las variables del evento: cada uno inserta `{variable}` en el campo. */
 function ChipsVariables({
@@ -142,16 +136,15 @@ export function CampoDestinatarios({
       <legend className={cn(fieldLabel, 'mb-1.5')}>{textos.reglas.destinatarios}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {DESTINATARIOS_NOTIFICACION.map((d) => (
-          <label key={d} className={opcionClass(destinatarios === d)}>
-            <input
-              type="radio"
-              name={`${idBase}-destinatarios`}
-              checked={destinatarios === d}
-              onChange={() => editor.destinatarios(d)}
-              className="mt-0.5 size-4 shrink-0 accent-zinc-900"
-            />
-            <span>{textos.destinatarios[d]}</span>
-          </label>
+          <Opcion
+            key={d}
+            tipo="radio"
+            name={`${idBase}-destinatarios`}
+            checked={destinatarios === d}
+            onChange={() => editor.destinatarios(d)}
+          >
+            {textos.destinatarios[d]}
+          </Opcion>
         ))}
       </div>
       {destinatarios === 'especificos' && (

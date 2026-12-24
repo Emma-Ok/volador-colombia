@@ -11,6 +11,7 @@ import { ArchivoFila } from './ArchivoFila';
 import { NoPoseeForm } from './NoPoseeForm';
 import { SubirForm } from './SubirForm';
 import { VacunaDosis, variantesVacuna } from './VacunaDosis';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 const badgeDe: Readonly<Record<EstadoRequisito, BadgeVariant>> = {
   pendiente: 'default',
@@ -73,23 +74,18 @@ function AvisosRequisito({ estado, texts, editable }: ParteProps) {
   return (
     <>
       {estado.estado === 'rechazado' && (
-        <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-ink" role="status">
-          <p className="font-medium">{texts.rechazadoTitulo}</p>
+        <Aviso role="status" tono="danger" titulo={texts.rechazadoTitulo}>
           {estado.rechazoMotivo && <p className="mt-1 text-ink-secondary">{estado.rechazoMotivo}</p>}
-        </div>
+        </Aviso>
       )}
       {estado.estado === 'aprobado' && !vencido && <p className="text-sm text-ink-secondary">{texts.aprobadoMensaje}</p>}
-      {vencido && (
-        <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-ink" role="status">
-          <p className="font-medium">{texts.aprobadoVencido}</p>
-        </div>
-      )}
+      {vencido && <Aviso role="status" tono="danger" titulo={texts.aprobadoVencido} />}
       {estado.estado === 'no_posee' && (
-        <div className="rounded-lg border border-line bg-surface-subtle p-3 text-sm text-ink-secondary" role="status">
+        <Aviso role="status" tono="neutral" icono={null}>
           <p>{texts.noPoseeRegistrada}</p>
           {estado.noPoseeMotivo && <p className="mt-1 text-ink">«{estado.noPoseeMotivo}»</p>}
           {estado.novedadAceptada && <p className="mt-1 font-medium text-ink">{texts.novedadAceptada}</p>}
-        </div>
+        </Aviso>
       )}
       {estado.fechaVigencia && (
         <p className="text-sm text-ink-secondary">{formatTemplate(texts.vigente, { fecha: fechaLocal(estado.fechaVigencia) })}</p>

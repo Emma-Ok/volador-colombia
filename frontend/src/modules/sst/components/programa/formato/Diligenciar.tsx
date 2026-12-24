@@ -2,7 +2,6 @@ import { useId } from 'react';
 import type { FormatoEnviado, FormatoTrabajador } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
 import { Progress } from '@core/ui/primitives/progress';
 import { progressFill, progressTrack } from '@core/ui/tokens';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
@@ -11,6 +10,7 @@ import { useDiligenciarFormato, type DiligenciarFormato } from '@modules/sst/ser
 import { FirmaCampo } from '@modules/sst/components/programa/FirmaCampo';
 import { Campo } from './Campo';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 export interface DiligenciarProps {
   readonly actividadId: string;
@@ -47,12 +47,12 @@ export function Diligenciar(props: DiligenciarProps) {
         <Progress value={((paso + 1) / f.totalPasos) * 100} aria-labelledby={`${id}-paso`} className={cn(progressTrack, progressFill)} />
       </div>
 
-      {f.enCola && <Aviso texto={sinConexionContent.enCola} />}
+      {f.enCola && <Aviso>{sinConexionContent.enCola}</Aviso>}
       <EncabezadoPaso {...parte} enFirma={enFirma} />
 
       {seccion && !enFirma && <CamposSeccion {...parte} />}
       {enFirma && <PasoFirma {...parte} />}
-      {!f.conFirma && ultimo && <Aviso texto={texts.sendNoticeUnsigned} />}
+      {!f.conFirma && ultimo && <Aviso>{texts.sendNoticeUnsigned}</Aviso>}
       {ultimo ? <AccionesUltimoPaso {...parte} /> : <AccionesPaso {...parte} />}
     </div>
   );
@@ -69,15 +69,6 @@ function EncabezadoPaso({ f, texts, enFirma }: ParteProps & { readonly enFirma: 
       </h2>
       {descripcion && <p className="text-sm text-pretty text-ink-secondary">{descripcion}</p>}
     </div>
-  );
-}
-
-function Aviso({ texto }: { readonly texto: string }) {
-  return (
-    <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs text-pretty text-warning">
-      <Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />
-      {texto}
-    </p>
   );
 }
 
@@ -120,7 +111,7 @@ function PasoFirma({ f, formato, texts }: ParteProps) {
         disabled={f.estado.enviando}
         onChange={f.firmar}
       />
-      <Aviso texto={texts.sendNotice} />
+      <Aviso>{texts.sendNotice}</Aviso>
     </div>
   );
 }

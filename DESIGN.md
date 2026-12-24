@@ -200,6 +200,8 @@ porcentajes, contadores, cifras de tablas con `tabular-nums`).
   `line-strong` y candado `locked` a la derecha, con la ayuda "Viene de tu registro…".
 - Sugerido (prellenado editable): campo normal + ayuda `ink-subtle` que explica de dónde sale el dato.
 - Etiqueta arriba (nunca solo placeholder); ayuda entre etiqueta y control; error debajo.
+- Componente: `Campo` pone la etiqueta, la ayuda, el error y los `aria-*`; el control recibe `{...control}`. `ayudaAbajo`
+  solo con campos lado a lado; `anunciarError` solo si nadie mueve el foco al campo.
 
 **Selects**: mismo `fieldControl`, nativos (en el celular abren la rueda del sistema). Fechas: `DateSelects`
 (día / mes / año).
@@ -210,13 +212,16 @@ el celular y en escritorio: buscador (`fieldControl` a 44px, 40px en `desk`; má
 la etiqueta arriba, y nada cambia hasta "Aplicar". Debajo de la fila, un chip por filtro aplicado con su X. Los filtros
 quedan en la URL y nada se desliza de lado.
 
+**Avisos en la página**: `Aviso` (`warning`, `danger` o `neutral`; con `role` solo si aparece después de cargar) y
+`IconBadge` para la caja de icono de 36px.
+
 **Diálogos**: `Modal` (contenido o formulario; con formulario largo, `cerrarConFondo={false}`), `Confirmacion` (pregunta
 antes de una acción; destructiva = `peligro`) y `DetailSheet` (detalle en hoja). Traen la X de 44px, devuelven el foco a
 quien los abrió y no se cierran mientras `ocupado`. Los botones de un formulario van en `ModalAcciones`, dentro del
 `<form>`. ESLint impide usar las primitivas de diálogo en `modules/`.
 
 **Opciones** (radios y casillas en tarjeta): `rounded-lg`, ≥ 44px, borde `line-control` (`choiceIdle`); elegida =
-borde `ink` 2px sobre `surface-subtle` (`choiceChecked`), con el control nativo visible o un check.
+borde `ink` 2px sobre `surface-subtle` (`choiceChecked`), con el control nativo visible o un check. Componente: `Opcion`.
 
 **Tarjetas** (`cardSurface`): `surface`, borde `line`, `rounded-xl`, sombra `card`. Padding 16px (24px desde md).
 Sin tarjetas dentro de tarjetas.

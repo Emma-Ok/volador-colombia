@@ -3,10 +3,11 @@ import type { ResultadoIntento } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Bloque } from '@core/ui/atoms/Skeleton';
-import { Icon, type IconName } from '@core/ui/icons/Icon';
+import { type IconName } from '@core/ui/icons/Icon';
 import { focusRing } from '@core/ui/tokens';
 import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
 
 export type EvaluacionTexts = CapacitacionEvaluacionTexts;
 export type HeadingRef = RefObject<HTMLHeadingElement | null>;
@@ -35,18 +36,10 @@ interface StatusScreenProps {
   readonly children?: ReactNode;
 }
 
-const toneClass: Record<StatusScreenProps['tone'], string> = {
-  success: 'border-success-line bg-success-soft text-success',
-  danger: 'border-danger-line bg-danger-soft text-danger',
-  neutral: 'border-line bg-surface-subtle text-ink-secondary',
-};
-
 export function StatusScreen({ headingRef, icon, tone, title, message, children }: StatusScreenProps) {
   return (
     <div className="flex flex-col items-start gap-4">
-      <span className={cn('flex size-9 items-center justify-center rounded-lg border', toneClass[tone])}>
-        <Icon name={icon} className="size-5" />
-      </span>
+      <IconBadge icon={icon} tone={tone} />
       <div className="flex flex-col gap-1.5">
         <h2 ref={headingRef} tabIndex={-1} className={headingClass}>
           {title}

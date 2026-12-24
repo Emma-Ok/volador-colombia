@@ -3,14 +3,14 @@ import type { RegistroPeligrosResultado } from '@volador/shared';
 import { LIMITES_PELIGROS_ABIERTOS, PREGUNTAS_PELIGROS_ABIERTAS, formatearDocumento } from '@volador/shared/peligros-abiertos';
 import { Button } from '@core/ui/atoms/Button';
 import { Cargando } from '@core/ui/atoms/Cargando';
-import { Icon } from '@core/ui/icons/Icon';
 import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
 import { peligrosAbiertosContent as t } from '@modules/sst/data/peligrosAbiertos.data';
 import { usePeligrosAbiertos } from '@modules/sst/services/usePeligrosAbiertos';
 import { formatTemplate } from '@modules/sst/services/progress';
-import { TextField } from '@modules/sst/components/capacitacion/peligros/PeligrosPiezas';
+import { TextField } from '@modules/sst/components/capacitacion/peligros/TextField';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
 
 export interface PeligrosAbiertosProps {
   readonly cursoId: string;
@@ -50,9 +50,7 @@ function DatosPersona({ persona }: { readonly persona: NonNullable<ReturnType<ty
 function Terminado({ accion }: { readonly accion: ReactNode }) {
   return (
     <div className="flex flex-col items-start gap-4">
-      <span className="flex size-9 items-center justify-center rounded-lg border border-success-line bg-success-soft text-success">
-        <Icon name="circle-check" className="size-5" />
-      </span>
+      <IconBadge icon="circle-check" tone="success" />
       <div className="flex flex-col gap-1.5">
         <h2 className="text-lg font-semibold text-ink">{t.listoTitulo}</h2>
         <p className="text-sm text-pretty text-ink-secondary">{t.listoMensaje}</p>
@@ -105,8 +103,7 @@ export function PeligrosAbiertos({ cursoId, loginHref, onRegistrado, accion }: P
             maxLength={LIMITES_PELIGROS_ABIERTOS.max}
             onChange={(v) => f.cambiar(p.id, v)}
             multiline
-            invalid={f.intento && f.errores[p.id] !== null}
-            {...(f.errores[p.id] ? { error: f.errores[p.id] as string } : {})}
+            error={(f.intento && f.errores[p.id]) || undefined}
           />
           <p className="self-end text-xs text-ink-subtle">
             {formatTemplate(t.caracteres, { n: f.respuestas[p.id].trim().length, max: LIMITES_PELIGROS_ABIERTOS.max })}

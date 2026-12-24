@@ -13,6 +13,7 @@ import { fechaCorta } from '@modules/sst/lib/programa';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { fechaCalendario } from './Campo';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
 
 type TextosValor = Parameters<typeof textoValor>[2];
 
@@ -37,9 +38,7 @@ export function Enviado({ actividadId, formato, respuesta, texts, accion }: Envi
   return (
     <div className="flex flex-col gap-5" data-formato-enviado>
       <div className="flex flex-col items-start gap-4">
-        <span className="flex size-9 items-center justify-center rounded-lg border border-success-line bg-success-soft text-success">
-          <Icon name="circle-check" className="size-5" />
-        </span>
+        <IconBadge icon="circle-check" tone="success" />
         <div className="flex flex-col gap-1.5">
           <h2 className="text-lg font-semibold text-ink">{texts.sentTitle}</h2>
           <p className="text-sm text-pretty text-ink-secondary">

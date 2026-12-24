@@ -1,9 +1,8 @@
-import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
 import { sinConexionContent as textos } from '@modules/sst/data/sinConexion.data';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useColaPendiente } from '@modules/sst/services/cola/useColaPendiente';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 interface EstadoConexionProps {
   /** Algo de la cola llegó al servidor: se refresca el programa. */
@@ -55,18 +54,14 @@ export function EstadoConexion({ onEntregado, loginHref }: EstadoConexionProps) 
   const cola = useColaPendiente(onEntregado);
   if (cola.enLinea && cola.total === 0) return null;
   return (
-    <div
+    <Aviso
       role="status"
       data-estado-conexion={cola.enLinea ? 'en-linea' : 'sin-red'}
       data-pendientes={cola.total}
-      className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm',
-        'border-warning-line bg-warning-soft text-warning',
-      )}
+      icono={cola.enLinea ? 'upload' : 'wifi-off'}
+      accion={<Accion cola={cola} loginHref={loginHref} />}
     >
-      <Icon name={cola.enLinea ? 'upload' : 'wifi-off'} className="size-4 shrink-0" />
       <Mensaje {...cola} />
-      <Accion cola={cola} loginHref={loginHref} />
-    </div>
+    </Aviso>
   );
 }

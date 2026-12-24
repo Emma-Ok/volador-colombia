@@ -6,6 +6,7 @@ import { avisosContent as textos } from '@modules/sst/data/avisos.data';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
 import { useAvisosEnRecorrido } from '@modules/sst/services/useAvisos';
 import { formatTemplate } from '@modules/sst/services/progress';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 /** Sobre la actividad: cuántos avisos faltan por leer, o solo el enlace a la bandeja; sin avisos no muestra nada. */
 export function AvisosEnRecorrido() {
@@ -29,18 +30,18 @@ export function AvisosEnRecorrido() {
     );
   }
   return (
-    <div
+    <Aviso
       role="status"
       data-avisos-sin-leer={noLeidos}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning"
+      icono="bell"
+      className="font-semibold"
+      accion={
+        <Button size="sm" variant="outline" href={rutas.avisos}>
+          {textos.ver}
+        </Button>
+      }
     >
-      <Icon name="bell" className="size-4 shrink-0" />
-      <p className="min-w-0 flex-1 font-semibold">
-        {noLeidos === 1 ? textos.sinLeerUno : formatTemplate(textos.sinLeerVarios, { n: noLeidos })}
-      </p>
-      <Button size="sm" variant="outline" href={rutas.avisos}>
-        {textos.ver}
-      </Button>
-    </div>
+      {noLeidos === 1 ? textos.sinLeerUno : formatTemplate(textos.sinLeerVarios, { n: noLeidos })}
+    </Aviso>
   );
 }

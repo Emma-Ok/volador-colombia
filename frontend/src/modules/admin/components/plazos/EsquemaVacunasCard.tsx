@@ -4,12 +4,13 @@ import { LIMITES_VACUNAS, VACUNAS, type VacunaId } from '@volador/shared/reglas'
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { cardSurface, fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
-import { Aviso } from '@modules/admin/components/reportes/Aviso';
+import { cardSurface, fieldHint } from '@core/ui/tokens';
+import { ResultadoGuardado } from '@modules/admin/components/reportes/ResultadoGuardado';
 import type { EsquemaVacunasTexts } from '@modules/admin/data/admin.vacunas.data';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { diasValidos, margenValido } from '@modules/admin/lib/vacunas';
 import { useEsquemaVacunas } from '@modules/admin/services/useEsquemaVacunas';
+import { Campo } from '@core/ui/molecules/Campo';
 
 export interface EsquemaVacunasCardProps {
   readonly datos: ConfigVacunas;
@@ -55,7 +56,7 @@ function EsquemaVacunasIsla({ datos, texts }: EsquemaVacunasCardProps) {
           <Button type="submit" icon="check" disabled={!control.puedeGuardar}>
             {control.ocupado ? texts.guardando : texts.guardar}
           </Button>
-          <Aviso aviso={control.aviso} />
+          <ResultadoGuardado aviso={control.aviso} />
         </div>
       </form>
     </section>
@@ -112,29 +113,21 @@ interface CampoDiasProps {
 }
 
 function CampoDias({ label, ayuda, valor, limites, valido, texts, onCambio }: CampoDiasProps) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={fieldLabel}>
-        {label}
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={limites.min}
-        max={limites.max}
-        value={valor}
-        aria-invalid={valido ? undefined : true}
-        aria-describedby={`${id}-ayuda`}
-        onChange={(e) => onCambio(e.target.value)}
-        className={cn(fieldControl, 'h-11 w-32')}
-      />
-      <div id={`${id}-ayuda`} className="flex flex-col gap-1">
-        {ayuda && <p className={fieldHint}>{ayuda}</p>}
-        {!valido && <p className={fieldError}>{formatTemplate(texts.fueraDeRango, limites)}</p>}
-      </div>
-    </div>
+    <Campo etiqueta={label} ayuda={ayuda} error={valido ? undefined : formatTemplate(texts.fueraDeRango, limites)} ayudaAbajo>
+      {(control) => (
+        <input
+          {...control}
+          type="number"
+          inputMode="numeric"
+          min={limites.min}
+          max={limites.max}
+          value={valor}
+          onChange={(e) => onCambio(e.target.value)}
+          className={cn(control.className, 'w-32')}
+        />
+      )}
+    </Campo>
   );
 }
 

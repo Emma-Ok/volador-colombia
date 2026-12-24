@@ -12,7 +12,10 @@ import type { PeligrosDraft } from '@modules/sst/services/peligrosDraft';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { faltantes, PARTES, usePeligros } from '@modules/sst/services/usePeligros';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
-import { CatalogoChips, DetallePeligro, Resumen, TextField } from '@modules/sst/components/capacitacion/peligros/PeligrosPiezas';
+import { CatalogoChips, DetallePeligro, Resumen } from '@modules/sst/components/capacitacion/peligros/PeligrosPiezas';
+import { TextField } from '@modules/sst/components/capacitacion/peligros/TextField';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 export interface PeligrosWizardProps {
   readonly cursoId: string;
@@ -31,9 +34,9 @@ export interface PeligrosWizardProps {
 function AvisoEnCola({ visible }: { readonly visible: boolean }) {
   if (!visible) return null;
   return (
-    <p role="status" className="rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning" data-en-cola>
+    <Aviso role="status" icono={null} data-en-cola>
       {sinConexionContent.enCola}
-    </p>
+    </Aviso>
   );
 }
 
@@ -212,9 +215,7 @@ function Terminado({
 }) {
   return (
     <div className="flex flex-col items-start gap-4">
-      <span className="flex size-9 items-center justify-center rounded-lg border border-success-line bg-success-soft text-success">
-        <Icon name="circle-check" className="size-5" />
-      </span>
+      <IconBadge icon="circle-check" tone="success" />
       <div className="flex flex-col gap-1.5">
         <h2 ref={headingRef} tabIndex={-1} className={headingClass}>
           {texts.doneTitle}
@@ -249,8 +250,7 @@ function ParteActual({ parte, draft, catalogo, porId, texts, intentoAvanzar, sub
             hint={texts.areaHint}
             value={draft.area}
             maxLength={LIMITES_PELIGROS.area}
-            invalid={intentoAvanzar && draft.area.trim() === ''}
-            error={texts.required}
+            error={intentoAvanzar && draft.area.trim() === '' ? texts.required : undefined}
             onChange={(area) => cambiar({ area })}
             autoComplete="off"
           />
@@ -259,8 +259,7 @@ function ParteActual({ parte, draft, catalogo, porId, texts, intentoAvanzar, sub
             hint={texts.actividadHint}
             value={draft.actividad}
             maxLength={LIMITES_PELIGROS.actividad}
-            invalid={intentoAvanzar && draft.actividad.trim() === ''}
-            error={texts.required}
+            error={intentoAvanzar && draft.actividad.trim() === '' ? texts.required : undefined}
             onChange={(actividad) => cambiar({ actividad })}
             autoComplete="off"
           />

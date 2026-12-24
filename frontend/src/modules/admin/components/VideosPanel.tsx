@@ -1,16 +1,18 @@
-import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import type { VideoAdmin, VideosContenido } from '@volador/shared';
 import { REGLAS_VIDEO, type EstadoVideo } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Badge, type BadgeVariant } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { cardSurface, fieldControl, fieldHint, fieldLabel } from '@core/ui/tokens';
+import { cardSurface, fieldControl, fieldHint } from '@core/ui/tokens';
 import type { AdminVideosTexts } from '@modules/admin/domain/types';
 import { formatDuracion, formatTemplate } from '@modules/admin/lib/admin';
 import { videosApi } from '@modules/admin/services/adminApi';
 import { MAX_MB, useVideosPanel } from '@modules/admin/services/useVideosPanel';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
+import { Campo } from '@core/ui/molecules/Campo';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 export interface VideosPanelProps {
   readonly inicial: VideosContenido;
@@ -43,12 +45,7 @@ function VideosPanelIsla({ inicial, texts: t, networkError }: VideosPanelProps) 
 
   return (
     <div className="flex flex-col gap-6">
-      {!streamConfigurado && (
-        <p className="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning">
-          <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
-          {t.streamPendiente}
-        </p>
-      )}
+      {!streamConfigurado && <Aviso>{t.streamPendiente}</Aviso>}
 
       {editable && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -92,18 +89,18 @@ function FormSubir({ t, ocupado, progreso, onSubir }: FormSubirProps) {
       <h2 id={`${id}-subir`} className="text-sm font-semibold text-ink">
         {t.subir.title}
       </h2>
-      <Campo id={`${id}-st`} label={t.subir.titulo}>
-        <input id={`${id}-st`} name="titulo" required maxLength={200} className={fieldControl} />
-      </Campo>
-      <Campo id={`${id}-sa`} label={t.subir.archivo} hint={formatTemplate(t.subir.archivoHint, { mb: MAX_MB })}>
-        <input
-          id={`${id}-sa`}
-          name="archivo"
-          type="file"
-          required
-          accept={REGLAS_VIDEO.tipos.join(',')}
-          className={cn(fieldControl, 'py-1.5')}
-        />
+      <Campo etiqueta={t.subir.titulo}>{(control) => <input {...control} name="titulo" required maxLength={200} />}</Campo>
+      <Campo etiqueta={t.subir.archivo} ayuda={formatTemplate(t.subir.archivoHint, { mb: MAX_MB })}>
+        {(control) => (
+          <input
+            {...control}
+            name="archivo"
+            type="file"
+            required
+            accept={REGLAS_VIDEO.tipos.join(',')}
+            className={cn(control.className, 'py-1.5')}
+          />
+        )}
       </Campo>
       {progreso !== null && (
         <p aria-live="polite" className="font-mono text-sm text-ink-secondary">
@@ -137,43 +134,47 @@ function FormManual({ t, ocupado, streamConfigurado, onRegistrar }: FormManualPr
         </h2>
         <p className={fieldHint}>{t.manual.hint}</p>
       </div>
-      <Campo id={`${id}-mt`} label={t.manual.titulo}>
-        <input id={`${id}-mt`} name="titulo" required maxLength={200} className={fieldControl} />
-      </Campo>
-      <Campo id={`${id}-mu`} label={t.manual.streamUid}>
-        <input
-          id={`${id}-mu`}
-          name="streamUid"
-          required
-          pattern="[a-fA-F0-9]{32}"
-          maxLength={32}
-          autoComplete="off"
-          spellCheck={false}
-          className={cn(fieldControl, 'font-mono')}
-        />
+      <Campo etiqueta={t.manual.titulo}>{(control) => <input {...control} name="titulo" required maxLength={200} />}</Campo>
+      <Campo etiqueta={t.manual.streamUid}>
+        {(control) => (
+          <input
+            {...control}
+            name="streamUid"
+            required
+            pattern="[a-fA-F0-9]{32}"
+            maxLength={32}
+            autoComplete="off"
+            spellCheck={false}
+            className={cn(control.className, 'font-mono')}
+          />
+        )}
       </Campo>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id={`${id}-md`} label={t.manual.duracion} hint={streamConfigurado ? undefined : t.manual.duracionHint}>
-          <input
-            id={`${id}-md`}
-            name="duracion"
-            type="number"
-            min={1}
-            inputMode="numeric"
-            required={!streamConfigurado}
-            className={cn(fieldControl, 'font-mono')}
-          />
+        <Campo etiqueta={t.manual.duracion} ayuda={streamConfigurado ? undefined : t.manual.duracionHint} ayudaAbajo>
+          {(control) => (
+            <input
+              {...control}
+              name="duracion"
+              type="number"
+              min={1}
+              inputMode="numeric"
+              required={!streamConfigurado}
+              className={cn(control.className, 'font-mono')}
+            />
+          )}
         </Campo>
-        <Campo id={`${id}-mp`} label={t.manual.porcentaje}>
-          <input
-            id={`${id}-mp`}
-            name="porcentaje"
-            type="number"
-            min={REGLAS_VIDEO.porcentajeMinimo.min}
-            max={REGLAS_VIDEO.porcentajeMinimo.max}
-            defaultValue={REGLAS_VIDEO.porcentajeMinimo.defecto}
-            className={cn(fieldControl, 'font-mono')}
-          />
+        <Campo etiqueta={t.manual.porcentaje}>
+          {(control) => (
+            <input
+              {...control}
+              name="porcentaje"
+              type="number"
+              min={REGLAS_VIDEO.porcentajeMinimo.min}
+              max={REGLAS_VIDEO.porcentajeMinimo.max}
+              defaultValue={REGLAS_VIDEO.porcentajeMinimo.defecto}
+              className={cn(control.className, 'font-mono')}
+            />
+          )}
         </Campo>
       </div>
       <div>
@@ -282,28 +283,6 @@ function ModulosVideo({ t, datos, ocupado, onAsignar }: ModulosVideoProps) {
         ))}
       </ul>
     </section>
-  );
-}
-
-function Campo({
-  id,
-  label,
-  hint,
-  children,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly hint?: string | undefined;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={fieldLabel}>
-        {label}
-      </label>
-      {children}
-      {hint && <p className={fieldHint}>{hint}</p>}
-    </div>
   );
 }
 

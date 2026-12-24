@@ -8,6 +8,7 @@ import { formatTemplate } from '@modules/admin/lib/admin';
 import type { EditorEvaluacion, TextsEvaluacionEditor } from '@modules/admin/services/useEvaluacionEditor';
 import { PreguntaForm } from '@modules/admin/components/PreguntaForm';
 import { ErrorEditor } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 interface DialogoProps {
   readonly editor: EditorEvaluacion;
@@ -218,14 +219,13 @@ export function ResumenPublicacion({
   return (
     <div className="flex flex-col gap-3 text-sm">
       {resumen.errores.length > 0 && (
-        <div role="alert" className="rounded-lg border border-danger-line bg-danger-soft p-3 text-danger">
-          <p className="font-medium">{texts.errores}</p>
+        <Aviso role="alert" tono="danger" titulo={texts.errores}>
           <ul className="mt-1 list-disc pl-5">
             {resumen.errores.map((e) => (
               <li key={e}>{e}</li>
             ))}
           </ul>
-        </div>
+        </Aviso>
       )}
       {grupos.length === 0 ? (
         <p className="text-ink-secondary">{texts.sinCambios}</p>

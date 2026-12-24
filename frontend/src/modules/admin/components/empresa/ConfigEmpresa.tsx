@@ -4,14 +4,14 @@ import { LIMITES_ASISTENCIA } from '@volador/shared/asistencia/reglas';
 import { LIMITES_EMPRESA } from '@volador/shared/empresa-reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Icon } from '@core/ui/icons/Icon';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { cardSurface, fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
-import { Aviso } from '@modules/admin/components/reportes/Aviso';
+import { ResultadoGuardado } from '@modules/admin/components/reportes/ResultadoGuardado';
 import type { AdminEmpresaTexts } from '@modules/admin/data/admin.empresa.data';
 import { avisosDeFaltantes } from '@modules/admin/lib/empresa';
 import { useConfigEmpresa } from '@modules/admin/services/useConfigEmpresa';
 import { ImagenTarjeta } from './ImagenTarjeta';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 export interface ConfigEmpresaProps {
   readonly datos: ConfiguracionEmpresa;
@@ -68,7 +68,7 @@ function ConfigEmpresaIsla({ datos, texts }: ConfigEmpresaProps) {
         >
           {ocupado === 'vista' ? texts.generando : texts.vistaPrevia}
         </Button>
-        <Aviso aviso={aviso} />
+        <ResultadoGuardado aviso={aviso} />
       </div>
     </form>
   );
@@ -78,16 +78,12 @@ function ConfigEmpresaIsla({ datos, texts }: ConfigEmpresaProps) {
 function FaltanImagenes({ lineas, texts }: { readonly lineas: readonly string[]; readonly texts: AdminEmpresaTexts['faltan'] }) {
   if (lineas.length === 0) return null;
   return (
-    <div role="alert" data-faltan-imagenes className="flex items-start gap-3 rounded-xl border border-warning-line bg-warning-soft p-4">
-      <Icon name="alert" className="mt-0.5 size-5 shrink-0 text-warning-graphic" />
-      <div className="flex flex-col gap-1 text-label text-ink">
-        <p className="font-semibold">{texts.title}</p>
-        {lineas.map((linea) => (
-          <p key={linea}>{linea}</p>
-        ))}
-        <p className="text-ink-secondary">{texts.nota}</p>
-      </div>
-    </div>
+    <Aviso role="alert" data-faltan-imagenes titulo={texts.title} className="p-4">
+      {lineas.map((linea) => (
+        <p key={linea}>{linea}</p>
+      ))}
+      <p className="text-ink-secondary">{texts.nota}</p>
+    </Aviso>
   );
 }
 

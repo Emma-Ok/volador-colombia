@@ -5,9 +5,10 @@ import { Badge } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { IconButton } from '@core/ui/atoms/IconButton';
 import { Icon } from '@core/ui/icons/Icon';
-import { cardSurface, fieldControl, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
+import { cardSurface, focusRing } from '@core/ui/tokens';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { totalPuntos, type EditorEvaluacion, type TextsEvaluacionEditor } from '@modules/admin/services/useEvaluacionEditor';
+import { Campo } from '@core/ui/molecules/Campo';
 
 interface PiezaProps {
   readonly id: string;
@@ -101,55 +102,44 @@ export function ConfigForm({ id, editor, t, config }: PiezaProps & { readonly co
       </div>
       <fieldset disabled={!enEdicion || ocupado} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <NumeroCampo
-          id={`${id}-ppi`}
           label={t.config.preguntasPorIntento}
           value={config.preguntasPorIntento}
           onChange={(n) => setConfig({ ...config, preguntasPorIntento: n })}
         />
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-modo`} className={fieldLabel}>
-            {t.config.modoNota}
-          </label>
-          <select
-            id={`${id}-modo`}
-            value={config.modoNota}
-            onChange={(ev) => setConfig({ ...config, modoNota: MODOS_NOTA.find((m) => m === ev.target.value) ?? 'puntaje' })}
-            className={fieldControl}
-          >
-            {MODOS_NOTA.map((m) => (
-              <option key={m} value={m}>
-                {t.config.modos[m]}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Campo etiqueta={t.config.modoNota}>
+          {(control) => (
+            <select
+              {...control}
+              value={config.modoNota}
+              onChange={(ev) => setConfig({ ...config, modoNota: MODOS_NOTA.find((m) => m === ev.target.value) ?? 'puntaje' })}
+            >
+              {MODOS_NOTA.map((m) => (
+                <option key={m} value={m}>
+                  {t.config.modos[m]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Campo>
         <NumeroCampo
-          id={`${id}-nota`}
           label={t.config.notaMinima}
           hint={t.config.notaMinimaHint}
           value={config.notaMinima}
           onChange={(n) => setConfig({ ...config, notaMinima: n })}
         />
-        <NumeroCampo
-          id={`${id}-intentos`}
-          label={t.config.maxIntentos}
-          value={config.maxIntentos}
-          onChange={(n) => setConfig({ ...config, maxIntentos: n })}
-        />
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-orden`} className={fieldLabel}>
-            {t.config.orden}
-          </label>
-          <select
-            id={`${id}-orden`}
-            value={config.ordenFijo ? 'fijo' : 'aleatorio'}
-            onChange={(ev) => setConfig({ ...config, ordenFijo: ev.target.value === 'fijo' })}
-            className={fieldControl}
-          >
-            <option value="aleatorio">{t.config.ordenAleatorio}</option>
-            <option value="fijo">{t.config.ordenFijo}</option>
-          </select>
-        </div>
+        <NumeroCampo label={t.config.maxIntentos} value={config.maxIntentos} onChange={(n) => setConfig({ ...config, maxIntentos: n })} />
+        <Campo etiqueta={t.config.orden}>
+          {(control) => (
+            <select
+              {...control}
+              value={config.ordenFijo ? 'fijo' : 'aleatorio'}
+              onChange={(ev) => setConfig({ ...config, ordenFijo: ev.target.value === 'fijo' })}
+            >
+              <option value="aleatorio">{t.config.ordenAleatorio}</option>
+              <option value="fijo">{t.config.ordenFijo}</option>
+            </select>
+          )}
+        </Campo>
       </fieldset>
       {enEdicion && (
         <div>
@@ -163,39 +153,30 @@ export function ConfigForm({ id, editor, t, config }: PiezaProps & { readonly co
 }
 
 function NumeroCampo({
-  id,
   label,
   hint,
   value,
   onChange,
 }: {
-  readonly id: string;
   readonly label: string;
   readonly hint?: string;
   readonly value: number;
   readonly onChange: (n: number) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={fieldLabel}>
-        {label}
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={1}
-        value={value}
-        onChange={(ev) => onChange(Math.max(1, Math.trunc(Number(ev.target.value)) || 1))}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        className={cn(fieldControl, 'font-mono')}
-      />
-      {hint && (
-        <p id={`${id}-hint`} className={fieldHint}>
-          {hint}
-        </p>
+    <Campo etiqueta={label} ayuda={hint} ayudaAbajo>
+      {(control) => (
+        <input
+          {...control}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          value={value}
+          onChange={(ev) => onChange(Math.max(1, Math.trunc(Number(ev.target.value)) || 1))}
+          className={cn(control.className, 'font-mono')}
+        />
       )}
-    </div>
+    </Campo>
   );
 }
 

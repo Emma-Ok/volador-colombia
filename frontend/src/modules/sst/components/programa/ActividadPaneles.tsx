@@ -11,6 +11,7 @@ import { DocumentPreviewPanel, PreviewToggle } from '@modules/sst/components/Doc
 import { TaskActions, TaskDetailBody } from '@modules/sst/components/TaskDetail';
 import { aDocumento, fechaCorta } from '@modules/sst/lib/programa';
 import { formatTemplate } from '@modules/sst/services/progress';
+import { IconBadge } from '@core/ui/atoms/IconBadge';
 
 /**
  * Paneles del detalle de una actividad que no traen su propio componente (los formatos reutilizan las piezas de la
@@ -113,19 +114,11 @@ export interface EstadoCardProps {
   readonly children?: ReactNode;
 }
 
-const toneClass: Readonly<Record<EstadoCardProps['tone'], string>> = {
-  success: 'border-success-line bg-success-soft text-success',
-  neutral: 'border-line bg-surface-subtle text-ink-secondary',
-  locked: 'border-line bg-surface-subtle text-ink-subtle',
-};
-
 /** Tarjeta de un solo mensaje: asistencias, actividades bloqueadas o ya completas, certificado pendiente. */
 export function EstadoCard({ icon, tone, title, message, children }: EstadoCardProps) {
   return (
     <section className={cn(cardSurface, 'flex min-w-0 flex-col items-start gap-4 p-4 sm:p-6 desk:p-8')} data-estado-card={tone}>
-      <span className={cn('flex size-9 items-center justify-center rounded-lg border', toneClass[tone])}>
-        <Icon name={icon} className="size-5" />
-      </span>
+      <IconBadge icon={icon} tone={tone === 'success' ? 'success' : 'neutral'} className={tone === 'locked' ? 'text-ink-subtle' : ''} />
       <div className="flex flex-col gap-1.5">
         <h2 className="text-lg font-semibold text-balance text-ink">{title}</h2>
         {message && <p className="text-sm text-pretty text-ink-secondary">{message}</p>}

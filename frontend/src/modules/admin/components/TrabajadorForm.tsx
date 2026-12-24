@@ -1,13 +1,14 @@
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import type { TrabajadorBasico } from '@volador/shared';
 import { TIPOS_TRABAJADOR, type TipoTrabajador } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { DateSelects } from '@core/ui/molecules/DateSelects';
-import { choiceIdle, fieldControl } from '@core/ui/tokens';
+import { choiceIdle, fieldError } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { useTrabajadorForm, type CampoTrabajador } from '@modules/admin/services/useTrabajadorForm';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
+import { Campo } from '@core/ui/molecules/Campo';
 
 export interface TrabajadorFormProps {
   /** Sin `inicial`: crea y lleva al detalle. Con `inicial`: edita (PATCH) y llama a `onSaved`. */
@@ -20,74 +21,47 @@ export interface TrabajadorFormProps {
   readonly onSaved?: (trabajador: TrabajadorBasico) => void;
 }
 
-const inputClass = cn(fieldControl, 'h-11');
-
-type Campo = CampoTrabajador;
-
 /** Formulario de trabajador (isla): validación en el cliente para guiar; la definitiva la hace el backend. */
 function TrabajadorFormIsla({ inicial, texts, tipos, networkError, cancelHref, onCancel, onSaved }: TrabajadorFormProps) {
   const id = useId();
   const form = useTrabajadorForm(inicial, texts, networkError, onSaved);
   const { invalidos, error, guardando } = form;
 
-  const field = (campo: Campo | 'cargo', label: string, control: ReactNode, hint?: string, mensaje?: string) => (
-    <CampoForm
-      id={id}
-      campo={campo}
-      label={label}
-      hint={hint}
-      mensaje={mensaje}
-      invalido={campo !== 'cargo' && invalidos.has(campo)}
-      texts={texts}
-    >
-      {control}
-    </CampoForm>
-  );
-  const aria = (campo: Campo, hint = false) => ariaDe(id, campo, invalidos.has(campo), hint);
+  const errorDe = (campo: CampoTrabajador, mensaje: string = texts.requerido) => (invalidos.has(campo) ? mensaje : undefined);
 
   return (
     <form onSubmit={(e) => void form.enviar(e)} noValidate className="flex flex-col gap-4">
-      {field(
-        'cedula',
-        texts.cedulaLabel,
-        <input
-          id={`${id}-cedula`}
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={20}
-          value={form.cedula}
-          onChange={(e) => form.setCedula(e.target.value)}
-          className={cn(inputClass, 'font-mono tracking-wide')}
-          {...aria('cedula', true)}
-        />,
-        texts.cedulaHint,
-        texts.cedulaInvalida,
-      )}
-      {field(
-        'nombre',
-        texts.nombreLabel,
-        <input
-          id={`${id}-nombre`}
-          autoComplete="off"
-          maxLength={160}
-          value={form.nombre}
-          onChange={(e) => form.setNombre(e.target.value)}
-          className={inputClass}
-          {...aria('nombre')}
-        />,
-      )}
-      {field(
-        'cargo',
-        texts.cargoLabel,
-        <input
-          id={`${id}-cargo`}
-          autoComplete="off"
-          maxLength={120}
-          value={form.cargo}
-          onChange={(e) => form.setCargo(e.target.value)}
-          className={inputClass}
-        />,
-      )}
+      <Campo etiqueta={texts.cedulaLabel} ayuda={texts.cedulaHint} error={errorDe('cedula', texts.cedulaInvalida)}>
+        {(control) => (
+          <input
+            {...control}
+            aria-required
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={20}
+            value={form.cedula}
+            onChange={(e) => form.setCedula(e.target.value)}
+            className={cn(control.className, 'font-mono tracking-wide')}
+          />
+        )}
+      </Campo>
+      <Campo etiqueta={texts.nombreLabel} error={errorDe('nombre')}>
+        {(control) => (
+          <input
+            {...control}
+            aria-required
+            autoComplete="off"
+            maxLength={160}
+            value={form.nombre}
+            onChange={(e) => form.setNombre(e.target.value)}
+          />
+        )}
+      </Campo>
+      <Campo etiqueta={texts.cargoLabel} opcional={texts.optional}>
+        {(control) => (
+          <input {...control} autoComplete="off" maxLength={120} value={form.cargo} onChange={(e) => form.setCargo(e.target.value)} />
+        )}
+      </Campo>
       <CampoFecha
         id={id}
         texts={texts}
@@ -153,7 +127,7 @@ function CampoFecha({ id, texts, fecha, mensaje, invalido, onFecha }: CampoFecha
         errorId={`${id}-fecha-error`}
       />
       {invalido && (
-        <p id={`${id}-fecha-error`} className="text-xs font-medium text-danger">
+        <p id={`${id}-fecha-error`} className={fieldError}>
           {mensaje}
         </p>
       )}
@@ -192,7 +166,7 @@ function CampoTipo({ id, texts, tipos, tipo, invalido, onTipo }: CampoTipoProps)
         ))}
       </div>
       {invalido && (
-        <p id={`${id}-tipo-error`} className="text-xs font-medium text-danger">
+        <p id={`${id}-tipo-error`} className={fieldError}>
           {texts.requerido}
         </p>
       )}
@@ -225,49 +199,6 @@ function Cancelar({
       {texts.cancelar}
     </Button>
   );
-}
-
-interface CampoFormProps {
-  readonly id: string;
-  readonly campo: Campo | 'cargo';
-  readonly label: string;
-  readonly hint: string | undefined;
-  readonly mensaje: string | undefined;
-  readonly invalido: boolean;
-  readonly texts: AdminContent['form'];
-  readonly children: ReactNode;
-}
-
-/** Etiqueta, control, pista y error de un campo (el cargo es opcional y nunca se marca inválido). */
-function CampoForm({ id, campo, label, hint, mensaje, invalido, texts, children }: CampoFormProps) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-${campo}`} className="flex items-baseline justify-between gap-2 text-sm font-medium text-ink">
-        {label}
-        {campo === 'cargo' && <span className="text-xs font-normal text-ink-subtle">{texts.optional}</span>}
-      </label>
-      {children}
-      {hint && (
-        <p id={`${id}-${campo}-hint`} className="text-xs text-ink-subtle">
-          {hint}
-        </p>
-      )}
-      {invalido && (
-        <p id={`${id}-${campo}-error`} className="text-xs font-medium text-danger">
-          {mensaje ?? texts.requerido}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Atributos ARIA de un campo obligatorio: inválido y descrito por su pista y su error. */
-function ariaDe(id: string, campo: Campo, invalido: boolean, hint: boolean) {
-  return {
-    'aria-invalid': invalido || undefined,
-    'aria-required': true,
-    'aria-describedby': [hint ? `${id}-${campo}-hint` : '', invalido ? `${id}-${campo}-error` : ''].filter(Boolean).join(' ') || undefined,
-  };
 }
 
 export const TrabajadorForm = conLimiteDeError(TrabajadorFormIsla, 'TrabajadorForm');

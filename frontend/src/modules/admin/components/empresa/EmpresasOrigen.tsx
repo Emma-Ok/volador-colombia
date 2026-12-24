@@ -8,7 +8,7 @@ import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { TooltipProvider } from '@core/ui/primitives/tooltip';
 import { cardSurface, fieldControl, fieldError, fieldLabel } from '@core/ui/tokens';
 import { Interruptor } from '@modules/admin/components/Interruptor';
-import { Aviso } from '@modules/admin/components/reportes/Aviso';
+import { ResultadoGuardado } from '@modules/admin/components/reportes/ResultadoGuardado';
 import type { AdminAsistenciaTexts } from '@modules/admin/data/admin.asistencia.data';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { useEmpresasOrigen, type ControlEmpresas } from '@modules/admin/services/useEmpresasOrigen';
@@ -53,7 +53,7 @@ function EmpresasOrigenIsla({ empresas: inicial, texts }: EmpresasOrigenProps) {
         </TooltipProvider>
       )}
       <div className="mt-4 flex flex-col items-start gap-3">
-        <Aviso aviso={aviso} />
+        <ResultadoGuardado aviso={aviso} />
         {abierto?.tipo === 'nueva' ? (
           <EmpresaForm inicial="" ocupado={ocupado} texts={texts} onGuardar={control.crear} onCancelar={() => control.abrir(null)} />
         ) : (

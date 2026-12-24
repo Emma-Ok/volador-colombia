@@ -12,10 +12,11 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { IconButton } from '@core/ui/atoms/IconButton';
 import { Icon } from '@core/ui/icons/Icon';
-import { choiceChecked, choiceIdle, fieldControl } from '@core/ui/tokens';
+import { fieldControl } from '@core/ui/tokens';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { TextoLegal } from './TextoLegal';
+import { Opcion } from '@core/ui/molecules/Opcion';
 
 export interface CampoProps {
   readonly campo: CampoFormato;
@@ -30,15 +31,6 @@ export interface CampoProps {
 
 // Control del sistema de diseño; 16px también en escritorio (legibilidad en formularios largos).
 const inputClass = cn(fieldControl, 'min-h-11 py-2');
-
-const opcionClass = (checked: boolean, disabled = false) =>
-  cn(
-    'flex min-h-11 items-start gap-3 rounded-lg border bg-surface px-3 py-2.5 text-sm text-ink',
-    'transition-colors duration-150 motion-reduce:transition-none',
-    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
-    checked ? choiceChecked : choiceIdle,
-    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
-  );
 
 /** `aaaa-mm-dd` (fecha de calendario, sin zona horaria) → `dd/mm/aaaa`. */
 export function fechaCalendario(valor: string): string {
@@ -248,15 +240,14 @@ function CampoCasillas(props: ParteProps) {
       {(campo.opciones ?? []).map((opcion) => {
         const checked = marcadas.includes(opcion.valor);
         return (
-          <label key={opcion.valor} className={opcionClass(checked)}>
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={() => onChange(checked ? marcadas.filter((v) => v !== opcion.valor) : [...marcadas, opcion.valor])}
-              className="mt-0.5 size-4 shrink-0 accent-zinc-900"
-            />
-            <span className="text-pretty">{opcion.etiqueta}</span>
-          </label>
+          <Opcion
+            key={opcion.valor}
+            tipo="checkbox"
+            checked={checked}
+            onChange={() => onChange(checked ? marcadas.filter((v) => v !== opcion.valor) : [...marcadas, opcion.valor])}
+          >
+            {opcion.etiqueta}
+          </Opcion>
         );
       })}
       <PieCampo {...props} />
@@ -310,17 +301,16 @@ function CampoOpciones(props: ParteProps) {
       </legend>
       <div className={cn('grid gap-2', enFila ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2')}>
         {lista.map((opcion) => (
-          <label key={opcion.valor} className={opcionClass(elegido === opcion.valor)}>
-            <input
-              type="radio"
-              name={domId}
-              value={opcion.valor}
-              checked={elegido === opcion.valor}
-              onChange={() => elegir(opcion.valor)}
-              className="mt-0.5 size-4 shrink-0 accent-zinc-900"
-            />
-            <span className="text-pretty">{opcion.etiqueta}</span>
-          </label>
+          <Opcion
+            key={opcion.valor}
+            tipo="radio"
+            name={domId}
+            value={opcion.valor}
+            checked={elegido === opcion.valor}
+            onChange={() => elegir(opcion.valor)}
+          >
+            {opcion.etiqueta}
+          </Opcion>
         ))}
       </div>
       {pideCual && <CampoCual {...props} elegido={elegido} cual={cual} />}

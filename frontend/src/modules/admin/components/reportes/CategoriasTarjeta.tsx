@@ -9,7 +9,7 @@ import type { AdminReportesTexts } from '@modules/admin/data/admin.reportes.data
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { reportesApi } from '@modules/admin/services/reportesApi';
 import { mover, type AvisoConfig } from '@modules/admin/services/useConfigReportes';
-import { Aviso } from './Aviso';
+import { ResultadoGuardado } from './ResultadoGuardado';
 import type { TarjetaConfigProps } from './CanalTarjeta';
 import { CategoriaForm, type DatosCategoria } from './CategoriaForm';
 
@@ -66,7 +66,7 @@ export function CategoriasTarjeta({ control, editable, texts }: TarjetaConfigPro
         ))}
       </ul>
       <div className="mt-4 flex flex-col gap-3">
-        <Aviso aviso={aviso} />
+        <ResultadoGuardado aviso={aviso} />
         {editable && (
           <NuevaCategoria
             abierta={abierto?.tipo === 'nueva'}

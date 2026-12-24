@@ -14,6 +14,7 @@ import { formatTemplate } from '@modules/sst/services/progress';
 import { useCursoVideo, type CursoVideoEstado } from '@modules/sst/services/useCursoVideo';
 import { StreamVideo } from '@modules/sst/components/capacitacion/StreamVideo';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
+import { Aviso } from '@core/ui/molecules/Aviso';
 
 export interface CursoVideoProps {
   readonly curso: CursoDetalle;
@@ -241,14 +242,9 @@ function AvisosVideo({ texts, estado }: Omit<ParteProps, 'curso'>) {
         </div>
       )}
       {!videoError && syncState === 'offline' && (
-        <p
-          role="status"
-          className="flex items-start justify-center gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm font-medium text-warning"
-          data-video-sin-red
-        >
-          <Icon name="wifi-off" className="mt-0.5 size-4 shrink-0" />
+        <Aviso role="status" icono="wifi-off" data-video-sin-red>
           {texts.syncError}
-        </p>
+        </Aviso>
       )}
       <p role="status" className="min-h-5 text-center text-xs text-ink-subtle">
         {mensajeEstado(texts, estado)}

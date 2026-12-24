@@ -1,21 +1,12 @@
-import { useId } from 'react';
 import type { PreguntaPublica } from '@volador/shared';
 import { MAX_RESPUESTA_ABIERTA } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
-import { choiceChecked, choiceIdle, fieldControl } from '@core/ui/tokens';
 import { tituloDeGrupo } from '@volador/shared/evaluaciones/calificar';
 import { opcionesDelGrupo, type RespuestaUi } from '@modules/sst/lib/evaluacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import type { EvaluacionTexts } from './Pantallas';
-
-const opcionClass = (checked: boolean, disabled = false) =>
-  cn(
-    'flex min-h-12 items-start gap-3 rounded-lg border bg-surface px-3 py-3 text-sm text-ink',
-    'transition-colors duration-150 motion-reduce:transition-none',
-    'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-offset-2',
-    checked ? choiceChecked : choiceIdle,
-    disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
-  );
+import { Campo } from '@core/ui/molecules/Campo';
+import { Opcion } from '@core/ui/molecules/Opcion';
 
 export interface RespuestaCampoProps {
   readonly pregunta: PreguntaPublica;
@@ -33,49 +24,20 @@ export function RespuestaCampo(props: RespuestaCampoProps) {
 }
 
 function CampoAbierto({ pregunta, respuesta, texts, onWrite }: RespuestaCampoProps) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={`${id}-texto`} className="text-sm font-medium text-ink">
-        {texts.openLabel}
-      </label>
-      <textarea
-        id={`${id}-texto`}
-        rows={4}
-        maxLength={MAX_RESPUESTA_ABIERTA}
-        value={respuesta?.texto ?? ''}
-        placeholder={texts.openPlaceholder}
-        onChange={(e) => onWrite(pregunta.id, e.target.value)}
-        className={cn(fieldControl, 'py-2')}
-      />
-    </div>
-  );
-}
-
-interface OpcionProps {
-  readonly tipo: 'radio' | 'checkbox';
-  readonly name: string;
-  readonly opcion: PreguntaPublica['opciones'][number];
-  readonly checked: boolean;
-  readonly disabled?: boolean;
-  readonly onChange: () => void;
-}
-
-/** Opción como tarjeta con su radio o casilla nativa. */
-function Opcion({ tipo, name, opcion, checked, disabled = false, onChange }: OpcionProps) {
-  return (
-    <label className={opcionClass(checked, disabled)}>
-      <input
-        type={tipo}
-        name={name}
-        value={opcion.id}
-        checked={checked}
-        disabled={disabled || undefined}
-        onChange={onChange}
-        className="mt-0.5 size-4 shrink-0 accent-zinc-900 focus:outline-none"
-      />
-      <span className="text-pretty">{opcion.texto}</span>
-    </label>
+    <Campo etiqueta={texts.openLabel}>
+      {(control) => (
+        <textarea
+          {...control}
+          rows={4}
+          maxLength={MAX_RESPUESTA_ABIERTA}
+          value={respuesta?.texto ?? ''}
+          placeholder={texts.openPlaceholder}
+          onChange={(e) => onWrite(pregunta.id, e.target.value)}
+          className={cn(control.className, 'py-2')}
+        />
+      )}
+    </Campo>
   );
 }
 
@@ -100,10 +62,13 @@ function CampoGrupos({ pregunta, respuesta, texts, onChoose }: RespuestaCampoPro
                 key={opcion.id}
                 tipo={unica ? 'radio' : 'checkbox'}
                 name={`pregunta-${pregunta.id}-${grupo.id}`}
-                opcion={opcion}
+                value={opcion.id}
                 checked={propias.includes(opcion.id)}
                 onChange={() => onChoose(pregunta.id, opcion.id, grupo.id)}
-              />
+                className="min-h-12 py-3"
+              >
+                {opcion.texto}
+              </Opcion>
             ))}
           </fieldset>
         );
@@ -131,12 +96,15 @@ function CampoOpciones({ pregunta, respuesta, texts, onChoose }: RespuestaCampoP
             key={opcion.id}
             tipo={multiple ? 'checkbox' : 'radio'}
             name={`pregunta-${pregunta.id}`}
-            opcion={opcion}
+            value={opcion.id}
             checked={checked}
             // multiple_n lleno: las demás se atenúan hasta desmarcar una.
             disabled={lleno && !checked}
             onChange={() => onChoose(pregunta.id, opcion.id)}
-          />
+            className="min-h-12 py-3"
+          >
+            {opcion.texto}
+          </Opcion>
         );
       })}
     </div>

@@ -5,11 +5,12 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { Confirmacion } from '@core/ui/molecules/Confirmacion';
-import { cardSurface, fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
-import { Aviso } from '@modules/admin/components/reportes/Aviso';
+import { cardSurface, fieldHint } from '@core/ui/tokens';
+import { ResultadoGuardado } from '@modules/admin/components/reportes/ResultadoGuardado';
 import type { PlazoCapacitacionTexts } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import { usePlazoCapacitacion } from '@modules/admin/services/usePlazoCapacitacion';
+import { Campo } from '@core/ui/molecules/Campo';
 
 export interface PlazoCapacitacionCardProps {
   readonly datos: PlazoCapacitacionEmpresa;
@@ -41,8 +42,8 @@ function PlazoCapacitacionIsla({ datos, texts }: PlazoCapacitacionCardProps) {
         }}
       >
         <div className="grid gap-5 sm:grid-cols-2">
-          <Campo campo="dias" control={control} texts={texts} />
-          <Campo campo="aviso" control={control} texts={texts} />
+          <CampoDias campo="dias" control={control} texts={texts} />
+          <CampoDias campo="aviso" control={control} texts={texts} />
         </div>
         <p className={fieldHint}>{texts.fijas}</p>
         <div className="flex flex-wrap items-center gap-3">
@@ -54,7 +55,7 @@ function PlazoCapacitacionIsla({ datos, texts }: PlazoCapacitacionCardProps) {
               {n === 1 ? texts.aplicarUna : formatTemplate(texts.aplicar, { n })}
             </Button>
           )}
-          <Aviso aviso={aviso} />
+          <ResultadoGuardado aviso={aviso} />
         </div>
       </form>
       <Confirmacion
@@ -74,7 +75,7 @@ function PlazoCapacitacionIsla({ datos, texts }: PlazoCapacitacionCardProps) {
 
 const LIMITES = { dias: LIMITES_PLAZO_CAPACITACION.diasParaCompletar, aviso: LIMITES_PLAZO_CAPACITACION.avisoDiasAntes } as const;
 
-function Campo({
+function CampoDias({
   campo,
   control,
   texts,
@@ -83,37 +84,23 @@ function Campo({
   readonly control: Control;
   readonly texts: PlazoCapacitacionCardProps['texts'];
 }) {
-  const id = useId();
   const { label, ayuda, unidad } = texts[campo];
-  const error = control.errores[campo];
-  const describe = error ? `${id}-ayuda ${id}-error` : `${id}-ayuda`;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={fieldLabel}>
-        {label} ({unidad})
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        name={campo}
-        min={LIMITES[campo].min}
-        max={LIMITES[campo].max}
-        value={control.borrador[campo]}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describe}
-        onChange={(e) => control.cambiar({ [campo]: e.target.value })}
-        className={cn(fieldControl, 'h-11 w-32')}
-      />
-      <p id={`${id}-ayuda`} className={fieldHint}>
-        {ayuda}
-      </p>
-      {error && (
-        <p id={`${id}-error`} role="alert" className={fieldError}>
-          {error}
-        </p>
+    <Campo etiqueta={`${label} (${unidad})`} ayuda={ayuda} ayudaAbajo error={control.errores[campo]} anunciarError>
+      {(props) => (
+        <input
+          {...props}
+          type="number"
+          inputMode="numeric"
+          name={campo}
+          min={LIMITES[campo].min}
+          max={LIMITES[campo].max}
+          value={control.borrador[campo]}
+          onChange={(e) => control.cambiar({ [campo]: e.target.value })}
+          className={cn(props.className, 'w-32')}
+        />
       )}
-    </div>
+    </Campo>
   );
 }
 
