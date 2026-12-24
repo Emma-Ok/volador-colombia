@@ -1,5 +1,5 @@
 import { CACHE_USUARIO, clavePagina, esPaginaDeAudiencia, type AudienciaRuta } from '../core/pwa/rutas';
-import { guardadaYActualizada, paginaOffline, primeroCache, esGuardable } from './estrategias';
+import { esGuardable, guardadaYActualizada, paginaOffline, primeroCache, redConRespaldo } from './estrategias';
 
 /**
  * Lo que es de la persona con sesión (caché `CACHE_USUARIO`): páginas del recorrido, sus datos y sus PDFs.
@@ -30,12 +30,15 @@ async function recordarUltima(url: URL, audiencia: AudienciaRuta, puedeGuardar: 
   await cache.put(claveUltima(url.origin, audiencia), new Response(clavePagina(url)));
 }
 
-/** Página del recorrido: stale-while-revalidate; si la red redirige (sesión vencida) o niega (otra audiencia), se olvida la copia. */
+/**
+ * Página del recorrido: primero la red (su HTML nombra los archivos del despliegue actual) y, sin señal o con poca, la
+ * copia. Si la red redirige (sesión vencida) o niega (otra audiencia), se olvida la copia.
+ */
 export async function paginaUsuario(event: FetchEvent, audiencia: AudienciaRuta): Promise<Response> {
   const url = new URL(event.request.url);
   const puedeGuardar = guardiaDeGeneracion();
   try {
-    const res = await guardadaYActualizada(event, CACHE_USUARIO, { clave: clavePagina(url), puedeGuardar, olvidarSiNoCorresponde: true });
+    const res = await redConRespaldo(event, CACHE_USUARIO, { clave: clavePagina(url), puedeGuardar, olvidarSiNoCorresponde: true });
     if (res.status === 200) event.waitUntil(recordarUltima(url, audiencia, puedeGuardar));
     return res;
   } catch {
@@ -78,7 +81,7 @@ export async function apiRedPrimero(event: FetchEvent): Promise<Response> {
 /** PDF inmutable (formato enviado, soporte subido): caché primero. */
 export async function pdfCachePrimero(event: FetchEvent): Promise<Response> {
   try {
-    return await primeroCache(event.request, CACHE_USUARIO, { puedeGuardar: guardiaDeGeneracion() });
+    return await primeroCache(event.request, CACHE_USUARIO, guardiaDeGeneracion());
   } catch {
     return Response.error();
   }

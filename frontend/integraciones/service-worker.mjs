@@ -6,8 +6,10 @@ import { build } from 'esbuild';
 
 /**
  * Compila el service worker (`src/sw/sw.ts`, TypeScript) a `/sw.js` con esbuild: en `astro dev` al vuelo en cada
- * petición y en `astro build` dentro de la salida del cliente, con la lista de precarga y una versión (hash) que
- * cambia con cada despliegue que cambie algo (así se renueva la caché de archivos).
+ * petición y en `astro build` dentro de la salida del cliente, con la lista de precarga y una versión (hash).
+ *
+ * La versión cambia cuando cambia el código del service worker o su precarga (la página sin conexión y sus archivos),
+ * **no con cada despliegue**: un PDF nuevo o un cambio en otra página no la mueven.
  */
 const ENTRADA = fileURLToPath(new URL('../src/sw/sw.ts', import.meta.url));
 const MARCA_VERSION = '__VERSION_SW__';
@@ -15,7 +17,7 @@ const MARCA_VERSION = '__VERSION_SW__';
 const PRECACHE_BASE = ['/offline/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 /** @param {{ precache: readonly string[]; minify: boolean }} opciones */
-async function compilar({ precache, minify }) {
+export async function compilar({ precache, minify }) {
   const resultado = await build({
     entryPoints: [ENTRADA],
     bundle: true,

@@ -1,8 +1,11 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiResult } from '../src/core/api/cliente';
 import { crearCola, esperaTrasIntentos, ESPERAS_COLA_MS, type NuevaPendiente } from '../src/core/pwa/cola/cola';
 import type { AlmacenCola, Pendiente } from '../src/core/pwa/cola/tipos';
 import { esDuplicadoSst, esPendienteSst, type DatosSst, type PendienteSst } from '../src/modules/sst/services/cola/datos';
+import { Rechazados } from '../src/modules/sst/components/programa/shell/EstadoConexion';
 import { COLA_INICIAL, reducirCola } from '../src/modules/sst/services/cola/useColaPendiente';
 
 const ANA = 'trabajador-ana';
@@ -132,7 +135,8 @@ describe('procesar: envío y duplicados', () => {
     expect(desenlaces).toEqual([
       expect.objectContaining({ tipo: 'rechazado', error: expect.objectContaining({ codigo: 'actividad_bloqueada' }) }),
     ]);
-    expect(almacen.filas.size).toBe(0);
+    // No se borra: queda con su motivo hasta que la persona decida.
+    expect(almacen.filas.get('id-1')?.rechazo).toMatchObject({ status: 409, codigo: 'actividad_bloqueada' });
   });
 
   it('envía en el orden en que se encoló', async () => {
@@ -206,6 +210,112 @@ describe('procesar: reintentos', () => {
   });
 });
 
+describe('procesar: fallas del servidor (500 y 429)', () => {
+  it.each([
+    [500, 'error_interno'],
+    [429, 'demasiadas_solicitudes'],
+  ])('un %i conserva el envío, aplaza el reintento y no frena a los demás', async (status, codigo) => {
+    const { cola, almacen, ejecutar, avanzar } = montar([falla(status, codigo), ok(), ok()]);
+    await cola.iniciarSesion(ANA);
+    await cola.encolar(formato('a'));
+    avanzar(1);
+    await cola.encolar(peligros);
+    const primera = await cola.procesar(ANA);
+    expect(primera.detenido).toBeNull();
+    expect(primera.desenlaces.map((d) => [d.tipo, d.pendiente.ref])).toEqual([['enviado', 'peligros:curso']]);
+    expect([...almacen.filas.values()]).toEqual([expect.objectContaining({ id: 'id-1', intentos: 1 })]);
+
+    avanzar(esperaTrasIntentos(1));
+    const segunda = await cola.procesar(ANA);
+    expect(segunda.desenlaces.map((d) => d.tipo)).toEqual(['enviado']);
+    // Con la misma clave de idempotencia.
+    expect(ejecutar.mock.calls.map(([p]) => p.id)).toEqual(['id-1', 'id-2', 'id-1']);
+    expect(almacen.filas.size).toBe(0);
+  });
+
+  it('un 500 que se repite nunca borra el envío', async () => {
+    const { cola, almacen, avanzar } = montar(Array.from({ length: 12 }, () => falla(500, 'error_interno')));
+    await cola.iniciarSesion(ANA);
+    await cola.encolar(formato('a'));
+    for (let n = 1; n <= 12; n++) {
+      await cola.procesar(ANA);
+      avanzar(esperaTrasIntentos(n));
+    }
+    expect(almacen.filas.get('id-1')).toMatchObject({ intentos: 12 });
+    expect(almacen.filas.get('id-1')?.rechazo).toBeUndefined();
+  });
+
+  it('un 200 ilegible se reintenta: el 409 de "ya estaba" lo confirma', async () => {
+    const { cola, almacen, avanzar } = montar([falla(200, 'respuesta_invalida'), falla(409, 'formato_enviado')]);
+    await cola.iniciarSesion(ANA);
+    await cola.encolar(formato('a'));
+    expect((await cola.procesar(ANA)).desenlaces).toEqual([]);
+    avanzar(esperaTrasIntentos(1));
+    expect((await cola.procesar(ANA)).desenlaces.map((d) => d.tipo)).toEqual(['ya_enviado']);
+    expect(almacen.filas.size).toBe(0);
+  });
+
+  it('si el anterior espera, el 409 del que depende de él no es un rechazo', async () => {
+    const { cola, almacen, avanzar } = montar([falla(500, 'error_interno'), falla(409, 'actividad_bloqueada')]);
+    await cola.iniciarSesion(ANA);
+    await cola.encolar(formato('a'));
+    avanzar(1);
+    await cola.encolar(formato('b'));
+    expect((await cola.procesar(ANA)).desenlaces).toEqual([]);
+    expect([...almacen.filas.values()].map((p) => p.rechazo)).toEqual([undefined, undefined]);
+  });
+
+  it('si se cierra la sesión mientras se envía, la falla no vuelve a guardarlo', async () => {
+    const almacen = almacenMemoria();
+    const cola = crearCola<DatosSst>({
+      almacen,
+      esDuplicado: esDuplicadoSst,
+      ejecutar: async () => {
+        await cola.cerrarSesion();
+        return falla(500, 'error_interno');
+      },
+    });
+    await cola.iniciarSesion(ANA);
+    await cola.encolar(formato('a'));
+    await cola.procesar(ANA);
+    expect(almacen.filas.size).toBe(0);
+  });
+});
+
+describe('lo rechazado', () => {
+  async function conRechazo(...siguientes: ApiResult<unknown>[]) {
+    const montaje = montar([falla(400, 'datos_invalidos'), ...siguientes]);
+    await montaje.cola.iniciarSesion(ANA);
+    await montaje.cola.encolar(formato('a'));
+    await montaje.cola.procesar(ANA);
+    return montaje;
+  }
+
+  it('no se reintenta solo, pero sí con "Enviar ahora"', async () => {
+    const { cola, almacen, ejecutar, avanzar } = await conRechazo(ok());
+    avanzar(3_600_000);
+    await cola.procesar(ANA);
+    expect(ejecutar).toHaveBeenCalledTimes(1);
+    expect((await cola.procesar(ANA, { forzar: true })).desenlaces.map((d) => d.tipo)).toEqual(['enviado']);
+    expect(almacen.filas.size).toBe(0);
+  });
+
+  it('un envío nuevo de lo mismo lo reemplaza', async () => {
+    const { cola, almacen } = await conRechazo();
+    const nueva = await cola.encolar({ ...formato('a'), etiqueta: 'corregido' });
+    expect([...almacen.filas.values()]).toEqual([nueva]);
+    expect(nueva).toMatchObject({ id: 'id-2', etiqueta: 'corregido', intentos: 0 });
+  });
+
+  it('olvidarRechazado quita solo lo rechazado de esa ref', async () => {
+    const { cola, almacen } = await conRechazo();
+    await cola.encolar(formato('b'));
+    expect(await cola.olvidarRechazado('formato:b')).toBe(false);
+    expect(await cola.olvidarRechazado('formato:a')).toBe(true);
+    expect([...almacen.filas.values()].map((p) => p.ref)).toEqual(['formato:b']);
+  });
+});
+
 describe('dueño y cierre de sesión', () => {
   it('nunca envía lo de otra persona con la sesión actual: lo descarta', async () => {
     const { cola, almacen, ejecutar } = montar();
@@ -268,6 +378,26 @@ describe('datos del recorrido', () => {
     expect(esPendienteSst({ id: 'x', ref: 'r', dueno: ANA, datos: { tipo: 'otra-cosa' } })).toBe(false);
     expect(esPendienteSst(null)).toBe(false);
     expect(esPendienteSst('texto')).toBe(false);
+  });
+});
+
+describe('aviso de lo rechazado', () => {
+  it('muestra qué fue, el motivo del servidor y cómo quitarlo', async () => {
+    const { cola } = montar([falla(400, 'datos_invalidos')]);
+    await cola.iniciarSesion(ANA);
+    await cola.encolar(formato('a'));
+    await cola.procesar(ANA);
+    const accion = () => {};
+    const html = renderToStaticMarkup(
+      createElement(Rechazados, {
+        rechazados: await cola.pendientes(),
+        quitar: accion,
+        enviarAhora: accion,
+        enviando: false,
+        enLinea: true,
+      }),
+    );
+    for (const texto of ['No se pudo enviar Formato a', 'mensaje datos_invalidos', 'Reintentar', 'Quitar']) expect(html).toContain(texto);
   });
 });
 

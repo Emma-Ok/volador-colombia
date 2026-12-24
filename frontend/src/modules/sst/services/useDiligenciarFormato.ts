@@ -17,7 +17,7 @@ import type { Desenlace } from '@core/pwa/cola/tipos';
 import { isResultadoEnvioFormato } from '@modules/sst/lib/capacitacion';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
 import type { DatosSst } from '@modules/sst/services/cola/datos';
-import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { encolarSst, olvidarRechazadoSst } from '@modules/sst/services/cola/colaSst';
 import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 interface UseDiligenciarOptions {
@@ -81,10 +81,12 @@ function useAlEnviarse({ actividadId, formato, texts, onEnviado }: UseDiligencia
   };
 }
 
+const refFormato = (actividadId: string) => `formato:${actividadId}`;
+
 /** Sin señal: el envío (datos y firma) queda en la cola; al llegar, `alEnviarse`. Devuelve si está en espera. */
 function useFormatoEnCola(actividadId: string, alEnviarse: (resultado: ResultadoEnvioFormato, conAviso: boolean) => void) {
   const { audiencia } = useRecorrido();
-  const ref = `formato:${actividadId}`;
+  const ref = refFormato(actividadId);
   const enCola = usePendienteDe(ref, (desenlace: Desenlace<DatosSst>) => {
     if (desenlace.tipo === 'enviado' && isResultadoEnvioFormato(desenlace.data)) alEnviarse(desenlace.data, false);
     // Ya estaba enviado: la página lo muestra de solo lectura.
@@ -135,7 +137,10 @@ function useEnvioFormato(opciones: EnvioOptions) {
     dispatch({ tipo: 'enviando', activo: true });
     const result = await enviarFormato(api, actividadId, { datos: valores, firma });
     dispatch({ tipo: 'enviando', activo: false });
-    if (result.ok) return alEnviarse(result.data);
+    if (result.ok) {
+      void olvidarRechazadoSst(refFormato(actividadId));
+      return alEnviarse(result.data);
+    }
     if (result.codigo === 'sin_red') return encolar({ datos: valores, firma }, formato.formato.codigo);
     manejarFallo(result, texts.sendError);
   };

@@ -20,10 +20,15 @@ export interface Pendiente<D extends DatosPendiente = DatosPendiente> {
   readonly etiqueta: string;
   /** Epoch ms. */
   readonly creado: number;
-  /** Reintentos fallidos por falta de red. */
+  /** Reintentos fallidos (sin red o falla del servidor). */
   readonly intentos: number;
   /** No antes de este momento (epoch ms): espera creciente entre reintentos. */
   readonly proximoIntento: number;
+  /**
+   * El servidor lo rechazó (validación, bloqueada…). Ya no sale solo, pero no se borra: la persona ve el motivo y
+   * decide si lo reintenta, lo corrige (un envío nuevo con la misma `ref` lo reemplaza) o lo quita.
+   */
+  readonly rechazo?: ErrorApi;
   readonly datos: D;
 }
 
@@ -48,7 +53,7 @@ export type Desenlace<D extends DatosPendiente = DatosPendiente> =
   | { readonly tipo: 'enviado'; readonly pendiente: Pendiente<D>; readonly data: unknown }
   /** El servidor ya lo tenía (un reintento de algo que sí llegó): sale de la cola. */
   | { readonly tipo: 'ya_enviado'; readonly pendiente: Pendiente<D> }
-  /** El servidor lo rechazó (validación, bloqueada…): sale de la cola y se avisa con su mensaje. */
+  /** El servidor lo rechazó (validación, bloqueada…): queda guardado con su `rechazo` y se avisa con su mensaje. */
   | { readonly tipo: 'rechazado'; readonly pendiente: Pendiente<D>; readonly error: ErrorApi }
   /** Era de otra persona (otra sesión en el mismo celular): se borra sin enviarse. */
   | { readonly tipo: 'descartado'; readonly pendiente: Pendiente<D> };

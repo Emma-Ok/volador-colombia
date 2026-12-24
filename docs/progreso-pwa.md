@@ -32,7 +32,9 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 - `frontend/integraciones/service-worker.mjs`: integración de Astro que compila `/sw.js` con esbuild. En
   `astro dev` al vuelo; en `astro build` lo escribe en la salida del cliente con la lista de precarga (la página
   sin conexión, sus estilos, fuentes y módulos JS, el manifiesto y los íconos) y una versión = hash del código.
-  Cada versión tiene su caché de archivos (`volador-estatico-<hash>`); al activarse borra las anteriores.
+  Cada versión tiene su caché de archivos (`volador-estatico-<hash>`); al activarse conserva la anterior (las
+  páginas guardadas piden sus `/_astro/*`, que ya no están en el servidor) y borra las demás. La versión **no**
+  cambia con cada despliegue: solo si cambia el service worker o la página sin conexión.
 - Registro: `frontend/src/core/pwa/registrar.ts` desde `BaseLayout` (en producción; en dev solo con
   `PUBLIC_PWA_DEV=true`, para que una copia guardada no tape los cambios).
 - Manifiesto: `src/pages/manifest.webmanifest.ts` (prerenderizado, desde `site`): `start_url: /sst`,
@@ -46,7 +48,8 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 ### Estrategias de la fase 1
 | Petición | Estrategia |
 | --- | --- |
-| `/_astro/*`, `/icons/*`, `/images/*`, `/docs/*`, favicon, manifiesto | caché primero (caché del despliegue) |
+| `/_astro/*` (con hash en el nombre) | caché primero (también la del despliegue anterior) |
+| `/icons/*`, `/images/*`, `/docs/*`, favicon, manifiesto | stale-while-revalidate, confirmado con el servidor (`no-cache`): un formato corregido se ve en la siguiente apertura |
 | Páginas públicas prerenderizadas (`/`, `/sst/capacitaciones`, `/sst/reportes`, `/privacidad`, `/offline`) | stale-while-revalidate |
 | Otras páginas del portal (login, recorrido…) | solo red; sin red → `/offline` |
 | `/admin/**`, `/api/**`, otro origen, métodos distintos de GET | no se interceptan |
@@ -56,17 +59,19 @@ en [pendientes-pwa.md](pendientes-pwa.md).
 ### Qué se guarda y cómo
 | Petición | Estrategia | Caché |
 | --- | --- | --- |
-| Páginas del recorrido: `/sst/actividad/:id`, `/sst/certificado`, `/sst/induccion` y las de `/contratistas` (formatos y documentos son paneles de la página de la actividad) | **stale-while-revalidate**; si la red redirige (sesión vencida) o responde 403 (otra audiencia) se borra la copia; sin red ni copia → `/offline` | usuario |
+| Páginas del recorrido: `/sst/actividad/:id`, `/sst/certificado`, `/sst/induccion` y las de `/contratistas` (formatos y documentos son paneles de la página de la actividad) | **red primero**; la copia si no hay red, si tarda más de 3 s o si el servidor falla (5xx). Si la red redirige (sesión vencida) o responde 403 (otra audiencia) se borra la copia; sin red ni copia → `/offline` | usuario |
 | Entrada `/sst`, `/contratistas` | red (el servidor redirige a la siguiente actividad); sin red → la última actividad guardada de esa audiencia, o `/offline` | — |
 | Datos: `GET …/programa`, `…/cursos/:id`, `…/formatos/:actividadId`, `…/peligros/catalogo`, `/api/contratistas/documentos` (también las de `/api/induccion`) | **red primero**, sin red la última copia | usuario |
 | PDFs de formatos enviados (`…/formatos/:id/pdf`) y soportes subidos (`/api/contratistas/archivos/:id`) | **caché primero** (son inmutables) | usuario |
 | PDF del certificado | stale-while-revalidate (puede revocarse) | usuario |
-| Formatos de descarga (`/docs/**`) | caché primero | del despliegue |
+| Formatos de descarga (`/docs/**`) | stale-while-revalidate | del despliegue |
 
 **Por qué los datos van con red primero y no con stale-while-revalidate:** las islas piden el programa justo
 después de un logro (video completo, evaluación aprobada) para ver el estado que calculó el servidor. Con
-stale-while-revalidate recibirían el de antes del logro. Las páginas sí van con stale-while-revalidate (carga
-instantánea con poca señal) y se corrigen solas: `useProgramaEnVivo` pide el programa al montar (con red) y lo
+stale-while-revalidate recibirían el de antes del logro. Las páginas también van a la red primero: con la copia al
+instante, tras un despliegue se abría el HTML viejo, que pide archivos que ya no existen, y quedaba sin JavaScript.
+Lo que llega después de los 3 s no se guarda (sus archivos no se han pedido: sin red no funcionaría). Si se vio la
+copia, se corrige sola: `useProgramaEnVivo` pide el programa al montar (con red) y lo
 reemplaza sin toasts; si cambió el estado de la actividad abierta (su panel también está viejo, p. ej. un formato
 que ya se envió), olvida la copia y recarga desde la red.
 
@@ -120,11 +125,14 @@ que ya se envió), olvida la copia y recarga desde la red.
 
 ### Reglas
 - **Reintentos:** al volver la red (`online`), al montar el shell y cada 20 s con red y algo pendiente. Cada
-  pendiente espera 5 s, 15 s, 30 s, 1 min, 2 min y luego 5 min entre fallos de red. La vuelta se corta en la
-  primera falla de red (lo demás tampoco saldría) o con 401 (se conserva todo y se pide ingresar).
-- **Rechazos del servidor** (validación, actividad bloqueada…): salen de la cola y se avisan con el mensaje del
-  servidor; el borrador del formulario sigue en `sessionStorage` para corregir.
-- **Duplicados locales:** una pendiente por `ref`; encolar otra vez devuelve la que ya estaba.
+  pendiente espera 5 s, 15 s, 30 s, 1 min, 2 min y luego 5 min entre fallos. La vuelta se corta en la primera falla
+  de red (lo demás tampoco saldría) o con 401 (se conserva todo y se pide ingresar).
+- **Fallas del servidor** (5xx, 429, 408 o un 2xx ilegible): el envío se conserva y se aplaza con la misma espera,
+  sin frenar a los demás. Mientras uno anterior espera, el 409 de otro también se aplaza (puede depender de aquel).
+- **Rechazos del servidor** (validación, actividad bloqueada…): dejan de salir solos pero **no se borran**. Se ven
+  sobre la actividad con el motivo, "Reintentar" y "Quitar" (con confirmación); enviarlo bien o encolar otro con la
+  misma `ref` reemplaza al rechazado.
+- **Duplicados locales:** una pendiente por `ref`; encolar otra vez devuelve la que ya estaba (salvo la rechazada).
 - **Dueño:** cada pendiente lleva el `trabajadorId` de la sesión (lo fija el login; si la sesión es anterior a
   esta versión, `/api/sst/me`). Al procesar, lo que no es de la sesión actual se borra sin enviarse. Al
   **entrar** otra persona se borra lo ajeno. Al **salir** se borra la cola (con confirmación si hay pendientes).
@@ -144,10 +152,12 @@ que ya se envió), olvida la copia y recarga desde la red.
 ## Fase 5 · Pruebas
 
 ### Unitarias (vitest, en `pnpm test`)
-- `frontend/test/cola.test.ts` (21): encolar sin dueño, sin duplicar por `ref` y conservando la clave de
+- `frontend/test/serviceWorker.test.ts`: corre el `/sw.js` compilado contra un navegador de mentira (`swFalso.ts`):
+  despliegue con versión nueva y HTML viejo guardado, red lenta, 5xx, 403 y documento sin hash corregido.
+- `frontend/test/cola.test.ts`: encolar sin dueño, sin duplicar por `ref` y conservando la clave de
   idempotencia; envío, 409 de "ya estaba" contra rechazo real, orden; **reintentos** (sin red corta la vuelta y
   cuenta el intento, espera creciente con tope, no antes de tiempo salvo "Enviar ahora", misma clave en cada
-  intento, 503 = red, 401 conserva sin contar); **dueño y cierre de sesión** (lo ajeno nunca se envía, al entrar
+  intento, 503 = red, 401 conserva sin contar); 500 y 429 (se aplazan sin perderse) y lo rechazado; **dueño y cierre de sesión** (lo ajeno nunca se envía, al entrar
   otra persona se borra, al salir no queda nada); guardas de lo leído de IndexedDB y el reducer del indicador.
 - `frontend/test/pwa-rutas.test.ts` (9): lista de permitidos del service worker (panel, login, POST, video).
 - `vitest.config.ts` ahora tiene los alias `@core`, `@modules` y `@app/modules.config` del tsconfig.

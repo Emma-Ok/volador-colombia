@@ -1,5 +1,6 @@
-import { estrategiaDe, MENSAJE_LIMPIAR, PREFIJO_CACHE_ESTATICO, type Estrategia } from '../core/pwa/rutas';
-import { guardadaYActualizada, paginaOffline, primeroCache, soloRed } from './estrategias';
+import { estrategiaDe, MENSAJE_LIMPIAR, type Estrategia } from '../core/pwa/rutas';
+import { archivoConHash, archivoSinHash, borrarEstaticosViejos } from './estaticos';
+import { CACHE_ESTATICO, guardadaYActualizada, paginaOffline, soloRed } from './estrategias';
 import { apiRedPrimero, entrada, limpiar, paginaUsuario, pdfCachePrimero, pdfSwr } from './usuario';
 
 /**
@@ -8,7 +9,6 @@ import { apiRedPrimero, entrada, limpiar, paginaUsuario, pdfCachePrimero, pdfSwr
  * el login y los POST nunca pasan por la caché.
  */
 const sw = self as unknown as ServiceWorkerGlobalScope;
-const CACHE_ESTATICO = `${PREFIJO_CACHE_ESTATICO}${VERSION_SW}`;
 
 sw.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,12 +19,6 @@ sw.addEventListener('install', (event) => {
   );
 });
 
-/** Al activar una versión nueva: fuera las cachés de archivos de despliegues anteriores. */
-async function borrarEstaticosViejos(): Promise<void> {
-  const nombres = await caches.keys();
-  await Promise.all(nombres.filter((n) => n.startsWith(PREFIJO_CACHE_ESTATICO) && n !== CACHE_ESTATICO).map((n) => caches.delete(n)));
-}
-
 sw.addEventListener('activate', (event) => {
   event.waitUntil(borrarEstaticosViejos().then(() => sw.clients.claim()));
 });
@@ -32,7 +26,7 @@ sw.addEventListener('activate', (event) => {
 function responder(estrategia: Estrategia, event: FetchEvent): Promise<Response> | null {
   switch (estrategia.tipo) {
     case 'estatico':
-      return primeroCache(event.request, CACHE_ESTATICO, { revalidar: !estrategia.conHash });
+      return estrategia.conHash ? archivoConHash(event.request) : archivoSinHash(event);
     case 'pagina-publica':
       return guardadaYActualizada(event, CACHE_ESTATICO).catch(() => paginaOffline());
     case 'pagina-red':

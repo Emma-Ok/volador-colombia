@@ -5,7 +5,8 @@ import { colaSst, EVENTO_COLA, type DetalleEventoCola } from './colaSst';
 
 /**
  * ¿El envío `ref` de este panel espera la red? Se lee al montar (sobrevive a recargar la página) y cada vez que la
- * cola cambia. `alEntregarse` recibe su desenlace cuando se envía (o el servidor lo rechaza). `ref` nulo: nada.
+ * cola cambia; lo que el servidor rechazó ya no espera (se puede volver a enviar). `alEntregarse` recibe su desenlace
+ * cuando se envía (o el servidor lo rechaza). `ref` nulo: nada.
  */
 export function usePendienteDe(ref: string | null, alEntregarse?: (desenlace: Desenlace<DatosSst>) => void): boolean {
   const [enCola, setEnCola] = useState(false);
@@ -18,7 +19,7 @@ export function usePendienteDe(ref: string | null, alEntregarse?: (desenlace: De
     const revisar = () => {
       colaSst()
         .pendientes()
-        .then((ps) => vigente && setEnCola(ps.some((p) => p.ref === ref)))
+        .then((ps) => vigente && setEnCola(ps.some((p) => p.ref === ref && !p.rechazo)))
         .catch(() => {});
     };
     const alCambiarCola = (evento: Event) => {

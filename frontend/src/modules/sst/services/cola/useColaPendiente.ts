@@ -5,7 +5,7 @@ import type { Desenlace, ResumenProceso } from '@core/pwa/cola/tipos';
 import { sinConexionContent as textos } from '@modules/sst/data/sinConexion.data';
 import { formatTemplate } from '@modules/sst/services/progress';
 import type { DatosSst, PendienteSst } from './datos';
-import { asegurarDueno, colaSst, EVENTO_COLA, procesarColaSst, type DetalleEventoCola } from './colaSst';
+import { asegurarDueno, colaSst, EVENTO_COLA, olvidarRechazadoSst, procesarColaSst, type DetalleEventoCola } from './colaSst';
 
 /** Con red y algo pendiente, se reintenta cada tanto (cada pendiente respeta su propia espera). */
 export const INTERVALO_COLA_MS = 20_000;
@@ -107,7 +107,9 @@ export function useColaPendiente(alEntregar: () => void) {
 
   useEnviosAutomaticos(dispatch, procesarAutomatico, entregar);
 
-  const hayPendientes = estado.pendientes.length > 0;
+  const rechazados = estado.pendientes.filter((p) => p.rechazo);
+  const total = estado.pendientes.length - rechazados.length;
+  const hayPendientes = total > 0;
   useEffect(() => {
     if (!estado.enLinea || !hayPendientes) return;
     const reloj = window.setInterval(() => void procesarAutomatico(), INTERVALO_COLA_MS);
@@ -115,10 +117,14 @@ export function useColaPendiente(alEntregar: () => void) {
   }, [estado.enLinea, hayPendientes, procesarAutomatico]);
 
   return {
-    total: estado.pendientes.length,
+    /** Los que esperan salir solos. */
+    total,
+    /** Los que el servidor rechazó: se conservan hasta que la persona decida. */
+    rechazados,
     enLinea: estado.enLinea,
     sinSesion: estado.sinSesion,
     enviando: estado.enviando,
-    enviarAhora: () => void procesar(true),
+    enviarAhora: (): void => void procesar(true),
+    quitar: (ref: string): void => void olvidarRechazadoSst(ref),
   };
 }

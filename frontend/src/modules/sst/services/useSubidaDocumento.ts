@@ -9,7 +9,7 @@ import { useTrabajoEnCurso } from '@modules/sst/lib/trabajoEnCurso';
 import { nuevaClaveSubida, subirDocumento, type ApiResult, type ExtraSubida } from '@modules/sst/services/capacitacionApi';
 import { isDocumentosContratista } from '@modules/sst/lib/capacitacion';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
-import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { encolarSst, olvidarRechazadoSst } from '@modules/sst/services/cola/colaSst';
 import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 /** Aplica la respuesta del servidor al panel; devuelve el error a mostrar o `null` si salió bien. */
@@ -229,6 +229,7 @@ export function useSubidaDocumento(opciones: UseSubidaOptions) {
     if (await encolarSinRed(result, archivo, extra, clave)) return;
     const fallo = accionTrasSubir(result, texts, aplicar);
     if (fallo) return dispatch(fallo);
+    void olvidarRechazadoSst(refSubida(requisito, dosis));
     limpiarFormulario({ tipo: 'enviado' });
     onEnviado?.();
   };

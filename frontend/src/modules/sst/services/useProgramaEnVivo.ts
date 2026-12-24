@@ -13,7 +13,7 @@ import { olvidarPaginaGuardada } from '@core/pwa/cacheUsuario';
 import { almacenDeSesion, liberarRecarga, reservarRecarga } from '@core/pwa/recargaUnica';
 import { buscarActividad, cambioLaActividad } from '@modules/sst/lib/programa';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
-import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { encolarSst, olvidarRechazadoSst } from '@modules/sst/services/cola/colaSst';
 
 /**
  * El programa del trabajador tal como lo calcula el servidor: se vuelve a pedir tras cada logro automático
@@ -54,7 +54,9 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
       setSaving(true);
       const result = await completarActividad(api, actividadId);
       setSaving(false);
+      const ref = `completar:${actividadId}`;
       if (result.ok) {
+        void olvidarRechazadoSst(ref);
         setPrograma(result.data);
         return;
       }
@@ -64,7 +66,7 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
         const etiqueta = buscarActividad(programa, actividadId)?.titulo ?? sinConexionContent.etiquetaActividad;
         const pendiente = await encolarSst({
           datos: { tipo: 'completar', audiencia, actividadId },
-          ref: `completar:${actividadId}`,
+          ref,
           etiqueta,
         });
         if (pendiente) {
@@ -81,7 +83,7 @@ export function useProgramaEnVivo(inicial: ProgramaTrabajador, loginHref: string
 }
 
 /**
- * La página pudo venir de la copia sin conexión (stale-while-revalidate del service worker): con red, el programa
+ * La página pudo venir de la copia sin conexión (el service worker la usa si la red tarda): con red, el programa
  * se vuelve a pedir al montar y reemplaza al de la copia sin toasts (no son logros nuevos). Si cambió el estado de
  * la actividad abierta, su panel también está viejo: se olvida la copia y se recarga (ya desde la red) **una sola
  * vez** por ruta (`reservarRecarga`); si después sigue distinto, se queda con el programa nuevo sin recargar.

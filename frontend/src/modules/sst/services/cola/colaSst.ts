@@ -35,6 +35,14 @@ export async function encolarSst(nueva: NuevaPendiente<DatosSst>): Promise<Pendi
   }
 }
 
+/** El envío `ref` ya no necesita su copia rechazada: la persona la quitó, o lo envió bien con red. */
+export async function olvidarRechazadoSst(ref: string): Promise<void> {
+  const habia = await colaSst()
+    .olvidarRechazado(ref)
+    .catch(() => false);
+  if (habia) avisar({});
+}
+
 /** Login correcto: la cola es de esta persona (lo de otra se borra sin enviarse). */
 export async function iniciarSesionCola(trabajadorId: string): Promise<void> {
   await colaSst()
@@ -66,7 +74,8 @@ async function conCandado<T>(tarea: () => Promise<T>): Promise<T | null> {
 export function procesarColaSst(opciones: { readonly forzar?: boolean } = {}): Promise<ResumenProceso<DatosSst> | null> {
   return conCandado(async () => {
     const instancia = colaSst();
-    if ((await instancia.pendientes()).length === 0) return null;
+    // Lo rechazado no sale solo: espera a la persona ("Enviar ahora" también lo reintenta).
+    if (!(await instancia.pendientes()).some((p) => opciones.forzar || !p.rechazo)) return null;
     const me = await obtener(API_SST.me, isSesionTrabajador);
     if (!me.ok) {
       const resumen: ResumenProceso<DatosSst> = { desenlaces: [], detenido: me.status === 401 ? 'sin_sesion' : 'sin_red' };

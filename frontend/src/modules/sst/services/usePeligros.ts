@@ -16,7 +16,7 @@ import { mensajeDeError } from '@core/api/mensajes';
 import { toast } from 'sonner';
 import { isRegistroPeligrosResultado } from '@modules/sst/lib/capacitacion';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
-import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { encolarSst, olvidarRechazadoSst } from '@modules/sst/services/cola/colaSst';
 import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 export const PARTES = ['lugar', 'peligros', 'detalle', 'resumen'] as const;
@@ -102,6 +102,7 @@ function useEdicionPeligros(
 
 /** Etiqueta del envío en la cola (avisos "Se envió: …"). */
 const ETIQUETA_COLA = 'Identificación de peligros';
+const refPeligros = (cursoId: string) => `peligros:${cursoId}`;
 
 /**
  * Sin señal, la identificación queda en la cola (el borrador se conserva hasta que llegue). `alRegistrarse` corre al
@@ -109,7 +110,7 @@ const ETIQUETA_COLA = 'Identificación de peligros';
  */
 function usePeligrosEnCola(cursoId: string, alRegistrarse: (resultado: RegistroPeligrosResultado) => void) {
   const { audiencia } = useRecorrido();
-  const ref = `peligros:${cursoId}`;
+  const ref = refPeligros(cursoId);
   const enCola = usePendienteDe(ref, (desenlace) => {
     if (desenlace.tipo === 'enviado' && isRegistroPeligrosResultado(desenlace.data)) alRegistrarse(desenlace.data);
     else if (desenlace.tipo === 'ya_enviado') {
@@ -178,7 +179,10 @@ export function usePeligros({ cursoId, catalogo, texts, loginHref, onRegistrado 
     const payload = aPayload(cursoId, draft);
     const result = await registrarPeligros(api, payload);
     enviando.current = false;
-    if (result.ok) return alRegistrarse(result.data);
+    if (result.ok) {
+      void olvidarRechazadoSst(refPeligros(cursoId));
+      return alRegistrarse(result.data);
+    }
     setSubmitting(false);
     if (result.codigo === 'sin_red' && (await encolar(payload))) return;
     if (result.status === 401) return window.location.assign(loginHref);

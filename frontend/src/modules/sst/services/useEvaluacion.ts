@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import type { EnviarRespuestasPayload } from '@volador/shared';
 import { isResultadoIntento } from '@modules/sst/lib/capacitacion';
 import { sinConexionContent } from '@modules/sst/data/sinConexion.data';
-import { encolarSst } from '@modules/sst/services/cola/colaSst';
+import { encolarSst, olvidarRechazadoSst } from '@modules/sst/services/cola/colaSst';
 import { usePendienteDe } from '@modules/sst/services/cola/usePendienteDe';
 
 export type { EvaluacionView } from '@modules/sst/lib/evaluacionReducer';
@@ -26,6 +26,7 @@ export interface UseEvaluacionOptions {
 
 /** Etiqueta del envío en la cola (avisos "Se envió: …"). */
 const ETIQUETA_COLA = 'Respuestas de la evaluación';
+const refRespuestas = (cursoId: string) => `respuestas:${cursoId}`;
 
 /**
  * Respuestas enviadas sin señal: esperan en la cola (una por curso). Al entregarse llega la calificación del
@@ -37,7 +38,7 @@ function useRespuestasEnCola(
   recargar: () => void,
 ) {
   const { audiencia } = useRecorrido();
-  const ref = `respuestas:${cursoId}`;
+  const ref = refRespuestas(cursoId);
   const enCola = usePendienteDe(ref, (desenlace) => {
     const { datos } = desenlace.pendiente;
     const intentoId = datos.tipo === 'respuestas' ? datos.payload.intentoId : '';
@@ -114,7 +115,10 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
     dispatch({ tipo: 'enviando' });
     const payload = { intentoId: intento.intentoId, respuestas: intento.preguntas.map((p) => aPayload(p, respuestas[p.id])) };
     const result = await enviarRespuestas(api, payload);
-    if (result.ok) return alCalificarse(result.data, intento.intentoId);
+    if (result.ok) {
+      void olvidarRechazadoSst(refRespuestas(cursoId));
+      return alCalificarse(result.data, intento.intentoId);
+    }
     if (result.codigo === 'sin_red' && (await encolar(payload))) return;
     if (result.status === 401) return redirigir(hrefs.login);
     if (result.codigo === 'intento_cerrado') {
@@ -124,7 +128,7 @@ export function useEvaluacion({ cursoId, texts, hrefs, onResultado }: UseEvaluac
       return;
     }
     dispatch({ tipo: 'errorEnvio', message: mensajeDeError(result, { respaldo: texts.submitError }) });
-  }, [api, view, cargar, redirigir, hrefs.login, texts.submitError, alCalificarse, encolar]);
+  }, [api, cursoId, view, cargar, redirigir, hrefs.login, texts.submitError, alCalificarse, encolar]);
 
   // Mientras las respuestas esperan la red, eso es lo que se ve (aunque al recargar no se pueda abrir el intento).
   const visible: EvaluacionView = enCola && view.kind !== 'result' ? { kind: 'queued' } : view;

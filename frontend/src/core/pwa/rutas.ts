@@ -8,7 +8,7 @@
 
 /** Caché de lo que es de la persona con sesión (páginas del recorrido, datos y PDFs). Se borra al salir y al entrar. */
 export const CACHE_USUARIO = 'volador-usuario-v1';
-/** Prefijo de la caché de archivos públicos (JS, CSS, fuentes, íconos, formatos de descarga): una por despliegue. */
+/** Prefijo de la caché de archivos públicos (JS, CSS, fuentes, íconos, formatos): una por versión del service worker. */
 export const PREFIJO_CACHE_ESTATICO = 'volador-estatico-';
 /** Página de respaldo cuando no hay red ni copia guardada. */
 export const RUTA_OFFLINE = '/offline/';
@@ -21,13 +21,13 @@ export type Estrategia =
   /** Otra página del portal (login, verificación…): solo red; sin red, la página "Sin conexión". */
   | { readonly tipo: 'pagina-red' }
   /**
-   * Archivo público: primero la caché del despliegue. `conHash`: su nombre cambia con su contenido; los demás se
-   * confirman con el servidor antes de guardarlos (el navegador puede tener la copia de un día del despliegue anterior).
+   * Archivo público. `conHash`: su nombre cambia con su contenido, así que la copia guardada siempre sirve; los demás
+   * salen de la copia y se confirman con el servidor por detrás (un formato corregido conserva su nombre).
    */
   | { readonly tipo: 'estatico'; readonly conHash: boolean }
   /** Página pública prerenderizada: copia guardada al instante y se actualiza por detrás. */
   | { readonly tipo: 'pagina-publica' }
-  /** Página del recorrido (SSR con sesión): copia guardada al instante y se actualiza por detrás. */
+  /** Página del recorrido (SSR con sesión): la red; sin señal o con poca, la copia guardada. */
   | { readonly tipo: 'pagina-usuario'; readonly audiencia: AudienciaRuta }
   /** Entrada del recorrido (`/sst`, `/contratistas`): siempre redirige; sin red, a la última actividad guardada. */
   | { readonly tipo: 'entrada'; readonly audiencia: AudienciaRuta }

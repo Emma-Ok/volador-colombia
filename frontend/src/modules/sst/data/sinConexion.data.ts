@@ -11,6 +11,13 @@ export const sinConexionContent = {
   /** `{etiqueta}`: qué se envió. */
   enviado: 'Se envió: {etiqueta}',
   rechazado: 'No se pudo enviar {etiqueta}',
+  /** Copia de lo rechazado, que sigue en el celular. */
+  rechazadoGuardado: 'Sigue guardado en este celular. Corrígelo y envíalo otra vez, o quítalo si ya no lo necesitas.',
+  reintentarUno: 'Reintentar',
+  quitar: 'Quitar',
+  quitarTitulo: '¿Quitar este envío?',
+  quitarMensaje: 'Se borra de este celular: {etiqueta}. El servidor no lo recibió.',
+  cancelar: 'Cancelar',
   /** Etiqueta de "Marcar como hecho" si no se encuentra el título de la actividad. */
   etiquetaActividad: 'Actividad marcada como hecha',
   encolado: 'Sin señal: quedó guardado y se enviará cuando vuelva la conexión.',
