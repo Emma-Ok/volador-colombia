@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { MOTION } from '@core/ui/motion/MotionList';
 import { ActionCard } from '@core/ui/molecules/ActionCard';
-import { Progress } from '@core/ui/primitives/progress';
+import { Progreso } from '@core/ui/molecules/Progreso';
 import type { InductionLabels, QuickLink } from '@modules/sst/domain/types';
 import { formatTemplate, type ProgressSummary } from '@modules/sst/services/progress';
 
@@ -72,6 +72,7 @@ export function WizardHeader({
 /** Progreso global: contador en mono con "tick" al subir (no en la carga inicial) + barra que anima su ancho. */
 function ProgresoPrograma({ labels, summary, ready }: Pick<WizardHeaderProps, 'labels' | 'summary' | 'ready'>) {
   const reduced = useReducedMotion();
+  const completo = summary.isComplete && ready;
   const text = formatTemplate(labels.progressTemplate, {
     completed: summary.completed,
     total: summary.total,
@@ -103,17 +104,15 @@ function ProgresoPrograma({ labels, summary, ready }: Pick<WizardHeaderProps, 'l
         </span>
         <span className="text-ink-subtle">{ready ? formatTemplate(labels.percentTemplate, { percent: summary.percent }) : ''}</span>
       </div>
-      <Progress
+      <Progreso
         value={ready ? summary.percent : null}
         aria-label={labels.progressAriaLabel}
         aria-valuenow={ready ? summary.percent : undefined}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuetext={ready ? text : labels.loading}
-        className={cn(
-          'mt-1.5 h-1.5 bg-zinc-200 [&>*]:duration-250 [&>*]:ease-out motion-reduce:[&>*]:transition-none',
-          summary.isComplete && ready ? '[&>*]:bg-success-graphic' : '[&>*]:bg-ink',
-        )}
+        completo={completo}
+        className={cn('mt-1.5 h-1.5 bg-zinc-200', !completo && '[&>*]:bg-ink')}
       />
     </div>
   );

@@ -6,8 +6,8 @@ import { formatFileSize } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
 import { Cargando } from '@core/ui/atoms/Cargando';
 import { DateSelects } from '@core/ui/molecules/DateSelects';
-import { Progress } from '@core/ui/primitives/progress';
-import { fieldControl, fieldHint, fieldLabel, progressFill, progressTrack } from '@core/ui/tokens';
+import { Progreso } from '@core/ui/molecules/Progreso';
+import { fieldControl, fieldHint, fieldLabel } from '@core/ui/tokens';
 import type { DocumentosTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useSubidaDocumento, type Aplicar, type EstadoSubida } from '@modules/sst/services/useSubidaDocumento';
@@ -136,7 +136,7 @@ function MensajesSubida({
       {estado.enviando && (
         <div className="flex flex-col gap-1.5" role="status">
           <p className="font-mono text-sm text-ink tabular-nums">{formatTemplate(texts.subiendoProgreso, { porcentaje })}</p>
-          <Progress value={porcentaje} aria-label={texts.subiendo} className={cn(progressTrack, progressFill)} />
+          <Progreso value={porcentaje} aria-label={texts.subiendo} />
         </div>
       )}
       {estado.error && (

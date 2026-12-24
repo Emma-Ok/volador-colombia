@@ -3,8 +3,8 @@ import type { FormularioReporte } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { Progress } from '@core/ui/primitives/progress';
-import { cardSurface, fieldError, progressFill, progressTrack } from '@core/ui/tokens';
+import { Progreso } from '@core/ui/molecules/Progreso';
+import { cardSurface, fieldError } from '@core/ui/tokens';
 import type { ReporteNuevoTexts } from '@modules/sst/data/reporteNuevo.data';
 import { CamposReporte } from '@modules/sst/components/reportes/CamposReporte';
 import { FotoCampo } from '@modules/sst/components/reportes/FotoCampo';
@@ -118,7 +118,7 @@ function SubidaFoto({ control, texts }: PasoProps) {
       <p className="text-body text-ink-secondary">{formatTemplate(t.detalle, { consecutivo })}</p>
       <div className="flex w-full flex-col gap-1.5">
         <p className="font-mono text-label text-ink tabular-nums">{formatTemplate(t.progreso, { porcentaje })}</p>
-        <Progress value={porcentaje} aria-label={t.titulo} className={cn(progressTrack, progressFill)} />
+        <Progreso value={porcentaje} aria-label={t.titulo} />
       </div>
     </TarjetaPaso>
   );

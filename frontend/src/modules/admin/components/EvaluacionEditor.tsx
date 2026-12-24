@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { EvaluacionContenido } from '@volador/shared';
-import { TooltipProvider } from '@core/ui/primitives/tooltip';
+import { ProveedorTooltips } from '@core/ui/molecules/ProveedorTooltips';
 import { useEvaluacionEditor, type TextsEvaluacionEditor } from '@modules/admin/services/useEvaluacionEditor';
 import { DialogosEvaluacion } from '@modules/admin/components/evaluacion/EvaluacionDialogos';
 import { ConfigForm, EncabezadoEvaluacion, ListaPreguntas } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
@@ -24,14 +24,14 @@ function EvaluacionEditorIsla({ inicial, volverHref, texts: t, networkError }: E
   const { config, version } = editor;
 
   return (
-    <TooltipProvider>
+    <ProveedorTooltips>
       <div className="flex flex-col gap-6">
         <EncabezadoEvaluacion editor={editor} t={t} volverHref={volverHref} />
         {config && <ConfigForm id={id} editor={editor} t={t} config={config} />}
         {version && <ListaPreguntas id={id} editor={editor} t={t} preguntas={version.preguntas} />}
       </div>
       <DialogosEvaluacion editor={editor} t={t} />
-    </TooltipProvider>
+    </ProveedorTooltips>
   );
 }
 

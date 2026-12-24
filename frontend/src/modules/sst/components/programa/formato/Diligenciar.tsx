@@ -1,9 +1,7 @@
 import { useId } from 'react';
 import type { FormatoEnviado, FormatoTrabajador } from '@volador/shared';
-import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Progress } from '@core/ui/primitives/progress';
-import { progressFill, progressTrack } from '@core/ui/tokens';
+import { Progreso } from '@core/ui/molecules/Progreso';
 import type { CapacitacionFormatoTexts } from '@modules/sst/domain/types';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { useDiligenciarFormato, type DiligenciarFormato } from '@modules/sst/services/useDiligenciarFormato';
@@ -44,7 +42,7 @@ export function Diligenciar(props: DiligenciarProps) {
         <p id={`${id}-paso`} className="font-mono text-xs text-ink-secondary tabular-nums">
           {formatTemplate(texts.stepCounter, { n: paso + 1, total: f.totalPasos })}
         </p>
-        <Progress value={((paso + 1) / f.totalPasos) * 100} aria-labelledby={`${id}-paso`} className={cn(progressTrack, progressFill)} />
+        <Progreso value={((paso + 1) / f.totalPasos) * 100} aria-labelledby={`${id}-paso`} />
       </div>
 
       {f.enCola && <Aviso>{sinConexionContent.enCola}</Aviso>}

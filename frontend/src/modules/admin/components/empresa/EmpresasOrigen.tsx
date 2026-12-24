@@ -5,7 +5,7 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { IconButton } from '@core/ui/atoms/IconButton';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { TooltipProvider } from '@core/ui/primitives/tooltip';
+import { ProveedorTooltips } from '@core/ui/molecules/ProveedorTooltips';
 import { cardSurface, fieldControl, fieldError, fieldLabel } from '@core/ui/tokens';
 import { Interruptor } from '@modules/admin/components/Interruptor';
 import { ResultadoGuardado } from '@modules/admin/components/reportes/ResultadoGuardado';
@@ -32,7 +32,7 @@ function EmpresasOrigenIsla({ empresas: inicial, texts }: EmpresasOrigenProps) {
       <p className="mt-1 text-label text-ink-secondary">{texts.intro}</p>
       {empresas.length === 0 && <p className="mt-4 text-label text-ink-subtle">{texts.vacio}</p>}
       {empresas.length > 0 && (
-        <TooltipProvider>
+        <ProveedorTooltips>
           <ul className="mt-4 divide-y divide-line-soft border-y border-line-soft">
             {empresas.map((e, i) => (
               <li key={e.id} className="py-3" data-empresa={e.nombre}>
@@ -50,7 +50,7 @@ function EmpresasOrigenIsla({ empresas: inicial, texts }: EmpresasOrigenProps) {
               </li>
             ))}
           </ul>
-        </TooltipProvider>
+        </ProveedorTooltips>
       )}
       <div className="mt-4 flex flex-col items-start gap-3">
         <ResultadoGuardado aviso={aviso} />

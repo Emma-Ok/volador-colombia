@@ -5,8 +5,8 @@ import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
 import { Confirmacion } from '@core/ui/molecules/Confirmacion';
-import { Progress } from '@core/ui/primitives/progress';
-import { cardSurface, focusRing, progressFill, progressTrack } from '@core/ui/tokens';
+import { Progreso } from '@core/ui/molecules/Progreso';
+import { cardSurface, focusRing } from '@core/ui/tokens';
 import type { CapacitacionPeligrosTexts } from '@modules/sst/domain/types';
 import type { PeligrosDraft } from '@modules/sst/services/peligrosDraft';
 import { formatTemplate } from '@modules/sst/services/progress';
@@ -148,7 +148,7 @@ function EncabezadoParte({ id, numero, titulo, restored, texts, headingRef }: En
         <p id={counterId} className="font-mono text-xs text-ink-secondary tabular-nums">
           {formatTemplate(texts.partCounter, { n: numero + 1, total: PARTES.length })}
         </p>
-        <Progress value={((numero + 1) / PARTES.length) * 100} aria-labelledby={counterId} className={cn(progressTrack, progressFill)} />
+        <Progreso value={((numero + 1) / PARTES.length) * 100} aria-labelledby={counterId} />
       </div>
 
       <h2 ref={headingRef} tabIndex={-1} className={headingClass}>

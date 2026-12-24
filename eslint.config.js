@@ -54,17 +54,18 @@ const reglasUnicorn = {
 };
 
 /**
- * Diálogos y hojas en los módulos: siempre `Modal`, `Confirmacion` o `DetailSheet`, que devuelven el foco, traen la X
- * de 44px en español y son hoja en el celular. Las primitivas de shadcn solo las usa `core/ui`.
+ * Las primitivas de shadcn (`core/ui/primitives`) solo las usa `core/ui`. En los módulos, sus envolturas: los diálogos
+ * devuelven el foco, traen la X de 44px en español y son hoja en el celular.
  */
-const sinPrimitivasDeDialogo = {
+const sinPrimitivas = {
   'no-restricted-imports': [
     'error',
     {
       patterns: [
         {
-          group: ['**/ui/primitives/dialog', '**/ui/primitives/drawer'],
-          message: 'Usa Modal, Confirmacion o DetailSheet de @core/ui/molecules.',
+          group: ['**/ui/primitives/*'],
+          message:
+            'Usa la pieza de @core/ui: Modal, Confirmacion o DetailSheet; Progreso, Plegable, Desplegable o ProveedorTooltips; Button, Badge o Toaster.',
         },
         {
           group: ['radix-ui', '@radix-ui/*', 'vaul'],
@@ -105,5 +106,5 @@ export default [
       'politicas/max-lines-error': ['error', { max: POLITICAS.maxLineasError, ...sinVaciosNiComentarios }],
     },
   },
-  { files: ['frontend/src/modules/**/*.{ts,tsx}'], rules: sinPrimitivasDeDialogo },
+  { files: ['frontend/src/modules/**/*.{ts,tsx}'], rules: sinPrimitivas },
 ];

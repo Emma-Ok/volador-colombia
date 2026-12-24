@@ -1,7 +1,7 @@
 import type { ConfiguracionReportes } from '@volador/shared';
 import type { RolAdmin } from '@volador/shared/reglas';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { TooltipProvider } from '@core/ui/primitives/tooltip';
+import { ProveedorTooltips } from '@core/ui/molecules/ProveedorTooltips';
 import type { AdminReportesTexts } from '@modules/admin/data/admin.reportes.data';
 import { useConfigReportes } from '@modules/admin/services/useConfigReportes';
 import { CanalTarjeta } from './CanalTarjeta';
@@ -19,12 +19,12 @@ function ConfigReportesIsla({ datos, rol, texts }: ConfigReportesProps) {
   const control = useConfigReportes(datos, texts);
   const editable = rol === 'sst';
   return (
-    <TooltipProvider>
+    <ProveedorTooltips>
       <div className="flex flex-col gap-5">
         <CanalTarjeta control={control} editable={editable} texts={texts} />
         <CategoriasTarjeta control={control} editable={editable} texts={texts} />
       </div>
-    </TooltipProvider>
+    </ProveedorTooltips>
   );
 }
 

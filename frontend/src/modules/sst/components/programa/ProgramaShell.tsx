@@ -9,7 +9,7 @@ import { DESKTOP_QUERY, useMediaQuery } from '@core/ui/hooks/useMediaQuery';
 import { Container } from '@core/ui/layout/Container';
 import { DetailSheet } from '@core/ui/molecules/DetailSheet';
 import { Toaster } from '@core/ui/molecules/Toaster';
-import { TooltipProvider } from '@core/ui/primitives/tooltip';
+import { ProveedorTooltips } from '@core/ui/molecules/ProveedorTooltips';
 import type { CapacitacionContent, DocumentosTexts, InduccionContent, QuickLink } from '@modules/sst/domain/types';
 import { ActivityNav } from '@modules/sst/components/ActivityNav';
 import { AvisosEnRecorrido } from '@modules/sst/components/avisos/AvisosEnRecorrido';
@@ -102,7 +102,7 @@ function ProgramaShellContenido(props: ProgramaShellProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <TooltipProvider delayDuration={400}>
+      <ProveedorTooltips espera={400}>
         <div data-programa data-completadas={summary.completed} data-total={summary.total} className="desk:h-full">
           <BarraProgresoMovil
             titulo={titulo}
@@ -146,7 +146,7 @@ function ProgramaShellContenido(props: ProgramaShellProps) {
           </p>
           <Toaster mobileBottomOffset={DOCK_TOAST_OFFSET} />
         </div>
-      </TooltipProvider>
+      </ProveedorTooltips>
     </MotionConfig>
   );
 }

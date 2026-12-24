@@ -1,5 +1,5 @@
 import type { ProgramaContenido } from '@volador/shared';
-import { TooltipProvider } from '@core/ui/primitives/tooltip';
+import { ProveedorTooltips } from '@core/ui/molecules/ProveedorTooltips';
 import { useProgramaEditor, type TextsProgramaEditor } from '@modules/admin/services/useProgramaEditor';
 import { DialogosPrograma } from '@modules/admin/components/programa/ProgramaDialogos';
 import { EncabezadoPrograma, SeccionPrograma } from '@modules/admin/components/programa/ProgramaPiezas';
@@ -23,7 +23,7 @@ export interface ProgramaEditorProps {
 function ProgramaEditorIsla({ inicial, volverHref, videosHref, evaluacionHrefs, texts: t, networkError }: ProgramaEditorProps) {
   const editor = useProgramaEditor(inicial, t, networkError);
   return (
-    <TooltipProvider>
+    <ProveedorTooltips>
       <div className="flex flex-col gap-6">
         <EncabezadoPrograma editor={editor} t={t} volverHref={volverHref} />
         {editor.version?.secciones.map((s) => (
@@ -31,7 +31,7 @@ function ProgramaEditorIsla({ inicial, volverHref, videosHref, evaluacionHrefs, 
         ))}
       </div>
       <DialogosPrograma editor={editor} t={t} videosHref={videosHref} evaluacionHrefs={evaluacionHrefs} />
-    </TooltipProvider>
+    </ProveedorTooltips>
   );
 }
 

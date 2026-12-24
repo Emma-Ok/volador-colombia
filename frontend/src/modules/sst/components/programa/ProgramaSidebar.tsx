@@ -5,10 +5,9 @@ import { useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import type { StatusDotState } from '@core/ui/atoms/StatusDot';
 import { Icon, type IconName } from '@core/ui/icons/Icon';
-import { CollapseContent } from '@core/ui/motion/CollapseContent';
 import { MOTION } from '@core/ui/motion/MotionList';
+import { SeccionPlegable } from '@core/ui/molecules/Plegable';
 import { TaskRow } from '@core/ui/molecules/TaskRow';
-import { Collapsible, CollapsibleTrigger } from '@core/ui/primitives/collapsible';
 import { focusRing } from '@core/ui/tokens';
 import type { InduccionContent, ProgramaTexts, TipoActividadUi } from '@modules/sst/domain/types';
 import { induccionGeneralTexts } from '@modules/sst/data/induccionGeneral.data';
@@ -168,51 +167,47 @@ function GrupoPlegable({ id, orden, nombre, descripcion, contador, completa, con
   const headingId = `seccion-${id}${domIds ? '' : '-drawer'}`;
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} asChild>
-      <section aria-labelledby={headingId} data-seccion={orden}>
-        <h2 id={headingId}>
-          <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg py-1 text-left desk:min-h-8',
-                'text-base font-semibold tracking-tight text-ink',
-                'desk:text-xs desk:font-medium desk:tracking-wide desk:uppercase',
-                contieneAbierta ? 'desk:text-ink' : 'desk:text-ink-subtle desk:hover:text-ink',
-                focusRing,
-              )}
-            >
-              <span className="min-w-0 flex-1 desk:truncate">{nombre}</span>
-              <span
-                data-section-counter
-                className={cn(
-                  'shrink-0 font-mono text-xs font-normal tabular-nums normal-case',
-                  completa ? 'text-success' : 'text-ink-subtle',
-                )}
-              >
-                {contador}
-              </span>
-              <motion.span
-                aria-hidden="true"
-                initial={false}
-                animate={{ rotate: open ? 180 : 0 }}
-                transition={{ duration: reduced ? 0 : MOTION.duration, ease: MOTION.ease }}
-                className="flex shrink-0 text-ink-subtle"
-              >
-                <Icon name="chevron-down" />
-              </motion.span>
-            </button>
-          </CollapsibleTrigger>
-        </h2>
-
-        <CollapseContent open={open} animate className="desk:-mx-3">
-          {descripcion && <p className="mt-0.5 text-sm text-ink-secondary desk:hidden">{descripcion}</p>}
-          <ul className="mt-3 divide-y divide-line-soft rounded-xl border border-line bg-surface p-1 desk:mt-1 desk:divide-y-0 desk:border-0 desk:bg-transparent desk:p-0">
-            {children}
-          </ul>
-        </CollapseContent>
-      </section>
-    </Collapsible>
+    <SeccionPlegable
+      abierta={open}
+      onCambio={setOpen}
+      idTitulo={headingId}
+      data-seccion={orden}
+      classNameContenido="desk:-mx-3"
+      boton={
+        <button
+          type="button"
+          className={cn(
+            'flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg py-1 text-left desk:min-h-8',
+            'text-base font-semibold tracking-tight text-ink',
+            'desk:text-xs desk:font-medium desk:tracking-wide desk:uppercase',
+            contieneAbierta ? 'desk:text-ink' : 'desk:text-ink-subtle desk:hover:text-ink',
+            focusRing,
+          )}
+        >
+          <span className="min-w-0 flex-1 desk:truncate">{nombre}</span>
+          <span
+            data-section-counter
+            className={cn('shrink-0 font-mono text-xs font-normal tabular-nums normal-case', completa ? 'text-success' : 'text-ink-subtle')}
+          >
+            {contador}
+          </span>
+          <motion.span
+            aria-hidden="true"
+            initial={false}
+            animate={{ rotate: open ? 180 : 0 }}
+            transition={{ duration: reduced ? 0 : MOTION.duration, ease: MOTION.ease }}
+            className="flex shrink-0 text-ink-subtle"
+          >
+            <Icon name="chevron-down" />
+          </motion.span>
+        </button>
+      }
+    >
+      {descripcion && <p className="mt-0.5 text-sm text-ink-secondary desk:hidden">{descripcion}</p>}
+      <ul className="mt-3 divide-y divide-line-soft rounded-xl border border-line bg-surface p-1 desk:mt-1 desk:divide-y-0 desk:border-0 desk:bg-transparent desk:p-0">
+        {children}
+      </ul>
+    </SeccionPlegable>
   );
 }
 

@@ -1,9 +1,7 @@
-import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Container } from '@core/ui/layout/Container';
 import { ActionDock } from '@core/ui/molecules/ActionDock';
-import { Progress } from '@core/ui/primitives/progress';
-import { progressDone, progressFill, progressTrack } from '@core/ui/tokens';
+import { Progreso } from '@core/ui/molecules/Progreso';
 import type { InduccionContent } from '@modules/sst/domain/types';
 import type { Continuar } from '@modules/sst/lib/programaVista';
 import { DOCK_CTA_DOM_ID, formatTemplate, type ProgressSummary } from '@modules/sst/services/progress';
@@ -27,11 +25,12 @@ export function BarraProgresoMovil({ titulo, summary, progressText, content, onA
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-medium text-ink">{titulo}</p>
           <div className="mt-1.5 flex items-center gap-2">
-            <Progress
+            <Progreso
               value={summary.percent}
               aria-label={labels.progressAriaLabel}
               aria-valuetext={progressText}
-              className={cn('min-w-0 flex-1', progressTrack, summary.isComplete ? progressDone : progressFill)}
+              completo={summary.isComplete}
+              className="min-w-0 flex-1"
             />
             <span className="shrink-0 font-mono text-xs text-ink tabular-nums">
               {formatTemplate(labels.stepProgressTemplate, { completed: summary.completed, total: summary.total })}

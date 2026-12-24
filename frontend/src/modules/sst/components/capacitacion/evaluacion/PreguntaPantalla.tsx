@@ -3,8 +3,7 @@ import type { IntentoActivo, PreguntaPublica } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { Progress } from '@core/ui/primitives/progress';
-import { progressFill, progressTrack } from '@core/ui/tokens';
+import { Progreso } from '@core/ui/molecules/Progreso';
 import { respuestaCompleta, type RespuestaUi } from '@modules/sst/lib/evaluacion';
 import { formatTemplate } from '@modules/sst/services/progress';
 import { RespuestaCampo } from './RespuestaCampo';
@@ -66,7 +65,7 @@ export function QuestionScreen({
             {formatTemplate(texts.attemptNotice, { n: intento.intentoNumero, max: intento.maxIntentos })}
           </p>
         </div>
-        <Progress value={((indice + 1) / total) * 100} aria-labelledby={`${id}-counter`} className={cn(progressTrack, progressFill)} />
+        <Progreso value={((indice + 1) / total) * 100} aria-labelledby={`${id}-counter`} />
       </div>
 
       {restored && (

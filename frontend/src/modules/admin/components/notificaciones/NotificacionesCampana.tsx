@@ -4,7 +4,7 @@ import { BotonConCarga } from '@core/ui/atoms/BotonConCarga';
 import { Button } from '@core/ui/atoms/Button';
 import { Skeleton } from '@core/ui/atoms/Skeleton';
 import { EstadoCarga } from '@core/ui/molecules/EstadoCarga';
-import { Popover, PopoverContent, PopoverTrigger } from '@core/ui/primitives/popover';
+import { Desplegable } from '@core/ui/molecules/Desplegable';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
 import { focusRing } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
@@ -72,8 +72,11 @@ function NotificacionesCampanaIsla({ texts, verTodasHref }: NotificacionesCampan
     noLeidas > 0 ? `${texts.campana.abrir}, ${texts.campana.sinLeer.replace('{n}', () => String(noLeidas))}` : texts.campana.abrir;
 
   return (
-    <Popover open={abierta} onOpenChange={cambiarAbierta}>
-      <PopoverTrigger asChild>
+    <Desplegable
+      abierto={abierta}
+      onCambio={cambiarAbierta}
+      etiqueta={texts.campana.titulo}
+      boton={
         <button
           type="button"
           aria-label={etiqueta}
@@ -92,24 +95,23 @@ function NotificacionesCampanaIsla({ texts, verTodasHref }: NotificacionesCampan
             </span>
           )}
         </button>
-      </PopoverTrigger>
-      <PopoverContent aria-label={texts.campana.titulo}>
-        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <p className="text-label font-semibold text-ink">{texts.campana.titulo}</p>
-          {noLeidas > 0 && (
-            <BotonConCarga variant="ghost" size="sm" onClick={leerTodas}>
-              {texts.campana.leerTodas}
-            </BotonConCarga>
-          )}
-        </div>
-        <ListaCampana estado={estado} items={items} texts={texts} onAbrir={(n) => void abrir(n)} onReintentar={reintentar} />
-        <div className="border-t border-line p-2">
-          <Button variant="ghost" size="sm" fullWidth href={verTodasHref}>
-            {texts.campana.verTodas}
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+      }
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <p className="text-label font-semibold text-ink">{texts.campana.titulo}</p>
+        {noLeidas > 0 && (
+          <BotonConCarga variant="ghost" size="sm" onClick={leerTodas}>
+            {texts.campana.leerTodas}
+          </BotonConCarga>
+        )}
+      </div>
+      <ListaCampana estado={estado} items={items} texts={texts} onAbrir={(n) => void abrir(n)} onReintentar={reintentar} />
+      <div className="border-t border-line p-2">
+        <Button variant="ghost" size="sm" fullWidth href={verTodasHref}>
+          {texts.campana.verTodas}
+        </Button>
+      </div>
+    </Desplegable>
   );
 }
 

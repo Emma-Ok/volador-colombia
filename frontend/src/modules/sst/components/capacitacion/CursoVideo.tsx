@@ -1,13 +1,12 @@
 import type { ReactNode, Ref } from 'react';
 import type { CursoDetalle } from '@volador/shared';
 import { cn } from '@core/lib/cn';
-import { progressDone, progressFill, progressTrack } from '@core/ui/tokens';
 import { formatClock } from '@core/lib/format';
 import { Button } from '@core/ui/atoms/Button';
 import { Giro } from '@core/ui/atoms/Cargando';
 import { useFullscreenStage } from '@core/ui/hooks/useFullscreenStage';
 import { Icon } from '@core/ui/icons/Icon';
-import { Progress } from '@core/ui/primitives/progress';
+import { Progreso } from '@core/ui/molecules/Progreso';
 import type { CapacitacionPlayerTexts } from '@modules/sst/domain/types';
 import { formatPercent } from '@modules/sst/lib/capacitacion';
 import { formatTemplate } from '@modules/sst/services/progress';
@@ -264,11 +263,7 @@ function TarjetaProgreso({ curso, texts, estado, percent, accion }: ParteProps &
         </h2>
         <span className="font-mono text-sm text-ink tabular-nums">{percent}%</span>
       </div>
-      <Progress
-        value={porcentaje}
-        aria-label={texts.progressLabel}
-        className={cn('mt-3', progressTrack, completado ? progressDone : progressFill)}
-      />
+      <Progreso value={porcentaje} aria-label={texts.progressLabel} completo={completado} className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p aria-live="polite" className={cn('text-xs', completado ? 'text-success' : 'text-ink-subtle')}>
           {completado ? (
