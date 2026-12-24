@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { assertNever } from '@core/lib/assertNever';
 import { Badge } from '@core/ui/atoms/Badge';
@@ -13,54 +13,6 @@ const fileTypeIcon: Readonly<Record<DocumentFileType, IconName>> = {
   docx: 'file-text',
   xlsx: 'file-spreadsheet',
 };
-
-/**
- * Detecta el regreso al portal tras abrir el formulario en otra pestaña, para recordar confirmar el envío.
- * Se reinicia al cambiar de actividad.
- */
-export function useFormReturn(activityId: string | undefined) {
-  const [returned, setReturned] = useState(false);
-  const awaiting = useRef(false);
-  const left = useRef(false);
-
-  useEffect(() => {
-    setReturned(false);
-    awaiting.current = false;
-    left.current = false;
-  }, [activityId]);
-
-  useEffect(() => {
-    const onLeave = () => {
-      if (awaiting.current) left.current = true;
-    };
-    const onReturn = () => {
-      if (document.visibilityState !== 'visible') {
-        onLeave();
-        return;
-      }
-      if (awaiting.current && left.current) {
-        awaiting.current = false;
-        left.current = false;
-        setReturned(true);
-      }
-    };
-    window.addEventListener('blur', onLeave);
-    window.addEventListener('focus', onReturn);
-    document.addEventListener('visibilitychange', onReturn);
-    return () => {
-      window.removeEventListener('blur', onLeave);
-      window.removeEventListener('focus', onReturn);
-      document.removeEventListener('visibilitychange', onReturn);
-    };
-  }, []);
-
-  const arm = useCallback(() => {
-    awaiting.current = true;
-    left.current = false;
-  }, []);
-
-  return { returned, arm };
-}
 
 export interface TaskDetailBodyProps {
   readonly activity: Activity;

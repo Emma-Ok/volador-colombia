@@ -118,7 +118,7 @@ export function PersonasFiltros({ ref, texto, filtros, onEscribir, onFiltrar, pu
             aria-label={texts.buscarLabel}
             placeholder={texts.buscarLabel}
             maxLength={100}
-            className={cn(fieldControl, 'h-11 pl-9 desk:h-10 desk:text-label')}
+            className={cn(fieldControl, 'h-11 pl-9 desk:h-10 desk:min-h-10 desk:text-label')}
           />
         </div>
         <Button

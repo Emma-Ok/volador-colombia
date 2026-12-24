@@ -1,9 +1,10 @@
 import type { ActividadModulo, CursoDetalle, EstadoPaso, PeligroCatalogo } from '@volador/shared';
 import { pasoActual, type PasoModulo } from '@volador/shared/reglas';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
+import { focusRing } from '@core/ui/tokens';
 import type { CapacitacionContent, ModuloTexts } from '@modules/sst/domain/types';
 import { CursoVideo } from '@modules/sst/components/capacitacion/CursoVideo';
 import { EvaluacionWizard } from '@modules/sst/components/capacitacion/EvaluacionWizard';
@@ -63,6 +64,7 @@ export function ModuloPanel({
   cierre,
 }: ModuloPanelProps) {
   const [vista, setVista] = useState<Vista>(() => pasoActual(pasosAlCargar));
+  const pasoRef = useFocoAlCambiarPaso(vista);
   const visibles = pasos.filter(esPasoPropio);
   /** Paso siguiente al indicado dentro del módulo (o el cierre). */
   const despuesDe = (paso: PasoModulo): Vista => {
@@ -97,9 +99,32 @@ export function ModuloPanel({
   return (
     <div className="flex flex-col gap-4" data-modulo data-paso-actual={vista}>
       <Stepper pasos={pasos} vista={vista} texts={texts} onVista={setVista} conCierre={cierre !== undefined} />
-      <CuerpoPaso m={m} vista={vista} />
+      <div
+        ref={pasoRef}
+        tabIndex={-1}
+        role="group"
+        aria-label={vista === 'completado' ? undefined : texts.pasos[vista]}
+        className="focus:outline-none"
+      >
+        <CuerpoPaso m={m} vista={vista} />
+      </div>
     </div>
   );
+}
+
+/**
+ * Al pasar de un paso a otro, el botón que se tocó desaparece y el foco se perdería: va al paso nuevo, para que el
+ * lector de pantalla lo anuncie. No al cargar la página, ni si el paso ya puso el foco en su título.
+ */
+function useFocoAlCambiarPaso(vista: Vista) {
+  const ref = useRef<HTMLDivElement>(null);
+  const anterior = useRef(vista);
+  useEffect(() => {
+    if (anterior.current === vista) return;
+    anterior.current = vista;
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
+  }, [vista]);
+  return ref;
 }
 
 /** Lo que comparten los pasos del módulo. */
@@ -205,13 +230,17 @@ function PasoStepper({ p, i, total, actual, cierre, texts, onVista }: PasoSteppe
           onClick={() => onVista(p.paso)}
           aria-current={actual ? 'step' : undefined}
           aria-label={ariaLabel}
-          className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 hover:bg-surface-muted desk:min-h-9 desk:px-1.5"
+          className={cn('flex min-h-11 items-center gap-1.5 rounded-lg px-2 hover:bg-surface-muted desk:min-h-9 desk:px-1.5', focusRing)}
         >
           {contenido}
         </button>
       ) : (
-        <span className="flex min-h-11 items-center gap-1.5 px-2 desk:min-h-9 desk:px-1.5" aria-label={ariaLabel}>
-          {contenido}
+        // Un `aria-label` en un `<span>` no se anuncia: el estado ("bloqueado") va como texto oculto.
+        <span className="flex min-h-11 items-center px-2 desk:min-h-9 desk:px-1.5">
+          <span className="sr-only">{ariaLabel}</span>
+          <span aria-hidden="true" className="flex items-center gap-1.5">
+            {contenido}
+          </span>
         </span>
       )}
     </li>

@@ -1,6 +1,5 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Children, isValidElement, useEffect, type ReactElement, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 /**
  * Presupuesto de movimiento del sistema de diseño: 150–250ms con curva ease-out, solo `transform`/`opacity`
@@ -59,12 +58,4 @@ export function MotionList({ children, className, as = 'ul', animateOnMount = fa
       </AnimatePresence>
     </Tag>
   );
-}
-
-/** Anima altas, bajas y reordenamientos de una lista (auto-animate); se desactiva con reduced-motion. */
-export function useAutoAnimateList<T extends HTMLElement>() {
-  const reduced = useReducedMotion();
-  const [ref, setEnabled] = useAutoAnimate<T>({ duration: 180, easing: 'ease-out' });
-  useEffect(() => setEnabled(!reduced), [reduced, setEnabled]);
-  return ref;
 }

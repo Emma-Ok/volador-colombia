@@ -223,7 +223,7 @@ function FormularioGenerar({ detalle, texts, revisa, meses, ocupado, generando, 
               value={meses}
               onChange={(e) => onMeses(Number(e.target.value))}
               disabled={!habilitado}
-              className={cn(fieldControl, 'h-11 desk:h-9')}
+              className={cn(fieldControl, 'h-11 desk:h-9 desk:min-h-9')}
             >
               {VIGENCIAS.map((n) => (
                 <option key={n} value={n}>
@@ -273,7 +273,7 @@ function EnvioCorreo({ texts, habilitado, vigente, correos, ocupado, enviando, o
             value={correos}
             onChange={(e) => onCorreos(e.target.value)}
             aria-describedby={`${id}-correos-hint`}
-            className={cn(fieldControl, 'h-11 desk:h-9')}
+            className={cn(fieldControl, 'h-11 desk:h-9 desk:min-h-9')}
           />
           <p id={`${id}-correos-hint`} className="text-xs text-ink-subtle">
             {texts.correoHint}

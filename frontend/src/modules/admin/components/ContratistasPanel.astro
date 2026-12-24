@@ -17,7 +17,7 @@ interface Props {
 const { datos, filtros } = Astro.props;
 const { contratistas: texts, routes } = adminContent;
 const conFiltros = Boolean(filtros.empresa || filtros.estado || filtros.novedades || filtros.q);
-const controlClass = cn(fieldControl, 'h-11 desk:h-9 desk:text-label');
+const controlClass = cn(fieldControl, 'h-11 desk:h-9 desk:min-h-9 desk:text-label');
 const estadoVariant = { pendiente: 'default', en_revision: 'warning', listo: 'success', certificado: 'success', vencido: 'danger' } as const;
 const kpis = [
   { id: 'total', label: texts.kpis.total, value: datos.kpis.total },

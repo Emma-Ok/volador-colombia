@@ -376,7 +376,7 @@ function VideoFila({
             value={porcentaje}
             disabled={!editable || ocupado}
             onChange={(e) => setPorcentaje(Number(e.target.value))}
-            className={cn(fieldControl, 'h-9 w-20 font-mono')}
+            className={cn(fieldControl, 'w-20 font-mono')}
           />
         </div>
         {editable && porcentaje !== v.porcentajeMinimo && (

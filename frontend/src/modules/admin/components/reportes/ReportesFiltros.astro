@@ -25,7 +25,7 @@ interface Props {
 const { filtros, categorias, sedes, conFiltros, errorFechas } = Astro.props;
 const { tipos, lista } = adminReportesContent;
 const t = lista.filtros;
-const control = cn(fieldControl, 'h-11 min-w-0 desk:h-9 desk:text-label');
+const control = cn(fieldControl, 'h-11 min-w-0 desk:h-9 desk:min-h-9 desk:text-label');
 /** Safari del iPhone da a las fechas un ancho y un alto propios: sin su apariencia, miden como los selects. */
 const controlFecha = cn(control, 'block max-w-full appearance-none [&::-webkit-date-and-time-value]:text-left');
 const selects = [

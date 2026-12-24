@@ -79,7 +79,7 @@ function Escenario({ curso, texts, estado, percent }: ParteProps & { readonly pe
         {expanded && <BotonCerrar closeRef={closeRef} onClick={exit} label={texts.exitFullscreen} />}
         <div className={cn('relative', expanded ? 'aspect-video max-h-full w-full max-w-[calc(100dvh*16/9)]' : 'aspect-video w-full')}>
           <Reproductor curso={curso} estado={estado} />
-          <SuperficieReproducir texts={texts} estado={estado} playLabel={playLabel} />
+          <SuperficieReproducir texts={texts} estado={estado} playLabel={playLabel} comoBoton={expanded} />
           {!estado.enLinea && <SinSenal />}
           <span className={cn(overlayPill, 'absolute bottom-2 left-2 sm:bottom-3 sm:left-3')} aria-hidden="true">
             {formatTemplate(texts.watchedOverlay, { porcentaje: percent })}
@@ -171,17 +171,20 @@ function Reproductor({ curso, estado }: Omit<ParteProps, 'texts'>) {
   );
 }
 
-/** Toda la superficie del video reproduce/pausa (objetivo táctil grande). */
-function SuperficieReproducir({ texts, estado, playLabel }: Omit<ParteProps, 'curso'> & { readonly playLabel: string }) {
+interface SuperficieProps extends Omit<ParteProps, 'curso'> {
+  readonly playLabel: string;
+  /** Pantalla completa: el botón de abajo no se ve, así que la superficie es el único control del teclado. */
+  readonly comoBoton: boolean;
+}
+
+/**
+ * Toda la superficie del video reproduce/pausa (objetivo táctil grande). En la página es solo un atajo para el dedo
+ * o el ratón: el control con nombre y foco es el botón "Reproducir" de abajo, para no anunciarlo dos veces.
+ */
+function SuperficieReproducir({ texts, estado, playLabel, comoBoton }: SuperficieProps) {
   const { playing, cargando, togglePlay } = estado;
-  return (
-    <button
-      type="button"
-      onClick={togglePlay}
-      aria-label={playLabel}
-      aria-busy={playing && cargando ? true : undefined}
-      className="absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none focus-visible:ring-inset"
-    >
+  const contenido = (
+    <>
       {!playing && (
         <span className="flex size-14 items-center justify-center rounded-xl bg-black/65 text-white">
           <Icon name="play" className="size-6" />
@@ -193,6 +196,25 @@ function SuperficieReproducir({ texts, estado, playLabel }: Omit<ParteProps, 'cu
           {texts.buffering}
         </span>
       )}
+    </>
+  );
+  const clase = 'absolute inset-0 flex cursor-pointer items-center justify-center';
+  if (!comoBoton) {
+    return (
+      <div aria-hidden="true" onClick={togglePlay} className={clase} data-video-superficie>
+        {contenido}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={togglePlay}
+      aria-label={playLabel}
+      aria-busy={playing && cargando ? true : undefined}
+      className={cn(clase, 'focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none focus-visible:ring-inset')}
+    >
+      {contenido}
     </button>
   );
 }

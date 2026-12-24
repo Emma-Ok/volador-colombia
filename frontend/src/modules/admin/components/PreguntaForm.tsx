@@ -287,7 +287,7 @@ function OpcionFila({ id, i, o, e, texts, acciones }: PiezaProps & { readonly i:
             <select
               value={o.grupo ?? ''}
               onChange={(ev) => acciones.cambiarOpcion(i, { grupo: ev.target.value || null })}
-              className={cn(fieldControl, 'h-9 w-auto')}
+              className={cn(fieldControl, 'w-auto')}
             >
               <option value="">—</option>
               {e.grupos.map((g) => (

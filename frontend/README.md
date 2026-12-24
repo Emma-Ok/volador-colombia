@@ -9,7 +9,7 @@ de reporte de actos y condiciones inseguras.
 
 Interfaz: primitivas de [shadcn/ui](https://ui.shadcn.com) (Radix) en `src/core/ui/primitives`, iconos
 lucide-react, tipografías Geist y Geist Mono (`@fontsource-variable`), paleta zinc con el verde Volador
-(`#234a3a`) como acento. Micro-interacciones: motion, auto-animate, sonner (toasts), vaul (drawers) y
+(`#234a3a`) como acento. Micro-interacciones: motion, sonner (toasts), vaul (drawers) y
 canvas-confetti (una ráfaga cuando el certificado queda disponible). Todo respeta `prefers-reduced-motion`.
 
 ## Rutas

@@ -204,11 +204,11 @@ porcentajes, contadores, cifras de tablas con `tabular-nums`).
 **Selects**: mismo `fieldControl`, nativos (en el celular abren la rueda del sistema). Fechas: `DateSelects`
 (día / mes / año).
 
-**Barra de filtros** (`filterControl`, ejemplo: `PersonasFiltros`): única excepción a "etiqueta arriba". Una fila sin
-tarjeta; todo a 44px (40px en `desk`) y `rounded-lg`. El buscador (máx. 360px) usa el placeholder más `aria-label`; los
-selects llevan la etiqueta adentro ("Estado: Todos") sobre el control nativo; activo = borde `ink` de 2px. Filtra al
-cambiar (buscador: 300ms), sin botón, y deja los filtros en la URL. Debajo, contador y "Limpiar filtros" si hay
-alguno. En móvil, buscador a lo ancho y filtros en una fila que se desliza.
+**Barra de filtros** (ejemplo: `PersonasFiltros`): única excepción a "etiqueta arriba". Una fila sin tarjeta, igual en
+el celular y en escritorio: buscador (`fieldControl` a 44px, 40px en `desk`; máx. 360px; placeholder más `aria-label`;
+300ms) y el botón "Filtros (n)", con borde `ink` si hay alguno. El botón abre `PanelFiltros` en un `Modal`: selects con
+la etiqueta arriba, y nada cambia hasta "Aplicar". Debajo de la fila, un chip por filtro aplicado con su X. Los filtros
+quedan en la URL y nada se desliza de lado.
 
 **Opciones** (radios y casillas en tarjeta): `rounded-lg`, ≥ 44px, borde `line-control` (`choiceIdle`); elegida =
 borde `ink` 2px sobre `surface-subtle` (`choiceChecked`), con el control nativo visible o un check.

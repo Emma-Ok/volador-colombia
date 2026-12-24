@@ -13,10 +13,11 @@ export const cardSurface = 'rounded-xl border border-line bg-surface shadow-card
 /**
  * Control de formulario (input, select, textarea): 44px de alto, texto 16px (sin zoom en iPhone), borde
  * `line-control` (3.6:1), placeholder `ink-subtle` y estados: error (`aria-invalid`), bloqueado (`disabled` /
- * `readOnly` con `data-locked`). La altura la pone cada uso (`h-11` en inputs y selects; textarea con `py-2`).
+ * `readOnly` con `data-locked`). El alto mínimo ya viene aquí; un textarea agrega `py-2`. Un control compacto en
+ * escritorio (barras de filtros) debe bajar también el mínimo: `desk:h-9 desk:min-h-9`.
  */
 export const fieldControl = [
-  'w-full rounded-lg border border-line-control bg-surface px-3 text-body text-ink shadow-none',
+  'min-h-11 w-full rounded-lg border border-line-control bg-surface px-3 text-body text-ink shadow-none',
   'placeholder:text-ink-subtle',
   'hover:border-zinc-500',
   'aria-invalid:border-danger aria-invalid:ring-1 aria-invalid:ring-danger',
@@ -24,17 +25,6 @@ export const fieldControl = [
   'data-[locked]:cursor-default data-[locked]:border-line-strong data-[locked]:bg-locked-soft data-[locked]:text-ink-secondary',
   'transition-colors duration-150 motion-reduce:transition-none',
   focusRing,
-].join(' ');
-
-/**
- * Ficha de una barra de filtros (select con la etiqueta adentro, casilla): borde y radio de `fieldControl`, ancho
- * natural y el anillo de foco del control nativo que contiene (que la cubre sin verse). La altura la pone cada uso.
- */
-export const filterControl = [
-  'relative inline-flex shrink-0 items-center gap-2 rounded-lg border border-line-control bg-surface px-3',
-  'text-label font-medium whitespace-nowrap text-ink hover:border-zinc-500',
-  'transition-colors duration-150 motion-reduce:transition-none',
-  'has-focus-visible:ring-2 has-focus-visible:ring-focus has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-white',
 ].join(' ');
 
 /** Etiqueta de un campo: 14px, peso 500, `ink`. */

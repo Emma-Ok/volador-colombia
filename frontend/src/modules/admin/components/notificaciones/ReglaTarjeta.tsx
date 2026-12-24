@@ -67,7 +67,13 @@ export function ReglaTarjeta({ regla, admins, texts }: ReglaTarjetaProps) {
           </h2>
           <p className="text-label text-ink-secondary">{texts.eventos[evento].descripcion}</p>
         </div>
-        <Interruptor id={`${idBase}-activa`} activo={activa} onCambiar={editor.activar} textos={texts.reglas} />
+        <Interruptor
+          id={`${idBase}-activa`}
+          nombre={texts.eventos[evento].titulo}
+          activo={activa}
+          onCambiar={editor.activar}
+          textos={texts.reglas}
+        />
       </header>
 
       <div className="flex flex-col gap-1.5">

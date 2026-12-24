@@ -186,7 +186,7 @@ export function DetallePeligro({ peligro, item, texts, marcarFaltante, onChange 
           {peligro.nombre}
         </p>
       </div>
-      <fieldset aria-describedby={`${id}-nombre`} className="flex flex-col gap-2">
+      <fieldset aria-describedby={cn(`${id}-nombre`, marcarFaltante && `${id}-falta`)} className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium text-ink">{texts.nivelLabel}</legend>
         <div className="grid grid-cols-3 gap-2">
           {NIVELES_PELIGRO.map((nivel) => (
@@ -212,7 +212,11 @@ export function DetallePeligro({ peligro, item, texts, marcarFaltante, onChange 
             </label>
           ))}
         </div>
-        {marcarFaltante && <p className="text-xs font-medium text-danger">{texts.nivelPendiente}</p>}
+        {marcarFaltante && (
+          <p id={`${id}-falta`} className="text-xs font-medium text-danger">
+            {texts.nivelPendiente}
+          </p>
+        )}
       </fieldset>
       <TextField
         label={texts.descripcionLabel}

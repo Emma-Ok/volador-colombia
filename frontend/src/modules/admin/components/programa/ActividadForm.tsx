@@ -258,7 +258,7 @@ function DosisVacunas({ id, e, documento, onDocumento }: DocumentoProps) {
                 value={dosis}
                 aria-label={`${e.dosis} · ${e.nombresVacuna[v]}`}
                 onChange={(x) => onDocumento({ ...documento, dosis: { ...documento.dosis, [v]: dosisValida(x.target.value) } })}
-                className={cn(fieldControl, 'h-9 w-20 font-mono')}
+                className={cn(fieldControl, 'w-20 font-mono')}
               />
             )}
           </div>

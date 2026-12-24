@@ -37,7 +37,7 @@ function DatosPersona({ persona }: { readonly persona: NonNullable<ReturnType<ty
       <dl className="grid gap-x-4 gap-y-2 rounded-lg border border-line bg-surface-muted p-3 text-sm sm:grid-cols-2" data-datos-persona>
         {filas.map(([etiqueta, valor]) => (
           <div key={etiqueta} className="flex flex-col">
-            <dt className="text-xs text-ink-subtle">{etiqueta}</dt>
+            <dt className="text-xs text-ink-secondary">{etiqueta}</dt>
             <dd className="font-medium text-ink">{valor ?? t.datos.vacio}</dd>
           </div>
         ))}

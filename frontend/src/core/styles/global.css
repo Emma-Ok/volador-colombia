@@ -13,7 +13,7 @@
  * Sistema de diseño Volador Colombia — la fuente es DESIGN.md (raíz del repo). Toda UI nueva lo sigue.
  *
  * Paleta cerrada: zinc (neutros), emerald (completado), amber (aviso), red (error y riesgos) y `brand` (#234a3a,
- * verde Volador del logotipo). Los componentes usan los TOKENS SEMÁNTICOS de abajo (canvas, surface, ink, line,
+ * verde Volador del logotipo), más sky y violet solo para las categorías de notificaciones. Los componentes usan los TOKENS SEMÁNTICOS de abajo (canvas, surface, ink, line,
  * brand, success, warning, danger, locked, focus); la escala cruda queda para casos puntuales.
  *
  * Contraste (WCAG 2.2 AA, medido sobre blanco): texto ≥ 4.5:1 (ink-subtle = zinc-500, 4.8:1, es el mínimo y solo
@@ -67,6 +67,16 @@
   --color-emerald-800: oklch(43.2% 0.095 166.913);
   --color-emerald-900: oklch(37.8% 0.077 168.94);
   --color-emerald-950: oklch(26.2% 0.051 172.552);
+  /* Azul y violeta: solo los pasos que usan `info` y `contractor`. */
+  --color-sky-50: oklch(97.7% 0.013 236.62);
+  --color-sky-100: oklch(95.1% 0.026 236.824);
+  --color-sky-200: oklch(90.1% 0.058 230.902);
+  --color-sky-600: oklch(58.8% 0.158 241.966);
+  --color-sky-800: oklch(44.3% 0.11 240.79);
+  --color-violet-50: oklch(96.9% 0.016 293.756);
+  --color-violet-100: oklch(94.3% 0.029 294.588);
+  --color-violet-600: oklch(54.1% 0.281 293.009);
+  --color-violet-800: oklch(43.2% 0.232 292.759);
   --color-zinc-50: oklch(98.5% 0 none);
   --color-zinc-100: oklch(96.7% 0.001 286.375);
   --color-zinc-200: oklch(92% 0.004 286.32);

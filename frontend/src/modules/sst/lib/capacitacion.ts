@@ -2,7 +2,6 @@ import { sinBarraFinal } from '@volador/shared/utilidades';
 import type {
   DocumentosContratista,
   IntentoActivo,
-  PeligroCatalogo,
   PreguntaPublica,
   ProgramaTrabajador,
   RegistroPeligrosResultado,
@@ -13,7 +12,6 @@ import type {
 } from '@volador/shared';
 import {
   AUDIENCIAS,
-  CATEGORIAS_PELIGRO,
   ESTADOS_ACTIVIDAD,
   ESTADOS_REQUISITO,
   REQUISITOS_CONTRATISTA,
@@ -267,19 +265,6 @@ export function isResultadoIntento(value: unknown): value is ResultadoIntento {
     (value['certificadoCodigo'] === null || typeof value['certificadoCodigo'] === 'string') &&
     typeof value['debeReverVideo'] === 'boolean'
   );
-}
-
-export function isPeligroCatalogo(value: unknown): value is PeligroCatalogo {
-  return (
-    isRecord(value) &&
-    typeof value['id'] === 'string' &&
-    typeof value['nombre'] === 'string' &&
-    isOneOf(value['categoria'], CATEGORIAS_PELIGRO)
-  );
-}
-
-export function isCatalogoPeligros(value: unknown): value is readonly PeligroCatalogo[] {
-  return Array.isArray(value) && value.every(isPeligroCatalogo);
 }
 
 export function isRegistroPeligrosResultado(value: unknown): value is RegistroPeligrosResultado {

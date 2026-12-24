@@ -1,5 +1,3 @@
-import type { Activity } from '@modules/sst/domain/types';
-
 /** Progreso global que pinta el encabezado del panel lateral (lo calcula el servidor). */
 export interface ProgressSummary {
   readonly completed: number;
@@ -7,11 +5,6 @@ export interface ProgressSummary {
   /** Entero 0–100. */
   readonly percent: number;
   readonly isComplete: boolean;
-}
-
-/** `false` si la actividad aún no está publicada (video con ID marcador): no se puede abrir. */
-export function isAvailable(activity: Activity): boolean {
-  return !(activity.kind === 'video' && activity.isPlaceholder);
 }
 
 /** Sustituye `{clave}` por su valor; deja intactas las claves desconocidas. */
