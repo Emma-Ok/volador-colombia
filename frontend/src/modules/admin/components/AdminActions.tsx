@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { API_ADMIN } from '@volador/shared/reglas';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Modal } from '@core/ui/molecules/Modal';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { logoutAdmin } from '@modules/admin/services/adminApi';
 import { descargarQrPng } from '@core/lib/qrPng';
@@ -44,34 +44,17 @@ function AdminActionsIsla({ urlAcceso, codigoEmpresa, texts }: AdminActionsProps
         {texts.shell.logout}
       </Button>
 
-      <Dialog
-        open={open}
-        onOpenChange={(abierto) => {
-          setOpen(abierto);
-          if (!abierto) setCopiado(false);
+      <Modal
+        abierto={open}
+        onCerrar={() => {
+          setOpen(false);
+          setCopiado(false);
         }}
-      >
-        <DialogContent className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{texts.qr.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{texts.qr.intro}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col items-center gap-3">
-            <img
-              src={API_ADMIN.qrAcceso}
-              alt={texts.qr.alt}
-              width={240}
-              height={240}
-              className="size-60 rounded-lg border border-line bg-surface p-2 [image-rendering:pixelated]"
-            />
-            <p className="w-full rounded-md border border-line bg-surface-subtle px-2 py-1.5 font-mono text-xs break-all text-zinc-700">
-              {urlAcceso}
-            </p>
-            <p role="status" className="min-h-4 text-xs text-success">
-              {copiado ? texts.qr.copiado : ''}
-            </p>
-          </div>
-          <DialogFooter className="flex-wrap gap-2 sm:justify-start">
+        titulo={texts.qr.title}
+        descripcion={texts.qr.intro}
+        className="sm:max-w-md"
+        pie={
+          <>
             <Button variant="outline" size="sm" icon="copy" onClick={() => void copiar()}>
               {texts.qr.copiar}
             </Button>
@@ -81,9 +64,25 @@ function AdminActionsIsla({ urlAcceso, codigoEmpresa, texts }: AdminActionsProps
             <Button variant="outline" size="sm" icon="download" onClick={() => void descargarQrPng(API_ADMIN.qrAcceso, `${base}.png`)}>
               {texts.qr.descargarPng}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-3">
+          <img
+            src={API_ADMIN.qrAcceso}
+            alt={texts.qr.alt}
+            width={240}
+            height={240}
+            className="size-60 rounded-lg border border-line bg-surface p-2 [image-rendering:pixelated]"
+          />
+          <p className="w-full rounded-md border border-line bg-surface-subtle px-2 py-1.5 font-mono text-xs break-all text-zinc-700">
+            {urlAcceso}
+          </p>
+          <p role="status" className="min-h-4 text-xs text-success">
+            {copiado ? texts.qr.copiado : ''}
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { REGLAS_REQUISITO, VACUNAS, VACUNAS_CONTRATISTA, VIGENCIA_INICIAL_DIAS, 
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { DialogFooter } from '@core/ui/primitives/dialog';
+import { ModalAcciones } from '@core/ui/molecules/Modal';
 import { fieldControl, fieldHint, fieldLabel, focusRing } from '@core/ui/tokens';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
@@ -77,14 +77,14 @@ export function ActividadForm({
       )}
 
       {error}
-      <DialogFooter>
+      <ModalAcciones>
         <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado}>
           {e.cancelar}
         </Button>
         <Button type="submit" icon="check" cargando={ocupado} disabled={sinVacunas}>
           {e.guardar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </form>
   );
 }

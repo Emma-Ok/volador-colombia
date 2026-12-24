@@ -1,9 +1,10 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import type { CertificadoAdmin, TrabajadorBasico } from '@volador/shared';
 import { API_ADMIN } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
+import { Modal } from '@core/ui/molecules/Modal';
 import { cardSurface, fieldControl } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
@@ -27,7 +28,7 @@ export interface TrabajadorAccionesProps {
   readonly networkError: string;
 }
 
-type Modal = 'editar' | 'reiniciar' | 'revocar' | null;
+type Dialogo = 'editar' | 'reiniciar' | 'revocar' | null;
 
 /**
  * Acciones del detalle (isla), por grupo: editar datos, reiniciar (reinducción) o ver/descargar el PDF y revocar.
@@ -43,12 +44,12 @@ function TrabajadorAccionesIsla({
   networkError,
 }: TrabajadorAccionesProps) {
   const t = texts.detalle;
-  const [modal, setModal] = useState<Modal>(null);
+  const [modal, setModal] = useState<Dialogo>(null);
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const abrir = (m: Modal) => {
+  const abrir = (m: Dialogo) => {
     setModal(m);
     setError(null);
     setMotivo('');
@@ -78,12 +79,6 @@ function TrabajadorAccionesIsla({
     terminar(await revocarCertificado(certificado.codigo, { motivo: motivo.trim() }));
   };
 
-  const errorEl = (
-    <p role="alert" className={cn('text-sm text-danger', !error && 'sr-only')}>
-      {error}
-    </p>
-  );
-
   return (
     <>
       <BotonesAcciones
@@ -101,7 +96,7 @@ function TrabajadorAccionesIsla({
         abierto={modal === 'reiniciar'}
         t={t.reiniciarDialog}
         enviando={enviando}
-        error={errorEl}
+        error={error}
         onCerrar={cerrar}
         onConfirmar={() => void reiniciar()}
       />
@@ -111,7 +106,7 @@ function TrabajadorAccionesIsla({
         t={t.revocarDialog}
         motivo={motivo}
         enviando={enviando}
-        error={errorEl}
+        error={error}
         onMotivo={escribirMotivo}
         onCerrar={cerrar}
         onConfirmar={() => void revocar()}
@@ -124,7 +119,7 @@ type TextosDetalle = TrabajadorAccionesProps['texts']['detalle'];
 
 interface BotonesAccionesProps extends Pick<TrabajadorAccionesProps, 'grupo' | 'certificado' | 'puedeReiniciar' | 'soloLectura'> {
   readonly t: TextosDetalle;
-  readonly onAbrir: (modal: Modal) => void;
+  readonly onAbrir: (modal: Dialogo) => void;
 }
 
 /** Los botones del grupo; en solo lectura (rol consulta o persona retirada) queda ver y descargar el certificado. */
@@ -178,7 +173,7 @@ interface DialogoReiniciarProps {
   readonly abierto: boolean;
   readonly t: TextosDetalle['reiniciarDialog'];
   readonly enviando: boolean;
-  readonly error: ReactNode;
+  readonly error: string | null;
   readonly onCerrar: () => void;
   readonly onConfirmar: () => void;
 }
@@ -186,23 +181,18 @@ interface DialogoReiniciarProps {
 /** Confirmación de la reinducción. */
 function DialogoReiniciar({ abierto, t, enviando, error, onCerrar, onConfirmar }: DialogoReiniciarProps) {
   return (
-    <Dialog open={abierto} onOpenChange={(o) => !o && !enviando && onCerrar()}>
-      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{t.message}</DialogDescription>
-        </DialogHeader>
-        {error}
-        <DialogFooter>
-          <Button variant="outline" onClick={onCerrar} disabled={enviando}>
-            {t.cancel}
-          </Button>
-          <Button icon="refresh" onClick={onConfirmar} cargando={enviando}>
-            {t.confirm}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={abierto}
+      onCerrar={onCerrar}
+      titulo={t.title}
+      mensaje={t.message}
+      cancelar={t.cancel}
+      confirmar={t.confirm}
+      icono="refresh"
+      ocupado={enviando}
+      error={error}
+      onConfirmar={onConfirmar}
+    />
   );
 }
 
@@ -211,7 +201,7 @@ interface DialogoRevocarProps {
   readonly t: TextosDetalle['revocarDialog'];
   readonly motivo: string;
   readonly enviando: boolean;
-  readonly error: ReactNode;
+  readonly error: string | null;
   readonly onMotivo: (motivo: string) => void;
   readonly onCerrar: () => void;
   readonly onConfirmar: () => void;
@@ -221,41 +211,38 @@ interface DialogoRevocarProps {
 function DialogoRevocar({ abierto, t, motivo, enviando, error, onMotivo, onCerrar, onConfirmar }: DialogoRevocarProps) {
   const id = useId();
   return (
-    <Dialog open={abierto} onOpenChange={(o) => !o && !enviando && onCerrar()}>
-      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{t.message}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-motivo`} className="text-sm font-medium text-ink">
-            {t.motivoLabel}
-          </label>
-          <textarea
-            id={`${id}-motivo`}
-            rows={3}
-            maxLength={500}
-            value={motivo}
-            onChange={(e) => onMotivo(e.target.value)}
-            aria-describedby={`${id}-motivo-hint`}
-            aria-required
-            className={cn(fieldControl, 'py-2')}
-          />
-          <p id={`${id}-motivo-hint`} className="text-xs text-ink-subtle">
-            {t.motivoHint}
-          </p>
-        </div>
-        {error}
-        <DialogFooter>
-          <Button variant="outline" onClick={onCerrar} disabled={enviando}>
-            {t.cancel}
-          </Button>
-          <Button variant="danger" icon="ban" onClick={onConfirmar} cargando={enviando}>
-            {t.confirm}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={abierto}
+      onCerrar={onCerrar}
+      titulo={t.title}
+      mensaje={t.message}
+      cancelar={t.cancel}
+      confirmar={t.confirm}
+      icono="ban"
+      peligro
+      ocupado={enviando}
+      error={error}
+      onConfirmar={onConfirmar}
+    >
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-motivo`} className="text-sm font-medium text-ink">
+          {t.motivoLabel}
+        </label>
+        <textarea
+          id={`${id}-motivo`}
+          rows={3}
+          maxLength={500}
+          value={motivo}
+          onChange={(e) => onMotivo(e.target.value)}
+          aria-describedby={`${id}-motivo-hint`}
+          aria-required
+          className={cn(fieldControl, 'py-2')}
+        />
+        <p id={`${id}-motivo-hint`} className="text-xs text-ink-subtle">
+          {t.motivoHint}
+        </p>
+      </div>
+    </Confirmacion>
   );
 }
 
@@ -270,22 +257,24 @@ interface DialogoEditarProps {
 /** Edición de los datos del trabajador (al guardar se recarga la página). */
 function DialogoEditar({ abierto, trabajador, texts, networkError, onCerrar }: DialogoEditarProps) {
   return (
-    <Dialog open={abierto} onOpenChange={(o) => !o && onCerrar()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{texts.detalle.editarDialog.title}</DialogTitle>
-          <DialogDescription className="sr-only">{trabajador.nombre}</DialogDescription>
-        </DialogHeader>
-        <TrabajadorForm
-          inicial={trabajador}
-          texts={texts.form}
-          tipos={texts.tipos}
-          networkError={networkError}
-          onCancel={onCerrar}
-          onSaved={() => window.location.reload()}
-        />
-      </DialogContent>
-    </Dialog>
+    <Modal
+      abierto={abierto}
+      onCerrar={onCerrar}
+      titulo={texts.detalle.editarDialog.title}
+      descripcion={trabajador.nombre}
+      descripcionOculta
+      cerrarConFondo={false}
+      className="sm:max-w-md"
+    >
+      <TrabajadorForm
+        inicial={trabajador}
+        texts={texts.form}
+        tipos={texts.tipos}
+        networkError={networkError}
+        onCancel={onCerrar}
+        onSaved={() => window.location.reload()}
+      />
+    </Modal>
   );
 }
 

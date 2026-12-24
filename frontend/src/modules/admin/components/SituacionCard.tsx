@@ -1,10 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import type { SituacionPersona } from '@volador/shared';
 import { REGLAS_ADMIN, type RolAdmin } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import { Interruptor } from '@modules/admin/components/Interruptor';
 import { situacionContent } from '@modules/admin/data/admin.situacion.data';
@@ -79,32 +79,31 @@ function SituacionCardIsla({ persona, situacion: s, rol }: SituacionCardProps) {
 
       <Confirmacion
         abierto={a.dialogo === 'retirar'}
-        textos={tr}
-        nombre={persona.nombre}
-        enviando={a.enviando}
-        error={a.error}
         onCerrar={a.cerrar}
-        confirmar={
-          <Button variant="danger" icon="user-x" onClick={a.retirar} cargando={a.enviando}>
-            {tr.confirm}
-          </Button>
-        }
+        titulo={formatTemplate(tr.title, { nombre: persona.nombre })}
+        mensaje={tr.message}
+        cancelar={tr.cancel}
+        confirmar={tr.confirm}
+        icono="user-x"
+        peligro
+        ocupado={a.enviando}
+        error={a.error}
+        onConfirmar={a.retirar}
       >
         <CampoMotivo motivo={a.motivo} onEscribir={a.escribir} />
       </Confirmacion>
 
       <Confirmacion
         abierto={a.dialogo === 'reactivar'}
-        textos={ta}
-        nombre={persona.nombre}
-        enviando={a.enviando}
-        error={a.error}
         onCerrar={a.cerrar}
-        confirmar={
-          <Button icon="undo" onClick={a.reactivar} cargando={a.enviando}>
-            {ta.confirm}
-          </Button>
-        }
+        titulo={formatTemplate(ta.title, { nombre: persona.nombre })}
+        mensaje={ta.message}
+        cancelar={ta.cancel}
+        confirmar={ta.confirm}
+        icono="undo"
+        ocupado={a.enviando}
+        error={a.error}
+        onConfirmar={a.reactivar}
       />
     </section>
   );
@@ -159,38 +158,6 @@ function CampoMotivo({ motivo, onEscribir }: { readonly motivo: string; readonly
         {tr.motivoHint}
       </p>
     </div>
-  );
-}
-
-interface ConfirmacionProps {
-  readonly abierto: boolean;
-  readonly textos: { readonly title: string; readonly message: string; readonly cancel: string };
-  readonly nombre: string;
-  readonly enviando: boolean;
-  readonly error: string | null;
-  readonly onCerrar: () => void;
-  readonly confirmar: ReactNode;
-  readonly children?: ReactNode;
-}
-
-function Confirmacion({ abierto, textos, nombre, enviando, error, onCerrar, confirmar, children }: ConfirmacionProps) {
-  return (
-    <Dialog open={abierto} onOpenChange={(o) => !o && onCerrar()}>
-      <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-balance text-ink">{formatTemplate(textos.title, { nombre })}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{textos.message}</DialogDescription>
-        </DialogHeader>
-        {children}
-        <ErrorSituacion error={error} />
-        <DialogFooter>
-          <Button variant="outline" onClick={onCerrar} disabled={enviando}>
-            {textos.cancel}
-          </Button>
-          {confirmar}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

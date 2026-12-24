@@ -8,8 +8,10 @@ export interface ModalProps {
   readonly abierto: boolean;
   readonly onCerrar: () => void;
   /** Título visible: es el nombre accesible del diálogo (`aria-labelledby`). */
-  readonly titulo: string;
+  readonly titulo: ReactNode;
   readonly descripcion?: string | undefined;
+  /** La descripción solo la oye el lector de pantalla (p. ej. de quién es el formulario). */
+  readonly descripcionOculta?: boolean;
   readonly children?: ReactNode;
   /** Botones del pie: quedan fijos abajo mientras el contenido se desplaza. */
   readonly pie?: ReactNode;
@@ -43,6 +45,7 @@ export function Modal({
   onCerrar,
   titulo,
   descripcion,
+  descripcionOculta = false,
   children,
   pie,
   textoCerrar = 'Cerrar',
@@ -83,10 +86,19 @@ export function Modal({
         )}
         {...sinDescripcion}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-4 py-3 sm:px-6 sm:py-4">
+        <div
+          className={cn(
+            'flex shrink-0 items-start justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4',
+            children ? 'border-b border-line-soft' : '',
+          )}
+        >
           <div className="min-w-0">
             <DialogTitle className="text-lg leading-snug font-semibold tracking-tight text-pretty text-ink">{titulo}</DialogTitle>
-            {descripcion && <DialogDescription className="mt-1 text-sm text-ink-secondary">{descripcion}</DialogDescription>}
+            {descripcion && (
+              <DialogDescription className={descripcionOculta ? 'sr-only' : 'mt-1 text-sm text-pretty text-ink-secondary'}>
+                {descripcion}
+              </DialogDescription>
+            )}
           </div>
           <button
             type="button"
@@ -100,7 +112,7 @@ export function Modal({
             <Icon name="x" className="size-5" label={textoCerrar} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">{children}</div>
+        {children && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">{children}</div>}
         {pie && (
           <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line-soft bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6 sm:pb-4">
             {pie}
@@ -109,4 +121,9 @@ export function Modal({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Botones de un formulario que va dentro del `Modal` (el de enviar tiene que estar en su `<form>`, no en `pie`). */
+export function ModalAcciones({ children }: { readonly children: ReactNode }) {
+  return <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{children}</div>;
 }

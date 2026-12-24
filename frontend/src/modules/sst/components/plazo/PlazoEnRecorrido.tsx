@@ -1,7 +1,7 @@
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Modal } from '@core/ui/molecules/Modal';
 import { plazoContent as textos } from '@modules/sst/data/plazo.data';
 import { textoBanner } from '@modules/sst/lib/plazo';
 import { useRecorrido } from '@modules/sst/lib/recorrido';
@@ -30,21 +30,18 @@ export function PlazoEnRecorrido() {
         <Icon name={vencido ? 'alert' : 'clock'} className="mt-0.5 size-4 shrink-0" />
         <p className="min-w-0 flex-1 text-pretty">{mensaje}</p>
       </div>
-      <Dialog open={recordatorio} onOpenChange={(abierto) => !abierto && cerrarRecordatorio()}>
-        <DialogContent className="rounded-xl bg-surface sm:max-w-md" data-plazo-recordatorio>
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{vencido ? textos.modal.titleVencido : textos.modal.titlePorVencer}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">
-              {mensaje}. {textos.modal.nota}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button href={rutas.inicio} icon="arrow-right" onClick={cerrarRecordatorio}>
-              {textos.modal.continuar}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Modal
+        abierto={recordatorio}
+        onCerrar={cerrarRecordatorio}
+        titulo={vencido ? textos.modal.titleVencido : textos.modal.titlePorVencer}
+        descripcion={`${mensaje}. ${textos.modal.nota}`}
+        className="sm:max-w-md"
+        pie={
+          <Button href={rutas.inicio} icon="arrow-right" onClick={cerrarRecordatorio}>
+            {textos.modal.continuar}
+          </Button>
+        }
+      />
     </>
   );
 }

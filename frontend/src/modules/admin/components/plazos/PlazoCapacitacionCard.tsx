@@ -4,7 +4,7 @@ import { LIMITES_PLAZO_CAPACITACION } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface, fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
 import { Aviso } from '@modules/admin/components/reportes/Aviso';
 import type { PlazoCapacitacionTexts } from '@modules/admin/data/admin.plazoCapacitacion.data';
@@ -57,24 +57,17 @@ function PlazoCapacitacionIsla({ datos, texts }: PlazoCapacitacionCardProps) {
           <Aviso aviso={aviso} />
         </div>
       </form>
-      <Dialog open={control.confirmando} onOpenChange={(o) => !o && !ocupado && control.setConfirmando(false)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{texts.aplicarDialog.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">
-              {formatTemplate(texts.aplicarDialog.message, { dias: guardado.diasParaCompletar ?? 0 })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => control.setConfirmando(false)} disabled={ocupado}>
-              {texts.aplicarDialog.cancel}
-            </Button>
-            <Button icon="clock" onClick={() => void control.aplicar()} cargando={ocupado}>
-              {texts.aplicarDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Confirmacion
+        abierto={control.confirmando}
+        onCerrar={() => control.setConfirmando(false)}
+        titulo={texts.aplicarDialog.title}
+        mensaje={formatTemplate(texts.aplicarDialog.message, { dias: guardado.diasParaCompletar ?? 0 })}
+        cancelar={texts.aplicarDialog.cancel}
+        confirmar={texts.aplicarDialog.confirm}
+        icono="clock"
+        ocupado={ocupado}
+        onConfirmar={() => void control.aplicar()}
+      />
     </section>
   );
 }

@@ -1,7 +1,8 @@
 import type { ResumenCambios, VistaPreviaEvaluacion } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
+import { Modal } from '@core/ui/molecules/Modal';
 import type { AdminEvaluacionesTexts } from '@modules/admin/domain/types';
 import { formatTemplate } from '@modules/admin/lib/admin';
 import type { EditorEvaluacion, TextsEvaluacionEditor } from '@modules/admin/services/useEvaluacionEditor';
@@ -29,57 +30,47 @@ export function DialogosEvaluacion({ editor, t }: DialogoProps) {
 function DialogoPregunta({ editor, t }: DialogoProps) {
   const { modal, ocupado, error, datos, acciones } = editor;
   return (
-    <Dialog open={modal?.tipo === 'pregunta'} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-2xl">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">
-            {modal?.tipo === 'pregunta' && modal.pregunta ? t.form.tituloEditar : t.form.tituloNueva}
-          </DialogTitle>
-          <DialogDescription className="sr-only">{datos.curso.titulo}</DialogDescription>
-        </DialogHeader>
-        {modal?.tipo === 'pregunta' && (
-          <PreguntaForm
-            key={modal.pregunta?.id ?? 'nueva'}
-            inicial={modal.pregunta}
-            texts={t}
-            enviando={ocupado}
-            error={error}
-            onCancel={acciones.cerrar}
-            onSubmit={acciones.guardarPregunta}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      abierto={modal?.tipo === 'pregunta'}
+      onCerrar={acciones.cerrar}
+      titulo={modal?.tipo === 'pregunta' && modal.pregunta ? t.form.tituloEditar : t.form.tituloNueva}
+      descripcion={datos.curso.titulo}
+      descripcionOculta
+      cerrarConFondo={false}
+      ocupado={ocupado}
+      className="sm:max-w-2xl"
+    >
+      {modal?.tipo === 'pregunta' && (
+        <PreguntaForm
+          key={modal.pregunta?.id ?? 'nueva'}
+          inicial={modal.pregunta}
+          texts={t}
+          enviando={ocupado}
+          error={error}
+          onCancel={acciones.cerrar}
+          onSubmit={acciones.guardarPregunta}
+        />
+      )}
+    </Modal>
   );
 }
 
 function DialogoQuitar({ editor, t }: DialogoProps) {
   const { modal, ocupado, error, acciones } = editor;
   return (
-    <Dialog open={modal?.tipo === 'quitar'} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.preguntas.quitarConfirm}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{modal?.tipo === 'quitar' ? modal.pregunta.enunciado : ''}</DialogDescription>
-        </DialogHeader>
-        <ErrorEditor error={error} />
-        <DialogFooter>
-          <Button variant="outline" onClick={acciones.cerrar} disabled={ocupado}>
-            {t.form.cancelar}
-          </Button>
-          <Button
-            variant="danger"
-            icon="x"
-            cargando={ocupado}
-            onClick={() => {
-              if (modal?.tipo === 'quitar') acciones.quitar(modal.pregunta.id);
-            }}
-          >
-            {t.preguntas.quitar}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={modal?.tipo === 'quitar'}
+      onCerrar={acciones.cerrar}
+      titulo={t.preguntas.quitarConfirm}
+      mensaje={modal?.tipo === 'quitar' ? modal.pregunta.enunciado : ''}
+      cancelar={t.form.cancelar}
+      confirmar={t.preguntas.quitar}
+      icono="x"
+      peligro
+      ocupado={ocupado}
+      error={error}
+      onConfirmar={() => modal?.tipo === 'quitar' && acciones.quitar(modal.pregunta.id)}
+    />
   );
 }
 
@@ -96,27 +87,31 @@ function DialogoVista({ editor, t }: DialogoProps) {
   const { modal, error, acciones } = editor;
   const datos = modal?.tipo === 'vista' ? modal.datos : null;
   return (
-    <Dialog open={modal?.tipo === 'vista'} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-2xl">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.vistaPreviaDialog.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{introVista(datos, t)}</DialogDescription>
-        </DialogHeader>
-        <ErrorEditor error={error} />
-        {datos && (
-          <ol className="flex flex-col gap-4">
-            {datos.preguntas.map((p, i) => (
-              <PreguntaVista key={p.id} p={p} i={i} t={t} />
-            ))}
-          </ol>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={acciones.cerrar}>
-            {t.vistaPreviaDialog.cerrar}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      abierto={modal?.tipo === 'vista'}
+      onCerrar={acciones.cerrar}
+      titulo={t.vistaPreviaDialog.title}
+      descripcion={introVista(datos, t)}
+      className="sm:max-w-2xl"
+      pie={
+        <Button variant="outline" onClick={acciones.cerrar}>
+          {t.vistaPreviaDialog.cerrar}
+        </Button>
+      }
+    >
+      {(datos || error) && (
+        <div className="flex flex-col gap-4">
+          <ErrorEditor error={error} />
+          {datos && (
+            <ol className="flex flex-col gap-4">
+              {datos.preguntas.map((p, i) => (
+                <PreguntaVista key={p.id} p={p} i={i} t={t} />
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -168,47 +163,41 @@ function DialogoPublicar({ editor, t }: DialogoProps) {
   const { modal, ocupado, error, acciones } = editor;
   const resumen = modal?.tipo === 'publicar' ? modal.resumen : null;
   return (
-    <Dialog open={modal?.tipo === 'publicar'} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-lg">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.publicarDialog.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{introPublicar(resumen, t.publicarDialog)}</DialogDescription>
-        </DialogHeader>
-        {resumen && <ResumenPublicacion resumen={resumen} texts={t.publicarDialog} />}
-        <ErrorEditor error={error} />
-        <DialogFooter>
-          <Button variant="outline" onClick={acciones.cerrar} disabled={ocupado}>
-            {t.publicarDialog.cancelar}
-          </Button>
-          <Button icon="send" cargando={ocupado} disabled={!resumen || resumen.errores.length > 0} onClick={acciones.publicar}>
-            {t.publicarDialog.confirmar}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={modal?.tipo === 'publicar'}
+      onCerrar={acciones.cerrar}
+      titulo={t.publicarDialog.title}
+      mensaje={introPublicar(resumen, t.publicarDialog)}
+      cancelar={t.publicarDialog.cancelar}
+      confirmar={t.publicarDialog.confirmar}
+      icono="send"
+      ocupado={ocupado}
+      deshabilitado={!resumen || resumen.errores.length > 0}
+      error={error}
+      className="sm:max-w-lg"
+      onConfirmar={acciones.publicar}
+    >
+      {resumen && <ResumenPublicacion resumen={resumen} texts={t.publicarDialog} />}
+    </Confirmacion>
   );
 }
 
 function DialogoDescartar({ editor, t }: DialogoProps) {
   const { modal, ocupado, error, acciones } = editor;
   return (
-    <Dialog open={modal?.tipo === 'descartar'} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.descartarDialog.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{t.descartarDialog.message}</DialogDescription>
-        </DialogHeader>
-        <ErrorEditor error={error} />
-        <DialogFooter>
-          <Button variant="outline" onClick={acciones.cerrar} disabled={ocupado}>
-            {t.descartarDialog.cancelar}
-          </Button>
-          <Button variant="danger" icon="undo" cargando={ocupado} onClick={acciones.descartar}>
-            {t.descartarDialog.confirmar}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={modal?.tipo === 'descartar'}
+      onCerrar={acciones.cerrar}
+      titulo={t.descartarDialog.title}
+      mensaje={t.descartarDialog.message}
+      cancelar={t.descartarDialog.cancelar}
+      confirmar={t.descartarDialog.confirmar}
+      icono="undo"
+      peligro
+      ocupado={ocupado}
+      error={error}
+      onConfirmar={acciones.descartar}
+    />
   );
 }
 

@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
 import type { AgregarActividadPayload, FormatoAyudas, ProgramaContenido } from '@volador/shared';
 import { Button } from '@core/ui/atoms/Button';
-import { DialogFooter } from '@core/ui/primitives/dialog';
+import { ModalAcciones } from '@core/ui/molecules/Modal';
 import { fieldControl, fieldLabel } from '@core/ui/tokens';
 import type { AdminProgramasTexts } from '@modules/admin/domain/types';
 import type { AyudasCambiadas } from '@modules/admin/services/useProgramaEditor';
@@ -47,11 +47,11 @@ export function AgregarForm({ datos, texts: t, ocupado, error, onCancelar, onAgr
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-ink-secondary">{t.nada}</p>
-        <DialogFooter>
+        <ModalAcciones>
           <Button variant="outline" onClick={onCancelar}>
             {t.cancelar}
           </Button>
-        </DialogFooter>
+        </ModalAcciones>
       </div>
     );
   }
@@ -82,14 +82,14 @@ export function AgregarForm({ datos, texts: t, ocupado, error, onCancelar, onAgr
         </select>
       </div>
       {error}
-      <DialogFooter>
+      <ModalAcciones>
         <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado}>
           {t.cancelar}
         </Button>
         <Button type="submit" icon="plus" cargando={ocupado} disabled={!seccionId || !elegida}>
           {t.agregar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </form>
   );
 }
@@ -147,14 +147,14 @@ export function AyudasForm({
         </fieldset>
       ))}
       {error}
-      <DialogFooter>
+      <ModalAcciones>
         <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado}>
           {t.cancelar}
         </Button>
         <Button type="submit" icon="check" cargando={ocupado}>
           {t.guardar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </form>
   );
 }

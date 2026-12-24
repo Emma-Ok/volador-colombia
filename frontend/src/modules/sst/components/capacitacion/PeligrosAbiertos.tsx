@@ -4,7 +4,7 @@ import { LIMITES_PELIGROS_ABIERTOS, PREGUNTAS_PELIGROS_ABIERTAS, formatearDocume
 import { Button } from '@core/ui/atoms/Button';
 import { Cargando } from '@core/ui/atoms/Cargando';
 import { Icon } from '@core/ui/icons/Icon';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
 import { peligrosAbiertosContent as t } from '@modules/sst/data/peligrosAbiertos.data';
@@ -122,27 +122,18 @@ export function PeligrosAbiertos({ cursoId, loginHref, onRegistrado, accion }: P
         {f.enviando ? t.enviando : t.enviar}
       </Button>
 
-      <Dialog open={confirmar} onOpenChange={setConfirmar}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t.confirmarTitulo}</DialogTitle>
-            <DialogDescription>{t.confirmarMensaje}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmar(false)}>
-              {t.confirmarCancelar}
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirmar(false);
-                void f.enviar();
-              }}
-            >
-              {t.confirmarEnviar}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Confirmacion
+        abierto={confirmar}
+        onCerrar={() => setConfirmar(false)}
+        titulo={t.confirmarTitulo}
+        mensaje={t.confirmarMensaje}
+        cancelar={t.confirmarCancelar}
+        confirmar={t.confirmarEnviar}
+        onConfirmar={() => {
+          setConfirmar(false);
+          void f.enviar();
+        }}
+      />
     </section>
   );
 }

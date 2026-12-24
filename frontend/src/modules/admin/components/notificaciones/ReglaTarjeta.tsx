@@ -1,7 +1,7 @@
 import type { AdminDestino, ReglaNotificacion } from '@volador/shared';
 import { PRIORIDADES_NOTIFICACION, type PrioridadNotificacion } from '@volador/shared/notificaciones-reglas';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import { cn } from '@core/lib/cn';
 import type { NotificacionesTexts } from '@modules/admin/data/admin.notificaciones.data';
@@ -29,25 +29,19 @@ function VistaPrevia({ editor, texts }: { readonly editor: EditorRegla; readonly
   );
 }
 
-function Confirmacion({ editor, texts }: { readonly editor: EditorRegla; readonly texts: NotificacionesTexts }) {
+function ConfirmarRegla({ editor, texts }: { readonly editor: EditorRegla; readonly texts: NotificacionesTexts }) {
   const evento = texts.eventos[editor.borrador.evento].titulo;
   return (
-    <Dialog open={editor.confirmando} onOpenChange={(abierto) => editor.confirmar(abierto)}>
-      <DialogContent className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{texts.reglas.confirmarTitulo.replace('{evento}', () => evento)}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{texts.reglas.confirmarTexto}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => editor.confirmar(false)} disabled={editor.guardando}>
-            {texts.reglas.cancelar}
-          </Button>
-          <Button size="sm" onClick={() => void editor.guardar()} cargando={editor.guardando}>
-            {texts.reglas.confirmar}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={editor.confirmando}
+      onCerrar={() => editor.confirmar(false)}
+      titulo={texts.reglas.confirmarTitulo.replace('{evento}', () => evento)}
+      mensaje={texts.reglas.confirmarTexto}
+      cancelar={texts.reglas.cancelar}
+      confirmar={texts.reglas.confirmar}
+      ocupado={editor.guardando}
+      onConfirmar={() => void editor.guardar()}
+    />
   );
 }
 
@@ -111,7 +105,7 @@ export function ReglaTarjeta({ regla, admins, texts }: ReglaTarjetaProps) {
           {editor.sucio ? texts.reglas.guardar : texts.reglas.sinCambios}
         </Button>
       </footer>
-      <Confirmacion editor={editor} texts={texts} />
+      <ConfirmarRegla editor={editor} texts={texts} />
     </article>
   );
 }

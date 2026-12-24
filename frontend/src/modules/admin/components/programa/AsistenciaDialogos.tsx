@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
 import type { ActividadModulo, FormularioAsistencia } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Modal, ModalAcciones } from '@core/ui/molecules/Modal';
 import { fieldControl, fieldError, fieldHint, fieldLabel } from '@core/ui/tokens';
 import { ErrorEditor } from '@modules/admin/components/evaluacion/EvaluacionPiezas';
 import { adminAsistenciaContent, FORMULARIO_EJEMPLO } from '@modules/admin/data/admin.asistencia.data';
@@ -18,24 +18,26 @@ export function DialogoFormulario({ editor }: { readonly editor: EditorPrograma 
   const t = adminAsistenciaContent.formulario;
   const modulo = modal?.tipo === 'formulario' ? modal.actividad : null;
   return (
-    <Dialog open={modulo !== null} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-2xl">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.title}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{modulo ? `${modulo.titulo}. ${t.intro}` : ''}</DialogDescription>
-        </DialogHeader>
-        {modulo && (
-          <FormularioJson
-            key={modulo.id}
-            inicial={datos.borrador?.formulariosAsistencia[modulo.id] ?? null}
-            ocupado={ocupado}
-            error={<ErrorEditor error={error} />}
-            onCancelar={acciones.cerrar}
-            onGuardar={(formulario) => acciones.guardarFormulario(modulo.id, formulario)}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      abierto={modulo !== null}
+      onCerrar={acciones.cerrar}
+      titulo={t.title}
+      descripcion={modulo ? `${modulo.titulo}. ${t.intro}` : undefined}
+      cerrarConFondo={false}
+      ocupado={ocupado}
+      className="sm:max-w-2xl"
+    >
+      {modulo && (
+        <FormularioJson
+          key={modulo.id}
+          inicial={datos.borrador?.formulariosAsistencia[modulo.id] ?? null}
+          ocupado={ocupado}
+          error={<ErrorEditor error={error} />}
+          onCancelar={acciones.cerrar}
+          onGuardar={(formulario) => acciones.guardarFormulario(modulo.id, formulario)}
+        />
+      )}
+    </Modal>
   );
 }
 
@@ -96,7 +98,7 @@ function FormularioJson({ inicial, ocupado, error, onCancelar, onGuardar }: Form
         )}
       </div>
       <div className="whitespace-pre-line">{error}</div>
-      <DialogFooter>
+      <ModalAcciones>
         {inicial && (
           <Button variant="outline" icon="x" onClick={() => onGuardar(null)} disabled={ocupado} className="sm:mr-auto">
             {t.quitar}
@@ -108,7 +110,7 @@ function FormularioJson({ inicial, ocupado, error, onCancelar, onGuardar }: Form
         <Button type="submit" icon="check" disabled={ocupado}>
           {t.guardar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </form>
   );
 }
@@ -119,15 +121,15 @@ export function DialogoDescarga({ editor }: { readonly editor: EditorPrograma })
   const t = adminAsistenciaContent.descarga;
   const modulo = modal?.tipo === 'asistencias' ? modal.actividad : null;
   return (
-    <Dialog open={modulo !== null} onOpenChange={(o) => !o && acciones.cerrar()}>
-      <DialogContent className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{t.accion}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{modulo ? `${modulo.titulo}. ${t.intro}` : ''}</DialogDescription>
-        </DialogHeader>
-        {modulo && <RangoDescarga modulo={modulo} onCerrar={acciones.cerrar} />}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      abierto={modulo !== null}
+      onCerrar={acciones.cerrar}
+      titulo={t.accion}
+      descripcion={modulo ? `${modulo.titulo}. ${t.intro}` : undefined}
+      className="sm:max-w-md"
+    >
+      {modulo && <RangoDescarga modulo={modulo} onCerrar={acciones.cerrar} />}
+    </Modal>
   );
 }
 
@@ -168,14 +170,14 @@ function RangoDescarga({ modulo, onCerrar }: { readonly modulo: ActividadModulo;
           {error}
         </p>
       )}
-      <DialogFooter>
+      <ModalAcciones>
         <Button variant="outline" onClick={onCerrar}>
           {t.cerrar}
         </Button>
         <Button type="submit" icon="download" disabled={descargando}>
           {descargando ? t.descargando : t.descargar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </form>
   );
 }

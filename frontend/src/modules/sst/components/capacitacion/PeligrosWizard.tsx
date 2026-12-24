@@ -4,7 +4,7 @@ import { LIMITES_PELIGROS } from '@volador/shared/reglas';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
 import { Icon } from '@core/ui/icons/Icon';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { Progress } from '@core/ui/primitives/progress';
 import { cardSurface, focusRing, progressFill, progressTrack } from '@core/ui/tokens';
 import type { CapacitacionPeligrosTexts } from '@modules/sst/domain/types';
@@ -347,21 +347,15 @@ interface ConfirmarEnvioProps {
 /** Confirmación del envío (es único: no se puede cambiar después). */
 function ConfirmarEnvio({ open, texts, onOpenChange, onConfirmar }: ConfirmarEnvioProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{texts.confirmTitle}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{texts.confirmMessage}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {texts.confirmCancel}
-          </Button>
-          <Button icon="check" onClick={onConfirmar}>
-            {texts.confirmSubmit}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={open}
+      onCerrar={() => onOpenChange(false)}
+      titulo={texts.confirmTitle}
+      mensaje={texts.confirmMessage}
+      cancelar={texts.confirmCancel}
+      confirmar={texts.confirmSubmit}
+      icono="check"
+      onConfirmar={onConfirmar}
+    />
   );
 }

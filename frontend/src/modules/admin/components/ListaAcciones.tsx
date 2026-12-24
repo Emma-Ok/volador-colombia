@@ -3,12 +3,11 @@ import { toast } from 'sonner';
 import type { ImportacionResultado } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
 import { focusRing } from '@core/ui/tokens';
 import type { AdminContent } from '@modules/admin/domain/types';
 import { EVENTO_PERSONA_CREADA, formatTemplate } from '@modules/admin/lib/admin';
 import { TrabajadorForm } from '@modules/admin/components/TrabajadorForm';
-import { Modal } from '@core/ui/molecules/Modal';
+import { Modal, ModalAcciones } from '@core/ui/molecules/Modal';
 import { importarCsv } from '@modules/admin/services/adminApi';
 import { mensajeDeError } from '@core/api/mensajes';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
@@ -102,31 +101,24 @@ function ListaAccionesIsla({ texts, networkError }: ListaAccionesProps) {
       </Button>
       <NuevoTrabajador texts={texts} networkError={networkError} />
 
-      <Dialog open={open} onOpenChange={cerrar}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl bg-surface sm:max-w-lg">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{t.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{t.intro}</DialogDescription>
-          </DialogHeader>
-
-          {resultado ? (
-            <ResultadoImportacion resultado={resultado} t={t} onCerrar={() => cerrar(false)} />
-          ) : (
-            <FormularioImportacion
-              t={t}
-              plantillaHref={plantillaHref}
-              enviando={enviando}
-              error={error}
-              onArchivo={(f) => {
-                setArchivo(f);
-                setError(null);
-              }}
-              onEnviar={enviar}
-              onCerrar={() => cerrar(false)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <Modal abierto={open} onCerrar={() => cerrar(false)} titulo={t.title} descripcion={t.intro} ocupado={enviando}>
+        {resultado ? (
+          <ResultadoImportacion resultado={resultado} t={t} onCerrar={() => cerrar(false)} />
+        ) : (
+          <FormularioImportacion
+            t={t}
+            plantillaHref={plantillaHref}
+            enviando={enviando}
+            error={error}
+            onArchivo={(f) => {
+              setArchivo(f);
+              setError(null);
+            }}
+            onEnviar={enviar}
+            onCerrar={() => cerrar(false)}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
@@ -183,11 +175,11 @@ function ResultadoImportacion({
           </div>
         </div>
       )}
-      <DialogFooter>
+      <ModalAcciones>
         <Button variant="outline" onClick={onCerrar}>
           {t.cerrar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </div>
   );
 }
@@ -235,14 +227,14 @@ function FormularioImportacion({ t, plantillaHref, enviando, error, onArchivo, o
       <p role="alert" className={cn('text-sm text-danger', !error && 'sr-only')}>
         {error}
       </p>
-      <DialogFooter>
+      <ModalAcciones>
         <Button type="button" variant="outline" onClick={onCerrar} disabled={enviando}>
           {t.cerrar}
         </Button>
         <Button type="submit" icon="upload" cargando={enviando}>
           {enviando ? t.importando : t.importar}
         </Button>
-      </DialogFooter>
+      </ModalAcciones>
     </form>
   );
 }

@@ -210,6 +210,11 @@ el celular y en escritorio: buscador (`fieldControl` a 44px, 40px en `desk`; má
 la etiqueta arriba, y nada cambia hasta "Aplicar". Debajo de la fila, un chip por filtro aplicado con su X. Los filtros
 quedan en la URL y nada se desliza de lado.
 
+**Diálogos**: `Modal` (contenido o formulario; con formulario largo, `cerrarConFondo={false}`), `Confirmacion` (pregunta
+antes de una acción; destructiva = `peligro`) y `DetailSheet` (detalle en hoja). Traen la X de 44px, devuelven el foco a
+quien los abrió y no se cierran mientras `ocupado`. Los botones de un formulario van en `ModalAcciones`, dentro del
+`<form>`. ESLint impide usar las primitivas de diálogo en `modules/`.
+
 **Opciones** (radios y casillas en tarjeta): `rounded-lg`, ≥ 44px, borde `line-control` (`choiceIdle`); elegida =
 borde `ink` 2px sobre `surface-subtle` (`choiceChecked`), con el control nativo visible o un check.
 

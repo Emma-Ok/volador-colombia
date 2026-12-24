@@ -53,6 +53,28 @@ const reglasUnicorn = {
   'unicorn/prefer-string-replace-all': 'error',
 };
 
+/**
+ * Diálogos y hojas en los módulos: siempre `Modal`, `Confirmacion` o `DetailSheet`, que devuelven el foco, traen la X
+ * de 44px en español y son hoja en el celular. Las primitivas de shadcn solo las usa `core/ui`.
+ */
+const sinPrimitivasDeDialogo = {
+  'no-restricted-imports': [
+    'error',
+    {
+      patterns: [
+        {
+          group: ['**/ui/primitives/dialog', '**/ui/primitives/drawer'],
+          message: 'Usa Modal, Confirmacion o DetailSheet de @core/ui/molecules.',
+        },
+        {
+          group: ['radix-ui', '@radix-ui/*', 'vaul'],
+          message: 'Las primitivas se envuelven en core/ui; los módulos usan esos componentes.',
+        },
+      ],
+    },
+  ],
+};
+
 export default [
   {
     ignores: [
@@ -83,4 +105,5 @@ export default [
       'politicas/max-lines-error': ['error', { max: POLITICAS.maxLineasError, ...sinVaciosNiComentarios }],
     },
   },
+  { files: ['frontend/src/modules/**/*.{ts,tsx}'], rules: sinPrimitivasDeDialogo },
 ];

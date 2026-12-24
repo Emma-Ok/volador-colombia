@@ -4,7 +4,7 @@ import { cn } from '@core/lib/cn';
 import { Badge, type BadgeVariant } from '@core/ui/atoms/Badge';
 import { Button } from '@core/ui/atoms/Button';
 import { conLimiteDeError } from '@core/ui/LimiteDeError';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface, fieldControl, fieldLabel } from '@core/ui/tokens';
 import type { PlazoCapacitacionTexts } from '@modules/admin/data/admin.plazoCapacitacion.data';
 import { fechaCorta, textoDias } from '@modules/admin/lib/plazoCapacitacion';
@@ -60,38 +60,33 @@ function PlazoFichaIsla({ personaId, plazo: inicial, puedeAmpliar, texts }: Plaz
           {ficha.ampliar}
         </Button>
       )}
-      <Dialog open={control.abierto} onOpenChange={(o) => !o && !control.enviando && control.setAbierto(false)}>
-        <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-ink">{ficha.ampliarDialog.title}</DialogTitle>
-            <DialogDescription className="text-ink-secondary">{ficha.ampliarDialog.message}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-fecha`} className={fieldLabel}>
-              {ficha.ampliarDialog.label}
-            </label>
-            <input
-              id={`${id}-fecha`}
-              type="date"
-              min={mananaBogota()}
-              value={control.fecha}
-              onChange={(e) => control.setFecha(e.target.value)}
-              className={cn(fieldControl, 'h-11 w-48')}
-            />
-          </div>
-          <p role="alert" className={cn('text-sm text-danger', !control.error && 'sr-only')}>
-            {control.error}
-          </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => control.setAbierto(false)} disabled={control.enviando}>
-              {ficha.ampliarDialog.cancel}
-            </Button>
-            <Button icon="check" onClick={() => void control.ampliar()} cargando={control.enviando} disabled={!control.fecha}>
-              {ficha.ampliarDialog.confirm}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Confirmacion
+        abierto={control.abierto}
+        onCerrar={() => control.setAbierto(false)}
+        titulo={ficha.ampliarDialog.title}
+        mensaje={ficha.ampliarDialog.message}
+        cancelar={ficha.ampliarDialog.cancel}
+        confirmar={ficha.ampliarDialog.confirm}
+        icono="check"
+        ocupado={control.enviando}
+        deshabilitado={!control.fecha}
+        error={control.error}
+        onConfirmar={() => void control.ampliar()}
+      >
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-fecha`} className={fieldLabel}>
+            {ficha.ampliarDialog.label}
+          </label>
+          <input
+            id={`${id}-fecha`}
+            type="date"
+            min={mananaBogota()}
+            value={control.fecha}
+            onChange={(e) => control.setFecha(e.target.value)}
+            className={cn(fieldControl, 'h-11 w-48')}
+          />
+        </div>
+      </Confirmacion>
     </section>
   );
 }

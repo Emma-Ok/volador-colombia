@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ResultadoIntento } from '@volador/shared';
 import { cn } from '@core/lib/cn';
 import { Button } from '@core/ui/atoms/Button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@core/ui/primitives/dialog';
+import { Confirmacion } from '@core/ui/molecules/Confirmacion';
 import { cardSurface } from '@core/ui/tokens';
 import type { CapacitacionEvaluacionTexts } from '@modules/sst/domain/types';
 import { useEvaluacion, type EvaluacionView } from '@modules/sst/services/useEvaluacion';
@@ -170,21 +170,15 @@ interface ConfirmarEnvioProps {
 
 function ConfirmarEnvio({ open, texts, onOpenChange, onEnviar }: ConfirmarEnvioProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="rounded-xl bg-surface sm:max-w-md">
-        <DialogHeader className="text-left">
-          <DialogTitle className="text-ink">{texts.confirmTitle}</DialogTitle>
-          <DialogDescription className="text-ink-secondary">{texts.confirmMessage}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {texts.confirmCancel}
-          </Button>
-          <Button icon="check" onClick={onEnviar}>
-            {texts.confirmSubmit}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Confirmacion
+      abierto={open}
+      onCerrar={() => onOpenChange(false)}
+      titulo={texts.confirmTitle}
+      mensaje={texts.confirmMessage}
+      cancelar={texts.confirmCancel}
+      confirmar={texts.confirmSubmit}
+      icono="check"
+      onConfirmar={onEnviar}
+    />
   );
 }
