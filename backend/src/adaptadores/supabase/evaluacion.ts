@@ -267,30 +267,23 @@ function evaluacionRepositoryGrupo2(
       return toIntento(data);
     },
     async cerrarIntento(intentoId, cierre) {
-      // 1) Respuestas: `unique (intento_id, pregunta_id)` hace que un segundo envío simultáneo falle aquí.
-      const insercion = await db.from('respuestas').insert(
-        cierre.respuestas.map((r) => ({
-          intento_id: intentoId,
+      // Todo o nada (migración 0043): si algo falla, el intento sigue abierto y sin respuestas.
+      const { data, error } = await db.rpc('evaluacion_cerrar_intento', {
+        p_intento_id: intentoId,
+        p_respuestas: cierre.respuestas.map((r) => ({
           pregunta_id: r.preguntaId,
           // Opción única: también en `opcion_id` (compatibilidad con los reportes de F2).
           opcion_id: r.opcionIds.length === 1 && !r.grupos ? (r.opcionIds[0] ?? null) : null,
           detalle: detalleRespuesta(r),
           correcta: r.correcta,
         })),
-      );
-      if (insercion.error?.code === UNIQUE_VIOLATION) return false;
-      if (insercion.error) fallo('evaluacion.cerrarIntento.respuestas', insercion.error);
-      // 2) Cierre condicionado a que siga abierto.
-      const { data, error } = await db
-        .from('intentos')
-        .update({ finalizado_at: cierre.finalizadoAt, puntaje: cierre.puntaje, total: cierre.total, aprobado: cierre.aprobado })
-        .eq('id', intentoId)
-        .is('finalizado_at', null)
-        .eq('archivado', false)
-        .select('id')
-        .maybeSingle();
+        p_puntaje: cierre.puntaje,
+        p_total: cierre.total,
+        p_aprobado: cierre.aprobado,
+        p_finalizado_at: cierre.finalizadoAt,
+      });
       if (error) fallo('evaluacion.cerrarIntento', error);
-      return data !== null;
+      return data;
     },
     async archivarIntentos(trabajadorId, cursoId) {
       const { ciclo } = await cicloDe(trabajadorId);

@@ -1159,9 +1159,10 @@ export function crearRepositoriosEnMemoria(
         return nuevo;
       },
       async cerrarIntento(intentoId, cierre) {
-        if (respuestas.some((r) => r.intentoId === intentoId)) return false;
         const intento = intentos.find((i) => i.id === intentoId);
         if (!intento || intento.finalizadoAt !== null || intento.archivado) return false;
+        // Las de un intento que quedó a medias se reemplazan (0043).
+        for (let i = respuestas.length - 1; i >= 0; i--) if (respuestas[i]?.intentoId === intentoId) respuestas.splice(i, 1);
         respuestas.push(...cierre.respuestas.map((r) => ({ intentoId, ...r })));
         actualizarIntento(intentoId, {
           finalizadoAt: cierre.finalizadoAt,

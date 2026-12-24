@@ -129,8 +129,8 @@ export interface EvaluacionRepository {
     preguntasIds: readonly string[];
   }): Promise<Intento | null>;
   /**
-   * Guarda las respuestas y cierra el intento. `false` si ya estaba cerrado o se calificó a la vez en otra
-   * petición (la restricción única de `respuestas` y la condición `finalizado_at is null` lo impiden).
+   * Guarda las respuestas y cierra el intento, todo o nada: si falla, se puede volver a enviar. `false` si ya estaba
+   * cerrado o lo cerró a la vez otra petición. Las respuestas de un intento que quedó a medias se reemplazan.
    */
   cerrarIntento(intentoId: string, cierre: CierreIntento): Promise<boolean>;
   /** Archiva los intentos vigentes (al agotarlos): dejan de contar para el límite. */

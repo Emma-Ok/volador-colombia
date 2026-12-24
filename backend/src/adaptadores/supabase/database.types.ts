@@ -2858,6 +2858,17 @@ export type Database = {
         };
         Returns: undefined;
       };
+      evaluacion_cerrar_intento: {
+        Args: {
+          p_aprobado: boolean;
+          p_finalizado_at: string;
+          p_intento_id: string;
+          p_puntaje: number;
+          p_respuestas: Json;
+          p_total: number;
+        };
+        Returns: boolean;
+      };
       notificacion_reglas_por_defecto: {
         Args: { p_empresa_id: string };
         Returns: undefined;

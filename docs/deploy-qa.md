@@ -73,6 +73,7 @@ pnpm --filter frontend run deploy:qa
 2. `pnpm -r check && pnpm -r build && pnpm test`.
 3. `pnpm deploy:qa`, enseguida de la migración. Con la **0032 es obligatorio**: cambia las claves únicas que usa el Worker
    y una pieza sin la otra no guarda el avance ([pasos](recordatorios-vencimiento.md#despliegue-en-qa)).
+   La **0043 va antes del Worker**: sin su función, enviar la evaluación responde 500 (no guarda nada y se puede repetir).
 4. Prueba de humo (abajo).
 
 Los secretos se conservan entre despliegues; solo hay que volver a cargarlos si cambian
