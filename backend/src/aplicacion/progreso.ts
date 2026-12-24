@@ -34,13 +34,17 @@ export function createProgresoService({ cursos, progreso, programa, ahora }: Pro
     },
 
     async registrarHeartbeat(sesion, payload) {
-      const curso = await cursos.findActivoDeEmpresa(payload.cursoId, sesion.empresaId);
+      // A la vez (el latido llega cada 10 s): el curso, que sea de su programa y su registro. Los dos rechazos son el mismo 404.
+      const [curso, , existente] = await Promise.all([
+        cursos.findActivoDeEmpresa(payload.cursoId, sesion.empresaId),
+        programa.asegurarCurso(sesion, payload.cursoId),
+        progreso.find(sesion.trabajadorId, payload.cursoId),
+      ]);
       if (!curso) throw errores.cursoNoEncontrado();
-      await programa.asegurarCurso(sesion, curso.id);
       const duracionSeg = curso.duracionSeg;
       if (duracionSeg === null) throw errores.videoNoConfigurado();
 
-      const registro = await progreso.ensure(sesion.trabajadorId, curso.id);
+      const registro = existente ?? (await progreso.ensure(sesion.trabajadorId, curso.id));
       // Primer avance: el video no puede empezar si su actividad está bloqueada (`depende_de`). Sin avance
       // aceptado no hay progreso posible, así que basta con revisarlo aquí (y no en cada heartbeat).
       if (registro.segundosVistos === 0) await programa.verificarDisponible(sesion, 'video', curso.id);

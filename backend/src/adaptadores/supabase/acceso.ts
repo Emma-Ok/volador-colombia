@@ -1,5 +1,6 @@
 import { PLAZOS_POR_DEFECTO, audienciaDeTipo } from '@volador/shared';
 import type { Db } from './cliente.ts';
+import type { LectorCiclos } from './ciclos.ts';
 import type { Tables, TablesInsert, TablesUpdate } from './database.types.ts';
 import type { DatosTrabajador, FilaImportacion } from '../../puertos/admin.ts';
 import type { TrabajadorCertificado } from '../../puertos/certificados.ts';
@@ -219,7 +220,7 @@ export function trabajadoresRepository(db: Db): TrabajadoresRepository {
   return { ...trabajadoresRepositoryGrupo1(db), ...trabajadoresRepositoryGrupo2(db) };
 }
 
-export function sesionesRepository(db: Db): SesionesRepository {
+export function sesionesRepository(db: Db, recordarCiclo: LectorCiclos['recordar']): SesionesRepository {
   return {
     async create({ trabajadorId, tokenHash, expiresAt }) {
       const { error } = await db.from('sesiones').insert({ trabajador_id: trabajadorId, token_hash: tokenHash, expires_at: expiresAt });
@@ -228,7 +229,7 @@ export function sesionesRepository(db: Db): SesionesRepository {
     async findActivaPorHash(tokenHash, ahora) {
       const { data, error } = await db
         .from('sesiones')
-        .select('trabajador_id, trabajadores!inner(empresa_id, nombre, tipo)')
+        .select('trabajador_id, trabajadores!inner(empresa_id, nombre, tipo, ciclo, ciclo_formatos)')
         .eq('token_hash', tokenHash)
         .gt('expires_at', ahora)
         // Una persona retirada pierde el acceso en la siguiente petición, aunque su sesión no haya vencido.
@@ -236,6 +237,7 @@ export function sesionesRepository(db: Db): SesionesRepository {
         .maybeSingle();
       if (error) fallo('sesiones.findActivaPorHash', error);
       if (!data) return null;
+      recordarCiclo(data.trabajador_id, { ciclo: data.trabajadores.ciclo, cicloFormatos: data.trabajadores.ciclo_formatos });
       return {
         trabajadorId: data.trabajador_id,
         empresaId: data.trabajadores.empresa_id,

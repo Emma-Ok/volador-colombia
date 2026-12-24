@@ -52,9 +52,8 @@ export function createCursosService({
     },
 
     async obtenerDetalle(sesion, cursoId) {
-      const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
+      const [curso] = await Promise.all([cursos.findActivoDeEmpresa(cursoId, sesion.empresaId), programa.asegurarCurso(sesion, cursoId)]);
       if (!curso) throw errores.cursoNoEncontrado();
-      await programa.asegurarCurso(sesion, curso.id);
       // El video asignado al módulo en el gestor (0018) manda; si no, el de los contratistas por variables de entorno.
       const streamId = curso.streamId ?? (sesion.audiencia === 'contratista' ? (videoContratistas?.streamId ?? null) : null);
       const duracionSeg = curso.duracionSeg;

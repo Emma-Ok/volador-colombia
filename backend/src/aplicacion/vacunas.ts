@@ -32,13 +32,16 @@ export async function requisitosCalculados(
   { vacunas, ahora }: LecturaVacunas,
   persona: { readonly empresaId: string; readonly trabajadorId: string },
   reglas: readonly ReglaRequisito[],
-  registros: readonly RequisitoRegistro[],
+  /** Ya leídos o aún en camino (se esperan junto con las vacunas). */
+  registros: readonly RequisitoRegistro[] | Promise<readonly RequisitoRegistro[]>,
 ): Promise<RequisitosCalculados> {
   const conVacunas = reglas.some((r) => esVacuna(r.requisito));
-  const [config, dosis] = conVacunas
-    ? await Promise.all([vacunas.config(persona.empresaId), vacunas.listDosis(persona.trabajadorId)])
-    : [CONFIG_VACUNAS_POR_DEFECTO, []];
-  return calcularRequisitos(reglas, registros, dosis, config, ahora());
+  const [leidos, config, dosis] = await Promise.all([
+    registros,
+    conVacunas ? vacunas.config(persona.empresaId) : CONFIG_VACUNAS_POR_DEFECTO,
+    conVacunas ? vacunas.listDosis(persona.trabajadorId) : [],
+  ]);
+  return calcularRequisitos(reglas, leidos, dosis, config, ahora());
 }
 
 const soloSst = () =>

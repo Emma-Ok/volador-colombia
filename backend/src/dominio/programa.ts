@@ -30,7 +30,10 @@ export function actividadesEnOrden(programa: Programa): Actividad[] {
 /** Evidencia de los logros que el trabajador no marca a mano (se lee de las tablas de cada servicio). */
 export interface FuentesLogros {
   /** Por curso: video (`progreso_video`). */
-  readonly videos: ReadonlyMap<string, { readonly segundosVistos: number; readonly completadoAt: string | null }>;
+  readonly videos: ReadonlyMap<
+    string,
+    { readonly segundosVistos: number; readonly completadoAt: string | null; readonly porcentaje?: number }
+  >;
   /** Por curso: intentos vigentes (no archivados). */
   readonly intentos: ReadonlyMap<string, readonly Intento[]>;
   /** Por curso: fecha de la identificación de peligros. */

@@ -50,9 +50,8 @@ function contextoEvaluacion(deps: EvaluacionServiceDeps) {
   const notificador = deps.notificador ?? notificadorNulo;
 
   async function cursoDe(sesion: SesionTrabajador, cursoId: string): Promise<Curso> {
-    const curso = await cursos.findActivoDeEmpresa(cursoId, sesion.empresaId);
+    const [curso] = await Promise.all([cursos.findActivoDeEmpresa(cursoId, sesion.empresaId), programa.asegurarCurso(sesion, cursoId)]);
     if (!curso) throw errores.cursoNoEncontrado();
-    await programa.asegurarCurso(sesion, curso.id);
     return curso;
   }
 

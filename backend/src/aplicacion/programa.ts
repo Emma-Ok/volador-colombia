@@ -5,6 +5,7 @@ import type {
   Audiencia,
   EstadoActividad,
   FormularioAsistencia,
+  InduccionResumen,
   ProgramaTrabajador,
   SesionTrabajador,
 } from '@volador/shared';
@@ -162,7 +163,7 @@ async function requisitosDe(
 ) {
   const reglas = reglasDeDocumentos(actividades);
   if (reglas.length === 0) return [];
-  return (await requisitosCalculados(deps, persona, reglas, await deps.contratistas.listRequisitos(persona.trabajadorId))).registros;
+  return (await requisitosCalculados(deps, persona, reglas, deps.contratistas.listRequisitos(persona.trabajadorId))).registros;
 }
 
 /** Dependencias y ayudantes compartidos por los casos de uso de ProgramaService. */
@@ -184,7 +185,9 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
     ]);
     return {
       registros: new Map(registros.map((r) => [r.actividadId, r])),
-      videos: new Map(videos.map((v) => [v.cursoId, { segundosVistos: v.segundosVistos, completadoAt: v.completadoAt }])),
+      videos: new Map(
+        videos.map((v) => [v.cursoId, { segundosVistos: v.segundosVistos, completadoAt: v.completadoAt, porcentaje: v.porcentaje }]),
+      ),
       intentos: new Map(intentos),
       peligros: new Map(identificaciones.flatMap(([c, i]) => (i ? [[c, i.createdAt] as const] : []))),
       formatos: new Map(enviados.map((e) => [e.formatoId, e.enviadoAt])),
@@ -262,15 +265,26 @@ function contextoPrograma(deps: ProgramaServiceDeps) {
 type ContextoPrograma = ReturnType<typeof contextoPrograma>;
 
 async function obtener(ctx: ContextoPrograma, ...[sesion]: Parameters<ProgramaService['obtener']>): ReturnType<ProgramaService['obtener']> {
-  const { programaDe, sincronizarPrograma, programas } = ctx;
-  const calculado = await sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
-  if (sesion.audiencia === 'induccion') return calculado;
-  // Sección «Inducción general» del sidebar: solo si la audiencia está publicada para la empresa.
-  const publicada = await programas.findActivoDeEmpresa(sesion.empresaId, 'induccion');
-  if (!publicada) return calculado;
-  const suya = (await ctx.versionDe({ ...sesion, audiencia: 'induccion' }, false)) ?? publicada;
-  const { estados, certificado } = await ctx.calcular(sesion.trabajadorId, suya);
-  return { ...calculado, induccion: await resumenInduccion(ctx.progreso, sesion.trabajadorId, suya, { estados, certificado }) };
+  const { programaDe, sincronizarPrograma } = ctx;
+  const propio = async () => sincronizarPrograma(sesion.trabajadorId, await programaDe(sesion));
+  if (sesion.audiencia === 'induccion') return propio();
+  // A la vez: son programas distintos y el resumen es solo lectura.
+  const [calculado, induccion] = await Promise.all([propio(), induccionDelSidebar(ctx, sesion)]);
+  return induccion ? { ...calculado, induccion } : calculado;
+}
+
+/** Sección «Inducción general» del sidebar: solo si la audiencia está publicada para la empresa (si no, `null`). */
+async function induccionDelSidebar(ctx: ContextoPrograma, sesion: SesionTrabajador): Promise<InduccionResumen | null> {
+  const { programas } = ctx;
+  const [publicada, inscrito] = await Promise.all([
+    programas.findActivoDeEmpresa(sesion.empresaId, 'induccion'),
+    programas.findInscripcion(sesion.trabajadorId, 'induccion'),
+  ]);
+  if (!publicada) return null;
+  const inscrita = inscrito && inscrito !== publicada.id ? await programas.findPorId(inscrito) : null;
+  const suya = inscrita?.empresaId === sesion.empresaId ? inscrita : publicada;
+  const { estados, certificado, fuentes } = await ctx.calcular(sesion.trabajadorId, suya);
+  return resumenInduccion(suya, { estados, certificado, videos: fuentes.videos });
 }
 
 async function completar(

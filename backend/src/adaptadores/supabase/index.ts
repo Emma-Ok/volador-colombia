@@ -1,7 +1,7 @@
 import type { Db } from './cliente.ts';
 import type { Repositories } from '../../puertos/index.ts';
 import { empresasRepository, trabajadoresRepository, sesionesRepository, loginEventosRepository } from './acceso.ts';
-import { crearCicloDe } from './ciclos.ts';
+import { crearLectorCiclos } from './ciclos.ts';
 import { plazosRepository } from './plazos.ts';
 import { plazoCapacitacionRepository } from './plazoCapacitacion.ts';
 import { avisosRepository } from './avisos.ts';
@@ -34,12 +34,12 @@ import {
 import type { ClienteAuth } from './admin.ts';
 
 export function createSupabaseRepositories(db: Db, clienteAuth: ClienteAuth): Repositories {
-  const cicloDe = crearCicloDe(db);
+  const { cicloDe, recordar } = crearLectorCiclos(db);
   return {
     empresas: empresasRepository(db),
     trabajadores: trabajadoresRepository(db),
     situaciones: situacionesRepository(db),
-    sesiones: sesionesRepository(db),
+    sesiones: sesionesRepository(db, recordar),
     cursos: cursosRepository(db),
     progreso: progresoRepository(db, cicloDe),
     evaluacion: evaluacionRepository(db, cicloDe),

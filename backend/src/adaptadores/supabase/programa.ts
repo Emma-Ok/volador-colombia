@@ -183,6 +183,9 @@ function programasRepositoryGrupo1(
   db: Db,
   cicloDe: CicloDe,
 ): Pick<ProgramasRepository, 'findActivoDeEmpresa' | 'findPorId' | 'findInscripcion' | 'inscribir' | 'listInscripciones'> {
+  // Repositorios por petición: la inscripción de un ciclo no cambia de versión, así que se lee una vez. Que no haya no se
+  // recuerda (la misma petición puede inscribir).
+  const inscritos = new Map<string, string>();
   return {
     async findActivoDeEmpresa(empresaId, audiencia) {
       const { data, error } = await db
@@ -202,6 +205,9 @@ function programasRepositoryGrupo1(
     },
     async findInscripcion(trabajadorId, audiencia) {
       const { ciclo } = await cicloDe(trabajadorId);
+      const clave = `${trabajadorId}:${audiencia}:${ciclo}`;
+      const leida = inscritos.get(clave);
+      if (leida) return leida;
       const { data, error } = await db
         .from('programa_inscripciones')
         .select('programa_id')
@@ -210,6 +216,7 @@ function programasRepositoryGrupo1(
         .eq('ciclo', ciclo)
         .maybeSingle();
       if (error) fallo('programas.findInscripcion', error);
+      if (data) inscritos.set(clave, data.programa_id);
       return data?.programa_id ?? null;
     },
     async inscribir(trabajadorId, audiencia, programaId) {
