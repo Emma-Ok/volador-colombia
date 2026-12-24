@@ -18,6 +18,6 @@ export interface StreamCliente {
     readonly maxDuracionSeg: number;
     readonly nombre: string;
   }): Promise<{ readonly uploadUrl: string; readonly uid: string }>;
-  /** `null` si el video no existe en la cuenta. */
-  detalle(uid: string): Promise<DetalleStream | null>;
+  /** `null` si el video no existe en la cuenta. `reciente`: sirve una respuesta de hace unos segundos (listas). */
+  detalle(uid: string, opciones?: { readonly reciente?: boolean }): Promise<DetalleStream | null>;
 }

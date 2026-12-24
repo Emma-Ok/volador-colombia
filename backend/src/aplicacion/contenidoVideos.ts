@@ -32,7 +32,7 @@ const datosVideo = (v: VideoRegistro) =>
 async function sincronizarVideo(ctx: ContextoContenido, v: VideoRegistro): Promise<VideoRegistro> {
   const { stream, videos } = ctx;
   if (!stream || v.estado === 'listo' || v.estado === 'error') return v;
-  const d = await stream.detalle(v.streamUid).catch(() => {});
+  const d = await stream.detalle(v.streamUid, { reciente: true }).catch(() => {});
   if (d === undefined || d === null) return v;
   if (d.estado === v.estado && d.duracionSeg === v.duracionSeg && d.miniaturaUrl === v.miniaturaUrl) return v;
   return videos.actualizar(v.id, { estado: d.estado, duracionSeg: d.duracionSeg, miniaturaUrl: d.miniaturaUrl });

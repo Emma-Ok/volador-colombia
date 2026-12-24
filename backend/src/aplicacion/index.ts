@@ -102,6 +102,8 @@ export interface ServicesConfig {
   readonly correo?: CorreoService;
   /** Cloudflare Stream del gestor de videos (`CF_ACCOUNT_ID` + `CF_STREAM_API_TOKEN`); sin ellos, `null`. */
   readonly stream?: StreamCliente | null;
+  /** Repositorios del gestor de contenido (en el Worker, sin caché). Por defecto, los mismos de los demás servicios. */
+  readonly reposGestor?: Repositories;
   readonly ahora?: () => Date;
   readonly aleatorio?: () => number;
   readonly bytesAleatorios?: (n: number) => Uint8Array;
@@ -384,7 +386,7 @@ export function createServices(repos: Repositories, config: ServicesConfig): Ser
       auditoria: repos.auditoria,
       ahora: comunes.ahora,
     }),
-    ...serviciosDeContenido(repos, config, comunes),
+    ...serviciosDeContenido(config.reposGestor ?? repos, config, comunes),
     ...serviciosDeReportes(repos, config, comunes),
     ...serviciosDePlazos(repos, comunes),
     ...serviciosDeAsistencia(repos, comunes),

@@ -1,10 +1,14 @@
 import { createApp } from './app.ts';
+import { crearMemoria } from './adaptadores/cache/memoria.ts';
+import { conCache, crearMemoriasContenido, delGestor } from './adaptadores/cache/repositorios.ts';
+import { streamConCache, VIDA_DETALLE_MS } from './adaptadores/cache/stream.ts';
 import { crearClienteAuth, getSupabase } from './adaptadores/supabase/cliente.ts';
 import { crearStreamCloudflare } from './adaptadores/stream/cloudflareStream.ts';
 import { createSupabaseRepositories } from './adaptadores/supabase/index.ts';
 import { crearCorreoResend } from './adaptadores/resend/correo.ts';
 import { crearNotificadorCorreo } from './aplicacion/formatos.ts';
 import { leerEnv, type Env } from './env.ts';
+import type { DetalleStream } from './puertos/stream.ts';
 import type { VideoProveedor } from './aplicacion/cursos.ts';
 import { createServices, type Services } from './aplicacion/index.ts';
 
@@ -24,21 +28,24 @@ function codigoClienteStream(env: Env): string | undefined {
   return /^customer-[a-z0-9]+$/.test(codigo) ? codigo : undefined;
 }
 
+/** Viven lo que viva el isolate y las comparten sus peticiones: solo contenido, nunca datos de una persona. */
+const memorias = crearMemoriasContenido();
+const memoriaStream = crearMemoria<DetalleStream>({ vidaMs: VIDA_DETALLE_MS, maximo: 100 });
+
 function serviciosDe(bindings: Env, ahora?: () => Date): Services {
   const env = leerEnv(bindings);
-  return createServices(
-    createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen)),
-    {
-      publicSiteUrl: env.PUBLIC_SITE_URL,
-      claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
-      notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
-      videoContratistas: videoContratistas(env),
-      streamCustomerCode: codigoClienteStream(env),
-      correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
-      stream: crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN),
-      ...(ahora ? { ahora } : {}),
-    },
-  );
+  const repos = createSupabaseRepositories(getSupabase(env), (almacen) => crearClienteAuth(env, almacen));
+  return createServices(conCache(repos, memorias), {
+    reposGestor: delGestor(repos, memorias),
+    publicSiteUrl: env.PUBLIC_SITE_URL,
+    claveHmacLogin: env.SUPABASE_SERVICE_ROLE_KEY,
+    notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
+    videoContratistas: videoContratistas(env),
+    streamCustomerCode: codigoClienteStream(env),
+    correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
+    stream: streamConCache(crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN), memoriaStream),
+    ...(ahora ? { ahora } : {}),
+  });
 }
 
 const app = createApp((bindings) => serviciosDe(bindings));
