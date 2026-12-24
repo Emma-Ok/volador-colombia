@@ -59,12 +59,23 @@ export async function simularCanalReportes(page: Page, canal: CanalPublico = CAN
 
 const BLOCKING = new Set(['serious', 'critical']);
 
-/** Violaciones de accesibilidad serious/critical (WCAG 2.1 A/AA) de la página tal como está. */
+/** WCAG 2.2 AA (2.2 agrega el tamaño mínimo de los objetivos táctiles). */
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+const objetivos = (nodes: readonly { readonly target: readonly unknown[] }[]) => nodes.map((n) => n.target.join(' '));
+
+/**
+ * Violaciones de accesibilidad serious/critical (WCAG 2.2 A/AA) de la página tal como está. Lo que axe no puede decidir
+ * solo (`incomplete`, p. ej. el contraste sobre una imagen) queda como anotación en el reporte, sin fallar la prueba.
+ */
 export async function blockingViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  for (const r of results.incomplete) {
+    test.info().annotations.push({ type: 'axe: revisar a mano', description: `${r.id}: ${objetivos(r.nodes).join(' | ')}` });
+  }
   return results.violations
     .filter((v) => v.impact != null && BLOCKING.has(v.impact))
-    .map((v) => ({ id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => n.target.join(' ')) }));
+    .map((v) => ({ id: v.id, impact: v.impact, help: v.help, targets: objetivos(v.nodes) }));
 }
 
 /** Proyecto desktop (≥1024px): panel lateral + detalle. Mobile: barra de progreso + drawer. */

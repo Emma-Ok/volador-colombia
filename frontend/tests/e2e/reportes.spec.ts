@@ -1,7 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_REPORTES } from '@volador/shared/reglas';
-import { channel, concepts, esperarHidratacion, isDesktop, ocultarBarraDev, simularCanalReportes } from './fixtures';
+import { blockingViolations, channel, concepts, esperarHidratacion, isDesktop, ocultarBarraDev, simularCanalReportes } from './fixtures';
 
 /** Canal simulado (`simularCanalReportes`): el formulario del portal, con el código de la empresa para el ingreso. */
 const FORM_HREF = '/sst/reportes/nuevo?empresa=VOLADOR';
@@ -41,13 +40,6 @@ async function recargar(page: Page): Promise<void> {
 async function expectLoaded(img: Locator): Promise<void> {
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
-}
-
-async function blockingViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => ({ id: v.id, impact: v.impact, targets: v.nodes.map((n) => n.target.join(' ')) }));
 }
 
 test.describe('Canal de reportes: tarjeta de reporte', () => {

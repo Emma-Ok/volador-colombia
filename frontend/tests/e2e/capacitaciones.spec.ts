@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { esperarHidratacion, first, library, stubExternalServices, trainingResources } from './fixtures';
+import { blockingViolations, esperarHidratacion, first, library, stubExternalServices, trainingResources } from './fixtures';
 
 const { labels } = library;
 const canva = first(
@@ -16,13 +15,6 @@ const chip = (page: Page, title: string) => filters(page).getByRole('button', { 
 const categoryRegion = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
 const resourceCard = (page: Page, title: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-
-async function blockingViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => ({ id: v.id, impact: v.impact, targets: v.nodes.map((n) => n.target.join(' ')) }));
-}
 
 test.describe('Biblioteca de capacitaciones', () => {
   test.use({ reducedMotion: 'reduce' });
