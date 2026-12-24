@@ -46,7 +46,7 @@ export function DetalleInduccion(props: DetalleInduccionProps) {
 }
 
 function ModuloInduccion({ datos, capacitacion, loginHref, onLogro, accion, href }: DetalleInduccionProps & { readonly href: string }) {
-  const { programa, refrescar } = useProgramaEnVivo(datos.programa, loginHref, content.programa);
+  const { programa, refrescar } = useProgramaEnVivo(datos.programa, loginHref, content.programa, moduloDe(datos.programa)?.id);
   const hidratado = useHidratado();
   const modulo = moduloDe(programa);
   if (!modulo) return null;

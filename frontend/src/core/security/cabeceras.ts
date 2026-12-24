@@ -55,6 +55,10 @@ export const NO_TRANSFORM = 'no-transform';
  */
 const CACHE_HTML_ESTATICO = 'public, max-age=0, must-revalidate';
 
+/** Íconos, imágenes y formatos de descarga (`public/`): casi nunca cambian, pero conservan su nombre. */
+const PUBLICOS_SIN_HASH = ['/docs/*', '/icons/*', '/images/*'];
+const CACHE_PUBLICOS = 'public, max-age=86400';
+
 /** Suma `no-transform` a un `Cache-Control` sin cambiar el resto de la política (o lo deja solo si no había). */
 export function conNoTransform(cacheControl: string | null): string {
   const actual = cacheControl?.trim() ?? '';
@@ -126,6 +130,8 @@ export function archivoHeaders(opciones: { readonly noindex: boolean; readonly p
     '/_astro/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     '',
+    // Sin hash en el nombre: un día en el navegador (el service worker los confirma al guardarlos).
+    ...PUBLICOS_SIN_HASH.flatMap((ruta) => [ruta, `  Cache-Control: ${CACHE_PUBLICOS}`, '']),
     // El service worker se revisa en cada visita (una versión nueva se instala al siguiente ingreso).
     '/sw.js',
     '  Cache-Control: no-cache',

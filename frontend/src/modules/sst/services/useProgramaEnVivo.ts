@@ -104,8 +104,10 @@ function useCopiaGuardadaAlDia(
       if (!result.ok) return result.status === 401 ? irAIngresar() : undefined;
       const ruta = window.location.pathname;
       const almacen = almacenDeSesion();
-      if (!cambioLaActividad(inicial, result.data, actividadId)) liberarRecarga(ruta, almacen);
-      else if (reservarRecarga(ruta, almacen)) {
+      // En la inducción general esta ruta tiene dos programas: solo el que abre la actividad maneja la marca.
+      if (!cambioLaActividad(inicial, result.data, actividadId)) {
+        if (actividadId) liberarRecarga(ruta, almacen);
+      } else if (reservarRecarga(ruta, almacen)) {
         await olvidarPaginaGuardada(window.location.href);
         return window.location.reload();
       }

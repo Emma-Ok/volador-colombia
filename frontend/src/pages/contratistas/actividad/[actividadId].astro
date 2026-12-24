@@ -34,11 +34,13 @@ const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, 
 // Datos del panel (solo si la actividad se puede abrir): el video crea su registro en cero (ancla del heartbeat).
 const conVideo = actividad?.tipo === 'video' || actividad?.tipo === 'modulo';
 const conPeligros = actividad?.tipo === 'peligros' || (actividad?.tipo === 'modulo' && actividad.config.peligros);
-const curso = actividad && conVideo && 'cursoId' in actividad && !bloqueada ? await loadCurso(Astro.request, actividad.cursoId, api) : undefined;
-const catalogo = conPeligros && !bloqueada ? await loadCatalogoPeligros(Astro.request, api) : undefined;
 const conFormato = actividad?.tipo === 'formato' && actividad.formatoId !== null && !bloqueada;
-const formato = conFormato ? await loadFormato(Astro.request, actividadId, api) : undefined;
-const documentos = actividad?.tipo === 'documento' && !bloqueada ? await loadDocumentos(Astro.request) : undefined;
+const [curso, catalogo, formato, documentos] = await Promise.all([
+  actividad && conVideo && 'cursoId' in actividad && !bloqueada ? loadCurso(Astro.request, actividad.cursoId, api) : undefined,
+  conPeligros && !bloqueada ? loadCatalogoPeligros(Astro.request, api) : undefined,
+  conFormato ? loadFormato(Astro.request, actividadId, api) : undefined,
+  actividad?.tipo === 'documento' && !bloqueada ? loadDocumentos(Astro.request) : undefined,
+]);
 if (
   curso?.kind === 'unauthenticated' ||
   catalogo?.kind === 'unauthenticated' ||

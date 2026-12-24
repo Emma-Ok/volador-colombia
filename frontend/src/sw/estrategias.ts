@@ -15,13 +15,19 @@ export async function paginaOffline(): Promise<Response> {
   return guardada ?? new Response('Sin conexión', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }
 
+export interface OpcionesPrimeroCache {
+  readonly puedeGuardar?: () => boolean;
+  /** Lo que se va a guardar se confirma con el servidor, sin fiarse de la copia HTTP del navegador. */
+  readonly revalidar?: boolean;
+}
+
 /** Primero la caché; si no está, la red (y se guarda si `puedeGuardar`). */
-export async function primeroCache(request: Request, cacheNombre: string, puedeGuardar: () => boolean = () => true): Promise<Response> {
+export async function primeroCache(request: Request, cacheNombre: string, opciones: OpcionesPrimeroCache = {}): Promise<Response> {
   const cache = await caches.open(cacheNombre);
   const guardada = await cache.match(request);
   if (guardada) return guardada;
-  const res = await fetch(request);
-  if (esGuardable(res) && puedeGuardar()) await cache.put(request, res.clone());
+  const res = await fetch(request, opciones.revalidar ? { cache: 'no-cache' } : {});
+  if (esGuardable(res) && (opciones.puedeGuardar?.() ?? true)) await cache.put(request, res.clone());
   return res;
 }
 

@@ -20,8 +20,11 @@ export type Estrategia =
   | { readonly tipo: 'red' }
   /** Otra página del portal (login, verificación…): solo red; sin red, la página "Sin conexión". */
   | { readonly tipo: 'pagina-red' }
-  /** Archivo público con nombre único o versionado por despliegue: primero la caché. */
-  | { readonly tipo: 'estatico' }
+  /**
+   * Archivo público: primero la caché del despliegue. `conHash`: su nombre cambia con su contenido; los demás se
+   * confirman con el servidor antes de guardarlos (el navegador puede tener la copia de un día del despliegue anterior).
+   */
+  | { readonly tipo: 'estatico'; readonly conHash: boolean }
   /** Página pública prerenderizada: copia guardada al instante y se actualiza por detrás. */
   | { readonly tipo: 'pagina-publica' }
   /** Página del recorrido (SSR con sesión): copia guardada al instante y se actualiza por detrás. */
@@ -46,7 +49,7 @@ const ESTATICOS = [/^\/_astro\//, /^\/icons\//, /^\/images\//, /^\/docs\//, /^\/
 const VIDEO = /\.(mp4|m4v|webm|mov|m3u8|ts|m4s)$/i;
 
 const SEGMENTO = '[^/]+';
-const BASE_API = '/api/(sst|contratistas)';
+const BASE_API = '/api/(sst|contratistas|induccion)';
 const API_DATOS = [
   new RegExp(`^${BASE_API}/programa$`),
   new RegExp(`^${BASE_API}/cursos/${SEGMENTO}$`),
@@ -56,7 +59,7 @@ const API_DATOS = [
 ];
 const PDF_INMUTABLES = [new RegExp(`^${BASE_API}/formatos/${SEGMENTO}/pdf$`), /^\/api\/contratistas\/archivos\/[^/]+$/];
 const PDF_CAMBIANTES = [new RegExp(`^${BASE_API}/certificados/${SEGMENTO}/pdf$`)];
-const PAGINAS_USUARIO = /^\/(sst|contratistas)\/(actividad\/[^/]+|certificado)$/;
+const PAGINAS_USUARIO = /^\/(sst|contratistas)\/(actividad\/[^/]+|certificado|induccion)$/;
 const ENTRADAS = /^\/(sst|contratistas)$/;
 
 /** Ruta sin la barra final (salvo la raíz). */
@@ -97,7 +100,7 @@ export function estrategiaDe({ url, method, mode, origen }: PeticionRuta): Estra
   if (ruta === '/admin' || ruta.startsWith('/admin/') || ruta.startsWith('/api/admin')) return { tipo: 'red' };
   if (mode === 'navigate') return estrategiaDePagina(ruta);
   if (ruta.startsWith('/api/')) return estrategiaDeApi(ruta);
-  return coincide(ESTATICOS, ruta) ? { tipo: 'estatico' } : { tipo: 'red' };
+  return coincide(ESTATICOS, ruta) ? { tipo: 'estatico', conHash: ruta.startsWith('/_astro/') } : { tipo: 'red' };
 }
 
 /** Clave de una página en la caché: sin query ni hash (`?empresa=` no cambia lo que se ve con sesión). */
@@ -108,7 +111,7 @@ export function clavePagina(url: URL): string {
 /** `true` si la URL guardada es una página del recorrido de esa audiencia (para la entrada sin red). */
 export function esPaginaDeAudiencia(url: URL, audiencia: AudienciaRuta): boolean {
   const usuario = PAGINAS_USUARIO.exec(normalizar(url.pathname));
-  return usuario !== null && usuario[1] === audiencia && usuario[2] !== 'certificado';
+  return usuario !== null && usuario[1] === audiencia && usuario[2]?.startsWith('actividad/') === true;
 }
 
 /** La red dice que la página ya no es para esta sesión: redirige (sesión vencida) o responde 403 (otra audiencia). */

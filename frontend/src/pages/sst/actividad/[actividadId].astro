@@ -32,10 +32,12 @@ const bloqueada = programa.kind === 'ok' && actividad ? estadoDe(programa.data, 
 // Datos del panel (solo si la actividad se puede abrir): el video crea su registro en cero (ancla del heartbeat).
 const conVideo = actividad?.tipo === 'video' || actividad?.tipo === 'modulo';
 const conPeligros = actividad?.tipo === 'peligros' || (actividad?.tipo === 'modulo' && actividad.config.peligros);
-const curso = actividad && conVideo && 'cursoId' in actividad && !bloqueada ? await loadCurso(Astro.request, actividad.cursoId) : undefined;
-const catalogo = conPeligros && !bloqueada ? await loadCatalogoPeligros(Astro.request) : undefined;
 const conFormato = actividad?.tipo === 'formato' && actividad.formatoId !== null && !bloqueada;
-const formato = conFormato ? await loadFormato(Astro.request, actividadId) : undefined;
+const [curso, catalogo, formato] = await Promise.all([
+  actividad && conVideo && 'cursoId' in actividad && !bloqueada ? loadCurso(Astro.request, actividad.cursoId) : undefined,
+  conPeligros && !bloqueada ? loadCatalogoPeligros(Astro.request) : undefined,
+  conFormato ? loadFormato(Astro.request, actividadId) : undefined,
+]);
 if (curso?.kind === 'unauthenticated' || catalogo?.kind === 'unauthenticated' || formato?.kind === 'unauthenticated') {
   return Astro.redirect(loginHref);
 }

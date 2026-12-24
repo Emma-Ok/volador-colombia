@@ -47,12 +47,20 @@ describe('estrategiaDe: lo que se guarda', () => {
     expect(de('/manifest.webmanifest')).toBe('estatico');
   });
 
+  it('solo los archivos con hash se guardan sin confirmarlos con el servidor', () => {
+    const conHash = (ruta: string) => estrategiaDe({ url: new URL(ruta, ORIGEN), method: 'GET', mode: 'cors', origen: ORIGEN });
+    expect(conHash('/_astro/client.abc.js')).toEqual({ tipo: 'estatico', conHash: true });
+    expect(conHash('/docs/sst/formato.pdf')).toEqual({ tipo: 'estatico', conHash: false });
+  });
+
   it('páginas públicas y del recorrido', () => {
     expect(pagina('/')).toBe('pagina-publica');
     expect(pagina('/offline/')).toBe('pagina-publica');
     expect(pagina('/sst/actividad/abc')).toBe('pagina-usuario');
     expect(pagina('/contratistas/actividad/abc/')).toBe('pagina-usuario');
     expect(pagina('/sst/certificado')).toBe('pagina-usuario');
+    expect(pagina('/sst/induccion')).toBe('pagina-usuario');
+    expect(pagina('/contratistas/induccion')).toBe('pagina-usuario');
     expect(pagina('/sst')).toBe('entrada');
     expect(pagina('/contratistas/')).toBe('entrada');
   });
@@ -63,6 +71,10 @@ describe('estrategiaDe: lo que se guarda', () => {
     expect(de('/api/sst/formatos/abc')).toBe('api-red-primero');
     expect(de('/api/sst/peligros/catalogo')).toBe('api-red-primero');
     expect(de('/api/contratistas/documentos')).toBe('api-red-primero');
+    expect(de('/api/induccion/programa')).toBe('api-red-primero');
+    expect(de('/api/induccion/cursos/abc')).toBe('api-red-primero');
+    expect(de('/api/induccion/avisos')).toBe('red');
+    expect(de('/api/induccion/certificados/IND-2026-ABCDEFGH/pdf')).toBe('pdf-swr');
     expect(de('/api/sst/formatos/abc/pdf?vista=1')).toBe('pdf-cache-primero');
     expect(de('/api/contratistas/archivos/abc')).toBe('pdf-cache-primero');
     expect(de('/api/sst/certificados/VC-2026-ABCDEFGH/pdf')).toBe('pdf-swr');
@@ -78,5 +90,6 @@ describe('claves de página', () => {
     expect(esPaginaDeAudiencia(new URL('/sst/actividad/abc', ORIGEN), 'sst')).toBe(true);
     expect(esPaginaDeAudiencia(new URL('/sst/actividad/abc', ORIGEN), 'contratistas')).toBe(false);
     expect(esPaginaDeAudiencia(new URL('/sst/certificado', ORIGEN), 'sst')).toBe(false);
+    expect(esPaginaDeAudiencia(new URL('/sst/induccion', ORIGEN), 'sst')).toBe(false);
   });
 });

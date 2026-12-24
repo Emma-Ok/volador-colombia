@@ -78,7 +78,7 @@ export async function apiRedPrimero(event: FetchEvent): Promise<Response> {
 /** PDF inmutable (formato enviado, soporte subido): caché primero. */
 export async function pdfCachePrimero(event: FetchEvent): Promise<Response> {
   try {
-    return await primeroCache(event.request, CACHE_USUARIO, guardiaDeGeneracion());
+    return await primeroCache(event.request, CACHE_USUARIO, { puedeGuardar: guardiaDeGeneracion() });
   } catch {
     return Response.error();
   }

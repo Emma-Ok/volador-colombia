@@ -14,7 +14,7 @@ sw.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_ESTATICO)
-      .then((cache) => cache.addAll(PRECACHE_SW))
+      .then((cache) => cache.addAll(PRECACHE_SW.map((ruta) => new Request(ruta, { cache: 'no-cache' }))))
       .then(() => sw.skipWaiting()),
   );
 });
@@ -32,7 +32,7 @@ sw.addEventListener('activate', (event) => {
 function responder(estrategia: Estrategia, event: FetchEvent): Promise<Response> | null {
   switch (estrategia.tipo) {
     case 'estatico':
-      return primeroCache(event.request, CACHE_ESTATICO);
+      return primeroCache(event.request, CACHE_ESTATICO, { revalidar: !estrategia.conHash });
     case 'pagina-publica':
       return guardadaYActualizada(event, CACHE_ESTATICO).catch(() => paginaOffline());
     case 'pagina-red':

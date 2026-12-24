@@ -61,6 +61,8 @@ describe('_headers de los estáticos', () => {
   it('los assets conservan su caché y la regla general no fija Cache-Control', () => {
     const archivo = archivoHeaders({ noindex: false, paginasHtml });
     expect(bloque(archivo, '/_astro/*')).toEqual(['  Cache-Control: public, max-age=31536000, immutable']);
+    for (const ruta of ['/docs/*', '/icons/*', '/images/*'])
+      expect(bloque(archivo, ruta)).toEqual(['  Cache-Control: public, max-age=86400']);
     expect(bloque(archivo, '/sw.js')).toEqual(['  Cache-Control: no-cache']);
     expect(bloque(archivo, '/*').some((linea) => linea.includes('Cache-Control'))).toBe(false);
   });
