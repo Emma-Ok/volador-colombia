@@ -14,7 +14,7 @@ EMAIL_ENABLED=false
 VIDEO_PROVIDER=stream
 CF_STREAM_VIDEO_ID=
 # Envío del certificado de ingreso por correo (Resend). Sin clave, el botón queda deshabilitado ("Correo pendiente
-# de configurar") y el panel solo permite la descarga. RESEND_FROM: remitente de un dominio verificado en Resend.
+# de configurar") y el panel solo permite la descarga. También exige EMAIL_ENABLED=true. RESEND_FROM: remitente de un dominio verificado en Resend.
 RESEND_API_KEY=
 RESEND_FROM=
 # Gestor de videos (/admin/contenido/videos): cuenta de Cloudflare y token de API con permiso "Stream: Edit". El

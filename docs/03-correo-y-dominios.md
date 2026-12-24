@@ -120,7 +120,8 @@ Datos del SMTP en Supabase (Authentication → Emails → SMTP Settings → *Ena
 ### Correo que envía la API (otro canal)
 
 El envío del certificado de ingreso a contratistas sale de la API con la API de Resend (secretos `RESEND_API_KEY` y
-`RESEND_FROM` del Worker `volador-api*`, `wrangler secret put`). Hoy no están cargados: el panel muestra "Correo
+`RESEND_FROM` del Worker `volador-api*`, `wrangler secret put`) y solo con la variable `EMAIL_ENABLED="true"` en
+`backend/wrangler.jsonc`: cargar los secretos no basta. Hoy está apagado y sin secretos: el panel muestra "Correo
 pendiente de configurar". Si se activa, usa otra key de Resend por ambiente (no la del SMTP de Auth) y el mismo
 remitente del ambiente.
 

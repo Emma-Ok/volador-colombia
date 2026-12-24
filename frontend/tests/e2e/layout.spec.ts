@@ -93,7 +93,8 @@ for (const route of ROUTES) {
 }
 
 /**
- * Solo el CTA dentro de un drawer puede ocupar el ancho completo; en escritorio, ningún otro botón lo hace.
+ * Solo el CTA dentro de un drawer puede ocupar el ancho completo; en escritorio, ningún otro botón lo hace. Un botón
+ * está estirado si es más ancho que su contenido: si el contenedor se ajusta a él, los dos miden lo mismo y no cuenta.
  * Excepción declarada con `data-full-width` (la acción principal de la tarjeta de reporte).
  */
 for (const route of ROUTES) {
@@ -105,13 +106,19 @@ for (const route of ROUTES) {
       [...document.querySelectorAll<HTMLElement>('[data-slot="button"]')]
         .filter((el) => el.closest('[role="dialog"], [data-full-width]') === null && el.offsetParent !== null)
         .filter((el) => {
+          const ancho = el.getBoundingClientRect().width;
+          const previo = el.style.width;
+          el.style.width = 'max-content';
+          const natural = el.getBoundingClientRect().width;
+          el.style.width = previo;
+          if (ancho <= natural + 1) return false;
           // El disparador de un tooltip envuelve al botón sin ser su contenedor de layout.
           let parent = el.parentElement;
           while (parent?.dataset['slot'] === 'tooltip-trigger') parent = parent.parentElement;
           if (!parent) return false;
           const style = getComputedStyle(parent);
           const inner = parent.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
-          return el.getBoundingClientRect().width >= inner - 1;
+          return ancho >= inner - 1;
         })
         .map((el) => `${el.textContent?.trim() ?? ''} — ${el.outerHTML.slice(0, 80)}`),
     );

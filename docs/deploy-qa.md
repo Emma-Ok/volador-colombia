@@ -35,7 +35,7 @@ Secretos de `volador-api-qa` (solo los nombres; los valores nunca van al reposit
 | --- | --- | --- |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret key `sb_secret_…` del proyecto de QA (Project Settings → API Keys) | Sí |
 | `CF_ACCOUNT_ID`, `CF_STREAM_API_TOKEN` | Subida de videos desde `/admin/contenido/videos` | No |
-| `RESEND_API_KEY`, `RESEND_FROM` | Envío del certificado de ingreso por correo (desde la API, no es el SMTP de Auth: [03 · Correo y dominios](03-correo-y-dominios.md)) | No |
+| `RESEND_API_KEY`, `RESEND_FROM` | Envío del certificado de ingreso por correo (requiere además `EMAIL_ENABLED="true"`; desde la API, no es el SMTP de Auth: [03 · Correo y dominios](03-correo-y-dominios.md)) | No |
 
 El backend no valida JWT de Supabase: las sesiones del trabajador y del admin son tokens opacos que se guardan
 (como SHA-256) en la base, y el código del correo del admin lo verifica Supabase Auth en el servidor (`verifyOtp` /

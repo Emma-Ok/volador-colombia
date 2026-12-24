@@ -11,7 +11,7 @@ export interface Env {
   readonly SUPABASE_SERVICE_ROLE_KEY: string;
   /** URL pública del portal (sin barra final): el QR del certificado apunta a `${PUBLIC_SITE_URL}/verificar/<codigo>`. */
   readonly PUBLIC_SITE_URL: string;
-  /** `"true"` activa el aviso por correo al responsable SST cuando llega un formato (por defecto apagado). */
+  /** Interruptor general del correo: sin `"true"` exacto no sale ninguno, aunque estén los secretos de Resend. */
   readonly EMAIL_ENABLED?: string | undefined;
   /** `stream` sirve el video del recorrido de contratistas desde Cloudflare Stream (con `CF_STREAM_VIDEO_ID`). */
   readonly VIDEO_PROVIDER?: string | undefined;
@@ -25,7 +25,7 @@ export interface Env {
   /** Cuenta de Cloudflare y token con permiso Stream Edit: el gestor pide URLs de subida directa y el estado. */
   readonly CF_ACCOUNT_ID?: string | undefined;
   readonly CF_STREAM_API_TOKEN?: string | undefined;
-  /** Envío del certificado de ingreso por correo (Resend). Sin la clave, el panel deja solo la descarga. */
+  /** Envío del certificado de ingreso por correo (Resend, con `EMAIL_ENABLED`). Sin la clave, solo la descarga. */
   readonly RESEND_API_KEY?: string | undefined;
   /** Remitente de Resend (dominio verificado), p. ej. `Volador Colombia SST <sst@voladorcolombia.co>`. */
   readonly RESEND_FROM?: string | undefined;

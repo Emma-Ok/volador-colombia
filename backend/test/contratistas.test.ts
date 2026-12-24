@@ -5,6 +5,7 @@ import { createApp } from '../src/app.ts';
 import { PERFIL_LABORAL_VACIO } from '../src/puertos/formatos.ts';
 import type { PreguntaConOpciones } from '../src/puertos/evaluacion.ts';
 import { tipoPorFirma } from '../src/dominio/contratistas.ts';
+import { errores } from '../src/dominio/errores.ts';
 import { puntuar } from '../src/dominio/evaluacion.ts';
 import { calcularPrellenado } from '../src/dominio/formatos.ts';
 import { createServices } from '../src/aplicacion/index.ts';
@@ -306,6 +307,52 @@ describe('API /api/contratistas/documentos', () => {
     expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf')).status).toBe(200);
     expect((await subir(m, cookie, 'cedula', PDF, 'application/pdf', '', 'no-es-uuid')).status).toBe(400);
     expect(m.memoria.archivosContratistas).toHaveLength(3);
+  });
+
+  describe('subida a medias: el archivo se guardó y el requisito falló', () => {
+    const CLAVE = '3e8abc41-6f7d-4b5e-8dad-9c4f5a6b7d8e';
+    const enviar = (m: Montaje, cookie: string) =>
+      subir(m, cookie, 'seguridad_social', PDF, 'application/pdf', '?vigencia=2027-06-30', CLAVE);
+
+    /** Primera subida con la base caída justo después de registrar el archivo (500). */
+    async function aMedias() {
+      const m = montar();
+      const cookie = await m.login(CEDULA_CONTRATISTA);
+      const { contratistas } = m.memoria.repos;
+      const { guardarRequisito } = contratistas;
+      Object.assign(contratistas, {
+        guardarRequisito: async () => {
+          throw errores.baseDeDatos();
+        },
+      });
+      expect((await enviar(m, cookie)).status).toBe(500);
+      Object.assign(contratistas, { guardarRequisito });
+      expect(m.memoria.archivosContratistas).toHaveLength(1);
+      return { m, cookie };
+    }
+
+    it('el reintento con la misma clave completa el requisito sin duplicar el archivo', async () => {
+      const { m, cookie } = await aMedias();
+      m.reloj.avanzar(5 * 60);
+      const reintento = await enviar(m, cookie);
+      expect(reintento.status).toBe(200);
+      const estado = requisito((await reintento.json()) as DocumentosContratista, 'seguridad_social');
+      expect(estado).toMatchObject({ estado: 'enviado', fechaVigencia: '2027-06-30' });
+      expect(estado?.archivos).toHaveLength(1);
+      expect(m.memoria.archivosContratistas).toHaveLength(1);
+      expect(m.memoria.bucketContratistas.size).toBe(1);
+    });
+
+    it('un reintento tardío no pisa lo que pasó después (rechazo del responsable SST)', async () => {
+      const { m, cookie } = await aMedias();
+      await enviar(m, cookie);
+      m.reloj.avanzar(60);
+      const rechazo = { estado: 'rechazado', rechazoMotivo: 'Borroso' } as const;
+      const cuando = m.reloj.ahora().toISOString();
+      await m.memoria.repos.contratistas.guardarRequisito(CONTRATISTA.id, 'seguridad_social', rechazo, cuando);
+      const tarde = (await (await enviar(m, cookie)).json()) as DocumentosContratista;
+      expect(requisito(tarde, 'seguridad_social')).toMatchObject({ estado: 'rechazado', rechazoMotivo: 'Borroso' });
+    });
   });
 
   it('Idempotency-Key en carrera: si otro envío ya registró la clave, se descarta el objeto subido', async () => {

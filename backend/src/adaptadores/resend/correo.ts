@@ -7,10 +7,18 @@ export function aBase64(bytes: Uint8Array): string {
   return btoa(binario);
 }
 
-export function crearCorreoResend(apiKey: string | undefined, remitente: string | undefined, fetcher: typeof fetch = fetch): CorreoService {
+export interface ConfigCorreo {
+  /** `EMAIL_ENABLED`: solo `"true"` exacto enciende el correo. */
+  readonly interruptor: string | undefined;
+  readonly apiKey: string | undefined;
+  readonly remitente: string | undefined;
+}
+
+/** Correo por Resend. Apagado salvo que estén las tres cosas: cargar los secretos no basta para empezar a enviar. */
+export function crearCorreoResend({ interruptor, apiKey, remitente }: ConfigCorreo, fetcher: typeof fetch = fetch): CorreoService {
   const clave = apiKey?.trim();
   const from = remitente?.trim();
-  if (!clave || !from) return correoDeshabilitado;
+  if (interruptor !== 'true' || !clave || !from) return correoDeshabilitado;
   return {
     habilitado: true,
     async enviar(mensaje) {

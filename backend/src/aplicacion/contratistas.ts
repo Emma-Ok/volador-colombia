@@ -9,7 +9,7 @@ import {
 } from '@volador/shared';
 import { errores, type ErrorConflicto } from '../dominio/errores.ts';
 import { err, ok, type Result } from '../dominio/resultado.ts';
-import type { CambioRequisito, ContratistasRepository } from '../puertos/contratistas.ts';
+import type { ArchivoContratista, CambioRequisito, ContratistasRepository } from '../puertos/contratistas.ts';
 import { fechaBogota } from '../dominio/certificados.ts';
 import { carpetaSoporte, tieneRestriccion } from '../dominio/soportesContratista.ts';
 import { reglasDeDocumentos } from '../dominio/programa.ts';
@@ -127,19 +127,19 @@ async function documentos(
   return vista(sesion, await requisitosDelPrograma(sesion));
 }
 
-/** `true` si un archivo con esa clave ya se guardó para el mismo requisito y dosis; otro uso de la clave → 409. */
+/** El archivo que esa clave ya guardó para el mismo requisito y dosis (`null` si es nueva); otro uso de la clave → 409. */
 async function yaSubido(
   contratistas: ContratistasServiceDeps['contratistas'],
   trabajadorId: string,
   clave: string | null,
   requisito: string,
   dosis: number | null,
-): Promise<Result<boolean, ErrorConflicto>> {
-  if (clave === null) return ok(false);
+): Promise<Result<ArchivoContratista | null, ErrorConflicto>> {
+  if (clave === null) return ok(null);
   const previo = (await contratistas.listArchivos(trabajadorId)).find((a) => a.claveIdempotencia === clave);
-  if (!previo) return ok(false);
+  if (!previo) return ok(null);
   if (previo.requisito !== requisito || previo.dosis !== dosis) return err(errores.claveIdempotenciaReutilizada());
-  return ok(true);
+  return ok(previo);
 }
 
 /** Tipo real del archivo (por su firma), que debe ser uno permitido y coincidir con el declarado. */
@@ -194,23 +194,52 @@ const reglaConDosis = (regla: ReglaRequisito, vacuna: Actual['vacuna']): ReglaRe
 const estadoTrasCarga = (vacuna: Actual['vacuna']): ReturnType<typeof cambiosDeVacuna> =>
   vacuna ? cambiosDeVacuna(vacuna) : { estado: 'enviado', rechazoMotivo: null };
 
+/**
+ * Segundo paso de una subida, con el archivo ya registrado: resuelve un rechazo o una novedad anterior y lo deja en
+ * revisión (en una vacuna, solo esa dosis). El requisito queda con la fecha del archivo (`updatedAt`): así un reintento
+ * sabe si este paso alcanzó a hacerse.
+ */
+async function registrarCarga(
+  { contratistas, notificador, actualDe }: ContextoContratistas,
+  sesion: SesionTrabajador,
+  regla: ReglaRequisito,
+  { archivo, vigencia }: { readonly archivo: ArchivoContratista; readonly vigencia: string | null },
+): Promise<void> {
+  const { id: archivoId, createdAt, metadatos } = archivo;
+  const nuevo = estadoTrasCarga((await actualDe(sesion, regla)).vacuna);
+  await contratistas.guardarRequisito(sesion.trabajadorId, regla.requisito, requisitoTrasSubir(nuevo, vigencia, createdAt), createdAt);
+  if (tieneRestriccion(metadatos)) await notificador.avisarRestriccionMedica({ trabajadorId: sesion.trabajadorId, archivoId });
+}
+
+/**
+ * ¿La subida quedó a medias (el archivo se registró y el requisito no)? Si el requisito cambió después del archivo
+ * (esa carga, otra, una revisión o "No poseo"), no se toca.
+ */
+const quedoAMedias = (registro: Actual['registro'], archivo: ArchivoContratista): boolean =>
+  !registro || Date.parse(registro.updatedAt) < Date.parse(archivo.createdAt);
+
 async function subir(
   ctx: ContextoContratistas,
   ...[sesion, valor, archivo, query]: Parameters<ContratistasService['subir']>
 ): ReturnType<ContratistasService['subir']> {
-  const { contratistas, programa, notificador, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, actualDe } = ctx;
+  const { contratistas, programa, ahora, aleatorios, requisitosDelPrograma, requisitoDelPrograma, vista, actualDe } = ctx;
   const regla = await requisitoDelPrograma(sesion, valor);
   const { requisito } = regla;
   const { contenido, clave } = archivo;
-  // Reintento de una subida que ya se guardó (la respuesta se perdió por la señal): mismo estado, sin duplicar.
   const repetido = await yaSubido(contratistas, sesion.trabajadorId, clave, requisito, query.dosis ?? null);
   if (!repetido.ok) return repetido;
-  if (repetido.valor) return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
+  const terminar = async () => {
+    await programa.sincronizar(sesion);
+    return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
+  };
+  const actual = await actualDe(sesion, regla);
+  // Reintento de una subida que ya se guardó y se completó (la respuesta se perdió por la señal): sin duplicar.
+  const previo = repetido.valor;
+  if (previo && !quedoAMedias(actual.registro, previo)) return terminar();
   const tipo = tipoValidado(archivo);
   if (!tipo.ok) return tipo;
   const real = tipo.valor;
 
-  const actual = await actualDe(sesion, regla);
   const momento = ahora();
   const editable = exigirEditable(actual, query.dosis, fechaBogota(momento));
   if (!editable.ok) return editable;
@@ -222,6 +251,10 @@ async function subir(
   );
   if (!validados.ok) return validados;
   const datos = validados.valor;
+  if (previo) {
+    await registrarCarga(ctx, sesion, regla, { archivo: previo, vigencia: datos.vigencia });
+    return terminar();
+  }
 
   const sufijo = datos.dosis !== null ? `-d${datos.dosis}` : '';
   const path = `${carpetaSoporte(requisito, sesion.empresaId, sesion.trabajadorId)}/${requisito}${sufijo}-${hex(aleatorios(16))}.${EXTENSION[real]}`;
@@ -245,14 +278,8 @@ async function subir(
     return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
   }
 
-  // Subir resuelve un rechazo o una novedad anterior: vuelve a revisión (en una vacuna, solo esa dosis).
-  const nuevo = estadoTrasCarga((await actualDe(sesion, regla)).vacuna);
-  await contratistas.guardarRequisito(sesion.trabajadorId, requisito, requisitoTrasSubir(nuevo, datos.vigencia, iso), iso);
-  if (tieneRestriccion(datos.metadatos)) {
-    await notificador.avisarRestriccionMedica({ trabajadorId: sesion.trabajadorId, archivoId: creado.id });
-  }
-  await programa.sincronizar(sesion);
-  return ok(await vista(sesion, await requisitosDelPrograma(sesion)));
+  await registrarCarga(ctx, sesion, regla, { archivo: creado, vigencia: datos.vigencia });
+  return terminar();
 }
 
 async function noPosee(

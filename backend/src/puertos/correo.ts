@@ -1,6 +1,6 @@
 /**
- * Envío de correo, independiente del proveedor. Hoy: Resend (`RESEND_API_KEY` + `RESEND_FROM`). Sin la clave el
- * servicio queda deshabilitado (`habilitado = false`): el panel lo muestra como "Correo pendiente de configurar" y
+ * Envío de correo, independiente del proveedor. Hoy: Resend (`RESEND_API_KEY` + `RESEND_FROM`), solo con
+ * `EMAIL_ENABLED="true"`. Si falta algo, el servicio queda deshabilitado (`habilitado = false`): el panel lo muestra como "Correo pendiente de configurar" y
  * deja solo la descarga.
  */
 export interface AdjuntoCorreo {

@@ -42,7 +42,7 @@ function serviciosDe(bindings: Env, ahora?: () => Date): Services {
     notificador: crearNotificadorCorreo(env.EMAIL_ENABLED === 'true'),
     videoContratistas: videoContratistas(env),
     streamCustomerCode: codigoClienteStream(env),
-    correo: crearCorreoResend(env.RESEND_API_KEY, env.RESEND_FROM),
+    correo: crearCorreoResend({ interruptor: env.EMAIL_ENABLED, apiKey: env.RESEND_API_KEY, remitente: env.RESEND_FROM }),
     stream: streamConCache(crearStreamCloudflare(env.CF_ACCOUNT_ID, env.CF_STREAM_API_TOKEN), memoriaStream),
     ...(ahora ? { ahora } : {}),
   });
