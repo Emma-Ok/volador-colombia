@@ -30,5 +30,3 @@ export const sinConexionContent = {
     mensaje: 'El video no se guarda en el celular y no se puede adelantar. Cuando vuelva la conexión, sigue donde ibas.',
   },
 } as const;
-
-export type SinConexionContent = typeof sinConexionContent;

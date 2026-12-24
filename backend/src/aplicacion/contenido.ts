@@ -29,7 +29,7 @@ import type { ErrorConflicto, ErrorValidacion } from '../dominio/errores.ts';
 import type { Result } from '../dominio/resultado.ts';
 import { asignarVideo, crearSubida, editarVideo, listarVideos, refrescarVideo, registrarManual } from './contenidoVideos.ts';
 
-export { erroresContenido, json } from './contenidoComun.ts';
+export { erroresContenido } from './contenidoComun.ts';
 
 /**
  * Gestor de contenido del panel: evaluaciones versionadas. Solo el rol `sst` cambia algo (`consulta` solo ve).

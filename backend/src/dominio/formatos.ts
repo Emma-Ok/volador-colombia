@@ -11,7 +11,6 @@ import {
   type DatosFormato,
   type EsquemaFormato,
   type Firma,
-  type ModalidadVinculacion,
   type PrellenarDesde,
   type ValorCampo,
   type ValorConCual,
@@ -253,11 +252,6 @@ export function perfilDiligenciado(esquema: EsquemaFormato, datos: DatosFormato)
 }
 
 const textoElegido = (valor: ValorCampo): string | null => (typeof valor === 'string' ? valor : opcionElegida(valor));
-
-/** Modalidad diligenciada en el formato (para guardarla en el perfil la primera vez). */
-export function modalidadDiligenciada(esquema: EsquemaFormato, datos: DatosFormato): ModalidadVinculacion | null {
-  return perfilDiligenciado(esquema, datos).modalidad ?? null;
-}
 
 /** Firma ya validada: los bytes del trazo, o el nombre escrito aceptado (el registrado, tal como está guardado). */
 export type FirmaResuelta = { readonly tipo: 'trazo'; readonly png: Uint8Array } | { readonly tipo: 'escrita'; readonly nombre: string };

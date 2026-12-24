@@ -1,0 +1,35 @@
+{
+  // Código y dependencias sin uso (`pnpm knip`, también en CI). Si marca algo que sí se usa, se corrige la entrada que
+  // falta aquí; no se agrega el archivo o el export a una lista de ignorados.
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Un export que solo usa su propio archivo (o su prueba) no es código muerto.
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/**/*.mjs"],
+      "project": ["scripts/**/*.mjs", "*.js"],
+      // La toman de `frontend/` por ruta (capturas y verificación de docs).
+      "ignoreDependencies": ["@playwright/test"],
+      // Programa del sistema (poppler) para las capturas.
+      "ignoreBinaries": ["pdftoppm"]
+    },
+    "frontend": {
+      // El service worker lo compila esbuild desde `integraciones/`, no lo importa nadie.
+      "entry": [
+        "src/pages/**/*.{astro,ts}",
+        "src/sw/sw.ts",
+        "integraciones/*.mjs",
+        "scripts/*.mjs",
+        "test/**/*.test.ts",
+        "tests/e2e/**/*.spec.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx,astro,css}", "test/**/*.ts", "tests/**/*.ts", "integraciones/*.mjs"]
+    },
+    "backend": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    // Sus `exports` son las entradas: Knip no avisa de un export de `shared` que nadie importe.
+    "shared": { "project": ["src/**/*.ts"] }
+  }
+}

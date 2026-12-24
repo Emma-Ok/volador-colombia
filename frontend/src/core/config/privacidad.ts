@@ -65,5 +65,3 @@ export const privacidad = {
     },
   ],
 } as const;
-
-export type PrivacidadConfig = typeof privacidad;

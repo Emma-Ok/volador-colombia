@@ -44,5 +44,3 @@ export const site = {
     closeLabel: 'Cerrar',
   },
 } as const;
-
-export type SiteConfig = typeof site;

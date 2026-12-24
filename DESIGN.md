@@ -218,7 +218,15 @@ quedan en la URL y nada se desliza de lado.
 **Diálogos**: `Modal` (contenido o formulario; con formulario largo, `cerrarConFondo={false}`), `Confirmacion` (pregunta
 antes de una acción; destructiva = `peligro`) y `DetailSheet` (detalle en hoja). Traen la X de 44px, devuelven el foco a
 quien los abrió y no se cierran mientras `ocupado`. Los botones de un formulario van en `ModalAcciones`, dentro del
-`<form>`. ESLint impide usar las primitivas de diálogo en `modules/`.
+`<form>`. ESLint impide usar las primitivas de diálogo en `modules/`. Nada de `window.confirm` ni de un
+`role="dialog"` propio (quedan dos `window.confirm` por migrar: `useProgramaEditor` y `cerrarSesion`).
+
+**Piezas obligatorias en código nuevo**: `Campo` para etiqueta + ayuda + error, `Opcion` para radios y casillas en
+tarjeta, `Aviso` para avisos en la página y `Modal`, `Confirmacion` o `DetailSheet` para diálogos. Si una pieza no
+alcanza, se amplía en `core/ui`; no se arma otra igual en un módulo.
+
+**Hidratación de las islas**: `client:visible` para lo que queda bajo el pliegue y `client:idle` para lo secundario.
+`client:load` solo para lo que la persona usa apenas abre la página (login, formulario, recorrido).
 
 **Opciones** (radios y casillas en tarjeta): `rounded-lg`, ≥ 44px, borde `line-control` (`choiceIdle`); elegida =
 borde `ink` 2px sobre `surface-subtle` (`choiceChecked`), con el control nativo visible o un check. Componente: `Opcion`.

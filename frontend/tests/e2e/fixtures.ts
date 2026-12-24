@@ -7,7 +7,6 @@ import { capacitacionContent } from '@modules/sst/data/capacitacion.data';
 import { induccionContent } from '@modules/sst/data/induccion.data';
 import { unsafeReportChannel } from '@modules/sst/data/reports.data';
 import { safetyConcepts } from '@modules/sst/data/concepts.data';
-import { sstQuickLinks } from '@modules/sst/data/navigation.data';
 import { sstTrainingLibrary } from '@modules/sst/data/trainings.data';
 import { isProgramaTrabajador } from '@modules/sst/lib/capacitacion';
 
@@ -18,7 +17,6 @@ export const textos = induccionContent.programa;
 export const capacitacion = capacitacionContent;
 export const channel: UnsafeReportChannel = unsafeReportChannel;
 export const library: TrainingLibrary = sstTrainingLibrary;
-export const quickLinks = sstQuickLinks;
 export const concepts: SafetyConceptsSection = safetyConcepts;
 export const trainingResources: readonly TrainingResource[] = library.categories.flatMap((c) => c.resources);
 
@@ -185,11 +183,6 @@ export async function leerPrograma(page: Page): Promise<ProgramaTrabajador> {
   const body: unknown = await res.json();
   if (!isProgramaTrabajador(body)) throw new Error('Respuesta de /api/sst/programa con forma inesperada');
   return body;
-}
-
-/** Barra de progreso global (en escritorio la del panel lateral; en móvil la barra fija). */
-export function progressBar(page: Page): Locator {
-  return page.locator('[role="progressbar"]:visible').first();
 }
 
 /** Barra Anterior / Siguiente del detalle. */

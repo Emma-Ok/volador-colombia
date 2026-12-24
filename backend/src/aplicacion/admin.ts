@@ -46,8 +46,6 @@ import { consolidadoPeligros, exportarCumplimiento, exportarPeligros, matrizSoci
 import { archivoFormato, enlaceFormato } from './adminFormatos.ts';
 import { exigirSst } from './adminPermisos.ts';
 
-export { CODIGO_MATRIZ_SOCIODEMOGRAFICA } from './adminExportes.ts';
-
 // ── Servicio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface AdminServiceDeps {

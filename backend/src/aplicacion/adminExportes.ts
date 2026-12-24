@@ -14,7 +14,7 @@ import { idsDeProgramas, programasPublicados } from './adminLista.ts';
 import { aCursoAdmin } from './adminMapeos.ts';
 import type { AdminService, ContextoAdmin } from './admin.ts';
 
-export const CODIGO_MATRIZ_SOCIODEMOGRAFICA = 'SST-FOR-011';
+const CODIGO_MATRIZ_SOCIODEMOGRAFICA = 'SST-FOR-011';
 
 /**
  * Columnas = actividades publicadas del programa de un tipo; el avance se lee por su clave (estable entre versiones)

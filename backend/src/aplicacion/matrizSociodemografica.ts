@@ -21,7 +21,7 @@ import { calcularPrellenado } from '../dominio/formatos.ts';
  */
 
 export const HOJA_MATRIZ = 'xl/worksheets/sheet1.xml';
-export const FILA_ENCABEZADO = 5;
+/** El encabezado de la plantilla está en la fila 5. */
 export const PRIMERA_FILA_DATOS = 6;
 /** "Prefiero no responder" se escribe tal cual en la matriz. */
 export const TEXTO_NO_RESPONDE = 'Prefiero no responder';

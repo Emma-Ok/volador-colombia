@@ -97,8 +97,6 @@ export interface FormActivity extends BaseActivity {
 
 export type Activity = DocumentActivity | VideoActivity | PresentationActivity | FormActivity;
 export type ActivityKind = Activity['kind'];
-/** Actividades que se ven en el visor de medios. */
-export type MediaActivity = VideoActivity | PresentationActivity;
 
 /** Textos de la ficha técnica (`MetaList`) del panel de detalle. */
 export interface ActivityMetaLabels {
