@@ -52,8 +52,17 @@ describe('API /api/sst', () => {
     expect(setCookie).toMatch(/Secure/);
     expect(setCookie).toMatch(/SameSite=Lax/);
     expect(setCookie).toMatch(/Path=\//);
-    expect(setCookie).toMatch(/Max-Age=43200/);
+    expect(setCookie).toMatch(/Max-Age=86400/);
     expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('la sesión sigue abierta casi 24 h después de ingresar y termina al cumplirlas', async () => {
+    const { reloj, request } = montar();
+    const { cookie } = await login(request);
+    reloj.avanzar(24 * 60 * 60 - 60);
+    expect((await request('/api/sst/programa', { headers: { cookie } })).status).toBe(200);
+    reloj.avanzar(61);
+    expect((await request('/api/sst/programa', { headers: { cookie } })).status).toBe(401);
   });
 
   it('login: 415 si no es JSON (sin CSRF por formularios de otro sitio)', async () => {

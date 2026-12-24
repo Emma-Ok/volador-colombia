@@ -264,7 +264,7 @@ datos, la empresa `VOLADOR` y usuarios reales. No lo uses para demos. Cómo publ
 | Todo lo que usa datos falla con "No pudimos procesar la solicitud" (error 500) | `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY` mal copiadas, o pusiste la contraseña de la base. | Copia la **secret key** (`sb_secret_…`) de Project Settings → API Keys y reinicia. |
 | `/api/...` responde 503 "Worker volador-api not found" | Lanzaste el frontend suelto (`pnpm --filter frontend dev`). | Usa `pnpm dev` desde la raíz o el contenedor. |
 | El contenedor no arranca ("port is already allocated") o Astro abre en `:4322` | El contenedor y `pnpm dev` a la vez, u otro proceso en el 4321. | Usa solo uno: `docker compose stop dev` o cierra el otro proceso. |
-| "Tu sesión terminó. Vuelve a ingresar…" | La sesión del trabajador dura 12 h y la del admin 8 h; o reiniciaste al trabajador. | Vuelve a ingresar. |
+| "Tu sesión terminó. Vuelve a ingresar…" | Las sesiones del trabajador, del contratista y del admin duran 24 h; o reiniciaste al trabajador. | Vuelve a ingresar. |
 | "Blocked request. This host is not allowed." | Entraste por un túnel sin `--http-host-header`. | Relanza el túnel con esa opción (sección 6). |
 | No llega el correo del admin | Correo no deseado; límite de correos de Supabase; o el correo no está en `admins`. | Revisa spam; espera; confirma con el SQL de la sección 3 o ejecuta `pnpm admin:crear`. |
 | El enlace del correo abre `localhost:3000` con `#error=otp_expired` | Falta la dirección de retorno en Supabase. | Authentication → URL Configuration: Site URL y Redirect URLs de la sección 1. |

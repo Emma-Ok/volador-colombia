@@ -8,7 +8,7 @@ import { errores } from '../../dominio/errores.ts';
 /** Cookie de sesión: httpOnly (inaccesible para JS), Secure, SameSite=Lax y para todo el sitio. */
 const OPCIONES_COOKIE = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const;
 
-/** La cookie dura lo mismo que la sesión en la base (12 h); el servidor valida `expires_at` en cada petición. */
+/** La cookie dura lo mismo que la sesión en la base (24 h); el servidor valida `expires_at` en cada petición. */
 const MAX_AGE_SEG = REGLAS_PROGRESO.sesionHoras * 60 * 60;
 
 export function escribirCookieSesion(c: Context<AppEnv>, token: string, expiresAt: Date): void {

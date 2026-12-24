@@ -19,8 +19,8 @@ export const REGLAS_PROGRESO = {
   toleranciaSeg: 5,
   /** Holgura (s) del reproductor al detectar que el usuario intenta adelantar. */
   toleranciaAdelantarSeg: 2,
-  /** Duración de la sesión del trabajador. */
-  sesionHoras: 12,
+  /** Duración de la sesión del trabajador o contratista desde que ingresa; sigue abierta al cerrar la app. */
+  sesionHoras: 24,
   /** Logins fallidos por IP dentro de la ventana antes de responder 429 (anti enumeración de cédulas). */
   maxFallosLogin: 10,
   /** Logins fallidos por cédula dentro de la ventana (cualquier IP) antes de responder 429. */
