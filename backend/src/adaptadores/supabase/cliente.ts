@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Env } from '../../env.ts';
+import { medirFetch } from '../../lib/metricas.ts';
 import type { Database } from './database.types.ts';
 
 export type Db = SupabaseClient<Database>;
@@ -18,6 +19,7 @@ export function getSupabase(env: Env): Db {
     }
     const client = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: medirFetch((entrada, opciones) => fetch(entrada, opciones)) },
     });
     cached = { url: env.SUPABASE_URL, client };
   }

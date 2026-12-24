@@ -1,12 +1,13 @@
 import { routePath } from 'hono/route';
 import type { ApiError } from '@volador/shared';
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { contextStorage, tryGetContext } from 'hono/context-storage';
 import { requestId } from 'hono/request-id';
 import type { AppEnv } from './env.ts';
 import { AppError, errores } from './dominio/errores.ts';
 import { configurarLog, describirError, log } from './lib/log.ts';
+import { configurarMetricas, nuevasMetricas } from './lib/metricas.ts';
 import { responderError } from './http/respuestas.ts';
 import { adminRoutes } from './http/rutas/admin.ts';
 import { contratistasRoutes, RUTA_SUBIDA } from './http/rutas/contratistas.ts';
@@ -28,6 +29,8 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   // Contexto de la petición disponible para el logger (requestId en cada línea, sin pasarlo de mano en mano).
   app.use('*', contextStorage());
   configurarLog({ requestId: () => tryGetContext<AppEnv>()?.var.requestId });
+  configurarMetricas(() => tryGetContext<AppEnv>()?.var.metricas);
+  app.use('*', registrarPeticion);
   app.use('*', async (c, next) => {
     c.set('services', servicesFor(c.env));
     await next();
@@ -57,6 +60,22 @@ export function createApp(servicesFor: (env: AppEnv['Bindings']) => Services): H
   app.onError(manejarError);
 
   return app;
+}
+
+/** Una línea `peticion` por petición: ruta (como patrón), estado, duración, consultas a Supabase y uso de la caché. */
+async function registrarPeticion(c: Context<AppEnv>, next: Next): Promise<void> {
+  const metricas = nuevasMetricas();
+  c.set('metricas', metricas);
+  const inicio = Date.now();
+  await next();
+  log.info('peticion', {
+    requestId: c.get('requestId'),
+    metodo: c.req.method,
+    ruta: routePath(c, -1),
+    estado: c.res.status,
+    duracionMs: Date.now() - inicio,
+    ...metricas,
+  });
 }
 
 /**

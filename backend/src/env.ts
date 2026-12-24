@@ -3,6 +3,7 @@ import type { RequestIdVariables } from 'hono/request-id';
 import { z } from 'zod';
 import type { AdminSesionActiva } from './puertos/admin.ts';
 import type { Services } from './aplicacion/index.ts';
+import type { Metricas } from './lib/metricas.ts';
 
 /** Bindings del Worker `volador-api` (secretos: `.dev.vars` en local, `wrangler secret put` en producción). */
 export interface Env {
@@ -80,6 +81,8 @@ export interface AppVariables extends RequestIdVariables {
   sesion: SesionTrabajador;
   /** Admin autenticado (lo fija `requireAdmin`; cookie `sst_admin`, distinta de la del trabajador). */
   admin: AdminSesionActiva;
+  /** Consultas, espera y caché de la petición (log `peticion`). */
+  metricas: Metricas;
 }
 
 export interface AppEnv {
